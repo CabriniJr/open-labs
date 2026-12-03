@@ -57,6 +57,42 @@ dos times que usam.
   plataforma que roda dezenas de times — cada peça comprada com dinheiro,
   tempo e conhecimento aprendido nas fases.
 
+## Foco agora
+
+Três ecossistemas, nesta ordem de profundidade:
+
+1. **Release**: build, imagem, registry, deploy, rollout, canário, rollback,
+   GitOps.
+2. **Observabilidade**: métricas, logs, traces, Collector, alertas, SLO.
+3. **Kubernetes**: Deployment, Service, probes, limits, HPA, namespaces.
+
+## O tempo anda com as ações
+
+O calendário não corre sozinho: **cada ação custa horas de trabalho**. Um dia
+tem 8 horas úteis; gastou, vira o dia: sai o custo de vida, prod simula um dia
+(tráfego, fatura, incidentes) e o prazo da entrega chega mais perto. A engine
+já vê cada comando do terminal (o histórico do bash), então o custo vem do que
+você realmente faz:
+
+| ação (comando real) | custa |
+|---|---|
+| olhar (`ls`, `cat`, `kubectl get`, `logs`, `describe`) | quase nada (5 min) |
+| testar local (`curl`, `kubectl port-forward`) | 15 min |
+| build de imagem (`docker build`) | 1 h |
+| apply no k3s local (`kubectl apply`, `rollout`) | 1 h |
+| `sj deploy` para prod | 2 h (+ o risco: se quebrar, é incidente) |
+| rollback em prod | 30 min (com GitOps: 5 min) |
+| ficar parado com a fase aberta | o relógio de parede ainda anda, devagar |
+
+- É isso que bota pressão: **testar é caro, não testar é mais caro.** Testar
+  local antes de subir gasta horas; subir sem testar arrisca um incidente que
+  gasta dias e reputação.
+- As peças de plataforma **barateiam as ações**: CI faz o build sem você
+  (custo cai), GitOps faz o rollback em minutos, observabilidade troca horas
+  de `logs` no escuro por um alerta que já diz onde é.
+- **SLA de entrega** (prazo em dias): no prazo paga cheio e conta na
+  avaliação; atrasado perde dinheiro, nota e, para pleno/sênior, fama.
+
 ## A curva do jogo
 
 1. **Desempregado e sem saber nada.** É ruim, mas quase não tem custo: mora
