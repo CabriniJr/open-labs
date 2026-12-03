@@ -140,6 +140,37 @@ montar e manutenção, e quebra se você montou mal). Ex.: Kubernetes gerenciado
 × k3s seu nas VMs; banco gerenciado × Postgres no cluster; observabilidade SaaS
 × Collector + Prometheus próprios; CDN/WAF pago × ingress com rate limit.
 
+## Late game: a plataforma roda sozinha, você gere
+
+Quando a plataforma está boa (as peças montadas: release, observabilidade,
+Kubernetes bem configurado), o jogo muda de mão: a parte "real" vai ficando
+para trás e o **auto-sim** assume. É a trilha de **gestão** levada ao fim.
+
+- **O que destrava**: plataforma madura (peças essenciais montadas, MTTR e
+  lead time bons por alguns ciclos) e cargo de Coordenador/Gerente.
+- **Contratar pessoas** (bots com nome, nível, salário, pontos fortes): um
+  júnior barato que erra deploy, um sênior caro que resolve SEV1 sozinho, um
+  especialista de observabilidade. Cada um custa salário e tem moral.
+- **Agenda e plantão**: escala de on-call, férias, burnout (plantão demais
+  derruba moral e aumenta erro), 1:1 para segurar quem está pensando em sair.
+- **Decisões maiores**, de semanas e meses:
+  - orçamento do trimestre: contratar × ferramenta × reserva de nuvem;
+  - comprar × montar em escala (migrar do gerenciado para o próprio, ou o
+    contrário);
+  - assumir um produto novo, um cliente grande, uma região nova;
+  - pagar dívida técnica × entregar feature (a dívida vira incidente depois);
+  - postmortem: escolher as ações e quem cuida.
+- **O tempo** aqui anda por semana, não por comando: você decide, o sim roda,
+  chega o relatório (SLO, custo, moral, entregas), você ajusta.
+- **O especialista** continua sendo a saída para quem prefere a mão na massa:
+  o gerente chama para os SEV1 e para desenhar as peças novas; aí volta o
+  tempo por comando, nas máquinas reais.
+
+O arco do jogo inteiro: **desempregado sem saber nada → freela fazendo tudo
+na mão → empregado montando a plataforma peça por peça (real) → gerente de
+uma plataforma que roda sozinha (sim)**, ou → especialista, o que a empresa
+chama quando o sim não dá conta.
+
 ## Primeira fatia
 
 1. A Loja da cooperativa vira o prod da Cooperativa Digital; os manifests de
