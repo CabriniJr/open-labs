@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"math/rand"
 	"net/url"
 	"os"
 	"path"
@@ -291,6 +292,7 @@ func (l *Level) validate() error {
 // ---------- jogo ----------
 
 type Game struct {
+	rng       *rand.Rand // da economia; usar com mu travado
 	docker    *Docker
 	image     string
 	levels    []*Level

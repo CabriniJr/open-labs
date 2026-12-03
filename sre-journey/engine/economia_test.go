@@ -13,11 +13,11 @@ func faseTeste() *Level {
 
 func TestEntregaPagaQualidadeEPrazo(t *testing.T) {
 	e := NovaEco()
-	l := faseTeste() // vale 900, prazo ceil(300/20*1.3) = 20 dias
+	l := faseTeste() // vale 900, prazo ceil(300/240)+1 = 3 dias
 	e.ComecaEntrega("f1")
-	e.Dia += 5 // metade do prazo: bônus
+	e.Dia += 1.5 // metade do prazo: bônus
 	en := e.Entrega(l, 3)
-	if en.PrazoDias != 20 || en.Prazo != 1.15 || en.Valor != 1035 {
+	if en.PrazoDias != 3 || en.Prazo != 1.15 || en.Valor != 1035 {
 		t.Fatalf("%+v", en)
 	}
 	if e.Caixa != CaixaInicial+1035 {
@@ -25,7 +25,7 @@ func TestEntregaPagaQualidadeEPrazo(t *testing.T) {
 	}
 	// refazer com nota pior não paga nada; melhor que a melhor, só a diferença
 	e.ComecaEntrega("f1")
-	e.Dia += 30 // 10 dias de atraso: 1 - 0,8 → 0,4 (piso)
+	e.Dia += 30 // 27 dias de atraso: piso de 0,4
 	if en := e.Entrega(l, 1); en.Valor != 0 || en.Prazo != 0.4 {
 		t.Fatalf("pagou de novo: %+v", en)
 	}

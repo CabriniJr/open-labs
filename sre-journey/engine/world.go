@@ -43,7 +43,7 @@ type NodeState struct {
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
 // uma porta que abriu, um processo que nasceu.
 type Event struct {
-	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube
+	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo
 	Node string `json:"node,omitempty"`
 	From string `json:"from,omitempty"` // nome do nó ou "navegador"
 	Port int    `json:"port,omitempty"`
@@ -314,6 +314,7 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 		lines := newCommands(out, &seen)
 		for _, l := range lines {
 			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: true, Text: l})
+			g.gastarTempo(n.spec.Name, l)
 			g.collect(n.spec.Name, l)
 			if reKubeConfig.MatchString(l) {
 				g.lerContexto(ctx, n)

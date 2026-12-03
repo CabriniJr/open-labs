@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	SegundosPorDia  = 20.0   // um dia de jogo, em segundos reais (com o relógio correndo)
 	CaixaInicial    = 250.0  // o que sobrou na conta
 	CustoDeVida     = 25.0   // por dia: aluguel dividido, miojo, internet do vizinho
 	LimiteCheque    = -2000. // abaixo disso: bad ending
@@ -195,15 +194,16 @@ func valorDaFase(l *Level) float64 {
 	return 900 + 350*float64(l.Ato)
 }
 
-// prazoDaFase em dias de jogo: o tempo das três estrelas, com folga.
+// prazoDaFase em dias de jogo (de 8 horas de trabalho): um dia a cada 4
+// minutos do tempo das três estrelas, mais um de folga.
 func prazoDaFase(l *Level) float64 {
 	if l.Entrega.PrazoDias > 0 {
 		return l.Entrega.PrazoDias
 	}
 	if l.TempoMax > 0 {
-		return math.Ceil(float64(l.TempoMax) / SegundosPorDia * 1.3)
+		return math.Ceil(float64(l.TempoMax)/240) + 1
 	}
-	return 30
+	return 5
 }
 
 var qualidade = map[int]float64{1: 0.6, 2: 0.85, 3: 1.0}

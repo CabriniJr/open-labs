@@ -148,7 +148,7 @@ func TestIncidenteSemObsSoQuandoClienteReclama(t *testing.T) {
 	p := lojaEmProd(e)
 	_ = e.Maquinas("f1", "media", 1)
 	pegaFogo(e, p, 0, false)
-	if _, err := e.Resolver("f1", "rollback"); err == nil {
+	if _, err := e.Resolver("f1", "rollback", rand.New(rand.NewSource(1))); err == nil {
 		t.Fatal("resolveu sem saber")
 	}
 	e.Dia += DeteccaoCega
@@ -156,11 +156,11 @@ func TestIncidenteSemObsSoQuandoClienteReclama(t *testing.T) {
 	if !p.Incidente.Detectado || p.Incidente.Como != "reclamação" {
 		t.Fatalf("%+v", p.Incidente)
 	}
-	desde := p.Incidente.Desde
-	if _, err := e.Resolver("f1", "reiniciar"); err == nil || p.Incidente.Desde >= desde {
+	dia := e.Dia
+	if _, err := e.Resolver("f1", "reiniciar", rand.New(rand.NewSource(1))); err == nil || e.Dia-dia < 1/HorasPorDia-1e-9 {
 		t.Fatal("ação errada devia custar tempo")
 	}
-	if _, err := e.Resolver("f1", "rollback"); err != nil || p.Incidente != nil {
+	if _, err := e.Resolver("f1", "rollback", rand.New(rand.NewSource(1))); err != nil || p.Incidente != nil {
 		t.Fatal(err)
 	}
 	if len(e.Ciclo.Incidentes) != 1 || e.Ciclo.Incidentes[0].MTTR <= mttrBom {

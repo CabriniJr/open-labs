@@ -58,8 +58,9 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 [`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
 
 **Tycoon: viver de plataforma.** Você começa liso (R$ 250, desempregado). Cada
-fase é uma entrega paga por qualidade (estrelas) e prazo (dias de jogo, 1 dia
-= 20 s); entrevistas com perguntas do que as fases ensinam dão cargo e
+fase é uma entrega paga por qualidade (estrelas) e prazo (dias de jogo de 8
+horas de trabalho; cada comando que você digita gasta horas: `kubectl get`
+5 min, `curl` 15 min, `docker build` e `kubectl apply` 1h); entrevistas com perguntas do que as fases ensinam dão cargo e
 salário; e o que você entrega vai para "prod" na **Nuvenzinha**, um negócio
 simulado com demanda, pico, eventos, máquinas spot, reserva e fatura — FinOps
 na prática. Estourou o cheque especial: bad ending, motorista de aplicativo.

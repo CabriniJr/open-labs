@@ -2,7 +2,7 @@
 // de subir (PDI com o Marcão ou entrevista fora), a trilha e o extrato.
 // Quem calcula é a engine; aqui é o internet banking do jogo.
 import { useState } from 'react';
-import { brl, diasAteQuebrar, ecoApi, quando, type Eco, type Entrevista, type Resultado } from '../game/eco';
+import { brl, diasAteQuebrar, ecoApi, fmtHoras, horasRestantes, quando, type Eco, type Entrevista, type Resultado } from '../game/eco';
 import { useEco } from '../game/useEco';
 import { useShell } from '../desktop/Desktop';
 
@@ -33,8 +33,8 @@ function Saldo({ e }: { e: Eco }) {
       <div className="eco-limite"><i style={{ width: `${frac * 100}%` }} /><span style={{ left: `${(1 / 4) * 100}%` }} title="zero" /></div>
       <div className="eco-linha">
         <span>{quando(e.dia)}</span>
-        <span className={e.correndo ? 'eco-corre' : 'eco-parado'} title={`1 dia = ${e.segundosPorDia} s · o tempo só anda com uma fase aberta ou máquinas ligadas em prod`}>
-          {e.correndo ? '▶ o tempo está correndo' : '⏸ tempo parado'}
+        <span className={e.correndo ? 'eco-corre' : 'eco-parado'} title={`1 dia = ${e.horasDia} h de trabalho. Cada comando nas máquinas gasta horas (build e apply 1h, testar 15 min, olhar 5 min). Parado com a fase aberta, o relógio anda devagar (1 h a cada ${e.segundosPorHora} s).`}>
+          ⏱ restam {fmtHoras(horasRestantes(e.dia))} hoje {e.correndo ? '' : '· parado'}
         </span>
         <span>custo de vida {brl(e.custoDeVida)}/dia</span>
       </div>

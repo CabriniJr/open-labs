@@ -166,7 +166,7 @@ func (e *Eco) novoCiclo() {
 	}
 }
 
-const mttrBom = 0.25 // 6 horas de jogo
+const mttrBom = 0.25 // 2 horas de trabalho
 
 func pct(x float64) string { return strings.Replace(fmt.Sprintf("%.2f%%", x*100), ".", ",", 1) }
 
@@ -198,9 +198,9 @@ func (e *Eco) Previa() Avaliacao {
 		switch {
 		case i.Quem == "plantão":
 		case i.MTTR > mttrBom:
-			add(-10, fmt.Sprintf("%s em %s levou %.0fh", i.Nome, i.Produto, i.MTTR*24))
+			add(-10, fmt.Sprintf("%s em %s levou %.0fh", i.Nome, i.Produto, i.MTTR*HorasPorDia))
 		default:
-			add(3, fmt.Sprintf("%s em %s resolvido em %.0fh", i.Nome, i.Produto, math.Max(1, i.MTTR*24)))
+			add(3, fmt.Sprintf("%s em %s resolvido em %.0fh", i.Nome, i.Produto, math.Max(1, i.MTTR*HorasPorDia)))
 		}
 	}
 	a.Nota = max(0, min(100, a.Nota))
@@ -388,7 +388,7 @@ func (e *Eco) ComecaEntrevista(tipo string, estrelas int, banco []Questao, rng *
 	e.Entrevista = en
 	if tipo == "externa" {
 		// entrevista fora custa um dia: você inventou uma consulta no dentista
-		e.Dia += 1
+		e.Trabalhar(HorasPorDia, rng)
 		e.lanca("Dia perdido indo na entrevista ("+en.Empresa+")", 0)
 	}
 	return en, nil

@@ -14,7 +14,7 @@ import { useCareer } from '../game/career';
 import { Grana, GameOver } from '../apps/Grana';
 import { Nuvem } from '../apps/Nuvem';
 import { useEco } from '../game/useEco';
-import { brl } from '../game/eco';
+import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
 export type AppId = 'workspace' | 'niveis' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
@@ -108,6 +108,18 @@ export function Desktop() {
     else if (e.kind === 'grana') return; // dinheiro avisa sempre (abaixo)
     else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
   }), [balloon]);
+
+  // cada comando gasta horas: a etiqueta sobe da carteira e some
+  const [gasto, setGasto] = useState<{ texto: string; k: number } | null>(null);
+  useEffect(() => world.onEvent((e) => {
+    if (e.kind !== 'tempo') return;
+    setGasto({ texto: e.text.split(' (')[0], k: Date.now() });
+  }), []);
+  useEffect(() => {
+    if (!gasto) return;
+    const t = window.setTimeout(() => setGasto(null), 2700);
+    return () => clearTimeout(t);
+  }, [gasto]);
 
   // dinheiro e prod avisam mesmo com o Marcão na tela: é o tycoon
   useEffect(() => world.onEvent((e) => {
@@ -224,8 +236,9 @@ export function Desktop() {
         <div className="tray">
           <BuddyTray />
           {eco && (
-            <button className={`carteira${eco.caixa < 0 ? ' neg' : ''}`} onClick={() => open('grana')} title={eco.correndo ? 'o tempo está correndo (fase aberta ou prod ligada)' : 'tempo parado'}>
-              💰 {brl(eco.caixa)} <span className="cdia">{eco.correndo ? '▶' : '⏸'} dia {Math.floor(eco.dia) + 1}</span>
+            <button className={`carteira${eco.caixa < 0 ? ' neg' : ''}`} onClick={() => open('grana')} title={`dia de 8 h de trabalho: cada comando gasta horas${eco.correndo ? "" : " · relógio parado"}`}>
+              💰 {brl(eco.caixa)} <span className="cdia">dia {Math.floor(eco.dia) + 1} · ⏱ {fmtHoras(horasRestantes(eco.dia))}</span>
+              {gasto && <span className="gasto" key={gasto.k}>⏱ {gasto.texto}</span>}
             </button>
           )}
           <span title={online ? 'engine conectada' : 'engine desconectada'} className={online ? 'net on' : 'net'}>{online ? '🟢' : '🔴'}</span>

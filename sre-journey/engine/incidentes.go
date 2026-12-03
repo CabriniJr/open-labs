@@ -100,11 +100,11 @@ func (e *Eco) resolver(p *Produto, quem string) string {
 		e.Ciclo.Incidentes = append(e.Ciclo.Incidentes, IncidenteFeito{Produto: p.Nome, Nome: i.Nome, MTTR: mttr, Quem: quem, Grande: i.Grande})
 	}
 	e.medir(p)
-	return fmt.Sprintf("%s: %s resolvido por %s em %.0fh", p.Nome, i.Nome, quem, max(1, mttr*24))
+	return fmt.Sprintf("%s: %s resolvido por %s em %.0fh", p.Nome, i.Nome, quem, max(1, mttr*HorasPorDia))
 }
 
 // Resolver: o jogador apertou o botão certo (ou errado).
-func (e *Eco) Resolver(produto, acao string) (string, error) {
+func (e *Eco) Resolver(produto, acao string, rng *rand.Rand) (string, error) {
 	p := e.produto(produto)
 	switch {
 	case p == nil:
@@ -114,9 +114,14 @@ func (e *Eco) Resolver(produto, acao string) (string, error) {
 	case !p.Incidente.Detectado:
 		return "", fmt.Errorf("você ainda não sabe do incidente")
 	case p.Incidente.Acao != acao:
-		// ação errada custa tempo: o incidente continua e você perdeu uma hora
-		p.Incidente.Desde -= 1.0 / 24 // conta no MTTR como se tivesse começado antes
-		return "", fmt.Errorf("não resolveu: o sintoma é \"%s\". Perdeu uma hora tentando", p.Incidente.Sintoma)
+		// ação errada custa uma hora de verdade: o incidente continua (e o MTTR cresce)
+		sintoma := p.Incidente.Sintoma
+		e.Trabalhar(1, rng)
+		return "", fmt.Errorf("não resolveu: o sintoma é \"%s\". Perdeu uma hora tentando", sintoma)
+	}
+	e.Trabalhar(0.5, rng) // a ação certa também leva meia hora
+	if p.Incidente == nil {
+		return p.Nome + ": enquanto você agia, alguém já tinha resolvido", nil
 	}
 	return e.resolver(p, "você"), nil
 }

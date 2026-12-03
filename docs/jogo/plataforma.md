@@ -66,7 +66,7 @@ Três ecossistemas, nesta ordem de profundidade:
 2. **Observabilidade**: métricas, logs, traces, Collector, alertas, SLO.
 3. **Kubernetes**: Deployment, Service, probes, limits, HPA, namespaces.
 
-## O tempo anda com as ações
+## O tempo anda com as ações (✅ feito, `engine/tempo.go`)
 
 O calendário não corre sozinho: **cada ação custa horas de trabalho**. Um dia
 tem 8 horas úteis; gastou, vira o dia: sai o custo de vida, prod simula um dia

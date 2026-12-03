@@ -91,6 +91,29 @@ func (g *Game) estrelas() int {
 	return n
 }
 
+// gastarTempo: um comando digitado numa máquina da fase custa horas de
+// trabalho (tempo.go). Só conta com a fase rodando.
+func (g *Game) gastarTempo(node, cmd string) {
+	a := custoDe(cmd)
+	g.mu.Lock()
+	if g.level == nil || g.status != "running" || g.completed || g.eco.Fim != nil || g.eco.Entrevista != nil {
+		g.mu.Unlock()
+		return
+	}
+	if g.rng == nil {
+		g.rng = rng()
+	}
+	avisos := g.eco.Trabalhar(a.Horas, g.rng)
+	restam := g.eco.HorasRestantes()
+	g.salvarEco()
+	g.mu.Unlock()
+	g.emit(Event{Kind: "tempo", Node: node, OK: true, Text: fmt.Sprintf("%s · %s (restam %s hoje)", a.Nome, fmtHoras(a.Horas), fmtHoras(restam))})
+	for _, s := range avisos {
+		g.emit(Event{Kind: "grana", OK: !avisoRuim(s), Text: s})
+	}
+	g.changed()
+}
+
 // relogio: um segundo real por vez. O tempo só anda com alguém olhando e com
 // algo em jogo: uma fase em andamento ou máquinas ligadas em prod.
 func (g *Game) relogio() {
@@ -107,7 +130,7 @@ func (g *Game) relogio() {
 		var avisos []string
 		if corre {
 			dia := int(g.eco.Dia)
-			avisos = g.eco.Avancar(1/SegundosPorDia, rng)
+			avisos = g.eco.Avancar(1/segundosParadoDia, rng) // parado: devagar
 			mudou = true
 			if int(g.eco.Dia) != dia || len(avisos) > 0 {
 				g.salvarEco()
@@ -148,13 +171,15 @@ type EcoSnap struct {
 	Catalogo      []TipoMaquina `json:"catalogo"`
 	Limite        float64       `json:"limite"`
 	Vida          float64       `json:"custoDeVida"`
-	SegDia        float64       `json:"segundosPorDia"`
+	HorasDia      float64       `json:"horasDia"`
+	SegHora       float64       `json:"segundosPorHora"`
+	Restam        float64       `json:"horasRestantes"`
 }
 
 // ecoJSON: chamar com g.mu travado. Serializa já, para o snapshot não
 // correr junto com o relógio.
 func (g *Game) ecoJSON() json.RawMessage {
-	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: CustoDeVida, SegDia: SegundosPorDia}
+	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: CustoDeVida, HorasDia: HorasPorDia, SegHora: SegundosPorHora, Restam: g.eco.HorasRestantes()}
 	if alvo, ok := g.eco.ProximoCargo(s.Estrelas); alvo > 0 {
 		c := Cargos[alvo]
 		s.Proximo, s.Elegivel = &c, ok && g.eco.EsperaAte <= g.eco.Dia
@@ -231,7 +256,7 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 		err = g.eco.EscalarPlantonista(body.Produto, body.On)
 	case "resolver":
 		var msg string
-		msg, err = g.eco.Resolver(body.Produto, body.Acao)
+		msg, err = g.eco.Resolver(body.Produto, body.Acao, rng())
 		if err == nil {
 			defer g.emit(Event{Kind: "grana", OK: true, Text: msg})
 		}

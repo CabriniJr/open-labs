@@ -15,14 +15,31 @@ Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](p
 1. **Fase = entrega (freela).** Paga `base × qualidade × prazo`:
    - **base**: `entrega.valor` no YAML (padrão `900 + 350 × ato`);
    - **qualidade**: as estrelas (1★ 60%, 2★ 85%, 3★ 100%);
-   - **prazo**: em dias de jogo (`entrega.prazo_dias`; padrão: o tempo das três
-     estrelas com 30% de folga). Na metade do prazo paga **+15%**; atrasado
+   - **prazo**: em dias de jogo (`entrega.prazo_dias`; padrão: um dia a cada
+     4 min do tempo das três estrelas, mais um de folga). Na metade do prazo paga **+15%**; atrasado
      perde 8% por dia, até o piso de 40%.
    - Refazer a fase só paga a diferença para a melhor entrega: o cliente não
      paga duas vezes pelo mesmo serviço.
-2. **O relógio.** 1 dia de jogo = 20 s reais. Ele só anda com alguém olhando,
-   com uma fase em andamento ou com máquinas ligadas em prod. Todo dia sai o
-   custo de vida (R$ 25). Fazer rápido é dinheiro.
+2. **O tempo anda com as ações.** 1 dia de jogo = **8 horas de trabalho**
+   (das 9h às 17h). Cada comando digitado nas máquinas da fase custa horas,
+   conforme o que faz (a engine lê o histórico do bash; `engine/tempo.go`):
+
+   | ação | custa |
+   |---|---|
+   | olhar (`ls`, `cat`, `kubectl get`/`logs`/`describe`, o resto) | 5 min |
+   | editar arquivo (`vim`, `> arquivo`, `sed -i`) | 10 min |
+   | testar (`curl`, `wget`, `nc`, `kubectl port-forward`) | 15 min |
+   | mexer em serviço (`systemctl restart`…) | 15 min |
+   | instalar pacote, `docker run/push/pull` | 30 min |
+   | rollback (`kubectl rollout undo`) | 30 min |
+   | build de imagem, mudança no cluster (`kubectl apply/scale/set/…`, `helm install`) | 1h |
+   | `sj deploy` (prod, em breve) | 2h |
+
+   Gastou as 8 horas, vira o dia: custo de vida (R$ 25), fatura, salário no
+   fim do mês, e prod simula em passos de 24 min (um deploy de 2 h não pula o
+   pico). Parado com a fase aberta (ou com prod ligado), o relógio anda
+   devagar: 1 hora a cada 45 s. A bandeja mostra `dia 3 · ⏱ 5h30` e a etiqueta
+   do que o último comando custou. Testar é caro; não testar é mais.
 3. **Emprego.** As estrelas só deixam **tentar**
    (Estagiário 2★, Júnior I 3★, … Sênior 34★). Desempregado, a entrevista tem
    5 perguntas do que as fases ensinam (`engine/entrevistas.yaml`, opções
@@ -54,7 +71,7 @@ Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](p
   nota base 70; +8 por entrega no prazo (até 3), −12 por atrasada; por produto,
   **SLO** do ciclo (pedidos atendidos ÷ pedidos feitos; a loja promete 99,5%,
   a página 99%): −20 se furou, +5 se cumpriu; incidente resolvido em mais de
-  6 h de jogo (MTTR) −10, rápido +3; incidente aberto há mais de 6 h −15.
+  2 h de trabalho (MTTR) −10, rápido +3; incidente aberto há mais de 2 h −15.
   A Carreira mostra a nota "se fosse hoje", com os motivos.
   - ≥ 80: destaque, tira uma advertência. 50–79: ok.
   - < 50: **advertência**. Duas: **demitido**.
@@ -89,7 +106,8 @@ depois de aprender na fase real (`habilita: [observabilidade]` no YAML; hoje
 *Sua primeira stack*). Com ela, o incidente chega como **🚨 ALERTA** na hora,
 e o console mostra demanda, erro, utilização e o gráfico. Sem ela, o console
 fica cego (só fatura e receita) e você só fica sabendo quando o **cliente
-reclama no Twitter**, ~10 h depois: MTTR ruim, nota ruim.
+reclama no Twitter**, umas 3 h de trabalho depois: MTTR ruim, nota ruim. Ação de
+incidente também gasta tempo: a certa meia hora, a errada uma hora.
 
 O que roda na máquina é de verdade (as fases); o que vai para prod é o sim. A
 regra para destravar coisas em prod é sempre a mesma: aprender na fase real
@@ -109,6 +127,7 @@ primeiro.
 | regras (puras, testadas) | `engine/economia.go`, `engine/economia_test.go` |
 | carreira: cargos, trilha, avaliação, PDI, entrevistas | `engine/carreira.go`, `engine/carreira_test.go` |
 | incidentes, observabilidade, bots | `engine/incidentes.go` |
+| tempo por ação (custo de cada comando) | `engine/tempo.go`, `engine/tempo_test.go` |
 | relógio, persistência (`~/.sre-journey/economia.json`), API `/api/eco/*` | `engine/eco_game.go` |
 | perguntas das entrevistas | `engine/entrevistas.yaml` |
 | tipos, dicas de FinOps, formato | `web/src/game/eco.ts` (+ teste) |
@@ -119,7 +138,8 @@ O estado vai no snapshot (`eco`), serializado com o lock: o relógio e o
 retrato não correm juntos. Avisos de dinheiro viram balões na bandeja.
 
 Vídeo da carreira (PDI, cliente reclamando, ação errada, observabilidade):
-[`demo/carreira.mp4`](demo/carreira.mp4).
+[`demo/carreira.mp4`](demo/carreira.mp4). Vídeo do tempo por ação:
+[`demo/tempo-por-acao.mp4`](demo/tempo-por-acao.mp4).
 
 ## Próximos
 

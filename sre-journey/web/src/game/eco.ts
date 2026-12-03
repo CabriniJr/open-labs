@@ -35,7 +35,7 @@ export type Eco = {
   caixa: number; dia: number; cargo: number; produtos: Produto[] | null; extrato: Lanc[] | null; pago: Record<string, number>;
   ultima?: Entrega; fim?: Fim; esperaAte?: number; entrevista?: Entrevista; partidas: number; correndo: boolean;
   estrelas: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
-  limite: number; custoDeVida: number; segundosPorDia: number;
+  limite: number; custoDeVida: number; horasDia: number; segundosPorHora: number; horasRestantes: number;
   empresa?: string; advertencias: number; trilha?: string; ultimaPromocao: number; ciclo: Ciclo; avaliacao?: Avaliacao;
   capacidades?: Record<string, boolean>;
   pdi: boolean; porquePDI?: string; precisaTrilha: boolean; previa?: Avaliacao; bots: number;
@@ -63,10 +63,20 @@ export function brl(v: number, centavos = false): string {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: centavos ? 2 : 0, minimumFractionDigits: centavos ? 2 : 0 });
 }
 
-/** dia 12, 14h */
+/** o dia de jogo são 8 horas de trabalho, das 9h às 17h: dia 12, 14h */
 export function quando(dia: number): string {
-  const h = Math.floor((dia - Math.floor(dia)) * 24);
+  const h = 9 + Math.floor((dia - Math.floor(dia)) * 8);
   return `dia ${Math.floor(dia) + 1}, ${String(h).padStart(2, '0')}h`;
+}
+
+/** horas de trabalho que sobram hoje */
+export const horasRestantes = (dia: number) => 8 * (1 - (dia - Math.floor(dia)));
+
+/** 5 min, 1h, 1h30 */
+export function fmtHoras(h: number): string {
+  const m = Math.round(h * 60);
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m / 60}h`;
 }
 
 export const lucroDia = (p: Produto) => p.receitaDia - p.custoDia;
