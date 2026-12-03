@@ -30,6 +30,9 @@ gênero vêm as mecânicas, mas o tema, os nomes, o visual e as fases são nosso
    anterior e destrava uma ferramenta, uma peça ou uma máquina.
 5. **Linux primeiro.** O começo é Linux puro (processos, rede, namespaces). O
    Kubernetes só aparece depois que você já montou um container na mão.
+6. **Primeiro na mão, depois do jeito certo.** Ninguém ganha uma boa prática de
+   graça. O jogador faz do jeito ingênuo, o jogo cobra o preço e só então a
+   ferramenta aparece, como resposta a uma dor que ele sentiu. Ver a seção 4.
 
 ## 2. O loop de jogo
 
@@ -43,9 +46,9 @@ briefing curto ─► abrir as abas dos computadores ─► shell / editar manif
 
 - **Briefing**: 3 a 5 linhas de contexto, com o objetivo dito em linguagem de
   gente ("o time de pagamentos precisa que a API sobreviva à queda de um nó").
-- **Mesa de trabalho**: o datacenter em vista isométrica (as máquinas, a rede, o
-  que roda em cada uma) e, embaixo, **abas de terminal**, uma por computador,
-  com um editor simples de arquivos/manifestos.
+- **Mesa de trabalho**: um desktop (seção 9) com o datacenter em vista
+  isométrica numa janela e **uma janela de terminal por computador**, mais um
+  editor simples de arquivos/manifestos.
 - **Juiz**: checa os objetivos no estado real (porta aberta, pod `Ready`,
   p99 abaixo de X sob carga) e mostra *por que* falhou.
 - **Estrelas**, que nunca bloqueiam: ⭐ concluiu · ⭐⭐ sem dica · ⭐⭐⭐ um
@@ -74,7 +77,67 @@ Toda metáfora é **1:1** com uma coisa real e observável. A tabela é o contra
 600 ms. Respeita `prefers-reduced-motion`. Câmera descendo de nível (rack →
 máquina → container → processo) é o recurso de profundidade, como no OpenLabs.
 
-## 4. Arquitetura (local-first)
+## 4. Metodologia: primeiro na mão, depois do jeito certo
+
+Toda trilha do jogo segue o mesmo arco de cinco tempos. É o que faz versionamento
+e engenharia de release deixarem de ser "burocracia" e virarem alívio.
+
+| tempo | o que o jogador faz | o que o jogo faz |
+|---|---|---|
+| **1. Na mão** | resolve direto: `kubectl apply`, edita o arquivo no servidor, `ALTER TABLE` no banco | deixa funcionar, e funciona |
+| **2. A dor** | — | provoca um evento real: um colega faz `kubectl edit`, o negócio pede "volta para o que estava na terça", a auditoria pergunta quem mudou o quê, o segundo ambiente não fica igual ao primeiro |
+| **3. Versionar** | põe no Git, escreve um commit que explica o porquê | o evento seguinte agora tem resposta: `git log`, `git revert`, `diff` entre ambientes |
+| **4. Release** | marca uma versão (SemVer), escreve o changelog e as release notes | um "cliente" pergunta o que mudou na v1.3. A resposta é o texto que ele escreveu |
+| **5. Automatizar** | entrega a decisão para o sistema: pipeline, GitOps, operator | o caos volta, e o sistema se conserta sozinho, na frente dele |
+
+**O medidor de mudança manual.** O jogo conta toda alteração feita direto na
+API ou no servidor, sem passar por um repositório. O medidor não pune: ele
+alimenta os eventos do tempo 2. Quanto mais coisa fora do Git, mais o mundo
+diverge, e mais difícil fica o próximo incidente.
+
+### O arco aplicado em cada contexto
+
+| contexto | 1. na mão | 2. a dor | 3. versionar | 4. release | 5. automatizar |
+|---|---|---|---|---|---|
+| **Servidor Linux** | edita `/etc/...` via ssh | o node-2 nunca fica igual ao node-1 | arquivos e unit files num repo | pacote/imagem com versão | provisionamento declarativo (cloud-init) |
+| **Container** | roda o binário | "na minha máquina funciona" | `Dockerfile` no Git | tag imutável (o `latest` muda por baixo e quebra) | build no pipeline, deploy por digest |
+| **Deploy no K8s** | `kubectl apply` / `edit` direto | drift: alguém mudou e ninguém sabe | manifestos no Git | `v1.2.0` com changelog | Argo CD com self-heal; canary com rollback |
+| **Configuração e segredos** | `env` na mão | segredo vazado no histórico do shell | ConfigMap versionado | config por versão de release | External Secrets / Sealed Secrets |
+| **Banco** | `ALTER` no console | o rollback do app não desfaz o schema | migrations numeradas | release com migração reversível | migração como job do deploy |
+| **Observabilidade** | painel montado na mão | o painel sumiu na troca de ambiente | dashboards e alertas como código | SLO por versão | alerta do burn rate dispara o rollback |
+| **Operator (Go)** | script com `kubectl` em loop | o script morre e ninguém percebe | controller com testes | versões do CRD (`v1alpha1` → `v1`) | o operator sobe as fases seguintes |
+| **Incidente** | apaga o fogo | o mesmo fogo volta | runbook | postmortem publicado | automação do runbook |
+
+### A trilha de escrita
+
+A escrita técnica também é uma trilha de progressão, com o mesmo arco, e o que
+o jogador escreve é usado mais tarde no jogo:
+
+`mensagem de commit` → `descrição de PR` → `CHANGELOG` → `release notes` →
+`runbook` → `postmortem` → `ADR`
+
+- O juiz da escrita é determinístico: formato de commit (Conventional Commits),
+  tag SemVer coerente com o tipo da mudança (um `feat` não é patch), changelog
+  com as seções certas, release notes que citam cada mudança do intervalo.
+- Revisão por LLM, opcional e depois: comenta a clareza, mas nunca decide a fase.
+- O texto escrito volta como recurso: no incidente do Ato 9, o runbook que você
+  escreveu no Ato 5 é o que aparece na tela. Se estiver ruim, você sente.
+
+### Exemplo: o arco de release (Ato 5 → 6)
+
+1. **"Suba a API de pedidos."** `kubectl apply -f` direto. ⭐ fácil.
+2. **"Aumente para 3 réplicas."** `kubectl scale`. Funciona.
+3. **Evento:** "o plantão mudou o limite de memória ontem à noite; desde então
+   está dando OOM. Volte para como estava." Não há histórico, e o jogador tem
+   que reconstruir de memória.
+4. **Desbloqueia o Git local.** "Ponha os manifestos num repositório." O
+   evento se repete, e agora `git log` + `git revert` resolvem em 10 segundos.
+5. **"O time de app pergunta o que muda para eles."** Tag `v1.1.0`, CHANGELOG e
+   release notes. O juiz confere se cada commit do intervalo aparece.
+6. **Desbloqueia o Argo CD.** Alguém faz `kubectl edit` de novo, e o jogador
+   vê o fio dourado puxar o cluster de volta para a versão da release.
+
+## 5. Arquitetura (local-first)
 
 ```
 ┌────────────── cliente (navegador / app) ─────────────────────┐
@@ -103,7 +166,7 @@ máquina → container → processo) é o recurso de profundidade, como no OpenL
   passa a rodar remota (um servidor seu ou do telecentro) e o celular é só a
   tela. Nada no cliente pressupõe que a engine é local.
 
-## 5. Formato de uma fase
+## 6. Formato de uma fase
 
 ```yaml
 id: linux-03-primeiro-servico
@@ -132,7 +195,7 @@ estrelas:
 desbloqueia: [systemd-unit]
 ```
 
-## 6. Campanha (rascunho)
+## 7. Campanha (rascunho)
 
 | ato | tema | fases (exemplos) | destrava |
 |---|---|---|---|
@@ -151,7 +214,7 @@ O fio da história é ficcional: você é a primeira pessoa de plataforma de uma
 cooperativa de entregas que acabou de ganhar um datacenter vazio. Cada ato é um
 pedido do negócio, e o datacenter enche à medida que você avança.
 
-## 7. MVP
+## 8. MVP
 
 O objetivo é provar a parte difícil, a cadeia **estado real → cena viva → juiz**.
 
@@ -164,7 +227,22 @@ O objetivo é provar a parte difícil, a cadeia **estado real → cena viva → 
 O protótipo visual (`docs/jogo/prototipo.html`) mostra a tela-alvo da fase
 *primeiro serviço*, com um shell simulado. A engine real o substitui.
 
-## 8. Riscos e perguntas em aberto
+## 9. Interface: o desktop do Cluster Zero
+
+A IDE é um **desktop**: cada máquina do datacenter é uma janela de terminal que
+você abre, arrasta e minimiza. O mapa, os objetivos e o editor de manifestos
+também são janelas. Eventos importantes chegam como **balões na bandeja do
+sistema** ("Nova porta encontrada: :8080 no node-1").
+
+- **Tema Clássico (padrão, pelo meme)**: homenagem à estética de desktop do
+  começo dos anos 2000, com barra de título azul em degradê, botão verde de
+  iniciar, colina verde de papel de parede e balões amarelos. Os desenhos são
+  nossos: sem logo, nome ou papel de parede de nenhum produto real.
+- **Tema Moderno**: o mesmo desktop, escuro e plano, para quem quer foco.
+- No celular, as janelas viram cartões empilhados e a barra de tarefas troca
+  entre eles.
+
+## 10. Riscos e perguntas em aberto
 
 - **Containers privilegiados** para ter systemd/containerd dentro: aceitável na
   máquina do jogador, mas o isolamento de verdade pede microVM (Firecracker), só
