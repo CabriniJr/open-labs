@@ -231,10 +231,95 @@ g = blank()                                         # remendo da missão (astron
 ellipse(g, 15, 34, 2.4, 2.4, 'D'); put(g, 15, 34, 'Z')
 L['patch'] = rows(g)
 
+
+# ---------- reações ----------
+for k, fn in {
+    'squint': lambda g: (rect(g, 14, 13, 17, 13, 'E'), rect(g, 23, 13, 26, 13, 'E'), rect(g, 14, 10, 17, 11, 'H'), rect(g, 23, 10, 26, 11, 'H')),
+    'angry': lambda g: (rect(g, 15, 13, 16, 14, 'E'), rect(g, 24, 13, 25, 14, 'E'),
+                        line(g, 13.5, 8.5, 17.5, 10.5, 1.4, 'H'), line(g, 26.5, 8.5, 22.5, 10.5, 1.4, 'H')),
+    'tired': lambda g: (rect(g, 15, 14, 16, 14, 'E'), rect(g, 24, 14, 25, 14, 'E'), rect(g, 14, 13, 17, 13, 's'), rect(g, 23, 13, 26, 13, 's'),
+                        rect(g, 14, 10, 17, 10, 'H'), rect(g, 23, 10, 26, 10, 'H')),
+    'down': lambda g: (rect(g, 14, 14, 15, 14, 'E'), rect(g, 23, 14, 24, 14, 'E'), rect(g, 14, 10, 17, 10, 'H'), rect(g, 23, 10, 26, 10, 'H')),
+}.items():
+    g = blank(); fn(g); L['eyes_' + k] = rows(g)
+
+g = blank(); rect(g, 17, 19, 22, 21, 'M'); rect(g, 17, 20, 22, 20, 'T'); put(g, 19, 19, 'T'); put(g, 21, 21, 'T')
+L['mouth_grit'] = rows(g)
+g = blank(); ellipse(g, 19.5, 20.5, 3, 2.6, 'M'); rect(g, 18, 21, 21, 22, 't')
+L['mouth_yawn'] = rows(g)
+
+g = blank()                                         # veia de raiva na testa
+for x, y in ((24, 4), (25, 5), (26, 4), (25, 3), (25, 6), (23, 5), (27, 5)):
+    put(g, x, y, 'R')
+put(g, 25, 5, 'S')
+L['vein'] = rows(g)
+for i, pts in enumerate([((8, 3), (9, 2), (10, 3), (30, 2), (31, 1), (32, 2)), ((7, 1), (8, 0), (9, 1), (31, 3), (32, 2), (33, 3))]):
+    g = blank()                                     # fumaça saindo da cabeça
+    for x, y in pts:
+        rect(g, x, y, x + 1, y + 1, 'g')
+    L['steam%d' % (i + 1)] = rows(g)
+g = blank(); put(g, 29, 8, 'v'); rect(g, 28, 9, 30, 10, 'v'); put(g, 29, 11, 'v')   # gota de suor
+L['sweat'] = rows(g)
+
+L['arm_watch'] = arm(10, 29, 15, 26, 9, 34)          # olhando o relógio
+g = blank(); rect(g, 14, 25, 16, 26, 'Z'); L['watch'] = rows(g)
+g = blank()                                          # caneca na boca (café nervoso)
+line(g, 30, 29, 26, 24, 5.4, 'c'); line(g, 30, 29, 26, 24, 3.4, 'C')
+rect(g, 18, 18, 23, 23, 'w'); rect(g, 18, 20, 23, 20, 'r'); put(g, 24, 19, 'w'); put(g, 25, 20, 'w'); put(g, 24, 22, 'w')
+ellipse(g, 25.5, 23, 1.8, 1.6, 'S')
+L['mug_drink'] = rows(g)
+g = blank()                                          # lupa de auditor
+line(g, 10, 29, 9, 22, 5.4, 'c'); line(g, 10, 29, 9, 22, 3.4, 'C')
+line(g, 10, 21, 13, 17, 1.6, 'F')
+for y in range(H):
+    for x in range(W):
+        d = math.hypot(x - 15.5, y - 13.5)
+        if 3.2 <= d <= 4.4: put(g, x, y, 'F')
+        elif d < 3.2 and g[y][x] == '.': pass
+ellipse(g, 9.5, 21.5, 1.9, 1.7, 'S')
+L['arm_magnify'] = rows(g)
+g = blank()
+for y in range(H):
+    for x in range(W):
+        if math.hypot(x - 15.5, y - 13.5) < 3.2: put(g, x, y, 'v')
+L['lens'] = rows(g)
+
+# ---------- o container de entrada ----------
+def box(open_doors=False, part='all'):
+    g = blank()
+    if part in ('all', 'back'):
+        rect(g, 5, 20, 34, 43, 'O')
+        for x in range(7, 34, 3):
+            rect(g, x, 22, x, 42, 'o')
+        rect(g, 5, 20, 34, 21, 'o'); rect(g, 5, 42, 34, 43, 'o')
+        if open_doors:
+            rect(g, 7, 22, 32, 41, 'k')
+            rect(g, 0, 21, 5, 42, 'O'); rect(g, 34, 21, 39, 42, 'O')
+            for x in (1, 3, 36, 38): rect(g, x, 23, x, 40, 'o')
+        else:
+            rect(g, 19, 22, 20, 41, 'o')
+            rect(g, 16, 28, 16, 34, 'F'); rect(g, 23, 28, 23, 34, 'F')
+            rect(g, 9, 24, 13, 26, 'w')          # etiqueta
+    if part == 'front':
+        rect(g, 5, 34, 34, 43, 'O')
+        for x in range(7, 34, 3): rect(g, x, 35, x, 42, 'o')
+        rect(g, 5, 34, 34, 35, 'o'); rect(g, 5, 42, 34, 43, 'o')
+        rect(g, 0, 33, 5, 42, 'O'); rect(g, 34, 33, 39, 42, 'O')
+    return rows(g)
+
+L['box_closed'] = box()
+L['box_open'] = box(True)
+L['box_front'] = box(True, 'front')
+g = blank()
+for cx, cy, r in ((3, 41, 2.6), (7, 43, 2), (36, 41, 2.6), (32, 43, 2), (1, 38, 1.5), (38, 38, 1.5)):
+    ellipse(g, cx, cy, r, r * .8, 'g')
+L['dust'] = rows(g)
+
 PALETTE = {
     'S': '#f2bd8f', 's': '#d4935f', 'H': '#3a2414', 'h': '#6b4a2e', 'B': '#4b2d18', 'b': '#2b190c',
     'E': '#120c08', 'w': '#ffffff', 'l': '#cfeaff', 'F': '#17120f', 'M': '#7a1e1e', 't': '#d65a5a',
     'T': '#ffffff', 'r': '#c0392b', 'u': '#0b4fd8', 'v': '#9fd3ff',
+    'R': '#e0262a', 'g': '#d9d9d9', 'O': '#e07a1f', 'o': '#a8540f', 'k': '#2a1a10',
 }
 OUTFITS = {
     'moletom': {'C': '#5a6b82', 'c': '#44526a', 'D': '#d9dee6', 'Z': '#c0392b'},
@@ -254,6 +339,12 @@ if __name__ == '__main__':
             ('moletom', ['body', 'badge', 'mug', 'head', 'hair', 'beard', 'eyes_closed', 'glasses', 'mouth_flat', 'arm_palm']),
             ('plantao', ['body', 'pager', 'mug', 'arm_chin', 'head', 'hair', 'beard', 'eyes_up', 'glasses', 'mouth_o']),
             ('dourada', ['body', 'collar', 'mug', 'arm_up', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big']),
+            ('moletom', ['body', 'badge', 'arm_crossed', 'head', 'hair', 'beard', 'eyes_angry', 'glasses', 'mouth_grit', 'vein', 'steam1']),
+            ('moletom', ['body', 'badge', 'head', 'hair', 'beard', 'eyes_squint', 'glasses', 'mouth_flat', 'arm_magnify', 'lens']),
+            ('moletom', ['body', 'badge', 'arm_watch', 'watch', 'head', 'hair', 'beard', 'eyes_down', 'glasses', 'mouth_flat']),
+            ('moletom', ['body', 'badge', 'arm_down', 'head', 'hair', 'beard', 'eyes_closed', 'glasses', 'mouth_yawn', 'mug_drink']),
+            ('moletom', ['box_closed', 'dust']),
+            ('moletom', ['box_open', 'body', 'badge', 'mug', 'arm_wave1', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big', 'box_front']),
             ('astronauta', ['body', 'patch', 'mug', 'arm_point', 'head', 'hair', 'beard', 'eyes_wide', 'glasses', 'mouth_open', 'helmet']),
         ]
         S = 6

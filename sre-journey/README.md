@@ -66,6 +66,22 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   ironia sem palavrão). As falas ficam em `web/src/buddy/zoeira.ts`. O balão
   cresce enquanto ele digita; clique nele para o menu, arraste para mudar de
   lugar ou mande ficar quieto. Tem voz robótica opcional.
+- **Reações do Marcão**:
+  - *Chegada*: um container de carga cai do céu, quica, solta poeira, abre as
+    portas e ele sobe lá de dentro acenando. Para ir embora, ele volta para o
+    container e é "escalado para zero" para cima.
+  - *Irritação* (medidor no balão): erro, comando repetido, dica e fluxo
+    parado fazem a paciência cair; objetivo concluído acalma. São quatro
+    níveis: tranquilo, impaciente (olha o relógio, cruza os braços, bate o pé),
+    irritado (rosto vermelho e veia na testa) e puto (fumaça na cabeça,
+    tremendo). No máximo, mais um erro e ele larga tudo para tomar café; volta
+    sozinho 20 s depois, cansado.
+  - *Desconfiança*: vários comandos no mesmo segundo ("colou do ChatGPT?"),
+    objetivos em sequência rápida sem nenhum erro, ou a fase inteira perfeita
+    em um terço do tempo. Ele pega a lupa, insinua que você está roubando e,
+    no fim, absolve de má vontade.
+  - *Tédio e afins*: boceja e toma café quando ninguém faz nada, cochila
+    depois de 5 min e grita quando é arrastado.
 - **Conquistas e coletáveis** (ícone 🏆): medalhas de bronze, prata e ouro, e
   as secretas, que só aparecem depois da besteira. As roupas do Marcão são os
   coletáveis: moletom do crachá (padrão), preto de plantão (jogar de

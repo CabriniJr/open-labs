@@ -65,3 +65,11 @@
 @media (prefers-reduced-motion: reduce) {
   .bd-fx, .bd-bubble { animation: none !important; }
 }
+
+/* medidor de paciência no balão */
+.bd-anger { position: relative; overflow: hidden; display: inline-block; width: 74px; margin-right: 6px; padding: 0 4px; border: 1px solid #b9b48a; border-radius: 2px;
+  font: normal 10px Tahoma, sans-serif; color: #333; text-align: center; background: #fff; }
+.bd-anger i { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; transition: width .4s; background: #9fd36a; }
+.bd-anger.a1 i { background: #f2d13d; } .bd-anger.a2 i { background: #f08a3c; } .bd-anger.a3 i { background: #e0262a; }
+.bd-anger.a3 { color: #fff; animation: bd-hop .25s steps(2) infinite; }
+.bd-anger b { position: relative; z-index: 1; font-weight: normal; }

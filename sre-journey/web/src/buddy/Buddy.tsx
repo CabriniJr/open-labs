@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
-import { buddy, useBuddy, type Line, type OutfitId } from './store';
+import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type Line, type OutfitId } from './store';
 import { PixelMarcao } from './pixel';
 import { joke } from './zoeira';
 import { MEDALS, OUTFIT_INFO, outfitUnlocked, useMedals } from '../game/medals';
@@ -40,6 +40,7 @@ export function Buddy() {
   const shell = useShell();
   const md = useMedals();
   const pokes = useRef<number[]>([]);
+  const [dragging, setDragging] = useState(false);
   const l = snap.level;
   const [pos, setPos] = useState<Pos>(loadPos);
   const [n, setN] = useState(0);
@@ -78,7 +79,7 @@ export function Buddy() {
 
   useEffect(() => { localStorage.setItem('sj-buddy-pos', JSON.stringify(pos)); }, [pos]);
 
-  if (st.hidden) return null;
+  if (st.hidden || st.away) return null;
 
   const onDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -88,12 +89,18 @@ export function Buddy() {
     const d = drag.current; if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    if (!d.moved) setDragging(true);
     d.moved = true;
     setPos({ r: Math.min(innerWidth - 120, Math.max(0, d.r - dx)), b: Math.min(innerHeight - 150, Math.max(34, d.b - dy)) });
   };
   const onUp = () => {
     const d = drag.current; drag.current = null;
-    if (!d || d.moved) return;
+    if (d?.moved) {
+      setDragging(false);
+      if (Math.random() < 0.4) buddy.say(joke('arrastar', st.humor)!, { interrupt: true });
+      return;
+    }
+    if (!d || st.scene) return;
     if (st.mood === 'sleep') { buddy.poke(); buddy.say(joke('acordar', st.humor)!); return; }
     const now = Date.now();
     pokes.current = [...pokes.current.filter((t) => now - t < 3000), now];
@@ -101,11 +108,12 @@ export function Buddy() {
     if (st.panel || st.line) buddy.dismiss(); else buddy.panel('menu');
   };
 
-  const pose = st.line?.mood ?? st.mood;
+  const lvl = angerLevel(st.anger);
+  const pose = dragging ? 'dangle' : st.line?.mood ?? (st.mood !== 'idle' ? st.mood : ANGER_MOOD[lvl]);
   const top = innerHeight - pos.b - 140;
   const below = top < 300;
   const left = pos.r > innerWidth - 360;
-  const open = !!st.line || !!st.panel;
+  const open = (!!st.line || !!st.panel) && !st.scene;
   const hintOk = !!l && !l.completed && l.dicas.length < l.dicasTotal;
   const perguntas = l?.mentor?.perguntas ?? [];
 
@@ -120,7 +128,8 @@ export function Buddy() {
       {open && (
         <div className="bd-bubble" key={st.panel ?? st.seq} onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
           onClick={() => { if (typing) setN(total); }}>
-          <div className="bd-who">Marcão<span> · dev sênior{st.humor === 'zoeiro' ? ' · modo zoeiro' : ''}</span>
+          <div className="bd-who">Marcão<span> · dev sênior</span>
+            <span className={`bd-anger a${lvl}`} title={`Paciência do Marcão: ${100 - st.anger}%`}><i style={{ width: `${st.anger}%` }} /><b>{ANGER_NAME[lvl]}</b></span>
             <button className="bd-x" title="fechar" onClick={(e) => { e.stopPropagation(); buddy.dismiss(); }}>✕</button>
           </div>
 
@@ -195,7 +204,9 @@ export function Buddy() {
       <div className={`bd-char st-${pose}`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
         title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
-        <PixelMarcao mood={pose} talking={typing} outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
+        <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene}
+          onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
+          outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
         {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}
         {pose === 'shock' && <span className="bd-fx bang">!</span>}
         {pose === 'think' && <span className="bd-fx dots">...</span>}

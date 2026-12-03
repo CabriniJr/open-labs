@@ -302,6 +302,12 @@ sistema** ("Nova porta encontrada: :8080 no node-1").
   alívio cômico do erro: errar vira piada em vez de frustração. Regras: fala
   pouco de cada coisa, nunca entrega a solução sem a pessoa pedir (dica custa
   estrela) e some quando mandado.
+- **Reações e humor do Marcão**: ele tem um medidor de paciência que
+  mostra o estado do jogo sem números. Erro e fluxo parado irritam (até ele
+  largar tudo para tomar café); acerto acalma. Fazer tudo certo demais vira
+  desconfiança (lupa, "tá colando?"). Chega e sai num container de carga que
+  cai do céu. O erro vira piada e o acerto vira provocação: os dois mantêm a
+  pessoa jogando.
 - **Conquistas e coletáveis**: medalhas (algumas secretas, ganhas fazendo
   besteira) e roupas para o Marcão, ganhas por mérito, no espírito das
   jaquetas que as certificações dão: Jaqueta Dourada por fechar um ato com

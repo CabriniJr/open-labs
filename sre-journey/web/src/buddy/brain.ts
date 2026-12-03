@@ -3,7 +3,7 @@
 // porta, a primeira recusa, o primeiro processo. Depois só os objetivos.
 import { useEffect, useRef } from 'react';
 import { api, world, type Snapshot } from '../world';
-import { buddy, fill, type Line } from './store';
+import { angerLevel, buddy, fill, type Line } from './store';
 import type { Career } from '../game/career';
 import { medals } from '../game/medals';
 import { joke, roastFor } from './zoeira';
@@ -13,6 +13,33 @@ const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.
 const IDLE_NUDGE_MS = 150_000;   // sem progresso por 2,5 min: oferece dica
 const SLEEP_MS = 300_000;        // ninguém mexe em nada por 5 min: cochila
 const BORING = /^(bash|sh|runc|sleep|tini|docker-init)/;
+const BORED_MS = 45_000;         // ninguém faz nada: boceja, toma café
+const COFFEE_MS = 20_000;        // quanto tempo ele fica fora quando larga tudo
+
+// Irritação: erro sobe, demora sobe devagar, acerto desce. Ao cruzar um
+// nível ele avisa; no máximo, com mais um erro, larga tudo e vai tomar café.
+let quitThisLevel = false;
+function hurt(n: number) {
+  if (buddy.s.away || buddy.s.scene) return;
+  const before = angerLevel(buddy.s.anger);
+  const wasMax = buddy.s.anger >= 100;
+  buddy.annoy(n);
+  const after = angerLevel(buddy.s.anger);
+  if (wasMax && n >= 5 && !quitThisLevel) {
+    quitThisLevel = true;
+    buddy.say(funny('rageQuit')!, { interrupt: true });
+    medals.award('pausa-pro-cafe');
+    setTimeout(() => buddy.rageQuit(COFFEE_MS, () => buddy.say(funny('voltou')!)), 3800);
+  } else if (after > before) {
+    buddy.say(funny(`irritado${after}`)!, { interrupt: true });
+  }
+}
+function soothe(to: number) {
+  const before = angerLevel(buddy.s.anger);
+  buddy.calm(Math.min(buddy.s.anger, to));
+  if (before >= 2 && angerLevel(buddy.s.anger) < before) return funny('acalmou');
+  return null;
+}
 
 const GENERIC = {
   listen: '{no} abriu a porta :{porta}. Viu o anel acender no rack?',
@@ -30,6 +57,12 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
   const hints = useRef(0);
   const progressAt = useRef(Date.now());
   const nudged = useRef(false);
+  const errors = useRef(0);          // erros na fase (para a desconfiança)
+  const lastObj = useRef(0);
+  const fastStreak = useRef(0);
+  const suspected = useRef(false);
+  const cmdTimes = useRef<number[]>([]);
+  const lastCmds = useRef<string[]>([]);
   const snapRef = useRef(snap);
   snapRef.current = snap;
   const l = snap.level;
@@ -42,6 +75,8 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     levelKey.current = key;
     seen.current = new Set(); refused.current = 0; counts.current = {}; timeLost.current = false; hints.current = l.dicas.length;
     progressAt.current = Date.now(); nudged.current = false;
+    errors.current = 0; lastObj.current = Date.now(); fastStreak.current = 0; suspected.current = false; quitThisLevel = false;
+    buddy.calm(0);
     if (l.completed) return;
     const intro = l.mentor?.intro?.length ? l.mentor.intro : [`Fase nova: **${l.titulo}**. ${l.briefing}`];
     buddy.say(intro.map((t, i): Line => ({ text: t, mood: i === 0 ? 'wave' : i === intro.length - 1 ? 'point' : undefined })), { interrupt: true });
@@ -51,6 +86,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
   useEffect(() => {
     if (!l) return;
     if (l.dicas.length > hints.current) {
+      errors.current++; buddy.annoy(8);
       buddy.say([funny('dica')!, { text: `Dica: ${l.dicas[l.dicas.length - 1]}`, mood: 'point' }], { interrupt: true });
     }
     hints.current = l.dicas.length;
@@ -62,9 +98,13 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     if (!l?.completed || done.current === levelKey.current) return;
     done.current = levelKey.current;
     const s = l.stars;
-    buddy.say(funny(`fim${Math.max(1, Math.min(3, s))}`)!, { interrupt: true });
-    // conquistas da fase
     const secs = (Date.now() - l.startedAt) / 1000;
+    buddy.calm(0);
+    // perfeito demais: ele desconfia, olha o histórico e (de má vontade) absolve
+    if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
+      buddy.say([funny('suspeitoFim')!, funny('inocente')!], { interrupt: true });
+      medals.award('auditado');
+    } else buddy.say(funny(`fim${Math.max(1, Math.min(3, s))}`)!, { interrupt: true });
     const byLevel: Record<string, string> = { 'linux-01-ola-maquina': 'primeiro-boot', 'linux-02-primeiro-servico': 'primeiro-servico' };
     if (byLevel[l.id]) medals.award(byLevel[l.id]);
     if (l.dicas.length === 0) medals.award('sem-rodinhas');
@@ -109,19 +149,51 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       progressAt.current = Date.now(); nudged.current = false;
       const o = lv.objetivos.find((x) => x.texto === e.text);
       const says = (o && lv.mentor?.objetivos?.[o.id]) || `Feito: ${e.text}.`;
-      buddy.say({ text: says, mood: 'celebrate' }, { interrupt: !buddy.busy });
+      const now = Date.now();
+      fastStreak.current = now - lastObj.current < 15_000 ? fastStreak.current + 1 : 0;
+      lastObj.current = now;
+      const relief = soothe(buddy.s.anger - 35);
+      const lines: Line[] = [];
+      if (relief) lines.push(relief);
+      lines.push({ text: says, mood: 'celebrate' });
+      // dois objetivos seguidos em segundos, sem nenhum erro: tem coisa aí
+      if (fastStreak.current >= 2 && errors.current === 0 && !suspected.current && !lv.objetivos.every((x) => x.done)) {
+        suspected.current = true;
+        lines.push(funny('suspeito')!);
+      }
+      buddy.say(lines, { interrupt: !buddy.busy });
     } else if (e.kind === 'listen' && once(`listen:${e.node}:${e.port}`)) {
       buddy.say({ text: fill(ev.listen ?? GENERIC.listen, v), mood: 'point' }, { ifIdle: true });
     } else if (e.kind === 'cmd') {
       if (new Date().getHours() < 5) medals.award('plantao');
+      const now = Date.now();
+      // colou? vários comandos chegando juntos ninguém digita
+      cmdTimes.current = [...cmdTimes.current.filter((t) => now - t < 1500), now];
+      if (cmdTimes.current.length >= 3 && once('colou')) {
+        buddy.say(funny('colou')!, { interrupt: true });
+        medals.award('copia-e-cola');
+        return;
+      }
+      // o mesmo comando três vezes seguidas
+      lastCmds.current = [...lastCmds.current, e.text].slice(-3);
+      if (lastCmds.current.length === 3 && lastCmds.current.every((c) => c === e.text)) {
+        lastCmds.current = [];
+        errors.current++;
+        buddy.say(funny('repetido')!, { interrupt: true });
+        hurt(12);
+        return;
+      }
       const key = roastFor(e.text, counts.current);
       const medalOf: Record<string, string> = { sudo: 'sudo-a-toa', vim: 'prisioneiro-vim', man: 'rtfm', kill9: 'marretada' };
       if (key) {
         buddy.say(funny(key)!, { interrupt: true });
         if (medalOf[key]) medals.award(medalOf[key]);
+        if (key !== 'man') { errors.current++; hurt(key === 'typo' ? 8 : key === 'rmrf' ? 25 : 10); }
       }
     } else if (e.kind === 'conn' && !e.ok) {
       const n = ++refused.current;
+      errors.current++;
+      hurt(n <= 1 ? 4 : 12);
       if (n <= 1) buddy.say({ text: fill(ev.recusada ?? GENERIC.recusada, v), mood: 'shock' }, { interrupt: true });
       else if (n === 3) buddy.say(funny('recusadaDeNovo')!, { interrupt: true });
       if (n >= 5) medals.award('porta-errada');
@@ -141,6 +213,15 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (lv && lv.tempoMax && !lv.completed && !timeLost.current && now - lv.startedAt > lv.tempoMax * 1000) {
         timeLost.current = true;
         buddy.say(funny('tempoEstourou')!, { ifIdle: true });
+        hurt(10);
+      }
+      // o fluxo demorando: a paciência vai acabando sozinha
+      if (lv && snapRef.current.status === 'running' && !lv.completed && now - progressAt.current > 60_000) hurt(2);
+      // tédio: ninguém faz nada
+      if (lv && !lv.completed && !buddy.busy && buddy.s.panel === null && buddy.s.mood === 'idle' && !buddy.s.scene
+        && now - buddy.s.lastActivity > BORED_MS && now - buddy.s.lastActivity < SLEEP_MS && Math.random() < 0.35) {
+        if (Math.random() < 0.3) buddy.say(funny('tedio')!);
+        else buddy.flash(Math.random() < 0.5 ? 'yawn' : 'drink', 2200);
       }
       if (lv && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
         && now - progressAt.current > IDLE_NUDGE_MS && lv.dicas.length < lv.dicasTotal) {
