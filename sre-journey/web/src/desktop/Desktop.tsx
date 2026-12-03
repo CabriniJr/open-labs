@@ -11,14 +11,21 @@ import { Buddy, BuddyTray } from '../buddy/Buddy';
 import { useBuddyBrain } from '../buddy/brain';
 import { buddy } from '../buddy/store';
 import { useCareer } from '../game/career';
+import { Grana, GameOver } from '../apps/Grana';
+import { Nuvem } from '../apps/Nuvem';
+import { useEco } from '../game/useEco';
+import { brl } from '../game/eco';
+import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'navegador' | 'conquistas' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
   conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
+  grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
+  nuvem: { title: 'Nuvenzinha — Console', icon: '☁️', short: 'Nuvenzinha' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -31,7 +38,9 @@ function defaultGeom(app: AppId): Geom {
     case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
-    case 'concluida': { const w = Math.min(440, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 190), w, h: 300 }; }
+    case 'grana': { const w = Math.min(560, W - 40), h = Math.min(680, H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
+    case 'nuvem': { const w = Math.min(820, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'concluida': { const w = Math.min(460, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 230), w, h: 420 }; }
   }
 }
 
@@ -52,6 +61,7 @@ export function Desktop() {
   const snap = useWorld();
   const online = useOnline();
   const career = useCareer();
+  const eco = useEco();
   useBuddyBrain(snap, career);
 
   const open = useCallback((app: AppId, arg?: string) => {
@@ -95,7 +105,13 @@ export function Desktop() {
     if (!buddy.s.hidden) return;
     if (e.kind === 'listen') balloon('🔌 Nova porta encontrada', <><b>{e.node}</b> está ouvindo em <code>:{e.port}</code>. O socket acendeu no mapa.</>);
     else if (e.kind === 'objective') balloon('✅ Objetivo concluído', e.text);
+    else if (e.kind === 'grana') return; // dinheiro avisa sempre (abaixo)
     else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
+  }), [balloon]);
+
+  // dinheiro e prod avisam mesmo com o Marcão na tela: é o tycoon
+  useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'grana') balloon(e.ok ? '💰 Grana' : '🚨 Grana', e.text);
   }), [balloon]);
 
   // fase concluída: abre o diálogo uma vez
@@ -120,6 +136,8 @@ export function Desktop() {
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
           <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
           <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
+          <DeskIcon ico="💰" label="Grana" onOpen={() => open('grana')} />
+          <DeskIcon ico="☁️" label="Nuvenzinha" onOpen={() => open('nuvem')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -139,6 +157,8 @@ export function Desktop() {
               {app === 'niveis' && <Levels />}
               {app === 'navegador' && <Browser initial={w.arg} />}
               {app === 'conquistas' && <Conquistas />}
+              {app === 'grana' && <Grana />}
+              {app === 'nuvem' && <Nuvem />}
               {app === 'concluida' && <LevelDone />}
             </Window>
           );
@@ -147,6 +167,7 @@ export function Desktop() {
 
       <Buddy />
       <MedalToast />
+      <GameOver />
 
       {bal && (
         <div className="balloon" key={bal.k} role="status">
@@ -158,13 +179,15 @@ export function Desktop() {
 
       {menu && (
         <div className="menu">
-          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{career.rank} · {career.stars}★</div>}</div></div>
+          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{eco?.cargoAtual.nome ?? career.rank} · {career.stars}★</div>}</div></div>
           <div className="mcols">
             <div className="mc1">
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
               <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
               <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
               <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
+              <MenuItem ico="💰" label="Carreira & Grana" sub="saldo, entrevistas, extrato" onClick={() => open('grana')} />
+              <MenuItem ico="☁️" label="Nuvenzinha" sub="o que você pôs em prod" onClick={() => open('nuvem')} />
             </div>
             <div className="mc2">
               <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 3" disabled />
@@ -196,6 +219,11 @@ export function Desktop() {
         </div>
         <div className="tray">
           <BuddyTray />
+          {eco && (
+            <button className={`carteira${eco.caixa < 0 ? ' neg' : ''}`} onClick={() => open('grana')} title={eco.correndo ? 'o tempo está correndo (fase aberta ou prod ligada)' : 'tempo parado'}>
+              💰 {brl(eco.caixa)} <span className="cdia">{eco.correndo ? '▶' : '⏸'} dia {Math.floor(eco.dia) + 1}</span>
+            </button>
+          )}
           <span title={online ? 'engine conectada' : 'engine desconectada'} className={online ? 'net on' : 'net'}>{online ? '🟢' : '🔴'}</span>
           {snap.nodes.length > 0 && (() => {
             const used = snap.nodes.reduce((a, n) => a + n.memMB, 0);

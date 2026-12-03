@@ -3,6 +3,8 @@ import { useShell } from '../desktop/Desktop';
 import { Progress, TaskGroup, TaskLink } from './xp/widgets';
 import { IBulb, IComputer, IFlag, IGlobe, IList, IMap, IRefresh } from './xp/icons';
 import { useCareer } from '../game/career';
+import { useEco } from '../game/useEco';
+import { brl } from '../game/eco';
 
 // O painel azul à esquerda, como o das janelas de pasta: missão, objetivos,
 // dicas, as máquinas e as tarefas da fase.
@@ -12,6 +14,7 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
 }) {
   const shell = useShell();
   const career = useCareer();
+  const eco = useEco();
   const done = l.objetivos.filter((o) => o.done).length;
   // as três estrelas, ao vivo: o que ainda dá para ganhar
   const noHints = l.dicas.length === 0;
@@ -36,9 +39,15 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
 
       {career && (
         <TaskGroup title="Sua carreira" icon={<span className="xp-badge">★</span>}>
-          <div className="xp-rank"><b>{career.rank}</b><span>{career.stars} de {career.max}★</span></div>
-          <Progress value={career.frac * 100} />
-          <p className="xp-note">{career.next ? `Faltam ${career.nextAt - career.stars}★ para ${career.next}.` : 'Topo da carreira. Por enquanto.'}</p>
+          <div className="xp-rank"><b>{eco?.cargoAtual.nome ?? career.rank}</b><span>{career.stars} de {career.max}★</span></div>
+          {eco && <p className={`xp-note${eco.caixa < 0 ? ' xp-neg' : ''}`}>💰 {brl(eco.caixa)} · {eco.cargoAtual.salario ? `${brl(eco.cargoAtual.salario)}/mês` : 'sem salário'}</p>}
+          {eco?.proximo
+            ? <>
+                <Progress value={Math.min(100, (eco.estrelas / Math.max(1, eco.proximo.estrelas)) * 100)} />
+                <p className="xp-note">{eco.elegivel ? <>Pronto para a entrevista de <b>{eco.proximo.nome}</b>.</> : eco.estrelas >= eco.proximo.estrelas ? `O RH de ${eco.proximo.nome} liga no dia ${Math.floor(eco.esperaAte ?? 0) + 1}.` : `Faltam ${Math.max(0, eco.proximo.estrelas - eco.estrelas)}★ para a entrevista de ${eco.proximo.nome}.`}</p>
+              </>
+            : <><Progress value={career.frac * 100} /><p className="xp-note">{career.next ? `Faltam ${career.nextAt - career.stars}★ para ${career.next}.` : 'Topo da carreira. Por enquanto.'}</p></>}
+          {eco && <TaskLink icon={<span>💰</span>} onClick={() => shell.open('grana')}>{eco.elegivel ? 'Marcar entrevista' : 'Carreira & Grana'}</TaskLink>}
         </TaskGroup>
       )}
 

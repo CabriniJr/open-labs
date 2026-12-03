@@ -1,0 +1,119 @@
+/* O tycoon: Banco Bão (carreira e grana), Nuvenzinha (prod) e o bad ending. */
+.carteira { border: 0; background: #0000001a; color: #fff; font: 11px Tahoma, sans-serif; padding: 2px 6px; border-radius: 3px; cursor: pointer; white-space: nowrap; }
+.carteira:hover { background: #ffffff26; }
+.carteira.neg { color: #ffd0d0; background: #a0101066; animation: eco-pulsa 1.6s ease-in-out infinite; }
+.carteira .cdia { opacity: .8; margin-left: 4px; }
+@keyframes eco-pulsa { 50% { background: #d0202099; } }
+.xp-neg { color: #b00 !important; font-weight: bold; }
+.linkbtn { border: 0; background: none; color: #0645ad; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+
+.eco, .nv { height: 100%; overflow: auto; background: #ece9d8; font: 12px Tahoma, 'Segoe UI', sans-serif; color: #222; }
+.eco { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.eco-vazio { padding: 20px; font: 12px Tahoma, sans-serif; }
+.eco section { background: #fff; border: 1px solid #b9b5a4; border-radius: 4px; padding: 10px 12px; }
+.eco-saldo { background: linear-gradient(180deg, #f3fbf3, #fff) !important; }
+.eco-saldo.neg { background: linear-gradient(180deg, #fdeaea, #fff) !important; }
+.eco-banco { color: #556; font-size: 11px; }
+.eco-valor { font: bold 30px 'Trebuchet MS', Tahoma, sans-serif; color: #1c7a2c; margin: 2px 0 6px; letter-spacing: -.5px; }
+.eco-saldo.neg .eco-valor { color: #b3121b; }
+.eco-limite { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #e04848 0 25%, #d9e8d9 25%); overflow: hidden; }
+.eco-limite i { position: absolute; inset: 0 auto 0 0; background: #2a9d3c88; transition: width .6s; }
+.eco-limite span { position: absolute; top: 0; bottom: 0; width: 2px; background: #333; }
+.eco-linha { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: #556; font-size: 11px; }
+.eco-corre { color: #1c7a2c; font-weight: bold; }
+.eco-parado { color: #888; }
+.eco-alerta { margin-top: 8px; padding: 6px 8px; background: #fff3cd; border: 1px solid #e0c060; border-radius: 3px; color: #7a5200; }
+.eco-cargo { display: flex; gap: 18px; }
+.eco-cargo div { display: flex; flex-direction: column; }
+.eco-cargo small, .eco-sub { color: #667; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
+.eco-cargo b { font-size: 15px; color: #0b3a8c; }
+.eco-proximo { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ccc; }
+.eco-proximo p { color: #555; margin: 4px 0 8px; }
+.eco-motivo { margin-left: 8px; color: #776; font-size: 11px; }
+.eco-erro { color: #b3121b; margin-top: 6px; }
+.eco-nuvem-btn { margin-top: 10px; }
+.eco-quiz-cab { display: flex; flex-direction: column; margin-bottom: 6px; }
+.eco-quiz-cab b { font-size: 14px; color: #0b3a8c; }
+.eco-quiz-cab span { color: #667; font-style: italic; }
+.eco-quiz-prog { display: flex; gap: 4px; margin: 6px 0 10px; }
+.eco-quiz-prog i { flex: 1; height: 5px; border-radius: 3px; background: #ddd; }
+.eco-quiz-prog i.ok { background: #8bc48f; }
+.eco-quiz-prog i.on { background: #2f6fdd; }
+.eco-q { font-size: 13px; margin: 0 0 8px; }
+.eco-opcoes { display: flex; flex-direction: column; gap: 4px; }
+.eco-opcoes label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid #ddd; border-radius: 3px; cursor: pointer; }
+.eco-opcoes label.on { border-color: #2f6fdd; background: #eef4ff; }
+.eco-quiz-pe { display: flex; justify-content: space-between; margin-top: 10px; }
+.eco-res { padding: 8px 10px; border-radius: 4px; }
+.eco-res.ok { background: #eaf7ea; border: 1px solid #8bc48f; }
+.eco-res.nao { background: #fbefef; border: 1px solid #dba3a3; }
+.eco-res-cab { font-weight: bold; font-size: 14px; }
+.eco-res ol { padding-left: 18px; }
+.eco-res li { margin: 4px 0; }
+.eco-res li.certa small { color: #1c7a2c; }
+.eco-res li.errada small { color: #8a1c1c; }
+.eco-extrato table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.eco-extrato td { padding: 3px 4px; border-bottom: 1px solid #eee; }
+.eco-extrato td:first-child { color: #889; white-space: nowrap; width: 1%; }
+.eco-extrato td:last-child { text-align: right; white-space: nowrap; font-family: 'Lucida Console', monospace; font-size: 11px; }
+.pos { color: #1c7a2c; } .neg { color: #b3121b; } .aviso { color: #a06400; }
+
+/* Nuvenzinha: um console de nuvem genérico, azul-céu */
+.nv { background: #f2f6fb; }
+.nv-cab { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: linear-gradient(90deg, #1a4f9c, #3d86d8); color: #fff; }
+.nv-marca { font: bold 16px 'Trebuchet MS', sans-serif; }
+.nv-marca small { font-weight: normal; font-size: 11px; opacity: .8; margin-left: 6px; }
+.nv-totais { display: flex; gap: 14px; font-size: 11px; }
+.nv-totais b.pos { color: #b8ffc4; } .nv-totais b.neg { color: #ffd0d0; }
+.nv-vazio { text-align: center; padding: 40px 30px; color: #445; }
+.nv-vazio-ico { font-size: 48px; }
+.nv-prod { margin: 10px; background: #fff; border: 1px solid #c8d4e6; border-radius: 6px; padding: 10px 12px; transition: box-shadow .4s; }
+.nv-prod.caindo { border-color: #e08a8a; box-shadow: 0 0 0 3px #f5c6c6; }
+.nv-prod-cab { display: flex; align-items: baseline; gap: 10px; }
+.nv-prod-cab b { font-size: 15px; color: #123b75; }
+.nv-desde { color: #778; font-size: 11px; }
+.nv-lucro { margin-left: auto; font: bold 15px 'Trebuchet MS', sans-serif; }
+.nv-evento { margin: 6px 0; padding: 5px 8px; border-radius: 3px; background: #fff3cd; border: 1px solid #e8c95e; color: #6d4c00; animation: eco-chega .4s ease-out; }
+@keyframes eco-chega { from { transform: translateY(-4px); opacity: 0; } }
+.nv-corpo { display: grid; grid-template-columns: 1fr 230px; gap: 12px; margin-top: 8px; }
+.nv-graf { width: 100%; height: 120px; background: #f8fbff; border: 1px solid #dde6f2; border-radius: 4px; }
+.nv-graf .dem { fill: #5b9be655; stroke: #3d86d8; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nv-graf .perdido { fill: #e0484888; }
+.nv-graf .cap { fill: none; stroke: #1c7a2c; stroke-width: 2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.nv-graf text { font: 9px Tahoma, sans-serif; fill: #778; }
+.nv-kpis { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; align-content: start; }
+.nv-kpis dt { color: #667; }
+.nv-kpis dd { margin: 0; font-family: 'Lucida Console', monospace; font-size: 11px; text-align: right; }
+.nv-rep { display: inline-block; width: 70px; height: 7px; background: #e4e4e4; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.nv-rep i { display: block; height: 100%; transition: width .6s, background .6s; }
+.nv-dica { margin: 8px 0; padding: 6px 8px; border-radius: 3px; border: 1px solid; }
+.nv-dica.ruim { background: #fbefef; border-color: #dba3a3; color: #7c1515; }
+.nv-dica.aviso { background: #fff7e0; border-color: #e6c66e; color: #6d4c00; }
+.nv-dica.bom { background: #edf8ee; border-color: #9fd0a4; color: #1d5a26; }
+.nv-maqs { width: 100%; border-collapse: collapse; }
+.nv-maqs th { text-align: left; font-weight: normal; color: #778; font-size: 11px; border-bottom: 1px solid #dde6f2; padding: 3px 4px; }
+.nv-maqs td { padding: 4px; border-bottom: 1px solid #f0f3f8; vertical-align: middle; }
+.nv-maqs tr.on td { background: #f4f9ff; }
+.nv-maqs td small { display: block; color: #889; font-size: 10.5px; }
+.nv-res { color: #1a4f9c !important; }
+.nv-qtd { white-space: nowrap; text-align: right; }
+.nv-qtd span { display: inline-block; min-width: 22px; text-align: center; font-weight: bold; }
+.nv-qtd .xpbtn { min-width: 24px; padding: 0 6px; }
+.nv-pe { display: flex; gap: 10px; align-items: center; margin-top: 8px; color: #445; }
+
+/* o diálogo de fase concluída com o pagamento */
+.done-pago { margin: 8px 0; padding: 8px 10px; background: #f3fbf3; border: 1px solid #a8d5ad; border-radius: 4px; }
+.done-valor { font: bold 22px 'Trebuchet MS', sans-serif; color: #1c7a2c; }
+.done-pago small { color: #556; }
+.done-prod { margin: 6px 0 0; }
+
+/* bad ending: tela cheia, sem volta */
+.eco-fim { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #2b0d0d, #000 75%); animation: eco-fim-entra 1.2s ease-out; }
+@keyframes eco-fim-entra { from { opacity: 0; } }
+.eco-fim-caixa { max-width: 560px; padding: 28px 32px; text-align: center; color: #f2e6e6; font: 14px 'Trebuchet MS', Tahoma, sans-serif; }
+.eco-fim h1 { font: bold 30px 'Courier New', monospace; color: #ff5c5c; text-shadow: 0 0 12px #ff000088; margin: 10px 0; letter-spacing: 1px; }
+.eco-fim-carro { font-size: 64px; animation: eco-carro 3s ease-in-out infinite; }
+@keyframes eco-carro { 0% { transform: translateX(-60px); } 50% { transform: translateX(60px); } 100% { transform: translateX(-60px); } }
+.eco-fim dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 2px 14px; margin: 16px 0; color: #d9b3b3; }
+.eco-fim dd { margin: 0; text-align: left; color: #fff; }
+.eco-fim-moral { color: #c99; font-style: italic; }

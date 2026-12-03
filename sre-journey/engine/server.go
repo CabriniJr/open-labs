@@ -73,6 +73,13 @@ func (h *Hub) add() chan []byte {
 	return c
 }
 
+// n: quantas janelas estão olhando (sem ninguém, o relógio do jogo para)
+func (h *Hub) n() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.clients)
+}
+
 func (h *Hub) remove(c chan []byte) {
 	h.mu.Lock()
 	delete(h.clients, c)
@@ -147,6 +154,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"dica": h})
+	case strings.HasPrefix(r.URL.Path, "/api/eco/"):
+		s.economia(w, r)
 	case r.URL.Path == "/api/fs/list":
 		s.fsList(w, r)
 	case r.URL.Path == "/api/fs/file" && r.Method == "GET":

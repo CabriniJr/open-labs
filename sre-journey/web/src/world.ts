@@ -35,6 +35,8 @@ export type Snapshot = {
   type: 'state'; status: 'idle' | 'starting' | 'running' | 'error'; error?: string;
   level: LevelState | null; nodes: NodeState[]; gateway: string; memMaxMB: number;
   kube?: KubeState;
+  /** a economia (game/eco.ts): caixa, cargo, prod; o tipo mora lá */
+  eco?: unknown;
 };
 export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean };
 

@@ -42,6 +42,8 @@ dicas:
   - 'Abra o Navegador (ícone na área de trabalho) e digite http://node-1:8080.'
 viewport: rede
 tempo_max: 600
+# o que essa entrega vira em prod (o tycoon): a página da cooperativa
+produto: { nome: Página da cooperativa, demanda: 3, crescimento: 0.05, receita_mil: 0.05, mercado: 25 }
 conclusao: >
   Um processo ouvindo numa porta, um endereço para encontrá-lo e um pacote que
   atravessa a rede. Todo serviço que você vai subir neste jogo, até um Pod no

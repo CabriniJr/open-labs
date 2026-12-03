@@ -49,6 +49,13 @@ type Level struct {
 	// lentes das dimensões do cluster que a fase libera: nome → objetivo que
 	// destrava ("" = desde o começo). Ex.: planos: estoque
 	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
+	// a fase como trabalho: quanto paga e em quantos dias (padrão: pelo ato e
+	// pelo tempo das três estrelas) e, se tiver, o produto que vai para prod
+	Entrega struct {
+		Valor     float64 `yaml:"valor" json:"valor,omitempty"`
+		PrazoDias float64 `yaml:"prazo_dias" json:"prazoDias,omitempty"`
+	} `yaml:"entrega" json:"entrega"`
+	Produto *ProdutoSpec `yaml:"produto" json:"produto,omitempty"`
 }
 
 // Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
@@ -225,6 +232,9 @@ func (l *Level) validate() error {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
 		}
 	}
+	if p := l.Produto; p != nil && (p.Nome == "" || p.Demanda <= 0 || p.ReceitaMil <= 0 || p.Crescimento < 0 || (p.Mercado != 0 && p.Mercado < p.Demanda)) {
+		return fmt.Errorf("produto: precisa de nome, demanda > 0, receita_mil > 0 e mercado ≥ demanda")
+	}
 	switch l.Viewport {
 	case "", "fisico", "rede", "k8s":
 	default:
@@ -304,6 +314,8 @@ type Game struct {
 	progress  map[string]int
 	medals    map[string]int64 // conquistas: id → quando (unix)
 	kube      *kube            // só nas fases com um nó k3s
+	eco       *Eco             // a grana, o cargo e prod (economia.json)
+	banco     []Questao        // perguntas das entrevistas
 }
 
 func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
@@ -317,6 +329,9 @@ func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAl
 	if b, err := os.ReadFile(g.medalsPath()); err == nil {
 		_ = json.Unmarshal(b, &g.medals)
 	}
+	g.carregarEco()
+	g.banco = carregarBanco()
+	go g.relogio()
 	return g
 }
 
@@ -430,6 +445,9 @@ func (g *Game) StartLevel(id string) error {
 	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
 	g.doneAt = map[string]time.Time{}
 	g.hints, g.completed, g.stars = 0, false, 0
+	if g.eco != nil {
+		g.eco.ComecaEntrega(l.ID)
+	}
 	g.kube = nil
 	for _, ln := range l.Nos {
 		if ln.k3s() {
@@ -650,6 +668,10 @@ func (g *Game) judge(ctx context.Context) {
 		if l.TempoMax == 0 || time.Since(g.started) <= time.Duration(l.TempoMax)*time.Second {
 			g.stars++
 		}
+		if g.eco != nil {
+			en := g.pagarEntrega(l, g.stars)
+			defer g.emit(Event{Kind: "grana", OK: true, Text: fmt.Sprintf("Entrega paga: %s (qualidade %.0f%%, prazo %.0f%%)", brl(en.Valor), en.Qualidade*100, en.Prazo*100)})
+		}
 		if g.stars > g.progress[l.ID] {
 			g.progress[l.ID] = g.stars
 			if b, err := json.MarshalIndent(g.progress, "", "  "); err == nil {
@@ -786,20 +808,24 @@ type LevelState struct {
 }
 
 type Snapshot struct {
-	Type   string      `json:"type"`
-	Status string      `json:"status"`
-	Error  string      `json:"error,omitempty"`
-	Level  *LevelState `json:"level"`
-	Nodes  []NodeState `json:"nodes"`
-	Gw     string      `json:"gateway"`
-	Kube   *KubeState  `json:"kube,omitempty"` // só nas fases com cluster
-	MemMax int         `json:"memMaxMB"`       // teto do jogo
+	Type   string          `json:"type"`
+	Status string          `json:"status"`
+	Error  string          `json:"error,omitempty"`
+	Level  *LevelState     `json:"level"`
+	Nodes  []NodeState     `json:"nodes"`
+	Gw     string          `json:"gateway"`
+	Kube   *KubeState      `json:"kube,omitempty"` // só nas fases com cluster
+	Eco    json.RawMessage `json:"eco,omitempty"`
+	MemMax int             `json:"memMaxMB"` // teto do jogo
 }
 
 func (g *Game) Snapshot() Snapshot {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := Snapshot{Type: "state", Status: g.status, Error: g.errMsg, Gw: netGW, Nodes: []NodeState{}, MemMax: g.memMaxMB}
+	if g.eco != nil {
+		s.Eco = g.ecoJSON()
+	}
 	if g.level != nil {
 		ls := &LevelState{Level: g.level, Dicas: append([]string{}, g.level.Dicas[:g.hints]...), DicasTotal: len(g.level.Dicas),
 			Completed: g.completed, Stars: g.stars}

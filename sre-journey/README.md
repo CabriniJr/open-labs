@@ -57,6 +57,15 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 · O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
 [`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
 
+**Tycoon: viver de plataforma.** Você começa liso (R$ 250, desempregado). Cada
+fase é uma entrega paga por qualidade (estrelas) e prazo (dias de jogo, 1 dia
+= 20 s); entrevistas com perguntas do que as fases ensinam dão cargo e
+salário; e o que você entrega vai para "prod" na **Nuvenzinha**, um negócio
+simulado com demanda, pico, eventos, máquinas spot, reserva e fatura — FinOps
+na prática. Estourou o cheque especial: bad ending, motorista de aplicativo.
+Detalhes em [`docs/jogo/tycoon.md`](../docs/jogo/tycoon.md)
+([vídeo](../docs/jogo/demo/tycoon.mp4)).
+
 **Dimensões do viewport**: o seu kubectl leva o viewport do datacenter para
 dentro do cluster e do namespace — `kubectl config use-context sj` mergulha na
 máquina do k3s; `set-context --namespace=loja` entra na árvore do namespace,
@@ -296,6 +305,8 @@ objetivos:
   - id: conserta            # depois: só conta o que aconteceu depois daquele objetivo
     check: { tipo: trafego, namespace: loja, de: api, para: estoque, depois: quebra }
 lentes: { arvore: '', planos: estoque }   # lente do namespace → objetivo que destrava
+entrega: { valor: 2600, prazo_dias: 40 }  # o que a fase paga (padrão: pelo ato e pelo tempo_max)
+produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80 }  # vai para prod
 ```
 
 O tráfego sai do log de acesso no formato comum (`IP - - [data] "GET / HTTP/1.1"

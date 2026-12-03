@@ -1,0 +1,135 @@
+# Banco de perguntas das entrevistas. nivel: a partir de que cargo ela cai
+# (1 Estagiário, 2 Júnior I, ... 8 Staff). A entrevista sorteia 5, das mais
+# difíceis que cabem no cargo; passa com 4. certa: índice da opção (0..).
+# Uma opção zoeira por pergunta é tradição.
+
+- nivel: 1
+  texto: Como você descobre quais portas estão ouvindo numa máquina Linux?
+  opcoes: ['`ss -ltn`', '`ping localhost`', 'Pergunto no grupo da família', '`ls /portas`']
+  certa: 0
+  feedback: '`ss -ltn` (ou `netstat -ltn`): sockets TCP em LISTEN, sem resolver nomes.'
+- nivel: 1
+  texto: Um processo travou e não responde a Ctrl+C. Qual sinal o `kill` manda por padrão?
+  opcoes: ['SIGKILL (9)', 'SIGTERM (15)', 'SIGHUP (1)', 'Um áudio de 4 minutos']
+  certa: 1
+  feedback: 'O padrão é SIGTERM, que pede educadamente. O 9 não pede.'
+- nivel: 1
+  texto: O que `chmod 600 chave.pem` faz?
+  opcoes: ['Deixa o arquivo com 600 bytes', 'Leitura e escrita só para o dono', 'Todo mundo pode executar', 'Agenda o arquivo para as 6h']
+  certa: 1
+  feedback: '6 = rw para o dono, 0 para grupo e outros. O ssh reclama de chave aberta demais.'
+- nivel: 1
+  texto: Você subiu um servidor na porta 80 e o curl de outra máquina dá "connection refused". O primeiro palpite?
+  opcoes: ['O servidor ouve só em 127.0.0.1', 'A internet acabou', 'Falta reiniciar o roteador da casa do chefe', 'O cabo está ao contrário']
+  certa: 0
+  feedback: 'Refused é alguém dizendo "não tem ninguém aqui". Ouvindo em 127.0.0.1, só a própria máquina chega.'
+- nivel: 1
+  texto: O DNS serve para
+  opcoes: ['Traduzir nome (loja.com) em endereço IP', 'Deixar a internet mais rápida', 'Guardar os cookies', 'Desbloquear o Netflix de outro país']
+  certa: 0
+  feedback: 'Nome vira IP. No Kubernetes, quem responde os nomes dos Services é o CoreDNS.'
+- nivel: 1
+  texto: Onde você procura primeiro por que um serviço do systemd não subiu?
+  opcoes: ['`journalctl -u nome-do-servico`', '`history`', 'No horóscopo', '`cat /dev/null`']
+  certa: 0
+  feedback: 'O journal guarda a saída do serviço; `systemctl status` mostra as últimas linhas.'
+- nivel: 2
+  texto: Qual a diferença entre um processo e uma thread?
+  opcoes: ['Nenhuma, é marketing', 'Thread divide memória com as outras do mesmo processo', 'Processo é mais rápido sempre', 'Thread só existe em Java']
+  certa: 1
+  feedback: 'Threads do mesmo processo compartilham o espaço de memória; processos não.'
+- nivel: 2
+  texto: Para que serve um Service no Kubernetes?
+  opcoes: ['Dar um nome e um IP estável para um conjunto de Pods', 'Rodar o container', 'Guardar senha', 'Atendimento ao cliente 24h']
+  certa: 0
+  feedback: 'Pods nascem e morrem com IPs novos; o Service acha os Pods pelo rótulo e fica.'
+- nivel: 2
+  texto: Você escalou um Deployment para 3 réplicas. Quem cria os Pods de fato?
+  opcoes: ['O kubectl', 'O ReplicaSet (pelo controller-manager)', 'O etcd', 'O estagiário']
+  certa: 1
+  feedback: 'O Deployment mexe no ReplicaSet; o controller do ReplicaSet cria os Pods; o scheduler escolhe o Node.'
+- nivel: 2
+  texto: Um Pod está em CrashLoopBackOff. Primeiro comando?
+  opcoes: ['`kubectl logs <pod> --previous`', '`kubectl delete cluster`', '`rm -rf /`', 'Abrir um chamado e ir almoçar']
+  certa: 0
+  feedback: 'O container morreu: o log da execução anterior costuma contar por quê.'
+- nivel: 3
+  texto: O que um SLO de 99,9% de disponibilidade por mês deixa de margem (error budget)?
+  opcoes: ['Uns 43 minutos', 'Uns 4 minutos', 'Umas 7 horas', 'O suficiente para um cafezinho']
+  certa: 0
+  feedback: '0,1% de 30 dias ≈ 43 min. É o orçamento para errar, fazer deploy e dormir.'
+- nivel: 3
+  texto: As métricas RED de um serviço são
+  opcoes: ['Rate, Errors, Duration', 'Redis, Elastic, Docker', 'Ram, Energia, Disco', 'Reunião, E-mail, Daily']
+  certa: 0
+  feedback: 'Taxa, erros e duração: o que o usuário sente. Para recursos, USE (utilização, saturação, erros).'
+- nivel: 3
+  texto: Um readinessProbe falhando faz o quê com o Pod?
+  opcoes: ['Mata e recria', 'Tira o Pod dos endpoints do Service, sem matar', 'Nada', 'Manda e-mail para o CTO']
+  certa: 1
+  feedback: 'Readiness tira do balanceamento; quem reinicia é o livenessProbe.'
+- nivel: 3
+  texto: No OpenTelemetry, um trace é
+  opcoes: ['Um conjunto de spans de um mesmo pedido', 'Um log com cor', 'Uma métrica com histograma', 'O rastro do mouse do usuário']
+  certa: 0
+  feedback: 'Cada salto vira um span; todos com o mesmo trace_id contam a viagem do pedido.'
+- nivel: 4
+  texto: Sua máquina na nuvem passa o mês com 8% de CPU. Pensando em FinOps,
+  opcoes: ['Diminuir a máquina (right-sizing)', 'Comprar uma maior, por segurança', 'Deixar, a empresa paga', 'Desligar o monitoramento para não ver']
+  certa: 0
+  feedback: 'Utilização baixa é dinheiro parado. Right-sizing primeiro; reserva depois, no que é estável.'
+- nivel: 4
+  texto: Instância spot é boa para
+  opcoes: ['Carga que aguenta ser interrompida', 'O banco de dados principal', 'Tudo, é mais barata', 'Guardar a senha do Wi-Fi']
+  certa: 0
+  feedback: 'Spot sai barato porque pode sumir. Workers, batch, réplicas a mais: sim. Estado único: não.'
+- nivel: 4
+  texto: Reservar instâncias por 1 ano compensa quando
+  opcoes: ['A carga é estável e previsível', 'A carga some à noite', 'Ninguém sabe se o produto vai existir mês que vem', 'O gerente gostou do desconto']
+  certa: 0
+  feedback: 'Compromisso barateia a base estável; o pico se paga sob demanda (ou spot).'
+- nivel: 4
+  texto: O que o HPA do Kubernetes ajusta?
+  opcoes: ['O número de réplicas de acordo com uma métrica', 'A memória do Node', 'A versão da imagem', 'O humor do time']
+  certa: 0
+  feedback: 'Horizontal Pod Autoscaler: mais ou menos Pods conforme CPU, memória ou métrica própria.'
+- nivel: 5
+  texto: Num incidente, a primeira prioridade é
+  opcoes: ['Mitigar o impacto (rollback, desviar tráfego)', 'Achar o culpado', 'Escrever o postmortem', 'Postar no LinkedIn']
+  certa: 0
+  feedback: 'Estanca primeiro, investiga depois. Postmortem sem culpados, com ações.'
+- nivel: 5
+  texto: Um deploy canário serve para
+  opcoes: ['Expor a versão nova a uma fatia pequena e comparar', 'Deixar o deploy mais amarelo', 'Subir tudo de uma vez', 'Fazer deploy na sexta às 18h']
+  certa: 0
+  feedback: 'Pouco tráfego na versão nova, métricas lado a lado, e só então o resto.'
+- nivel: 5
+  texto: Cardinalidade alta numa métrica (ex. user_id como label) causa
+  opcoes: ['Explosão de séries e custo no backend', 'Gráficos mais bonitos', 'Nada', 'Um Grafana mais feliz']
+  certa: 0
+  feedback: 'Cada combinação de labels é uma série. user_id em label é série por usuário: vai para trace ou log.'
+- nivel: 6
+  texto: O tail sampling do OpenTelemetry Collector decide
+  opcoes: ['Depois de ver o trace inteiro (ex. guardar os com erro)', 'No primeiro span, sem saber o resto', 'Pela cor do span', 'Por sorteio do estagiário']
+  certa: 0
+  feedback: 'Tail sampling espera o trace fechar e guarda o que importa: erro, lentidão, raros.'
+- nivel: 6
+  texto: Para um SLO de latência, a métrica certa é
+  opcoes: ['Percentil (p99) a partir de histograma', 'Média', 'O valor máximo do dia', 'O que o cliente reclamou no Twitter']
+  certa: 0
+  feedback: 'Média esconde a cauda. Histograma permite percentil e "fração de pedidos abaixo de X ms".'
+- nivel: 7
+  texto: Seu cluster multi-tenant tem um time que derruba os outros por falta de limite. Você
+  opcoes: ['ResourceQuota e LimitRange por namespace', 'Um cluster por pessoa', 'Pede para eles pararem', 'Desliga o cluster às 18h']
+  certa: 0
+  feedback: 'Quota por namespace e limites padrão: isolamento de recurso antes de isolamento de cluster.'
+- nivel: 7
+  texto: Como você mede o sucesso de uma plataforma interna?
+  opcoes: ['Adoção, lead time e satisfação dos times que usam', 'Número de YAMLs', 'Quantas ferramentas novas entraram', 'Quantas reuniões teve']
+  certa: 0
+  feedback: 'Plataforma é produto: quem usa, quanto tempo economiza, quanto confia.'
+- nivel: 8
+  texto: Duas propostas de arquitetura, ambas boas. Como Staff você
+  opcoes: ['Escreve os trade-offs, decide com dados e registra (ADR)', 'Escolhe a da pessoa mais sênior', 'Pede as duas ao mesmo tempo', 'Faz uma enquete no Slack com emoji']
+  certa: 0
+  feedback: 'Decisão registrada com contexto vale mais que a decisão perfeita que ninguém lembra.'

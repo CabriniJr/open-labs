@@ -1,0 +1,75 @@
+// A economia como a engine manda (engine/economia.go): caixa, cargo, prod na
+// Nuvenzinha, entrevistas e o bad ending. Aqui só tipos, chamadas e as
+// leituras que a UI faz (dicas de FinOps, formato de dinheiro).
+
+export type Cargo = { nome: string; estrelas: number; salario: number };
+export type TipoMaquina = { id: string; nome: string; precoDia: number; cap: number; spot?: boolean; desc: string };
+export type Ponto = { d: number; dem: number; cap: number };
+export type Produto = {
+  id: string; nome: string; demanda: number; crescimento: number; receitaMil: number; desde: number; base: number;
+  maquinas: Record<string, number>; reserva?: Record<string, number>; reservaAte?: number; rep: number;
+  evento?: string; eventoAte?: number; eventoX?: number;
+  demandaAgora: number; capacidade: number; erro: number; utilizacao: number; receitaDia: number; custoDia: number; serie: Ponto[] | null;
+};
+export type Lanc = { dia: number; texto: string; valor: number };
+export type Entrega = { fase: string; valor: number; total: number; jaPago: number; base: number; qualidade: number; prazo: number; dias: number; prazoDias: number; estrelas: number; prod?: string };
+export type Fim = { dia: number; titulo: string; texto: string };
+export type Questao = { texto: string; opcoes: string[] };
+export type Entrevista = { para: number; empresa: string; recrutador: string; perguntas: Questao[] };
+export type Resultado = { passou: boolean; acertos: number; total: number; cargo: string; salario: number; certas: number[]; feedbacks: string[]; fala: string };
+export type Eco = {
+  caixa: number; dia: number; cargo: number; produtos: Produto[] | null; extrato: Lanc[] | null; pago: Record<string, number>;
+  ultima?: Entrega; fim?: Fim; esperaAte?: number; entrevista?: Entrevista; partidas: number; correndo: boolean;
+  estrelas: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
+  limite: number; custoDeVida: number; segundosPorDia: number;
+};
+
+async function post<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch('/api/eco/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+export const ecoApi = {
+  maquinas: (produto: string, tipo: string, delta: number) => post('maquinas', { produto, tipo, delta }),
+  reservar: (produto: string) => post('reservar', { produto }),
+  entrevista: () => post<Entrevista>('entrevista'),
+  responder: (respostas: number[]) => post<Resultado>('entrevista/responder', { respostas }),
+  recomecar: () => post('recomecar'),
+};
+
+export function brl(v: number, centavos = false): string {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: centavos ? 2 : 0, minimumFractionDigits: centavos ? 2 : 0 });
+}
+
+/** dia 12, 14h */
+export function quando(dia: number): string {
+  const h = Math.floor((dia - Math.floor(dia)) * 24);
+  return `dia ${Math.floor(dia) + 1}, ${String(h).padStart(2, '0')}h`;
+}
+
+export const lucroDia = (p: Produto) => p.receitaDia - p.custoDia;
+
+/** quantos dias até estourar o cheque especial, no ritmo de agora (null: não estoura) */
+export function diasAteQuebrar(e: Eco): number | null {
+  const prod = (e.produtos ?? []).reduce((a, p) => a + lucroDia(p), 0);
+  const salario = e.cargoAtual.salario / 30;
+  const fluxo = prod + salario - e.custoDeVida;
+  if (fluxo >= 0) return null;
+  return Math.max(0, (e.caixa - e.limite) / -fluxo);
+}
+
+export type Dica = { tom: 'ruim' | 'aviso' | 'bom'; texto: string };
+
+/** o conselho de FinOps/SRE para um produto, do mais urgente ao elogio */
+export function dicaDe(p: Produto, catalogo: TipoMaquina[]): Dica {
+  const maqs = Object.values(p.maquinas).reduce((a, n) => a + n, 0);
+  if (maqs === 0) return { tom: 'ruim', texto: 'Nada ligado: o produto está fora do ar e a reputação vai derreter. Liga pelo menos uma máquina.' };
+  if (p.erro > 0.02) return { tom: 'ruim', texto: `Perdendo ${Math.round(p.erro * 100)}% dos pedidos: falta capacidade. Cada pedido perdido é dinheiro e reputação.` };
+  const picoCap = p.capacidade / (p.base * 1.65 * (p.eventoAte ? p.eventoX ?? 1 : 1));
+  if (picoCap < 1) return { tom: 'aviso', texto: 'Aguenta agora, mas não o pico da noite. Sobe capacidade antes que o pessoal chegue do trabalho.' };
+  if (p.utilizacao < 0.3 && maqs > 1) return { tom: 'aviso', texto: `Utilização de ${Math.round(p.utilizacao * 100)}%: você está pagando máquina parada. Right-sizing: desliga uma ou troca por menor.` };
+  const media = catalogo.find((t) => t.id === 'media'), pao = catalogo.find((t) => t.id === 'pao');
+  if (media && pao && (p.maquinas.pao ?? 0) >= 4) return { tom: 'aviso', texto: `${p.maquinas.pao} micros custam ${brl(p.maquinas.pao * pao.precoDia)}/dia; uma média faz ${media.cap} req/s por ${brl(media.precoDia)}. Máquina maior sai mais barata por pedido.` };
+  if (!p.reservaAte && maqs >= 2 && p.rep > 70) return { tom: 'bom', texto: 'Carga estável e reputação boa: reservar 30 dias corta 35% da base. Spot (xepa) pode cobrir o pico, se aguentar sumir.' };
+  return { tom: 'bom', texto: 'No ponto: atende o pico sem pagar demais. É isso que o FinOps chama de unit economics saudável.' };
+}

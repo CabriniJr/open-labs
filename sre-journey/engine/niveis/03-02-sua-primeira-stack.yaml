@@ -42,6 +42,9 @@ dicas:
   - 'De baixo para cima: `kubectl apply -f stack/estoque.yaml`, depois `stack/api.yaml` e `stack/loja.yaml`. `kubectl get pods -w` mostra eles nascendo.'
   - '`kubectl apply -f stack/cliente.yaml` liga o cliente. Na lente Planos, cada bolinha é uma linha de log de verdade.'
   - '`kubectl scale deployment estoque --replicas=0` derruba; `--replicas=1` traz de volta. Quer ver lentidão? `kubectl set env deployment/api LATENCIA_MS=600`.'
+tempo_max: 1200
+entrega: { valor: 2600 }
+produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80 }
 desbloqueia: ''
 conclusao: >
   Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa
