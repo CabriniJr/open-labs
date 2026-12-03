@@ -50,10 +50,22 @@ tecnologia. O lugar é o pretexto; o assunto é **como os protocolos funcionam**
 - **Contraparte real.** `labs/telecentro-network/README.md`: montagem no Packet Tracer e a lista de prints. A rede montada (vistas lógica e física) está em `labs/telecentro-network/entrega/telecentro-equipe-10.pkt` (Packet Tracer 9.0.1), com as running-configs lidas dos aparelhos ao lado; os prints em `apps/site/public/network/packet-tracer/` alimentam o lab (`PRINTS`) e o PDF de entrega.
 - **Pronto quando.** Testes do modelo e do filme verdes, `qa:labs` passando nos dois modos, e os prints da equipe registrados em `PRINTS`. Feito em 13/11/2026: os sete capítulos têm print real.
 
+#### how-a-switch-learns · a fazer (do B&BLab: Switch Ethernet · Tabela CAM)
+Um switch começa sem saber nada: inunda, aprende pelo MAC de origem, esquece com o tempo e quando o enlace cai. **Mídia:** modelo de estado (`interactive-core`), a tabela protagoniza. **Altura:** hosts no chão, o switch em 16; a tabela CAM vira prateleira no teto do switch.
+
 #### subnetting-by-need · a fazer
 Dividir uma /24 pelo número de pessoas de cada setor, e ver o que quebra quando um setor cresce.
 
 ## Fase 2 — sair do prédio
+
+#### too-big-for-the-next-link · a fazer (do B&BLab: IP · Fragmentação e PMTUD)
+O mesmo pacote num caminho com MTUs diferentes: IPv4 fragmenta no roteador ou, com DF=1, recebe ICMP 3/4; IPv6 só fragmenta na origem, depois do ICMPv6 Packet Too Big; o black hole quando o ICMP é filtrado. **Mídia:** filme com o pacote protagonista (o papelzinho que se parte). **Cuidado ao portar** (ver `docs/qa/2026-12-03-bblab-validacao.md`): o pacote descartado não segue adiante, a descoberta leva uma rodada por gargalo, e IPv6 não admite enlace abaixo de 1280 B.
+
+#### every-router-draws-the-same-map · a fazer (do B&BLab: OSPF e Dijkstra)
+Hello, LSA inundado, todos com o mesmo grafo, cada um roda Dijkstra a partir de si. **Mídia:** especializado; o que é novo aqui é a inundação, não o Dijkstra. Correlação com `shortest-path` (algoritmos): o mesmo Dijkstra, agora distribuído.
+
+#### daemon-or-container · a fazer (do B&BLab: Daemon × Container na nuvem)
+Um serviço no host e outro num contêiner atrás do mesmo IP público: portas, NAT do Docker e o que o firewall do host enxerga. **Mídia:** filme + 3D.
 
 #### nat-table · a fazer
 Várias conversas ao mesmo tempo atrás de um endereço público: a tabela de PAT com portas diferentes.
@@ -63,7 +75,25 @@ Várias conversas ao mesmo tempo atrás de um endereço público: a tabela de PA
 #### acl-order · a fazer
 Mover uma linha da ACL e ver o que passa a vazar ou a quebrar.
 
+## Fase 4 — dividir o cano
+
+#### congestion-window — *Why TCP slows down on purpose* · disponível (filme + 3D + simulação)
+- **Pergunta.** Como o TCP descobre a velocidade de um caminho que ele não enxerga, e por que três pilhas reais fazem isso de jeitos diferentes?
+- **Mal-entendido.** "Slow start é lento" / "o ssthresh inicial é 64" / "o TCP só desacelera depois de perder" / "todo TCP corta pela metade" / "buffer maior é menos problema" (`MAL_ENTENDIDOS_DO_CONGESTIONAMENTO`, cada um com a RFC).
+- **Modelo.** `network-domain/congestionamento/modelo.ts`, escrito das RFCs: Slow Start, Congestion Avoidance e Fast Recovery (RFC 5681), IW 10 (RFC 6928), CUBIC com região amigável ao Reno e convergência rápida (RFC 9438), HyStart do Linux e HyStart++ (RFC 9406). Um RTT por rodada; o gargalo tem BDP no fio e uma fila antes dele (capacidade = BDP + fila, RTT = base·(1 + fila/BDP)). Perfis: RFC (Reno), Linux (CUBIC + HyStart), Windows (CUBIC + HyStart++) e o livro dos anos 90 (IW 1, ssthresh 64, sem gargalo). `simular(cfg, n, injeções)` é puro: perda e timeout injetados entram num mapa rodada → evento.
+- **Showcase.** `filmeDoCongestionamento`: o caminho (emissor, roteador com a fila, receptor), a janela viajando a cada RTT e o gráfico cwnd × RTT crescendo uma coluna por rodada, na cor da fase. Os capítulos saem dos eventos do modelo (slow start, HyStart, overshoot, perda, recuperação, avoidance). **Interativo:** trocar a pilha (RFC / Linux / Windows) refaz o filme.
+- **3D.** A altura de cada coluna **é** a cwnd, em segmentos; a viga vermelha flutua na capacidade do caminho (a coluna que passa dela perdeu pacote) e a viga de conduto no BDP. O roteador fica no andar 32, como em todo o handbook; a fila mora no teto dele.
+- **Simulação (livre).** `CongestaoLab`: Next RTT / Run, perder um pacote (3 ACKs duplicados), timeout, os perfis e um Custom com IW, ssthresh inicial, saída do slow start, Reno/CUBIC, MSS, BDP, fila e RTT base. O gráfico (`GraficoCwnd`) mostra ssthresh e W_max em escada e as linhas de BDP e capacidade; a nota avisa quando a fila é rasa demais para o HyStart enxergar.
+- **Ícones.** `laptop` (emissor), `server` (receptor), `router`.
+- **Crédito.** A ideia de comparar RFC / Linux / Windows / livro vem do simulador TCP do B&BLab (Prof. Dr. Fábio Henrique Cabrini, CC BY-NC-ND 4.0). Nada do código ou do texto foi copiado; o modelo é outro.
+- **Pronto quando.** 19 testes do modelo e 8 do filme verdes (plano e iso com os mesmos tempos; alturas proporcionais à cwnd), e2e `congestion-window.spec.ts`, `qa:labs` sem falha nem alerta. Feito em 03/12/2026.
+
+#### the-receivers-window · a fazer (do B&BLab: TCP · Janela deslizante)
+A outra metade: rwnd, janela zero, persist timer, Nagle e Clark, RTO pela RFC 6298 com Karn. Completa o `congestion-window` — a janela efetiva é min(cwnd, rwnd). **Mídia:** filme com os segmentos protagonistas + simulação de eventos.
+
 ## Correlações
 
 - ← `host-and-kubernetes-signals` (OTel): o IP de origem que muda entre agent e gateway é o mesmo fenômeno do NAT.
 - ← `reading-an-otlp-payload` (OTel): o que viaja dentro do TCP depois que a rede faz a sua parte.
+- `congestion-window` ↔ `backpressure-and-drops` (OTel): a fila que enche e descarta é a mesma ideia, no Collector em vez do roteador.
+- `every-router-draws-the-same-map` ↔ `shortest-path` (algoritmos): o mesmo Dijkstra.
