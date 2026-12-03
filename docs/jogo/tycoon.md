@@ -6,7 +6,7 @@ k3s reais na sua máquina). Mas o dinheiro, a carreira e "prod" são o jogo
 por cima disso. **Prod não é UI em cima de coisa real**: é um negócio
 simulado, numa nuvem de mentira, que dá ou queima dinheiro.
 
-Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4).
+Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](plataforma.md).
 
 ![Entrega paga e produto indo para prod](demo/tycoon-entrega.png)
 
