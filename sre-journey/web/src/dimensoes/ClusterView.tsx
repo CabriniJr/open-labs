@@ -1,0 +1,335 @@
+// O motor das dimensões do cluster. Não é o three.js do datacenter: aqui o
+// mundo é a API do Kubernetes, e a forma que ensina é a do Argo CD — cartões
+// por objeto, dono → filho da esquerda para a direita, saúde em cada um.
+//
+// Uma câmera só: o cluster inteiro é um mapa de namespaces, e cada tile
+// carrega a árvore do namespace em miniatura. Entrar no namespace é a câmera
+// mergulhar no tile até a miniatura virar a árvore em tamanho de leitura (a
+// descida de nível dos labs do OpenLabs). Cada evento da API vira uma ficha
+// que sai de quem agiu (scheduler, controller-manager) e chega em quem mudou.
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KubeEvent, KubeObj, KubeState } from '../world';
+import { CARD, VISTA, cameraPara, mundoDe, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Saude, type Tile } from './modelo';
+import { ICONES_K8S, ICONE_DO_TIPO, type IconeK8s } from './icones';
+
+
+function Glifo({ nome, x = 0, y = 0, s = 18 }: { nome: IconeK8s; x?: number; y?: number; s?: number }) {
+  const g = ICONES_K8S[nome] as { paths: readonly string[]; fill?: readonly string[] };
+  return (
+    <g className="glifo" transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`}>
+      {g.paths.map((d, i) => <path key={i} d={d} />)}
+      {g.fill?.map((d, i) => <path key={`f${i}`} d={d} className="cheio" />)}
+    </g>
+  );
+}
+
+const SAUDE_ICONE: Record<Saude, string> = {
+  healthy: 'M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z',
+  progressing: 'M12 4.5a7.5 7.5 0 1 1-7.5 7.5',
+  degraded: 'M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z M12.5 8l-2 4 3 1.5-1.5 4',
+  missing: 'M9.3 9.2a2.8 2.8 0 1 1 3.8 2.6c-.7.3-1.1.8-1.1 1.6v.6 M12 17.2v.3',
+  old: 'M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z M12 8.5v3.8l2.6 1.6',
+  terminating: 'M7.5 7.5l9 9 M16.5 7.5l-9 9',
+  done: 'M6 12.5l4 4 8-9',
+};
+const SAUDE_NOME: Record<Saude, string> = {
+  healthy: 'Healthy', progressing: 'Progressing', degraded: 'Degraded', missing: 'Missing', old: 'histórico', terminating: 'Terminating', done: 'Completed',
+};
+
+/** nome comprido perde o meio, não o fim (o sufixo do Pod é o que distingue) */
+export function curto(s: string, n: number) {
+  if (s.length <= n) return s;
+  const fim = Math.ceil((n - 1) / 2), ini = n - 1 - fim;
+  return s.slice(0, ini) + '…' + s.slice(-fim);
+}
+
+function linhaDe(o: KubeObj): string {
+  switch (o.kind) {
+    case 'Pod': return `${o.status}${o.restarts ? ` · ↻${o.restarts}` : ''}${o.ip ? ` · ${o.ip}` : ''}`;
+    case 'Deployment': return `${o.ready}/${o.desired} prontas`;
+    case 'ReplicaSet': return o.desired === 0 ? `rev ${o.revision ?? '?'} · 0 réplicas` : `rev ${o.revision ?? '?'} · ${o.ready}/${o.desired}`;
+    case 'Service': return `${o.status} · ${o.ip ?? ''}${o.ports?.length ? ':' + o.ports.join(',') : ''}`;
+    case 'Namespace': return o.status || 'Active';
+  }
+  return o.status;
+}
+
+function caminhoDe(a: Cartao, b: Cartao) {
+  const x1 = a.x + CARD.w, y1 = a.y + CARD.h / 2, x2 = b.x, y2 = b.y + CARD.h / 2;
+  const m = (x1 + x2) / 2;
+  return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`;
+}
+
+const CartaoK8s = memo(function CartaoK8s({ c, sel, flash, onPick }: { c: Cartao; sel: boolean; flash: number; onPick?: (o: KubeObj) => void }) {
+  const o = c.obj;
+  const icone = ICONE_DO_TIPO[o.kind] ?? 'pod';
+  const pips = o.kind === 'Deployment' || o.kind === 'ReplicaSet' ? Math.min(8, o.desired) : 0;
+  return (
+    <g className={`k8s-card s-${c.saude}${sel ? ' sel' : ''}`} transform={`translate(${c.x} ${c.y})`} data-kind={o.kind}
+      onClick={(e) => { e.stopPropagation(); onPick?.(o); }}>
+      <g className="corpo">
+        <rect className="halo" x={-5} y={-5} width={CARD.w + 10} height={CARD.h + 10} rx={14} />
+        <rect className="fundo" width={CARD.w} height={CARD.h} rx={10} />
+        <rect className="brilho" x={10} y={0.5} width={CARD.w - 20} height={1} />
+        <rect className="faixa" width={4} height={CARD.h - 16} x={0} y={8} rx={2} />
+        <circle className="selo" cx={26} cy={CARD.h / 2} r={15} />
+        <Glifo nome={icone} x={26} y={CARD.h / 2} s={17} />
+        <text className="tipo" x={48} y={19}>{o.kind}</text>
+        <text className="nome" x={48} y={36}>{curto(o.name, o.kind === 'Pod' ? 19 : 18)}</text>
+        <text className="sub" x={48} y={51}>{curto(linhaDe(o), 26)}</text>
+        <g className="saude" transform={`translate(${CARD.w - 22} 8) scale(0.62)`}>
+          <title>{SAUDE_NOME[c.saude]}</title>
+          <path d={SAUDE_ICONE[c.saude]} />
+        </g>
+        {pips > 0 && Array.from({ length: pips }, (_, i) => (
+          <circle key={i} className={i < o.ready ? 'pip on' : 'pip'} cx={CARD.w - 12 - (pips - 1 - i) * 9} cy={CARD.h - 10} r={3} />
+        ))}
+        {flash > 0 && <circle key={flash} className="ping" cx={26} cy={CARD.h / 2} r={15} />}
+      </g>
+    </g>
+  );
+});
+
+const ArvoreSVG = memo(function ArvoreSVG({ a, sel, flashes, onPick }: { a: Arvore; sel: string | null; flashes: Map<string, number>; onPick?: (o: KubeObj) => void }) {
+  const porId = useMemo(() => new Map(a.cartoes.map((c) => [c.id, c])), [a]);
+  return (
+    <g className="arvore">
+      {a.arestas.map((e) => {
+        const de = porId.get(e.de), para = porId.get(e.para);
+        if (!de || !para) return null;
+        const d = caminhoDe(de, para);
+        const viva = para.saude === 'progressing';
+        return (
+          <g key={e.id} className={`aresta ${e.tipo}${viva ? ' viva' : ''} s-${para.saude}`}>
+            <path className="leito" d={d} />
+            <path className="trilho" d={d} />
+          </g>
+        );
+      })}
+      {a.cartoes.map((c) => <CartaoK8s key={c.id} c={c} sel={sel === c.id} flash={flashes.get(c.obj.kind + '/' + c.obj.name) ?? 0} onPick={onPick} />)}
+    </g>
+  );
+});
+
+function contagemTexto(c: Record<string, number>) {
+  const p = (n: number | undefined, s: string, pl: string) => (n ? `${n} ${n > 1 ? pl : s}` : '');
+  return [p(c.Deployment, 'deploy', 'deploys'), p(c.Pod, 'pod', 'pods'), p(c.Service, 'svc', 'svcs')].filter(Boolean).join(' · ') || 'vazio';
+}
+
+const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, onPick, onEntrar }: {
+  t: Tile; foco: boolean; sel: string | null; flashes: Map<string, number>; onPick: (o: KubeObj) => void; onEntrar: (ns: string) => void;
+}) {
+  return (
+    <g className={`k8s-tile s-${t.saude}${t.sistema ? ' sistema' : ''}${foco ? ' foco' : ''}`} onClick={() => onEntrar(t.ns)}>
+      <rect className="tile-fundo" x={t.x} y={t.y} width={t.w} height={t.h} rx={14} />
+      <g className="tile-cab">
+        <Glifo nome="namespace" x={t.x + 20} y={t.y + 16} s={15} />
+        <text className="tile-nome" x={t.x + 34} y={t.y + 20}>{t.ns}</text>
+        <text className="tile-conta" x={t.x + t.w - 30} y={t.y + 20} textAnchor="end">{contagemTexto(t.contagem)}</text>
+        <g className="saude" transform={`translate(${t.x + t.w - 24} ${t.y + 9}) scale(0.58)`}><path d={SAUDE_ICONE[t.saude]} /></g>
+      </g>
+      <g className="tile-interior" transform={`translate(${t.interior.x} ${t.interior.y}) scale(${t.k})`}>
+        <ArvoreSVG a={t.arvore} sel={foco ? sel : null} flashes={flashes} onPick={foco ? onPick : undefined} />
+      </g>
+    </g>
+  );
+});
+
+const PLANO: { id: string; nome: string; icone: IconeK8s; sub: string }[] = [
+  { id: 'apiserver', nome: 'kube-apiserver', icone: 'apiserver', sub: 'a porta de tudo' },
+  { id: 'scheduler', nome: 'kube-scheduler', icone: 'scheduler', sub: 'escolhe o nó' },
+  { id: 'controller', nome: 'controller-manager', icone: 'controller', sub: 'fecha a diferença' },
+  { id: 'etcd', nome: 'kine (etcd)', icone: 'etcd', sub: 'o estado guardado' },
+];
+
+function chips(m: Mundo) {
+  const w = (m.plano.w - 3 * 16) / 4;
+  return PLANO.map((p, i) => ({ ...p, x: i * (w + 16), y: 0, w, h: m.plano.h }));
+}
+
+type Ficha = { id: number; d: string; cor: string };
+
+/** Para onde cada evento da API leva a ficha: quem agiu → quem mudou. */
+function fichaDe(e: KubeEvent, m: Mundo): { de: string; para: [number, number] } | null {
+  const t = m.tiles.find((x) => x.ns === e.ns);
+  const c = t?.arvore.cartoes.find((x) => x.obj.kind === e.kind && x.obj.name === e.name);
+  const centro = (): [number, number] | null => (t && c ? [t.interior.x + (c.x + 26) * t.k, t.interior.y + (c.y + CARD.h / 2) * t.k] : t ? [t.x + t.w / 2, t.y + 20] : null);
+  if (e.reason === 'Scheduled') {
+    const pod = t?.arvore.cartoes.find((x) => x.obj.name === e.name)?.obj;
+    const no = m.nos.find((n) => n.obj.name === pod?.node) ?? m.nos[0];
+    return no ? { de: 'scheduler', para: [no.x + no.w / 2, no.y + 20] } : null;
+  }
+  const p = centro();
+  if (!p) return null;
+  if (e.reason === 'SuccessfulCreate' || e.reason === 'ScalingReplicaSet' || e.reason === 'SuccessfulDelete') return { de: 'controller', para: p };
+  if (e.kind === 'Pod' && (e.reason === 'Pulled' || e.reason === 'Created' || e.reason === 'Started' || e.reason === 'Killing')) return { de: 'kubelet', para: p };
+  return null;
+}
+
+export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dimensao; onEntrar: (ns: string) => void }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  const mundo = useMemo(() => mundoDe(kube.objetos), [kube.objetos]);
+  const [aspecto, setAspecto] = useState(VISTA);
+  const [sel, setSel] = useState<KubeObj | null>(null);
+  const [fichas, setFichas] = useState<Ficha[]>([]);
+  const [flashes, setFlashes] = useState(new Map<string, number>());
+  const [eventos, setEventos] = useState<KubeEvent[]>([]);
+  const cam = useRef<Retangulo>(cameraPara(mundo, dim, aspecto));
+  const ajuste = useRef({ z: 1, dx: 0, dy: 0 });
+  const vistos = useRef<Set<string> | null>(null);
+  const seq = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = caixa.current!;
+    const ro = new ResizeObserver(() => { if (el.clientHeight) setAspecto(el.clientWidth / el.clientHeight); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const pintar = (r: Retangulo) => {
+    const { z, dx, dy } = ajuste.current;
+    const w = r.w / z, h = r.h / z;
+    svg.current?.setAttribute('viewBox', `${r.x + (r.w - w) / 2 + dx} ${r.y + (r.h - h) / 2 + dy} ${w} ${h}`);
+  };
+
+  // a câmera vai até a dimensão (mergulha no tile ou sobe para o mapa)
+  const chave = dim.nivel === 'namespace' ? dim.ns : dim.nivel;
+  useEffect(() => { ajuste.current = { z: 1, dx: 0, dy: 0 }; setSel(null); }, [chave]);
+  // a câmera persegue o alvo (amortecida): trocar de alvo no meio do caminho,
+  // porque a API mudou ou porque você mudou de dimensão, não dá solavanco
+  const alvo = useRef<Retangulo>(cam.current);
+  const raf = useRef(0);
+  useEffect(() => {
+    alvo.current = cameraPara(mundo, dim, aspecto);
+    if (raf.current) return;
+    let t = performance.now();
+    const passo = () => {
+      const agora = performance.now(), k = 1 - Math.exp(-(agora - t) / 150);
+      t = agora;
+      const c = cam.current, a = alvo.current;
+      cam.current = { x: c.x + (a.x - c.x) * k, y: c.y + (a.y - c.y) * k, w: c.w + (a.w - c.w) * k, h: c.h + (a.h - c.h) * k };
+      pintar(cam.current);
+      if (Math.abs(a.w - cam.current.w) + Math.abs(a.x - cam.current.x) + Math.abs(a.y - cam.current.y) > 0.05) raf.current = requestAnimationFrame(passo);
+      else { cam.current = a; pintar(a); raf.current = 0; }
+    };
+    raf.current = requestAnimationFrame(passo);
+  }, [chave, mundo, aspecto]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  // eventos novos da API: ficha voando, cartão piscando, linha no letreiro
+  useEffect(() => {
+    const k = (e: KubeEvent) => `${e.t}|${e.reason}|${e.kind}|${e.name}`;
+    if (!vistos.current) { vistos.current = new Set(kube.eventos.map(k)); setEventos(kube.eventos.slice(0, 4)); return; }
+    const novos = kube.eventos.filter((e) => !vistos.current!.has(k(e))).reverse();
+    if (!novos.length) return;
+    novos.forEach((e) => vistos.current!.add(k(e)));
+    setEventos(kube.eventos.slice(0, 4));
+    const pos = new Map(chips(mundo).map((c) => [c.id, [c.x + c.w / 2, c.y + c.h] as [number, number]]));
+    const nf: Ficha[] = [];
+    const fl = new Map(flashes);
+    novos.slice(-8).forEach((e, i) => {
+      fl.set(e.kind + '/' + e.name, ++seq.current);
+      const f = fichaDe(e, mundo);
+      if (!f) return;
+      const no = mundo.nos.find((n) => n.obj.name === kube.objetos.find((o) => o.name === e.name)?.node) ?? mundo.nos[0];
+      const a = f.de === 'kubelet' ? (no ? [no.x + no.w / 2, no.y] as [number, number] : null) : pos.get(f.de)!;
+      if (!a) return;
+      const [x1, y1] = a, [x2, y2] = f.para;
+      const cy = Math.min(y1, y2) - 40;
+      nf.push({ id: ++seq.current + i * 0, d: `M${x1} ${y1} Q${(x1 + x2) / 2} ${cy} ${x2} ${y2}`, cor: e.type === 'Warning' ? 'quente' : f.de === 'scheduler' ? 'agenda' : 'cria' });
+    });
+    setFlashes(fl);
+    if (nf.length) {
+      setFichas((x) => [...x, ...nf]);
+      const ids = new Set(nf.map((f) => f.id));
+      setTimeout(() => setFichas((x) => x.filter((f) => !ids.has(f.id))), 1300);
+    }
+  }, [kube.eventos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // zoom na roda e arrasto: explorar sem mudar de dimensão
+  const arrasto = useRef<{ x: number; y: number } | null>(null);
+  const onWheel = (e: React.WheelEvent) => {
+    const a = ajuste.current;
+    a.z = Math.min(4, Math.max(0.6, a.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    pintar(cam.current);
+  };
+  const onDown = (e: React.PointerEvent) => { arrasto.current = { x: e.clientX, y: e.clientY }; };
+  const onMove = (e: React.PointerEvent) => {
+    if (!arrasto.current || !caixa.current) return;
+    const s = cam.current.w / ajuste.current.z / caixa.current.clientWidth;
+    ajuste.current.dx -= (e.clientX - arrasto.current.x) * s;
+    ajuste.current.dy -= (e.clientY - arrasto.current.y) * s;
+    arrasto.current = { x: e.clientX, y: e.clientY };
+    pintar(cam.current);
+  };
+
+  const cs = chips(mundo);
+  const noNs = dim.nivel === 'namespace';
+  return (
+    <div className={`k8s-vista nivel-${dim.nivel}`} ref={caixa}>
+      <svg ref={svg} className="k8s-svg" preserveAspectRatio="xMidYMid meet" onWheel={onWheel}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (arrasto.current = null)} onPointerLeave={() => (arrasto.current = null)}
+        onClick={() => setSel(null)} role="img" aria-label={noNs ? `Namespace ${dim.ns}: objetos e donos` : `Cluster ${kube.cluster}: namespaces`}>
+        <defs>
+          <pattern id="k8s-pontos" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" className="ponto" /></pattern>
+          <radialGradient id="k8s-luz" cx="50%" cy="40%" r="70%"><stop offset="0" className="luz0" /><stop offset="1" className="luz1" /></radialGradient>
+        </defs>
+        <rect className="k8s-chao" x={-4000} y={-4000} width={8000} height={8000} fill="url(#k8s-pontos)" />
+        <g className="k8s-plano">
+          <text className="banda" x={mundo.plano.w} y={-12} textAnchor="end">control plane · {kube.maquina}</text>
+          {cs.map((c) => (
+            <g key={c.id} className={`chip chip-${c.id}`}>
+              <rect x={c.x} y={c.y} width={c.w} height={c.h} rx={12} />
+              <Glifo nome={c.icone} x={c.x + 24} y={c.y + c.h / 2} s={18} />
+              <text className="chip-nome" x={c.x + 44} y={c.y + c.h / 2 - 3}>{c.nome}</text>
+              <text className="chip-sub" x={c.x + 44} y={c.y + c.h / 2 + 13}>{c.sub}</text>
+            </g>
+          ))}
+        </g>
+        {mundo.tiles.map((t) => (
+          <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} onPick={setSel} onEntrar={onEntrar} />
+        ))}
+        <g className="k8s-nos">
+          {mundo.nos.map((n) => (
+            <g key={n.obj.uid} className={`no-k8s ${n.obj.status === 'Ready' ? 's-healthy' : 's-degraded'}`}>
+              <rect x={n.x} y={n.y} width={n.w} height={40} rx={10} />
+              <Glifo nome="node" x={n.x + 22} y={n.y + 20} s={17} />
+              <text className="chip-nome" x={n.x + 42} y={n.y + 17}>{n.obj.name}</text>
+              <text className="chip-sub" x={n.x + 42} y={n.y + 31}>Node · {n.obj.status} · {n.pods} pods · kubelet</text>
+            </g>
+          ))}
+        </g>
+        <g className="k8s-fichas">
+          {fichas.map((f) => (
+            <g key={f.id} className={`ficha ${f.cor}`}>
+              <path className="rastro" d={f.d} pathLength={1} />
+              <circle r={5}><animateMotion dur="1.1s" path={f.d} fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1" /></circle>
+            </g>
+          ))}
+        </g>
+      </svg>
+      <div className="k8s-letreiro" aria-live="polite">
+        {eventos.map((e) => (
+          <div key={`${e.t}${e.reason}${e.name}`} className={e.type === 'Warning' ? 'quente' : ''}>
+            <b>{e.reason}</b> {e.kind.toLowerCase()}/{curto(e.name, 22)}
+          </div>
+        ))}
+      </div>
+      {sel && (
+        <div className="k8s-inspetor" onClick={(e) => e.stopPropagation()}>
+          <div className="ki-cab"><b>{sel.kind}</b> {sel.name}<button aria-label="Fechar" onClick={() => setSel(null)}>×</button></div>
+          <dl>
+            <dt>status</dt><dd>{sel.status}{sel.desired ? ` · ${sel.ready}/${sel.desired}` : ''}</dd>
+            {sel.image && <><dt>imagem</dt><dd>{sel.image}</dd></>}
+            {sel.node && <><dt>nó</dt><dd>{sel.node}</dd></>}
+            {sel.ip && <><dt>IP</dt><dd>{sel.ip}{sel.ports?.length ? ` · ${sel.ports.join(', ')}` : ''}</dd></>}
+            {sel.labels && <><dt>rótulos</dt><dd>{Object.entries(sel.labels).map(([k, v]) => `${k}=${v}`).join(' ')}</dd></>}
+            {sel.selector && <><dt>seletor</dt><dd>{Object.entries(sel.selector).map(([k, v]) => `${k}=${v}`).join(' ')}</dd></>}
+          </dl>
+          <code>kubectl describe {sel.kind.toLowerCase()} {sel.name}{sel.ns ? ` -n ${sel.ns}` : ''}</code>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -180,3 +180,4 @@
 .l3d-cp small { color: #8a7a55; }
 .vp-opcoes { left: auto; right: 8px; }
 .scene-host canvas.pixelado { image-rendering: pixelated; }
+.vp-lentes.abaixo { top: 36px; }

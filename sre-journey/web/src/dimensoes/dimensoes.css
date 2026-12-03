@@ -1,0 +1,150 @@
+/* As dimensões do cluster. Tinta só por sentido: a saúde (como no Argo CD) e
+   o papel (control plane, nó). Movimento só quando a API mudou algo. */
+.k8s-vista {
+  --k-healthy: #3ef0c0; --k-progressing: #6aa8ff; --k-degraded: #ff5c7a; --k-missing: #ffc65c;
+  --k-old: #5b6b82; --k-terminating: #8597b8; --k-done: #9fb0c6; --k-controller: #ffc65c;
+  --k-papel: #0e1828; --k-tinta: #dbe7ff; --k-apagado: #6f84a3;
+  position: absolute; inset: 0; overflow: hidden; user-select: none;
+  background: radial-gradient(120% 90% at 50% 35%, #0f1b30 0%, #08101c 60%, #05090f 100%);
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+}
+.k8s-vista::after { /* vinheta: o olho vai para o centro */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, #000a 100%);
+}
+.k8s-svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.k8s-svg:active { cursor: grabbing; }
+.k8s-chao .ponto, .ponto { fill: #1b2a44; }
+.glifo path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.glifo path.cheio { fill: currentColor; stroke: none; }
+
+/* ---------- control plane e nós ---------- */
+.k8s-plano .banda { fill: var(--k-apagado); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.chip rect, .no-k8s rect { fill: color-mix(in oklab, var(--k-controller) 7%, var(--k-papel)); stroke: color-mix(in oklab, var(--k-controller) 45%, #1d2b44); stroke-width: 1.2; }
+.chip { color: var(--k-controller); }
+.chip-nome { fill: var(--k-tinta); font-size: 13px; font-weight: 600; }
+.chip-sub { fill: var(--k-apagado); font-size: 11px; }
+.no-k8s { color: var(--k-healthy); }
+.no-k8s rect { fill: color-mix(in oklab, var(--k-healthy) 6%, var(--k-papel)); stroke: color-mix(in oklab, var(--k-healthy) 40%, #1d2b44); }
+.no-k8s.s-degraded { color: var(--k-degraded); }
+
+/* ---------- tiles de namespace ---------- */
+.k8s-tile { cursor: zoom-in; color: var(--k-progressing); transition: opacity .6s; }
+.k8s-tile .tile-fundo { fill: #0c1626e6; stroke: #22385a; stroke-width: 1.2; transition: stroke .3s, fill .6s; }
+.k8s-tile:hover .tile-fundo { stroke: #3c5f92; }
+.k8s-tile.sistema { opacity: .62; }
+.k8s-tile .tile-cab { color: #8fb4e8; transition: opacity .5s; }
+.tile-nome { fill: var(--k-tinta); font-size: 14px; font-weight: 600; }
+.tile-conta { fill: var(--k-apagado); font-size: 11px; }
+.k8s-tile.s-healthy .tile-fundo { stroke: color-mix(in oklab, var(--k-healthy) 35%, #22385a); }
+.k8s-tile.s-degraded .tile-fundo { stroke: color-mix(in oklab, var(--k-degraded) 55%, #22385a); }
+/* miniatura: no mapa, a árvore é só forma; o texto aparece quando você entra */
+.tile-interior text { opacity: 0; transition: opacity .5s .35s; }
+.nivel-namespace .k8s-tile.foco .tile-interior text { opacity: 1; }
+.nivel-namespace .k8s-tile:not(.foco) { opacity: .12; }
+.nivel-namespace .k8s-tile.foco { cursor: default; }
+.nivel-namespace .k8s-tile.foco .tile-cab { opacity: 0; }
+.nivel-namespace .k8s-tile.foco .tile-fundo { fill: #0a1220; stroke: transparent; }
+.nivel-namespace .k8s-plano, .nivel-namespace .k8s-nos { opacity: .1; }
+.k8s-plano, .k8s-nos { transition: opacity .6s; }
+
+/* ---------- cartões (um por objeto da API) ---------- */
+.k8s-card { --c: var(--k-progressing); color: var(--c); cursor: pointer; }
+.k8s-card.s-healthy { --c: var(--k-healthy); }
+.k8s-card.s-degraded { --c: var(--k-degraded); }
+.k8s-card.s-missing { --c: var(--k-missing); }
+.k8s-card.s-old { --c: var(--k-old); }
+.k8s-card.s-terminating { --c: var(--k-terminating); }
+.k8s-card.s-done { --c: var(--k-done); }
+.k8s-card .corpo { transform-box: fill-box; transform-origin: center; animation: k8s-entra .55s cubic-bezier(.2, .9, .3, 1.25) both; }
+.k8s-card .fundo { fill: color-mix(in oklab, var(--c) 7%, var(--k-papel)); stroke: color-mix(in oklab, var(--c) 42%, #22385a); stroke-width: 1.3; transition: fill .5s, stroke .5s; }
+.k8s-card:hover .fundo { stroke: var(--c); }
+.k8s-card .brilho { fill: #ffffff14; }
+.k8s-card .faixa { fill: var(--c); transition: fill .5s; }
+.k8s-card .selo { fill: color-mix(in oklab, var(--c) 16%, var(--k-papel)); stroke: color-mix(in oklab, var(--c) 60%, transparent); stroke-width: 1.2; }
+.k8s-card .tipo { fill: color-mix(in oklab, var(--c) 70%, var(--k-apagado)); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
+.k8s-card .nome { fill: var(--k-tinta); font-size: 13.5px; font-weight: 600; }
+.k8s-card .sub { fill: var(--k-apagado); font-size: 11px; font-family: 'JetBrains Mono', Consolas, monospace; }
+.k8s-card .saude path { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.k8s-card.s-healthy .saude path, .k8s-tile.s-healthy .saude path { fill: color-mix(in oklab, var(--k-healthy) 70%, transparent); stroke: none; }
+.k8s-tile .saude path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.k8s-tile.s-healthy { color: var(--k-healthy); }
+.k8s-tile.s-degraded { color: var(--k-degraded); }
+.k8s-tile.s-missing { color: var(--k-missing); }
+.s-progressing > .corpo > .saude path, .k8s-tile.s-progressing > .tile-cab .saude path { transform-box: fill-box; transform-origin: center; animation: k8s-gira 1.1s linear infinite; }
+.k8s-card .halo { fill: color-mix(in oklab, var(--c) 18%, transparent); opacity: 0; transition: opacity .3s; }
+.k8s-card.sel .halo { opacity: 1; }
+.k8s-card.s-progressing .halo { animation: k8s-respira 1.6s ease-in-out infinite; }
+.k8s-card .pip { fill: #1a2638; stroke: color-mix(in oklab, var(--c) 50%, transparent); stroke-width: 1; }
+.k8s-card .pip.on { fill: var(--k-healthy); stroke: none; }
+.k8s-card .ping { fill: none; stroke: var(--c); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: k8s-ping .9s ease-out forwards; }
+
+/* ---------- arestas: dono (sólida) e seletor do Service (tracejada, com fluxo) ---------- */
+.aresta path { fill: none; }
+.aresta .leito { stroke: #1a2a44; stroke-width: 6; stroke-linecap: round; }
+.aresta .trilho { stroke: #3b5680; stroke-width: 1.6; }
+.aresta.seletor .leito { stroke: color-mix(in oklab, var(--k-healthy) 10%, transparent); }
+.aresta.seletor .trilho { stroke: color-mix(in oklab, var(--k-healthy) 65%, transparent); stroke-dasharray: 3 6; }
+.aresta.viva .trilho { stroke: var(--k-progressing); stroke-dasharray: 6 8; }
+.nivel-namespace .foco .aresta.seletor .trilho, .nivel-namespace .foco .aresta.viva .trilho { animation: k8s-fluxo .9s linear infinite; }
+.aresta.s-old .trilho { stroke: #26354d; }
+
+/* ---------- fichas: um evento da API indo de quem agiu a quem mudou ---------- */
+.ficha circle { fill: var(--k-progressing); }
+.ficha .rastro { fill: none; stroke: var(--k-progressing); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .5; animation: k8s-risca 1.1s cubic-bezier(.4, 0, .2, 1) forwards, k8s-some 1.3s forwards; }
+.ficha.agenda circle, .ficha.agenda .rastro { fill: var(--k-controller); stroke: var(--k-controller); }
+.ficha.cria circle { fill: var(--k-healthy); }
+.ficha.cria .rastro { stroke: var(--k-healthy); }
+.ficha.quente circle { fill: var(--k-degraded); }
+.ficha.quente .rastro { stroke: var(--k-degraded); }
+.ficha .rastro { fill: none !important; }
+
+/* ---------- letreiro e inspetor (HTML por cima) ---------- */
+.k8s-letreiro { position: absolute; right: 10px; bottom: 26px; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 2px; pointer-events: none;
+  font: 11px 'JetBrains Mono', Consolas, monospace; color: #8ea6c8; z-index: 1; }
+.k8s-letreiro div { animation: k8s-chega .4s ease-out both; text-shadow: 0 1px 2px #000; }
+.k8s-letreiro div:nth-child(n+2) { opacity: .6; }
+.k8s-letreiro b { color: var(--k-healthy); font-weight: 600; }
+.k8s-letreiro .quente b { color: var(--k-degraded); }
+.k8s-inspetor { position: absolute; right: 10px; top: 44px; width: 280px; z-index: 2; padding: 8px 10px; border-radius: 8px;
+  background: #0b1424f2; border: 1px solid #2a4166; color: #c8d6ea; font-size: 12px; box-shadow: 0 6px 20px #0008; animation: k8s-chega .25s ease-out; }
+.ki-cab { display: flex; gap: 6px; align-items: baseline; margin-bottom: 6px; word-break: break-all; }
+.ki-cab b { color: var(--k-progressing); }
+.ki-cab button { margin-left: auto; background: none; border: 0; color: #8ea6c8; font-size: 16px; cursor: pointer; }
+.k8s-inspetor dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 8px; }
+.k8s-inspetor dt { color: #6f84a3; }
+.k8s-inspetor dd { margin: 0; word-break: break-all; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; }
+.k8s-inspetor code { display: block; padding: 4px 6px; border-radius: 4px; background: #050a12; color: var(--k-healthy); font-size: 11px; word-break: break-all; }
+
+@keyframes k8s-entra { from { opacity: 0; transform: scale(.82); } }
+@keyframes k8s-gira { to { transform: rotate(360deg); } }
+@keyframes k8s-respira { 50% { opacity: .9; } }
+@keyframes k8s-ping { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+@keyframes k8s-fluxo { to { stroke-dashoffset: -18; } }
+@keyframes k8s-risca { to { stroke-dashoffset: 0; } }
+@keyframes k8s-some { 70% { opacity: .5; } to { opacity: 0; } }
+@keyframes k8s-chega { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .k8s-vista * { animation: none !important; } }
+
+/* ---------- as dimensões no viewport ---------- */
+.dim-k8s { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transform: scale(.9);
+  transition: opacity .55s ease, transform .7s cubic-bezier(.2, .8, .2, 1); }
+.dim-k8s.on { opacity: 1; transform: none; pointer-events: auto; transition-delay: .6s; }
+.dim-portal { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #6aa8ff55 0%, #3ef0c022 25%, transparent 60%); }
+.dim-portal.vai { animation: dim-portal 1s ease-out; }
+@keyframes dim-portal { 0% { opacity: 0; transform: scale(.2); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(2.2); } }
+.dim-trilha { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid #0d1626; border-radius: 3px;
+  background: linear-gradient(#f4f3ee, #dcd8c8); box-shadow: 0 1px 3px #0008; font: 11px Tahoma, sans-serif; }
+.dim-trilha button { display: flex; align-items: center; gap: 4px; color: #000; padding: 2px 8px; border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; font: inherit; }
+.dim-trilha button:hover { border-color: #c9c6b4; background: #fff; }
+.dim-trilha button.on { border-color: #7d8ea6; background: #fff; box-shadow: inset 1px 1px 2px #0003; font-weight: bold; }
+.dim-trilha button:disabled { color: #8a8a80; cursor: default; }
+.dim-trilha .sep { color: #7d8ea6; }
+.dim-trilha svg { width: 13px; height: 13px; }
+.dim-trilha svg path { fill: none; stroke: #2b4f86; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dim-trilha svg path.cheio { fill: #2b4f86; stroke: none; }
+.dim-comando { position: absolute; left: 8px; bottom: 26px; z-index: 3; padding: 3px 7px; border-radius: 3px; background: #050a12e6; border: 1px solid #1f3352;
+  font: 11px 'JetBrains Mono', Consolas, monospace; color: #8ea6c8; animation: k8s-chega .3s ease-out; }
+.dim-comando b { color: #3ef0c0; font-weight: normal; }
+.dim-subindo { position: absolute; right: 8px; bottom: 26px; z-index: 3; font: 11px Tahoma, sans-serif; color: #ffc65c; text-shadow: 0 1px 2px #000; }

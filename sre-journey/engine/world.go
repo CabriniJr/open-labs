@@ -43,7 +43,7 @@ type NodeState struct {
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
 // uma porta que abriu, um processo que nasceu.
 type Event struct {
-	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel
+	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube
 	Node string `json:"node,omitempty"`
 	From string `json:"from,omitempty"` // nome do nó ou "navegador"
 	Port int    `json:"port,omitempty"`
@@ -91,10 +91,15 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 		out, _, _ := g.docker.Run(c, n.id, "cat", "/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes")
 		mem = parseMem(out)
 		out, _, err := g.docker.Run(c, n.id, "ps", "-eo", "pid=,ppid=,comm=,args=")
+		if n.spec.Privileged { // o nó k3s: só memória e se está de pé
+			err = fmt.Errorf("k3s")
+		}
 		if err == nil {
 			procs = parsePs(out)
 		}
-		out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
+		if !n.spec.Privileged {
+			out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
+		}
 		if err == nil {
 			listen = parseSs(out)
 			sockets = parseSockets(out)
@@ -310,6 +315,9 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 		for _, l := range lines {
 			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: true, Text: l})
 			g.collect(n.spec.Name, l)
+			if reKubeConfig.MatchString(l) {
+				g.lerContexto(ctx, n)
+			}
 		}
 	}
 }

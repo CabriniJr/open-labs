@@ -8,6 +8,41 @@ fios e níveis de abstração diferentes para o mesmo mundo. A régua é a mesma
 dos labs do OpenLabs (`.claude/skills/openlabs-lab/SKILL.md`): cor só por
 sentido, altura com significado, rótulo que cede, nada se mexe sem motivo.
 
+## Dimensões (o viewport como navegação)
+
+O viewport não é uma vista só: é um lugar por onde você anda, e quem anda é a
+**API**. A dimensão segue o kubectl do jogador, lido do kubeconfig da máquina
+a cada `kubectl config …`:
+
+| kubectl | dimensão | motor |
+|---|---|---|
+| sem contexto | **datacenter**: as máquinas, com as lentes Físico/Rede/Kubernetes | three.js (`cena/Viewport3D.ts`) |
+| `config use-context sj` | **cluster**: control plane, um tile por namespace (com a árvore em miniatura), os Nodes | SVG (`dimensoes/ClusterView.tsx`) |
+| `config set-context --current --namespace=loja` | **namespace**: a árvore estilo Argo CD — Namespace → Deployment → ReplicaSet → Pod, Service ligado aos Pods pelo seletor | o mesmo SVG, a câmera mergulha no tile |
+
+Cada dimensão tem o motor que melhor a ensina: o datacenter é espaço (3D); o
+cluster é um grafo de objetos (2D, texto nítido, cartões). A passagem é um
+mergulho: a câmera 3D voa até a máquina do k3s e o mapa do cluster abre por
+cima; entrar num namespace é dar zoom no tile até a miniatura virar a árvore
+em tamanho de leitura (a descida de nível dos labs do OpenLabs).
+
+- **Saúde como no Argo CD**: Healthy (coração), Progressing (girando),
+  Degraded, Missing (Service sem Pod que case com o seletor), histórico
+  (ReplicaSet antigo, zerado: o rollout).
+- **Eventos da API viram fichas**: `Scheduled` sai do scheduler e chega no
+  Node; `SuccessfulCreate`/`ScalingReplicaSet` saem do controller-manager e
+  chegam no objeto, que pisca. O letreiro mostra os últimos.
+- **Clicar** num namespace entra nele sem mexer no kubectl, e o viewport mostra
+  o comando que faria o mesmo ("pro kubectl ir junto: …"). Clicar num cartão
+  abre o inspetor com o `kubectl describe` equivalente. Esc sobe um nível.
+- Modelo puro e testado em `dimensoes/modelo.ts` (dimensão a partir da API,
+  saúde, árvore, mapa, câmera).
+
+**Próximo:** lentes dentro do cluster (rede dos Pods e Services, Pods por Node,
+fluxo de tráfego), mais tipos (StatefulSet, Ingress, ConfigMap, Job), rollout
+animado ReplicaSet a ReplicaSet, e a lente 3D "Kubernetes" do datacenter
+aposentada se as dimensões cobrirem o que ela ensina.
+
 ## Estado
 
 **Feito (passo 1 e parte do 2):** modelo de cena puro (`web/src/cena/modelo.ts`),
@@ -28,7 +63,7 @@ Marcão explica a lente atual.
   rede dos Pods (CNI) embaixo, control plane tracejado à esquerda.
 - **2D**: câmera ortográfica de frente, sem névoa, enquadrando altura e
   largura do layout (`plano.meiaAltura`/`meiaLargura`).
-- **Pixel**: o renderer desenha em 1/3 da resolução e o canvas é ampliado com
+- **Retrô** (era Pixel; desligado por padrão, pixel de 2): o renderer desenha em 1/2 da resolução e o canvas é ampliado com
   `image-rendering: pixelated`; a espessura do contorno é escalada para
   continuar inteira em "pixels grandes". O `RenderPixelatedPass` do three foi
   testado e descartado: picotava as linhas e custava mais.

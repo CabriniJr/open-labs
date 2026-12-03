@@ -117,24 +117,38 @@ type NodeSpec struct {
 	Name, Image, Network, IP string
 	MemMB                    int     // limite de RAM (sem swap: estourou, é OOM de verdade)
 	CPUs                     float64 // limite de CPU
+	// só o nó do cluster (k3s) usa: ele roda containers dentro dele
+	Privileged bool
+	Cmd        []string
+	Binds      []string // volumes nomeados, "nome:/caminho"
 }
 
 func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	var out struct{ Id string }
 	q := url.Values{"name": {"sj-" + s.Name}}
-	err := d.do(ctx, "POST", "/containers/create?"+q.Encode(), map[string]any{
-		"Image":    s.Image,
-		"Hostname": s.Name,
-		"Labels":   map[string]string{"sre-journey": "1", "sre-journey.node": s.Name},
-		"Env":      []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
-		"HostConfig": map[string]any{
-			"Init":        true,
-			"NetworkMode": s.Network,
-			"Memory":      int64(s.MemMB) << 20,
-			"MemorySwap":  int64(s.MemMB) << 20,
-			"NanoCpus":    int64(s.CPUs * 1e9),
-			"PidsLimit":   1024,
-		},
+	pids := 1024
+	if s.Privileged {
+		pids = 8192
+	}
+	host := map[string]any{
+		"Init":        !s.Privileged, // o k3s já é o init dele
+		"NetworkMode": s.Network,
+		"Memory":      int64(s.MemMB) << 20,
+		"MemorySwap":  int64(s.MemMB) << 20,
+		"NanoCpus":    int64(s.CPUs * 1e9),
+		"PidsLimit":   pids,
+		"Privileged":  s.Privileged,
+		"Binds":       s.Binds,
+	}
+	if s.Privileged {
+		host["Tmpfs"] = map[string]string{"/run": "", "/var/run": ""}
+	}
+	body := map[string]any{
+		"Image":      s.Image,
+		"Hostname":   s.Name,
+		"Labels":     map[string]string{"sre-journey": "1", "sre-journey.node": s.Name},
+		"Env":        []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
+		"HostConfig": host,
 		"NetworkingConfig": map[string]any{
 			"EndpointsConfig": map[string]any{
 				s.Network: map[string]any{
@@ -143,7 +157,11 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 				},
 			},
 		},
-	}, &out)
+	}
+	if len(s.Cmd) > 0 {
+		body["Cmd"] = s.Cmd
+	}
+	err := d.do(ctx, "POST", "/containers/create?"+q.Encode(), body, &out)
 	if err != nil {
 		return "", err
 	}
@@ -323,4 +341,64 @@ func (d *Docker) Stream(ctx context.Context, id string, line func(string), cmd .
 		line(sc.Text())
 	}
 	return sc.Err()
+}
+
+// ---------- imagens ----------
+
+// ImagePull baixa uma imagem pelo Docker do host (com o proxy e as
+// credenciais dele) e espera o fim.
+func (d *Docker) ImagePull(ctx context.Context, ref string) error {
+	name, tag := ref, "latest"
+	if i := strings.LastIndex(ref, ":"); i > strings.LastIndex(ref, "/") {
+		name, tag = ref[:i], ref[i+1:]
+	}
+	q := url.Values{"fromImage": {name}, "tag": {tag}}
+	return d.do(ctx, "POST", "/images/create?"+q.Encode(), nil, nil)
+}
+
+// ImageSave devolve o tar (formato docker save) das imagens pedidas.
+func (d *Docker) ImageSave(ctx context.Context, refs ...string) (io.ReadCloser, error) {
+	q := url.Values{"names": refs}
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/images/get?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := d.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+		return nil, &DockerError{Status: resp.StatusCode, Msg: strings.TrimSpace(string(msg))}
+	}
+	return resp.Body, nil
+}
+
+// RunStdin executa um comando mandando stdin inteiro e espera o fim.
+func (d *Docker) RunStdin(ctx context.Context, id string, stdin io.Reader, cmd ...string) (string, int, error) {
+	ex, err := d.ExecCreate(ctx, id, ExecOpts{Cmd: cmd, Stdin: true})
+	if err != nil {
+		return "", -1, err
+	}
+	c, br, err := d.ExecAttach(ctx, ex, false)
+	if err != nil {
+		return "", -1, err
+	}
+	defer c.Close()
+	var out, errb bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- demux(br, &out, &errb) }()
+	if _, err := io.Copy(c, stdin); err != nil {
+		return "", -1, err
+	}
+	if cw, ok := c.(interface{ CloseWrite() error }); ok {
+		_ = cw.CloseWrite()
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return out.String(), -1, ctx.Err()
+	}
+	return out.String() + errb.String(), d.execExit(ctx, ex), nil
 }

@@ -57,8 +57,17 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 · O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
 [`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
 
-**Lentes do viewport**: a mesma fase no Físico, na Rede e no Kubernetes,
-pixelada, e a vista chapada (2D)
+**Dimensões do viewport**: o seu kubectl leva o viewport do datacenter para
+dentro do cluster e do namespace — `kubectl config use-context sj` mergulha na
+máquina do k3s; `set-context --namespace=loja` entra na árvore do namespace,
+estilo Argo CD, desenhada direto da API do Kubernetes
+([vídeo](../docs/jogo/demo/viewport-dimensoes.mp4))
+
+![Dimensão cluster](../docs/jogo/demo/dimensao-cluster.png)
+![Dimensão namespace](../docs/jogo/demo/dimensao-namespace.png)
+
+**Lentes do datacenter**: a mesma fase no Físico, na Rede e no Kubernetes,
+e a vista chapada (2D)
 ([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
 
 ![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
@@ -254,6 +263,23 @@ mentor:                   # o que o Marcão diz (tudo opcional)
   perguntas:              # o menu "Tenho uma pergunta…"
     - pergunta: 'Refused ou timeout?'
       resposta: ['...', '...']
+```
+
+**Cluster Kubernetes de verdade.** Uma máquina com `tipo: k3s` vira um nó k3s
+(control plane + kubelet num container, ~400 MB). A engine importa as imagens
+sem internet, entrega `kubectl` e um kubeconfig às outras máquinas (com o
+contexto `sj` pronto mas não escolhido) e observa a API a cada segundo. Dois
+checks novos:
+
+```yaml
+nos:
+  - { nome: estacao, ip: 10.77.0.11 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+objetivos:
+  - id: contexto            # para onde o kubectl do jogador aponta
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: escala              # um objeto da API: prontas (replicas) ou pedidas (desejadas)
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, desejadas: 3 }
 ```
 
 Coletáveis escondidos (o item com cada id fica em `web/src/game/medals.ts`):

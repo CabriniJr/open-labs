@@ -32,7 +32,7 @@ export const TOM = {
 };
 const EPS = 0.001;
 const DUR = 950;
-const PIXEL = 3; // tamanho do "pixel" do modo pixelado, em pixels de tela
+const PIXEL = 2; // tamanho do "pixel" do modo retrô, em pixels de tela (sutil: é estilo, não filtro)
 const DPR = Math.min(devicePixelRatio, 1.5);
 const ORTO_Z = 20; // distância da câmera chapada (dentro do maxDistance)
 
@@ -440,6 +440,28 @@ export class Viewport3D {
     if (l === this.lente) return;
     this.lente = l;
     this.irPara(layoutDe(this.grafo, l), false, true);
+  }
+
+  /** Mergulho: a câmera voa para dentro da máquina (a do cluster, quando o
+   *  kubectl escolhe o contexto). null volta para o enquadramento da lente. */
+  mergulhar(id: string | null) {
+    if (!id) { this.irPara(this.layout, false, true); return; }
+    const p = this.layout.pos[id];
+    if (!p) return;
+    const camDe = this.persp.position.clone(), alvoDe = this.controls.target.clone();
+    const alvo = new THREE.Vector3(p[0], p[1], p[2]);
+    const cam = alvo.clone().add(new THREE.Vector3(0.25, 0.35, 1.6));
+    const mhDe = this.meiaAltura, ortoDe = this.orto.position.clone();
+    this.tween = {
+      t0: performance.now(), dur: 800, step: (k0) => {
+        const k = ease(k0);
+        this.controls.target.lerpVectors(alvoDe, alvo, k);
+        if (this.plano) {
+          this.orto.position.lerpVectors(ortoDe, alvo.clone().setZ(alvo.z + ORTO_Z), k);
+          this.meiaAltura = mhDe + (0.5 - mhDe) * k; this.meiaLargura = this.meiaAltura; this.ajustarOrto();
+        } else this.persp.position.lerpVectors(camDe, cam, k);
+      },
+    };
   }
 
   /** Pixelado: a cena inteira é desenhada em 1/PIXEL da resolução e o canvas

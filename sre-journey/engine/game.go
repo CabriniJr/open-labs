@@ -89,6 +89,8 @@ type LevelNode struct {
 	IP    string  `yaml:"ip" json:"ip"`
 	MemMB int     `yaml:"memoria_mb" json:"memoriaMB"`
 	CPUs  float64 `yaml:"cpus" json:"cpus"`
+	// tipo: k3s faz desta máquina um nó Kubernetes de verdade (ver kube.go)
+	Tipo string `yaml:"tipo" json:"tipo,omitempty"`
 }
 
 // Padrões pensados para caber num notebook de 16 GB (ver docs/jogo/design.md).
@@ -97,6 +99,9 @@ const defaultNodeMemMB, defaultNodeCPUs = 384, 1.0
 func (n LevelNode) mem() int {
 	if n.MemMB > 0 {
 		return n.MemMB
+	}
+	if n.k3s() {
+		return 1024 // o control plane inteiro do k3s, mais os seus Pods
 	}
 	return defaultNodeMemMB
 }
@@ -124,7 +129,7 @@ type Objective struct {
 }
 
 type Check struct {
-	Tipo    string `yaml:"tipo"` // historico | arquivo | porta | http | navegador
+	Tipo    string `yaml:"tipo"` // historico | arquivo | porta | http | navegador | kube | contexto
 	No      string `yaml:"no"`
 	De      string `yaml:"de"`
 	Regex   string `yaml:"regex"`
@@ -133,6 +138,13 @@ type Check struct {
 	URL     string `yaml:"url"`
 	Status  int    `yaml:"status"`
 	Contem  string `yaml:"contem"`
+	// kube: um recurso da API ("deployment/web") e quantas réplicas prontas
+	Recurso   string `yaml:"recurso"`
+	Namespace string `yaml:"namespace"`
+	Replicas  int    `yaml:"replicas"`  // prontas (status)
+	Desejadas int    `yaml:"desejadas"` // pedidas (spec): "escale para 3"
+	// contexto: para onde o kubectl do jogador aponta
+	Contexto string `yaml:"contexto"`
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -169,8 +181,13 @@ func (l *Level) validate() error {
 		return fmt.Errorf("fase precisa de id, nos e objetivos")
 	}
 	names := map[string]bool{}
+	temK3s := false
 	for _, n := range l.Nos {
 		names[n.Nome] = true
+		temK3s = temK3s || n.k3s()
+		if n.Tipo != "" && !n.k3s() {
+			return fmt.Errorf("nó %s: tipo %q desconhecido (só k3s)", n.Nome, n.Tipo)
+		}
 	}
 	for _, o := range l.Objetivos {
 		c := o.Check
@@ -180,6 +197,14 @@ func (l *Level) validate() error {
 				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
 			}
 		case "porta", "navegador":
+		case "kube", "contexto":
+			if !temK3s {
+				return fmt.Errorf("objetivo %s: %s pede uma máquina tipo: k3s", o.ID, c.Tipo)
+			}
+			if c.Tipo == "kube" && !strings.Contains(c.Recurso, "/") {
+				return fmt.Errorf("objetivo %s: recurso %q: use tipo/nome, ex. deployment/web", o.ID, c.Recurso)
+			}
+			continue
 		case "http":
 			if !names[c.De] {
 				return fmt.Errorf("objetivo %s: nó de origem %q não existe", o.ID, c.De)
@@ -256,6 +281,7 @@ type Game struct {
 	cancel    context.CancelFunc
 	progress  map[string]int
 	medals    map[string]int64 // conquistas: id → quando (unix)
+	kube      *kube            // só nas fases com um nó k3s
 }
 
 func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
@@ -381,6 +407,12 @@ func (g *Game) StartLevel(id string) error {
 	g.nodes = map[string]*node{}
 	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
 	g.hints, g.completed, g.stars = 0, false, 0
+	g.kube = nil
+	for _, ln := range l.Nos {
+		if ln.k3s() {
+			g.kube = &kube{st: KubeState{Fase: "subindo", Cluster: kubeCluster, Maquina: ln.Nome}}
+		}
+	}
 	g.mu.Unlock()
 	g.changed()
 
@@ -412,8 +444,21 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 	if err := g.docker.EnsureNetwork(c, netName, netSubnet, netGW); err != nil {
 		return err
 	}
+	var cluster *node
+	var outras []*node
 	for _, ln := range l.Nos {
 		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus()}
+		if ln.k3s() {
+			spec = k3sSpec(ln)
+			if ok, _ := g.docker.ImageExists(c, k3sImage); !ok {
+				g.emit(Event{Kind: "info", Text: "baixando " + k3sImage + " (só da primeira vez)"})
+				if err := g.docker.ImagePull(c, k3sImage); err != nil {
+					return fmt.Errorf("baixando o k3s: %w", err)
+				}
+			}
+		} else if g.kube != nil {
+			spec.Binds = []string{kubeVolume + ":" + kubeBinDir + ":ro"}
+		}
 		id, err := g.docker.CreateNode(c, spec)
 		if err != nil {
 			return fmt.Errorf("subindo %s: %w", ln.Nome, err)
@@ -435,8 +480,16 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		g.nodes[ln.Nome] = n
 		g.mu.Unlock()
 		go g.probeLoop(ctx, n)
+		if ln.k3s() {
+			cluster = n
+			continue // o nó do cluster você opera pelo kubectl, não por shell
+		}
+		outras = append(outras, n)
 		go g.packetLoop(ctx, n)
 		go g.historyLoop(ctx, n)
+	}
+	if cluster != nil {
+		go g.clusterLoop(ctx, cluster, outras)
 	}
 	g.mu.Lock()
 	g.status = "running"
@@ -633,6 +686,10 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		return err == nil && code == 0 && regexp.MustCompile(c.Regex).MatchString(out)
 	case "http":
 		return g.checkHTTP(cctx, c)
+	case "kube":
+		return g.checarKube(c)
+	case "contexto":
+		return g.checarContexto(c)
 	}
 	return false
 }
@@ -706,7 +763,8 @@ type Snapshot struct {
 	Level  *LevelState `json:"level"`
 	Nodes  []NodeState `json:"nodes"`
 	Gw     string      `json:"gateway"`
-	MemMax int         `json:"memMaxMB"` // teto do jogo
+	Kube   *KubeState  `json:"kube,omitempty"` // só nas fases com cluster
+	MemMax int         `json:"memMaxMB"`       // teto do jogo
 }
 
 func (g *Game) Snapshot() Snapshot {
@@ -726,6 +784,7 @@ func (g *Game) Snapshot() Snapshot {
 			ls.Objetivos = append(ls.Objetivos, ObjState{ID: o.ID, Texto: o.Texto, Done: g.done[o.ID]})
 		}
 		s.Level = ls
+		s.Kube = g.kubeSnapshot()
 		for _, ln := range g.level.Nos {
 			if n := g.nodes[ln.Nome]; n != nil {
 				n.mu.Lock()

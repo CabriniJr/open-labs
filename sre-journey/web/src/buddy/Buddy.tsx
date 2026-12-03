@@ -8,6 +8,7 @@ import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } f
 import { ItemPreview } from '../apps/Conquistas';
 import { lente } from '../cena/lente';
 import { LENTES, type Lente } from '../cena/modelo';
+import { dimensao } from '../dimensoes/dimensao';
 import './buddy.css';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
@@ -33,6 +34,22 @@ const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
     'A argolinha em cima do Pod é a **containerPort**: a mesma porta do `ss`, agora dita do jeito do manifesto.',
     'Embaixo corre a **rede dos Pods** (CNI). E à esquerda, tracejado, o **control plane**: apiserver, etcd, scheduler. Hoje tá vazio porque quem monta é você, no Ato 3.',
     'Aperta **1** pra voltar pro rack. O servidor é o Node, o processo é o Pod: nada mágico, é Linux por baixo.',
+  ],
+};
+
+// As dimensões do cluster têm explicação própria: não é mais máquina, é API.
+const EXPLICA_DIM: Record<'cluster' | 'namespace', (string | Line)[]> = {
+  cluster: [
+    { text: 'Aqui é o **cluster**: tudo o que a API do Kubernetes sabe. Você entrou quando escolheu o contexto com `kubectl config use-context`.', mood: 'point' },
+    'Em cima, o **control plane**: apiserver (a porta), scheduler (escolhe o nó), controller-manager (fecha a diferença) e o banco do estado.',
+    'Cada quadro é um **namespace**, com a árvore dele em miniatura. Embaixo, os **Nodes**, onde os Pods rodam de verdade.',
+    'As **bolinhas** são eventos da API: amarela é o scheduler agendando, verde é um controller criando. Clica num namespace, ou fixa ele no kubectl, pra entrar.',
+  ],
+  namespace: [
+    { text: 'Dentro do **namespace**: é a mesma árvore que o Argo CD te mostra. Dono na esquerda, filho na direita.', mood: 'point' },
+    'O **Deployment** cria o **ReplicaSet**, que cria os **Pods**. Muda a imagem e nasce um ReplicaSet novo: o velho fica aí, zerado, é o histórico do rollout.',
+    'O **Service** não é dono de ninguém: a linha tracejada é o **seletor**, os Pods que ele acha pelo rótulo. Service sem Pod fica amarelo, **Missing**.',
+    'Coração verde é **Healthy**, o girando é **Progressing**. Clica num cartão pra ver o `kubectl describe` dele. Esc volta um nível.',
   ],
 };
 
@@ -209,7 +226,11 @@ export function Buddy() {
               <div className="bd-text">O que você quer fazer?</div>
               <div className="bd-opts">
                 {l && opt('Me dá uma dica', () => api.hint().catch((e) => buddy.say(String(e.message || e))), 'custa a estrela "sem dicas"', !hintOk)}
-                {opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D[lente.get()]), `lente ${LENTES.find((x) => x.id === lente.get())!.nome}`)}
+                {(() => {
+                  const d = dimensao.get();
+                  if (d.nivel !== 'datacenter') return opt('O que eu tô vendo no viewport?', () => buddy.say(EXPLICA_DIM[d.nivel]), d.nivel === 'cluster' ? 'cluster' : `namespace ${d.ns}`);
+                  return opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D[lente.get()]), `lente ${LENTES.find((x) => x.id === lente.get())!.nome}`);
+                })()}
                 {perguntas.length > 0 && opt('Tenho uma pergunta…', () => buddy.panel('perguntas'))}
                 {l && opt('Repete a missão', () => buddy.say([{ text: `**${l.titulo}**: ${l.briefing}`, mood: 'point' }, ...(l.mentor?.intro ?? []).slice(1)]))}
                 {!l && opt('Por onde eu começo?', () => { shell.open('niveis'); buddy.say({ text: 'Abre os **Níveis** e escolhe a primeira fase. As máquinas sobem de verdade, na sua máquina.', mood: 'point' }); })}

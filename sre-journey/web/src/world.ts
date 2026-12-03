@@ -14,9 +14,22 @@ export type LevelState = {
   coletaveis: string[] | null;
   viewport?: string;
 };
+// O cluster como a API do Kubernetes devolve (ver engine/kube.go)
+export type KubeObj = {
+  kind: string; ns?: string; name: string; uid: string; owner?: string;
+  labels?: Record<string, string>; selector?: Record<string, string>;
+  status: string; ready: number; desired: number; restarts?: number;
+  node?: string; ip?: string; ports?: number[]; image?: string; revision?: string; created: number;
+};
+export type KubeEvent = { type: string; reason: string; message: string; kind: string; ns: string; name: string; t: number };
+export type KubeState = {
+  up: boolean; fase: 'subindo' | 'pronto' | 'erro'; erro?: string; cluster: string; maquina: string;
+  context: string; namespace: string; de?: string; objetos: KubeObj[]; eventos: KubeEvent[];
+};
 export type Snapshot = {
   type: 'state'; status: 'idle' | 'starting' | 'running' | 'error'; error?: string;
   level: LevelState | null; nodes: NodeState[]; gateway: string; memMaxMB: number;
+  kube?: KubeState;
 };
 export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean };
 

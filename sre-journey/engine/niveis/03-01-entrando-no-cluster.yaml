@@ -1,0 +1,63 @@
+id: k8s-01-entrando-no-cluster
+ato: 3
+ato_titulo: Kubernetes
+ordem: 1
+titulo: Entrando no cluster
+briefing: >
+  A cooperativa ganhou um cluster Kubernetes de verdade (k3s) no cluster-1. Da
+  sua estação, aponte o kubectl para ele, crie o namespace da loja, suba o site
+  como Deployment e escale para três réplicas. O viewport vai junto: entra no
+  cluster quando você escolhe o contexto e no namespace quando você o fixa.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+objetivos:
+  - id: contexto
+    texto: Aponte o kubectl para o cluster (contexto sj)
+    check: { tipo: contexto, contexto: sj }
+  - id: ns
+    texto: Crie o namespace loja
+    check: { tipo: kube, recurso: namespace/loja }
+  - id: fixa
+    texto: Fixe o namespace loja no seu contexto
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: deploy
+    texto: Crie o Deployment web na loja, com a imagem do jogo
+    check: { tipo: kube, recurso: deployment/web, namespace: loja }
+  - id: escala
+    texto: Escale o web para 3 réplicas
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, desejadas: 3 }
+  - id: svc
+    texto: Exponha o web num Service na porta 80
+    check: { tipo: kube, recurso: service/web, namespace: loja }
+dicas:
+  - '`kubectl config get-contexts` lista os clusters que o seu kubeconfig conhece. `kubectl config use-context sj` escolhe um.'
+  - '`kubectl create namespace loja` e depois `kubectl config set-context --current --namespace=loja`.'
+  - '`kubectl create deployment web --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80`. A imagem já está no nó: o cluster não tem internet.'
+  - '`kubectl scale deployment web --replicas=3` e `kubectl expose deployment web --port 80`.'
+desbloqueia: ''
+conclusao: >
+  Você saiu do datacenter e entrou numa outra dimensão: o cluster, que é só
+  uma API em cima de máquinas. Deployment cria ReplicaSet, ReplicaSet cria
+  Pods, Service acha os Pods pelo rótulo. Nada mágico: cada caixa no viewport
+  é um objeto que a API devolveu.
+mentor:
+  intro:
+    - 'Bem-vindo ao Ato 3. O **cluster-1** é um k3s de verdade: control plane, kubelet, containerd. Tudo num container só, que é pra caber no seu notebook.'
+    - 'O seu kubectl já conhece o cluster, mas não está apontando pra ele. Escolher o contexto é dizer "agora eu falo com esse".'
+    - 'Repara no viewport quando você escolher: a gente entra na máquina e cai dentro do cluster.'
+  objetivos:
+    contexto: 'Entramos. Isso aqui não é mais rack nem cabo: é o que a **API** do Kubernetes sabe. Cada cartão é um objeto.'
+    ns: 'Namespace é uma pasta de objetos. Não isola rede, não isola CPU: organiza. E dá nome pra coisa.'
+    fixa: 'Agora o kubectl fala com a loja por padrão. O viewport entrou junto: é a dimensão do namespace.'
+    deploy: 'Olha a árvore: o **Deployment** criou um **ReplicaSet**, que criou o **Pod**. Três objetos de um comando só. É o controller trabalhando.'
+    escala: 'Você mudou um número e o ReplicaSet correu atrás. Isso é reconciliação: estado desejado, estado atual, e alguém fechando a diferença.'
+    svc: 'O Service não tem dono: ele acha os Pods pelo **rótulo** `app=web`. A linha tracejada é esse seletor.'
+  perguntas:
+    - pergunta: 'Por que três objetos pra subir uma coisa só?'
+      resposta:
+        - 'Cada um cuida de uma coisa. O Pod roda. O ReplicaSet garante quantos. O Deployment troca de versão sem derrubar tudo.'
+        - 'Muda a imagem do Deployment e olha: nasce um ReplicaSet novo e o velho vai a zero. É o rollout.'
+    - pergunta: 'Onde estão os containers de verdade?'
+      resposta:
+        - 'Dentro do cluster-1. O kubelet pede pro containerd, que roda os processos lá dentro. Aperta 1 e volta pro datacenter pra ver a máquina.'
