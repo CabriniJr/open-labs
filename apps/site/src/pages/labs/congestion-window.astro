@@ -1,0 +1,226 @@
+---
+import LabAssessment from "../../components/LabAssessment.astro";
+import { MAL_ENTENDIDOS_DO_CONGESTIONAMENTO } from "@ovh/network-domain";
+import { CongestaoModos } from "../../components/CongestaoModos.tsx";
+import { Predicao } from "../../components/Predicao.tsx";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteNav from "../../components/SiteNav.astro";
+import Base from "../../layouts/Base.astro";
+import { url } from "../../lib/urls";
+import "../../styles/docs.css";
+import "../../components/ModosDoLab.css";
+import "../../components/CpuVitrine.css";
+import "../../components/ContextoLab.css";
+import "../../components/ImplantacaoLab.css";
+import "../../components/MetricaLab.css";
+import "../../components/CongestaoLab.css";
+import "@ovh/motion/src/react/motion.css";
+import "@ovh/stage3d/src/iso.css";
+import "../../components/Predicao.css";
+---
+
+<Base
+  domain="networks"
+  title="Why TCP slows down on purpose — OpenLabs"
+  description="TCP congestion control round trip by round trip: slow start, the router queue that fills, the loss that halves the window, HyStart's delay signal and CUBIC's curve — Reno, Linux and Windows on the same path, in 2D and 3D."
+>
+  <SiteNav current="labs" />
+
+  <main id="content">
+    <section class="lab-head editorial">
+      <div class="prose">
+        <p class="lab-head__eyebrow mono">
+          <a href={url("handbooks/networks")}>Networks Visual Handbook</a> · lab
+        </p>
+        <h1>Why TCP slows down on purpose</h1>
+        <p>
+          A TCP sender has no idea how fast the path to the other side is. It
+          never asks. It finds out the only way it can: by sending more every
+          round trip until something in the middle — a router queue — fills up
+          and starts dropping. Then it backs off and tries again.
+        </p>
+        <p>
+          The number it keeps adjusting is the <b>congestion window</b>
+          (<code>cwnd</code>): how many segments may be in flight. Watch it double
+          in slow start, overshoot, get cut on a loss and climb back — and watch
+          three real stacks do it differently on the same path: Reno as the RFC
+          describes it, Linux with CUBIC and HyStart, and Windows with HyStart++.
+        </p>
+      </div>
+      <aside class="lab-head__note mono">
+        <p>In 3D, a column's height is the window, in segments.</p>
+        <p>The red beam floats at the path's capacity: a column that rises past it lost packets. The router sits one floor up, where layer 3 decides.</p>
+      </aside>
+    </section>
+
+    <section class="lab-palco">
+      <CongestaoModos client:only="react" />
+    </section>
+
+    <section class="lab-prosa editorial">
+      <div class="prose">
+        <h2>Break it</h2>
+        <ol>
+          <li>
+            <b>Switch the showcase between Reno and Linux.</b> Reno doubles past
+            the capacity and loses a burst; HyStart notices the round-trip time
+            creeping up while the queue fills, and stops before anything is
+            dropped.
+          </li>
+          <li>
+            <b>In the simulation, pick Textbook and press Next RTT seven times.</b>
+            The window reaches the fixed threshold of 64 and switches to +1 per
+            round trip. Now lose a packet: the threshold drops to half the window.
+          </li>
+          <li>
+            <b>Inject a timeout instead.</b> The window collapses to one segment
+            and slow start begins again — a timeout is much more expensive than
+            three duplicate ACKs.
+          </li>
+          <li>
+            <b>Open Parameters and set the router queue to 2 with the Linux profile.</b>
+            The queue is too shallow to raise the RTT by the threshold, so HyStart
+            never sees it coming: the loss arrives first.
+          </li>
+          <li>
+            <b>Make the queue huge.</b> Throughput stops at the link speed long
+            before the queue is full; only the RTT keeps growing. That extra delay
+            is bufferbloat.
+          </li>
+        </ol>
+
+        <h2>Predict before you look</h2>
+        <p>Answer first, then try it in the simulation.</p>
+      </div>
+      <div class="lab-predicao">
+        <Predicao
+          client:visible
+          pergunta="A Reno connection is in congestion avoidance with cwnd = 66 when three duplicate ACKs arrive. What are ssthresh and cwnd one round trip later, after fast recovery?"
+          opcoes={["ssthresh = 33, cwnd = 33", "ssthresh = 33, cwnd = 1", "ssthresh = 46, cwnd = 46", "ssthresh = 64, cwnd = 33"]}
+          correta={0}
+          revelacao="Three duplicate ACKs mean data is still flowing, so Reno only halves: ssthresh = 66 / 2 = 33, the window is inflated to 36 while the lost segment is retransmitted, and deflates to ssthresh = 33 when recovery ends (RFC 5681 §3.2). A window of 1 is what a timeout does. 46 would be CUBIC's 0.7."
+        />
+      </div>
+    </section>
+
+    <section class="lab-prosa editorial">
+      <div class="prose">
+        <h2>What people get wrong</h2>
+        <p>Each row is a belief the simulation is built to take apart. The right column is the specification, with the link.</p>
+      </div>
+      <div class="lab-mal-entendidos">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">What people believe</th>
+              <th scope="col">What the specs say</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              MAL_ENTENDIDOS_DO_CONGESTIONAMENTO.map((m) => (
+                <tr>
+                  <td>{m.crenca}</td>
+                  <td>
+                    {m.spec}{" "}
+                    <a href={m.fonte} rel="noreferrer noopener" target="_blank">
+                      source
+                    </a>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="lab-prosa editorial">
+      <div class="prose">
+        <h2>The edge of the experiment</h2>
+        <p>
+          One round is one round trip: the kernel grows the window ACK by ACK,
+          and the model applies the whole round at once, like the cwnd × RTT plots
+          in textbooks. The bottleneck drops whatever exceeds BDP + queue; there is
+          no competing traffic, no pacing, no SACK and no ACK-train variant of
+          HyStart. CUBIC's constants are those of RFC 9438 (C = 0.4, β = 0.7),
+          including the Reno-friendly region and fast convergence.
+        </p>
+        <p>
+          The idea of comparing the RFC, Linux, Windows and the textbook on the
+          same path comes from the
+          <a href="https://fabiocabrini.github.io/bblab/" rel="noreferrer noopener" target="_blank">B&amp;BLab</a>
+          TCP congestion simulator by Prof. Dr. Fábio Henrique Cabrini. The model,
+          the film and the text here were written separately, from the RFCs.
+        </p>
+      </div>
+    </section>
+    <LabAssessment href="labs/congestion-window" />
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .lab-head {
+    padding-block: var(--space-4) var(--space-2);
+  }
+
+  .lab-head__eyebrow {
+    margin: 0 0 var(--space-1);
+    color: var(--accent);
+    font-size: var(--size-step--1);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--size-step-2);
+    max-width: 24ch;
+  }
+
+  .lab-head__note {
+    align-self: end;
+    color: var(--ink-muted);
+    font-size: var(--size-step--1);
+  }
+
+  .lab-head__note p {
+    margin: 0 0 0.35rem;
+  }
+
+  .lab-palco {
+    margin-block: var(--space-2) var(--space-4);
+  }
+
+  .lab-prosa {
+    padding-block-end: var(--space-4);
+  }
+
+  .lab-predicao {
+    grid-column: 1 / -1;
+    margin-block-start: var(--space-2);
+    max-width: var(--measure);
+  }
+
+  .lab-mal-entendidos {
+    grid-column: 1 / -1;
+    margin-block-start: var(--space-2);
+    overflow-x: auto;
+  }
+
+  .lab-mal-entendidos table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: var(--size-step--1);
+  }
+
+  .lab-mal-entendidos th,
+  .lab-mal-entendidos td {
+    border-block-end: 1px solid var(--border);
+    padding: var(--space-1) var(--space-2);
+    text-align: start;
+    vertical-align: top;
+  }
+</style>

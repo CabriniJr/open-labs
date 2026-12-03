@@ -1,0 +1,78 @@
+/*
+ * O lab do controle de congestionamento. Cor só por sentido, lida do catálogo:
+ * a fase pinta o ponto (slow start em espécie 1, conservative em espécie 3,
+ * avoidance no tom de conduto), perda é `viva`, o sinal de atraso do HyStart e
+ * o ssthresh são `alto`. BDP é conduto; a capacidade (BDP + fila) é `viva`
+ * tracejada — passar dela é perder.
+ */
+.conglab { --mo-aspect: 16 / 9; }
+
+.conglab-grafico { display: block; width: 100%; height: auto; font-family: var(--font-mono); }
+.conglab-grafico[data-compacto] { margin-block-start: var(--space-1); }
+.conglab-grafico__eixos line { stroke: color-mix(in oklab, var(--rule) 70%, transparent); stroke-width: 1; }
+.conglab-grafico__eixos text { fill: var(--ink-faint); font-size: 10px; }
+.conglab-grafico[data-compacto] .conglab-grafico__eixos text { font-size: 9px; }
+.conglab-grafico__titulo { fill: var(--ink-muted); }
+.conglab-grafico__ref line { stroke-width: 1.2; stroke-dasharray: 5 4; }
+.conglab-grafico__ref [data-ref="cap"] { stroke: var(--dui-viva); fill: var(--dui-viva); }
+.conglab-grafico__ref [data-ref="bdp"] { stroke: var(--dui-conduit); fill: var(--dui-conduit); }
+.conglab-grafico__ref text { stroke: none; font-size: 10px; }
+.conglab-grafico__ss { fill: none; stroke: var(--dui-alto); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.conglab-grafico__wmax { fill: none; stroke: var(--dui-especie-3); stroke-width: 1.2; stroke-dasharray: 8 3 2 3; }
+.conglab-grafico__cwnd { fill: none; stroke: var(--dui-processor); stroke-width: 2; stroke-linejoin: round; }
+.conglab-grafico circle { fill: var(--dui-processor); }
+.conglab-grafico circle[data-fase="slow-start"] { fill: var(--dui-especie-1); }
+.conglab-grafico circle[data-fase="conservative"] { fill: var(--dui-especie-3); }
+.conglab-grafico circle[data-fase="avoidance"] { fill: var(--dui-conduit); }
+.conglab-grafico circle[data-fase="recovery"] { fill: color-mix(in oklab, var(--dui-viva) 60%, var(--paper)); }
+.conglab-grafico circle[data-fase="perda"] { fill: var(--dui-viva); }
+.conglab-grafico circle[data-fase="atraso"] { fill: var(--dui-alto); stroke: var(--ink); stroke-width: 1; }
+.conglab-grafico .conglab-grafico__agora { fill: none; stroke: var(--accent); stroke-width: 2; }
+
+.conglab-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: var(--space-1) 0 0; padding: 0; list-style: none; color: var(--ink-muted); font-size: 0.72rem; }
+.conglab-legenda li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 50%; vertical-align: -1px; background: var(--c, var(--ink-faint)); }
+.conglab-legenda [data-fase="slow-start"] { --c: var(--dui-especie-1); }
+.conglab-legenda [data-fase="conservative"] { --c: var(--dui-especie-3); }
+.conglab-legenda [data-fase="avoidance"] { --c: var(--dui-conduit); }
+.conglab-legenda [data-fase="perda"] { --c: var(--dui-viva); }
+.conglab-legenda [data-fase="atraso"] { --c: var(--dui-alto); }
+.conglab-legenda [data-ref]::before { height: 0; border-radius: 0; border-top: 2px dashed var(--c); vertical-align: 3px; background: none; width: 16px; }
+.conglab-legenda [data-ref="ss"] { --c: var(--dui-alto); }
+.conglab-legenda [data-ref="wmax"] { --c: var(--dui-especie-3); }
+
+.conglab-sim__perfil { margin: 0; max-width: var(--measure); color: var(--ink-muted); font-size: var(--size-step--1); }
+.conglab-sim__metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--space-1); }
+.conglab-sim__metricas > div { display: grid; gap: 2px; padding: 0.5rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-2); background: var(--paper-raised); }
+.conglab-sim__metricas span { color: var(--ink-faint); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.conglab-sim__metricas b { color: var(--ink); font-size: var(--size-step-0); overflow-wrap: anywhere; }
+.conglab-sim__metricas b[data-fase="slow-start"] { color: color-mix(in oklab, var(--dui-especie-1) 75%, var(--ink)); }
+.conglab-sim__metricas b[data-fase="conservative"] { color: color-mix(in oklab, var(--dui-especie-3) 75%, var(--ink)); }
+.conglab-sim__metricas b[data-fase="avoidance"] { color: color-mix(in oklab, var(--dui-conduit) 75%, var(--ink)); }
+.conglab-sim__metricas b[data-fase="recovery"] { color: color-mix(in oklab, var(--dui-viva) 80%, var(--ink)); }
+.conglab-sim__metricas small { color: var(--ink-muted); font-size: 0.7rem; }
+
+.conglab-sim__corpo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+@media (max-width: 60rem) {
+  .conglab-sim__corpo { grid-template-columns: minmax(0, 1fr); }
+}
+
+.conglab-log { display: grid; gap: 4px; max-height: 22rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 0.74rem; }
+.conglab-log li { padding: 4px 8px; border-inline-start: 3px solid var(--rule); color: var(--ink-muted); overflow-wrap: anywhere; }
+.conglab-log li:first-child { color: var(--ink); }
+.conglab-log li span { color: var(--ink-faint); }
+.conglab-log li[data-evento="perda-no-gargalo"],
+.conglab-log li[data-evento="tres-dupacks"],
+.conglab-log li[data-evento="timeout"] { border-color: var(--dui-viva); }
+.conglab-log li[data-evento="hystart"],
+.conglab-log li[data-evento="hystart++"] { border-color: var(--dui-alto); }
+.conglab-log li[data-evento="ssthresh"],
+.conglab-log li[data-evento="fim-da-css"],
+.conglab-log li[data-evento="fim-da-recuperacao"] { border-color: var(--dui-conduit); }
+
+.conglab-params { padding: var(--space-1) var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius-3); background: var(--paper-raised); }
+.conglab-params summary { color: var(--ink-muted); font-size: var(--size-step--1); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.conglab-params__grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-2); padding-block: var(--space-2) var(--space-1); }
+.conglab-params__grade > label:not(.ctxlab-switch) { display: grid; gap: 4px; font-size: var(--size-step--1); }
+.conglab-params__grade input[type="range"],
+.conglab-params__grade select { width: 100%; font: inherit; }
+.conglab-params__nota { grid-column: 1 / -1; margin: 0; color: var(--ink-muted); font-size: var(--size-step--1); }
