@@ -41,6 +41,32 @@ swap) e CPU, e a engine recusa fases acima do teto (`-memoria-max-mb`, padrão
 fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
 [`docs/jogo/design.md`](../docs/jogo/design.md) (seção 5.1).
 
+## Prévia
+
+Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-demo.mp4)
+
+![Workspace: painel de tarefas, editor, 3D e terminais, com o Marcão zoando um sudo](../docs/jogo/demo/workspace.png)
+
+**O Marcão**: as poses e as roupas (saem de `web/tools/sprites.py`)
+
+![Sprites do Marcão](../docs/jogo/demo/marcao-sprites.png)
+
+**A chegada no container**, quadro a quadro
+
+![Entrada do Marcão](../docs/jogo/demo/marcao-entrada.png)
+
+**As reações**: desconfiado com a cola, impaciente, irritado, puto
+
+![Reações do Marcão](../docs/jogo/demo/marcao-reacoes.png)
+
+**Conquistas e coletáveis**
+
+![Conquistas](../docs/jogo/demo/conquistas.png)
+
+**A fase 2 em andamento**
+
+![Fase 2](../docs/jogo/demo/workspace-fase2.png)
+
 ## A tela
 
 - **Desktop** no estilo dos anos 2000 (homenagem com desenho próprio): ícones,
