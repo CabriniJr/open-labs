@@ -525,3 +525,34 @@ A profundidade é descer dentro do papel (campos, depois um campo). A
 interatividade são escolhas que refazem o filme (protobuf/JSON, um atributo a
 mais). O hexa e os offsets ficam na simulação, para quem quer cavar. O motor
 de fluxos (`depth-ui`) não é obrigatório, e este lab não o usa.
+
+## 13. Os simuladores do B&BLab são o retrato do lab especializado
+
+A decisão 9 diz que assunto que não é fluxo com camadas ganha lab separado,
+enxuto, mais PhET que Factorio. Faltava um conjunto real para medir a regra. Os
+dez simuladores do [B&BLab](https://fabiocabrini.github.io/bblab/) (Prof. Dr.
+Fábio Henrique Cabrini) são esse conjunto: cada um é um HTML, um assunto, e
+ensina bem justamente por não montar a rua em volta da porta. Classificados
+pela pergunta "quem protagoniza?":
+
+| simulador | protagonista | mídia no OpenLabs |
+|---|---|---|
+| Fourier · onda quadrada | a curva | especializado puro: N num slider, o gráfico |
+| C · bit a bit | as variáveis por iteração | especializado: tabela de estado |
+| TCP · congestionamento | a janela | especializado: gráfico cwnd × RTT; filme e 3D são extras (`congestion-window`) |
+| TCP · janela deslizante | os segmentos | item: cada segmento e seu ACK |
+| IP · fragmentação e PMTUD | o pacote | item: o papelzinho que se parte no caminho |
+| Switch · tabela CAM | a tabela | modelo de estado (`interactive-core`) |
+| OSPF / Dijkstra | o grafo | especializado; o Dijkstra puro já é `shortest-path` |
+| Daemon × container | a topologia | filme + 3D, como o telecentro |
+| Intel 4004 | a fábrica | **motor de fluxos**, como `cpu` |
+
+Nove de dez são lab especializado; só o 4004 paga o motor. A régua da decisão 9
+se confirma no material de outra pessoa: o lab pequeno é a regra, o motor é a
+exceção que se justifica.
+
+**Licença.** O B&BLab é CC BY-NC-ND 4.0, que não permite derivados. Um port é
+reimplementação a partir das especificações, com crédito pela ideia, até haver
+autorização do autor. A validação dos dez está em
+`docs/qa/2026-12-03-bblab-validacao.md`; os achados que um port precisa
+corrigir estão anotados no roteiro de redes.
