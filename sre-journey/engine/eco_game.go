@@ -153,7 +153,9 @@ func (g *Game) pagarEntrega(l *Level, estrelas int) Entrega {
 	if !tinha && len(g.eco.Pago) >= FasesTutorial {
 		g.eco.Contas = true
 		g.eco.lanca("Acabou a moleza: você saiu de casa", 0)
-		go g.emit(Event{Kind: "grana", OK: false, Text: fmt.Sprintf("Acabou a moleza: você saiu de casa. Agora tem aluguel, internet e celular todo mês (%s) e o mercado é por sua conta.", brl(g.eco.TotalContas()))})
+		msg := fmt.Sprintf("Acabou a moleza: você saiu de casa. Agora tem aluguel, internet e celular todo mês (%s) e o mercado é por sua conta.", brl(g.eco.TotalContas()))
+		// depois da comemoração da fase, senão ela passa por cima
+		go func() { time.Sleep(7 * time.Second); g.emit(Event{Kind: "grana", OK: false, Text: msg}) }()
 	}
 	g.salvarEco()
 	return en

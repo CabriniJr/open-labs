@@ -121,3 +121,7 @@ code { font-family: var(--mono); font-size: .92em; }
 .balloon.alerta::after { border-top-color: #a00; }
 .balloon.alerta .btitle { color: #a00; }
 @keyframes balao-alerta { 50% { box-shadow: 0 0 0 5px #e0303044, 2px 3px 8px #0006; } }
+/* com o Marcão no canto, o balão da bandeja não cobre a fala dele */
+body:has(.bd:not(.left)) .balloon { right: 380px; }
+body:has(.bd:not(.left)) .balloon::after { right: 30px; }
+body:has(.bd:not(.left)) .balloon::before { right: 31px; }
