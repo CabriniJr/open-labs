@@ -1,0 +1,44 @@
+id: linux-01-ola-maquina
+ato: 0
+ato_titulo: Linux
+ordem: 1
+titulo: Olá, máquina
+briefing: >
+  A cooperativa de entregas acabou de ganhar um datacenter vazio, e você é a
+  primeira pessoa de plataforma. Antes de tudo, conheça a sua primeira máquina:
+  quem ela é, quem é você nela, e como o editor e o terminal enxergam os mesmos
+  arquivos.
+nos:
+  - { nome: node-1, ip: 10.77.0.11 }
+arquivos:
+  node-1:
+    LEIA-ME.md: |
+      # Bem-vindo ao node-1
+
+      Esta é uma máquina Ubuntu de verdade, rodando num container na sua máquina.
+      Tudo o que você digitar no terminal roda de fato.
+
+      O editor à esquerda grava arquivos DENTRO desta máquina.
+      Experimente: crie /root/notas.txt no editor e depois rode `cat notas.txt`.
+objetivos:
+  - id: hostname
+    texto: Descubra o nome da máquina (hostname)
+    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat /etc/hostname|uname -n)\b' }
+  - id: whoami
+    texto: Descubra com qual usuário você está logado
+    check: { tipo: historico, no: node-1, regex: '^\s*(whoami|id)\b' }
+  - id: notas
+    texto: No editor, crie /root/notas.txt com o seu nome
+    check: { tipo: arquivo, no: node-1, caminho: notas.txt, regex: '\S' }
+  - id: cat
+    texto: Leia o notas.txt pelo terminal
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\S*/)?notas\.txt' }
+dicas:
+  - '`hostname` mostra o nome da máquina; `whoami` mostra o seu usuário.'
+  - 'No editor, use o botão "+ novo" e dê o nome notas.txt. Ctrl+S grava.'
+  - 'Volte ao terminal e rode `cat notas.txt`. O arquivo que o editor gravou está ali, na mesma máquina.'
+tempo_max: 300
+conclusao: >
+  Editor e terminal mexem na mesma máquina, e você é o root dela. Repare que o
+  root pode tudo, o que vai ser um problema mais adiante.
+desbloqueia: 'Fase 2: O primeiro serviço'

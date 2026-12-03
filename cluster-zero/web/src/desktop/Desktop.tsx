@@ -1,0 +1,196 @@
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Window, type Geom } from './Window';
+import { api, useOnline, useWorld, world } from '../world';
+// o Workspace traz three.js, o editor e o xterm: carrega só quando abre
+const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default: m.Workspace })));
+import { Levels } from '../apps/Levels';
+import { Browser } from '../apps/Browser';
+import { LevelDone } from '../apps/LevelDone';
+
+export type AppId = 'workspace' | 'niveis' | 'navegador' | 'concluida';
+
+const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
+  workspace: { title: 'Cluster Zero — Workspace', icon: '🧊', short: 'Workspace' },
+  niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
+  navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
+  concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
+};
+
+type Win = { app: AppId; geom: Geom; z: number; min: boolean; max: boolean; arg?: string };
+
+function defaultGeom(app: AppId): Geom {
+  const W = innerWidth, H = innerHeight - 34;
+  switch (app) {
+    case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
+    case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
+    case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
+    case 'concluida': { const w = Math.min(440, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 190), w, h: 300 }; }
+  }
+}
+
+type Shell = {
+  open: (app: AppId, arg?: string) => void;
+  close: (app: AppId) => void;
+  balloon: (title: string, body: ReactNode) => void;
+};
+const ShellCtx = createContext<Shell>(null!);
+export const useShell = () => useContext(ShellCtx);
+
+export function Desktop() {
+  const [wins, setWins] = useState<Partial<Record<AppId, Win>>>({});
+  const [focus, setFocus] = useState<AppId | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [bal, setBal] = useState<{ title: string; body: ReactNode; k: number } | null>(null);
+  const zTop = useRef(10);
+  const snap = useWorld();
+  const online = useOnline();
+
+  const open = useCallback((app: AppId, arg?: string) => {
+    setWins((ws) => {
+      const cur = ws[app];
+      const z = ++zTop.current + (APPS[app].dialog ? 1000 : 0);
+      return { ...ws, [app]: cur ? { ...cur, min: false, z, arg: arg ?? cur.arg } : { app, geom: defaultGeom(app), z, min: false, max: false, arg } };
+    });
+    setFocus(app);
+    setMenu(false);
+  }, []);
+  const close = useCallback((app: AppId) => {
+    setWins((ws) => { const n = { ...ws }; delete n[app]; return n; });
+    setFocus((f) => (f === app ? null : f));
+  }, []);
+  const patch = (app: AppId, p: Partial<Win>) => setWins((ws) => (ws[app] ? { ...ws, [app]: { ...ws[app]!, ...p } } : ws));
+
+  const balloonT = useRef<number>(0);
+  const balloon = useCallback((title: string, body: ReactNode) => {
+    setBal({ title, body, k: Date.now() });
+    clearTimeout(balloonT.current);
+    balloonT.current = window.setTimeout(() => setBal(null), 5500);
+  }, []);
+  const shell: Shell = { open, close, balloon };
+
+  // primeira tela: a campanha aberta no desktop
+  useEffect(() => { open('niveis'); }, [open]);
+
+  // eventos reais viram balões na bandeja
+  useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'listen') balloon('🔌 Nova porta encontrada', <><b>{e.node}</b> está ouvindo em <code>:{e.port}</code>. O socket acendeu no mapa.</>);
+    else if (e.kind === 'objective') balloon('✅ Objetivo concluído', e.text);
+    else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
+  }), [balloon]);
+
+  // fase concluída: abre o diálogo uma vez
+  const wasDone = useRef<string | null>(null);
+  useEffect(() => {
+    const l = snap.level;
+    if (l?.completed && wasDone.current !== l.id) { wasDone.current = l.id; setTimeout(() => open('concluida'), 700); }
+    if (l && !l.completed && wasDone.current === l.id) wasDone.current = null;
+  }, [snap.level, open]);
+
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setClock(new Date()), 15000); return () => clearInterval(t); }, []);
+
+  const order = Object.keys(APPS) as AppId[];
+  const stars = snap.level?.completed ? snap.level.stars : 0;
+
+  return (
+    <ShellCtx.Provider value={shell}>
+      <div className="desk" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.menu, .start')) setMenu(false); }}>
+        <div className="icons">
+          <DeskIcon ico="🧊" label="Cluster Zero" onOpen={() => open('workspace')} />
+          <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
+          <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
+          <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
+        </div>
+
+        {order.map((app) => {
+          const w = wins[app];
+          if (!w) return null;
+          const a = APPS[app];
+          return (
+            <Window key={app} title={a.title} icon={a.icon} geom={w.geom} z={w.z} min={w.min} max={w.max} dialog={a.dialog}
+              active={focus === app}
+              onFocus={() => { if (focus !== app) { patch(app, { z: ++zTop.current + (a.dialog ? 1000 : 0) }); setFocus(app); } }}
+              onGeom={(geom) => patch(app, { geom })}
+              onMin={() => { patch(app, { min: true }); setFocus(null); }}
+              onMax={() => patch(app, { max: !w.max })}
+              onClose={() => close(app)}>
+              {app === 'workspace' && <Suspense fallback={<div className="ws-loading">carregando o workspace…</div>}><Workspace /></Suspense>}
+              {app === 'niveis' && <Levels />}
+              {app === 'navegador' && <Browser initial={w.arg} />}
+              {app === 'concluida' && <LevelDone />}
+            </Window>
+          );
+        })}
+      </div>
+
+      {bal && (
+        <div className="balloon" key={bal.k} role="status">
+          <button className="bx" onClick={() => setBal(null)}>✕</button>
+          <b className="btitle">{bal.title}</b>
+          <div>{bal.body}</div>
+        </div>
+      )}
+
+      {menu && (
+        <div className="menu">
+          <div className="mhead"><div className="ava">🧑‍💻</div>aluno</div>
+          <div className="mcols">
+            <div className="mc1">
+              <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
+              <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
+              <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
+            </div>
+            <div className="mc2">
+              <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 3" disabled />
+              <MenuItem ico="📦" label="Repositório Git" sub="Ato 5" disabled />
+              <MenuItem ico="🐙" label="Argo CD" sub="Ato 6" disabled />
+              <MenuItem ico="📈" label="Observabilidade" sub="Ato 7" disabled />
+            </div>
+          </div>
+          <div className="mfoot">
+            {snap.level && <MenuItem ico="🔄" label="Reiniciar fase" onClick={() => { setMenu(false); api.start(snap.level!.id).catch((e) => balloon('Erro', String(e))); }} />}
+            <MenuItem ico="⏻" label="Desligar o cluster" onClick={() => { setMenu(false); balloon('⏻ Desligar o cluster?', 'Você ainda nem montou um. Volte no Ato 3. 😄'); }} />
+          </div>
+        </div>
+      )}
+
+      <div className="task">
+        <button className="start" onClick={() => setMenu((m) => !m)}><span className="cube" />iniciar</button>
+        <div className="tasks">
+          {order.filter((a) => wins[a]).map((app) => {
+            const w = wins[app]!;
+            const on = focus === app && !w.min;
+            return (
+              <button key={app} className={`tbtn${on ? ' on' : ''}`}
+                onClick={() => (on ? (patch(app, { min: true }), setFocus(null)) : open(app))}>
+                <span>{APPS[app].icon}</span><span className="tl">{APPS[app].short}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="tray">
+          <span title={online ? 'engine conectada' : 'engine desconectada'} className={online ? 'net on' : 'net'}>{online ? '🟢' : '🔴'}</span>
+          {snap.level && <span title="estrelas da fase">{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>}
+          <span className="clock">{clock.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+        </div>
+      </div>
+    </ShellCtx.Provider>
+  );
+}
+
+function DeskIcon({ ico, label, onOpen }: { ico: string; label: string; onOpen: () => void }) {
+  return (
+    <button className="icon" onDoubleClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+      <span className="ico">{ico}</span><span className="il">{label}</span>
+    </button>
+  );
+}
+
+function MenuItem({ ico, label, sub, onClick, disabled }: { ico: string; label: string; sub?: string; onClick?: () => void; disabled?: boolean }) {
+  return (
+    <div className={`mi${disabled ? ' dis' : ''}`} onClick={disabled ? undefined : onClick}>
+      <span className="mico">{ico}</span>
+      <span><span className="ml">{label}</span>{sub && <span className="ms">{disabled ? '🔒 ' : ''}{sub}</span>}</span>
+    </div>
+  );
+}

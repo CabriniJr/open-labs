@@ -1,0 +1,48 @@
+id: linux-02-primeiro-servico
+ato: 0
+ato_titulo: Linux
+ordem: 2
+titulo: O primeiro serviço
+briefing: >
+  A cooperativa quer a primeira página no ar. O node-1 vai servir e o node-2
+  faz o papel de cliente. Escreva a página, suba um servidor HTTP de verdade e
+  prove, de outra máquina e pelo navegador, que ele responde.
+nos:
+  - { nome: node-1, ip: 10.77.0.11 }
+  - { nome: node-2, ip: 10.77.0.12 }
+arquivos:
+  node-1:
+    site/LEIA-ME.md: |
+      # O site da cooperativa
+
+      Crie aqui o index.html. Para servir esta pasta, o Python já vem instalado:
+
+          cd ~/site && python3 -m http.server 8080
+objetivos:
+  - id: ip
+    texto: Descubra o IP do node-1
+    check: { tipo: historico, no: node-1, regex: '^\s*(ip\s+(-\S+\s+)*a(ddr(ess)?)?\b|hostname\s+-I|ifconfig)' }
+  - id: html
+    texto: Crie /root/site/index.html com a palavra "cooperativa"
+    check: { tipo: arquivo, no: node-1, caminho: site/index.html, regex: '(?i)cooperativa' }
+  - id: listen
+    texto: Deixe um servidor HTTP ouvindo na porta 8080 do node-1
+    check: { tipo: porta, no: node-1, porta: 8080 }
+  - id: req
+    texto: Do node-2, receba a página do node-1 (HTTP 200)
+    check: { tipo: http, de: node-2, url: 'http://node-1:8080/', status: 200, contem: cooperativa }
+  - id: nav
+    texto: Abra http://node-1:8080 no Navegador
+    check: { tipo: navegador, no: node-1, porta: 8080 }
+dicas:
+  - 'Todo computador numa rede tem um endereço. `ip a` (de "ip address") mostra os dele.'
+  - 'No editor, abra a pasta site e crie index.html. Um <h1>Cooperativa</h1> já serve.'
+  - 'No terminal do node-1: `cd ~/site && python3 -m http.server 8080`. Repare no socket que acende na máquina.'
+  - 'Na aba do node-2: `curl http://node-1:8080/`. Veja a partícula atravessar o cabo.'
+  - 'Abra o Navegador (ícone na área de trabalho) e digite http://node-1:8080.'
+tempo_max: 600
+conclusao: >
+  Um processo ouvindo numa porta, um endereço para encontrá-lo e um pacote que
+  atravessa a rede. Todo serviço que você vai subir neste jogo, até um Pod no
+  Kubernetes, é isso, com mais camadas por cima.
+desbloqueia: 'Fase 3: Que sobreviva ao reboot (systemd)'

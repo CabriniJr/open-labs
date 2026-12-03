@@ -214,7 +214,16 @@ O fio da história é ficcional: você é a primeira pessoa de plataforma de uma
 cooperativa de entregas que acabou de ganhar um datacenter vazio. Cada ato é um
 pedido do negócio, e o datacenter enche à medida que você avança.
 
-## 8. MVP
+## 8. MVP (feito: `cluster-zero/`)
+
+O MVP existe e roda com ferramentas reais: ver
+[`cluster-zero/README.md`](../../cluster-zero/README.md). Desktop clássico →
+app **Níveis** → **Workspace** (editor à esquerda; mapa 3D em cima e terminais
+embaixo, à direita; tudo redimensionável) → **Navegador** para as UIs das
+máquinas. As fases 1 e 2 do Ato 0 são jogáveis, com o juiz conferindo o estado
+real. O plano original fica abaixo, como registro.
+
+### Plano original do MVP
 
 O objetivo é provar a parte difícil, a cadeia **estado real → cena viva → juiz**.
 

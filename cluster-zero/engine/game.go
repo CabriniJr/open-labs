@@ -1,0 +1,578 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	netName   = "cz-net"
+	netSubnet = "10.77.0.0/24"
+	netGW     = "10.77.0.1" // é por aqui que o navegador do jogo entra na rede
+)
+
+// ---------- fases ----------
+
+type Level struct {
+	ID          string                       `yaml:"id" json:"id"`
+	Ato         int                          `yaml:"ato" json:"ato"`
+	AtoTitulo   string                       `yaml:"ato_titulo" json:"atoTitulo"`
+	Ordem       int                          `yaml:"ordem" json:"ordem"`
+	Titulo      string                       `yaml:"titulo" json:"titulo"`
+	Briefing    string                       `yaml:"briefing" json:"briefing"`
+	Nos         []LevelNode                  `yaml:"nos" json:"nos"`
+	Arquivos    map[string]map[string]string `yaml:"arquivos" json:"-"`
+	Objetivos   []Objective                  `yaml:"objetivos" json:"objetivos"`
+	Dicas       []string                     `yaml:"dicas" json:"-"`
+	TempoMax    int                          `yaml:"tempo_max" json:"tempoMax"`
+	Conclusao   string                       `yaml:"conclusao" json:"conclusao"`
+	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
+}
+
+type LevelNode struct {
+	Nome string `yaml:"nome" json:"nome"`
+	IP   string `yaml:"ip" json:"ip"`
+}
+
+type Objective struct {
+	ID    string `yaml:"id" json:"id"`
+	Texto string `yaml:"texto" json:"texto"`
+	Check Check  `yaml:"check" json:"-"`
+}
+
+type Check struct {
+	Tipo    string `yaml:"tipo"` // historico | arquivo | porta | http | navegador
+	No      string `yaml:"no"`
+	De      string `yaml:"de"`
+	Regex   string `yaml:"regex"`
+	Caminho string `yaml:"caminho"`
+	Porta   int    `yaml:"porta"`
+	URL     string `yaml:"url"`
+	Status  int    `yaml:"status"`
+	Contem  string `yaml:"contem"`
+}
+
+func LoadLevels(fsys fs.FS) ([]*Level, error) {
+	files, err := fs.Glob(fsys, "*.yaml")
+	if err != nil {
+		return nil, err
+	}
+	var out []*Level
+	for _, f := range files {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return nil, err
+		}
+		var l Level
+		if err := yaml.Unmarshal(b, &l); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if err := l.validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		out = append(out, &l)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Ato != out[j].Ato {
+			return out[i].Ato < out[j].Ato
+		}
+		return out[i].Ordem < out[j].Ordem
+	})
+	return out, nil
+}
+
+func (l *Level) validate() error {
+	if l.ID == "" || len(l.Nos) == 0 || len(l.Objetivos) == 0 {
+		return fmt.Errorf("fase precisa de id, nos e objetivos")
+	}
+	names := map[string]bool{}
+	for _, n := range l.Nos {
+		names[n.Nome] = true
+	}
+	for _, o := range l.Objetivos {
+		c := o.Check
+		switch c.Tipo {
+		case "historico", "arquivo":
+			if _, err := regexp.Compile(c.Regex); err != nil {
+				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
+			}
+		case "porta", "navegador":
+		case "http":
+			if !names[c.De] {
+				return fmt.Errorf("objetivo %s: nó de origem %q não existe", o.ID, c.De)
+			}
+			continue
+		default:
+			return fmt.Errorf("objetivo %s: tipo %q desconhecido", o.ID, c.Tipo)
+		}
+		if !names[c.No] {
+			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
+		}
+	}
+	return nil
+}
+
+// ---------- jogo ----------
+
+type Game struct {
+	docker   *Docker
+	image    string
+	levels   []*Level
+	progPath string
+	unlockAll bool
+	hub      *Hub
+
+	mu        sync.Mutex
+	status    string // idle | starting | running | error
+	errMsg    string
+	level     *Level
+	nodes     map[string]*node
+	done      map[string]bool
+	hints     int
+	started   time.Time
+	completed bool
+	stars     int
+	visited   map[string]bool // "nó:porta" aberto no navegador do jogo
+	httpWant  map[string]bool // "de>nó:porta" a conferir pelo juiz
+	cancel    context.CancelFunc
+	progress  map[string]int
+}
+
+func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool) *Game {
+	g := &Game{docker: d, image: image, levels: levels, progPath: progPath, unlockAll: unlockAll,
+		status: "idle", progress: map[string]int{}}
+	g.hub = NewHub(g)
+	if b, err := os.ReadFile(progPath); err == nil {
+		_ = json.Unmarshal(b, &g.progress)
+	}
+	return g
+}
+
+func (g *Game) findLevel(id string) *Level {
+	for _, l := range g.levels {
+		if l.ID == id {
+			return l
+		}
+	}
+	return nil
+}
+
+type LevelInfo struct {
+	ID        string `json:"id"`
+	Ato       int    `json:"ato"`
+	AtoTitulo string `json:"atoTitulo"`
+	Ordem     int    `json:"ordem"`
+	Titulo    string `json:"titulo"`
+	Stars     int    `json:"stars"`
+	Unlocked  bool   `json:"unlocked"`
+	Current   bool   `json:"current"`
+}
+
+func (g *Game) Levels() []LevelInfo {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var out []LevelInfo
+	prevDone := true
+	for _, l := range g.levels {
+		s := g.progress[l.ID]
+		out = append(out, LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
+			Stars: s, Unlocked: g.unlockAll || prevDone, Current: g.level != nil && g.level.ID == l.ID})
+		prevDone = s > 0
+	}
+	return out
+}
+
+// StartLevel derruba o que existia e sobe as máquinas reais da fase.
+func (g *Game) StartLevel(id string) error {
+	l := g.findLevel(id)
+	if l == nil {
+		return fmt.Errorf("fase %q não existe", id)
+	}
+	for _, li := range g.Levels() {
+		if li.ID == id && !li.Unlocked {
+			return fmt.Errorf("fase %q ainda está trancada", id)
+		}
+	}
+	g.mu.Lock()
+	if g.cancel != nil {
+		g.cancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	g.cancel = cancel
+	g.status, g.errMsg = "starting", ""
+	g.level = l
+	g.nodes = map[string]*node{}
+	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
+	g.hints, g.completed, g.stars = 0, false, 0
+	g.mu.Unlock()
+	g.changed()
+
+	go func() {
+		if err := g.boot(ctx, l); err != nil {
+			log.Printf("fase %s: %v", l.ID, err)
+			g.mu.Lock()
+			g.status, g.errMsg = "error", err.Error()
+			g.mu.Unlock()
+			g.changed()
+		}
+	}()
+	return nil
+}
+
+func (g *Game) boot(ctx context.Context, l *Level) error {
+	c, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	ok, err := g.docker.ImageExists(c, g.image)
+	if err != nil {
+		return fmt.Errorf("não consegui falar com o Docker: %w", err)
+	}
+	if !ok {
+		return fmt.Errorf("a imagem %s não existe ainda: rode `make image`", g.image)
+	}
+	if err := g.docker.RemoveLabeled(c); err != nil {
+		return err
+	}
+	if err := g.docker.EnsureNetwork(c, netName, netSubnet, netGW); err != nil {
+		return err
+	}
+	for _, ln := range l.Nos {
+		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP}
+		id, err := g.docker.CreateNode(c, spec)
+		if err != nil {
+			return fmt.Errorf("subindo %s: %w", ln.Nome, err)
+		}
+		n := &node{spec: spec, id: id, st: NodeState{Name: ln.Nome, IP: ln.IP}}
+		for p, content := range l.Arquivos[ln.Nome] {
+			full := p
+			if !path.IsAbs(full) {
+				full = path.Join("/root", p)
+			}
+			if _, _, err := g.docker.Run(c, id, "mkdir", "-p", path.Dir(full)); err != nil {
+				return err
+			}
+			if err := g.docker.PutFile(c, id, path.Dir(full), path.Base(full), []byte(content)); err != nil {
+				return fmt.Errorf("semeando %s em %s: %w", p, ln.Nome, err)
+			}
+		}
+		g.mu.Lock()
+		g.nodes[ln.Nome] = n
+		g.mu.Unlock()
+		go g.probeLoop(ctx, n)
+		go g.packetLoop(ctx, n)
+	}
+	g.mu.Lock()
+	g.status = "running"
+	g.started = time.Now()
+	g.mu.Unlock()
+	g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("mundo pronto: %d máquinas na rede %s", len(l.Nos), netName)})
+	g.changed()
+	go g.judgeLoop(ctx)
+	return nil
+}
+
+func (g *Game) Stop() {
+	g.mu.Lock()
+	if g.cancel != nil {
+		g.cancel()
+	}
+	g.mu.Unlock()
+	c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_ = g.docker.RemoveLabeled(c)
+}
+
+func (g *Game) node(name string) *node {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.nodes[name]
+}
+
+func (g *Game) nameOf(ip string) string {
+	if ip == netGW {
+		return "navegador"
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, n := range g.nodes {
+		if n.spec.IP == ip {
+			return n.spec.Name
+		}
+	}
+	return ip
+}
+
+func (g *Game) emit(e Event) {
+	e.T = time.Now().UnixMilli()
+	// uma conexão aceita pede ao juiz que confira a resposta HTTP de verdade
+	if e.Kind == "conn" && e.OK {
+		g.mu.Lock()
+		if g.httpWant != nil {
+			g.httpWant[fmt.Sprintf("%s>%s:%d", e.From, e.Node, e.Port)] = true
+		}
+		g.mu.Unlock()
+	}
+	g.hub.Event(e)
+}
+
+func (g *Game) changed() { g.hub.Dirty() }
+
+func (g *Game) Visit(nodeName string, port int) {
+	g.mu.Lock()
+	if g.visited != nil {
+		g.visited[fmt.Sprintf("%s:%d", nodeName, port)] = true
+	}
+	g.mu.Unlock()
+}
+
+func (g *Game) Hint() (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.level == nil {
+		return "", fmt.Errorf("nenhuma fase em andamento")
+	}
+	if g.hints >= len(g.level.Dicas) {
+		return "", fmt.Errorf("acabaram as dicas")
+	}
+	h := g.level.Dicas[g.hints]
+	g.hints++
+	go g.changed()
+	return h, nil
+}
+
+// ---------- juiz ----------
+
+func (g *Game) judgeLoop(ctx context.Context) {
+	t := time.NewTicker(1500 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		g.judge(ctx)
+	}
+}
+
+func (g *Game) judge(ctx context.Context) {
+	g.mu.Lock()
+	l, completed := g.level, g.completed
+	g.mu.Unlock()
+	if l == nil || completed {
+		return
+	}
+	history := map[string]string{}
+	newly := false
+	for _, o := range l.Objetivos {
+		g.mu.Lock()
+		already := g.done[o.ID]
+		g.mu.Unlock()
+		if already {
+			continue
+		}
+		if g.check(ctx, o.Check, history) {
+			g.mu.Lock()
+			g.done[o.ID] = true
+			g.mu.Unlock()
+			newly = true
+			g.emit(Event{Kind: "objective", OK: true, Text: o.Texto})
+		}
+	}
+	if !newly {
+		return
+	}
+	g.mu.Lock()
+	all := true
+	for _, o := range l.Objetivos {
+		all = all && g.done[o.ID]
+	}
+	if all {
+		g.completed = true
+		g.stars = 1
+		if g.hints == 0 {
+			g.stars++
+		}
+		if l.TempoMax == 0 || time.Since(g.started) <= time.Duration(l.TempoMax)*time.Second {
+			g.stars++
+		}
+		if g.stars > g.progress[l.ID] {
+			g.progress[l.ID] = g.stars
+			if b, err := json.MarshalIndent(g.progress, "", "  "); err == nil {
+				_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
+				_ = os.WriteFile(g.progPath, b, 0o644)
+			}
+		}
+	}
+	stars := g.stars
+	g.mu.Unlock()
+	if all {
+		g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
+	}
+	g.changed()
+}
+
+func (g *Game) check(ctx context.Context, c Check, history map[string]string) bool {
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	switch c.Tipo {
+	case "porta":
+		n := g.node(c.No)
+		if n == nil {
+			return false
+		}
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		for _, p := range n.st.Listen {
+			if p == c.Porta {
+				return true
+			}
+		}
+	case "navegador":
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.visited[fmt.Sprintf("%s:%d", c.No, c.Porta)]
+	case "historico":
+		n := g.node(c.No)
+		if n == nil {
+			return false
+		}
+		h, ok := history[c.No]
+		if !ok {
+			h, _, _ = g.docker.Run(cctx, n.id, "cat", "/root/.bash_history")
+			history[c.No] = h
+		}
+		return regexp.MustCompile("(?m)" + c.Regex).MatchString(h)
+	case "arquivo":
+		n := g.node(c.No)
+		if n == nil {
+			return false
+		}
+		p := c.Caminho
+		if !path.IsAbs(p) {
+			p = path.Join("/root", p)
+		}
+		out, code, err := g.docker.Run(cctx, n.id, "cat", p)
+		return err == nil && code == 0 && regexp.MustCompile(c.Regex).MatchString(out)
+	case "http":
+		return g.checkHTTP(cctx, c)
+	}
+	return false
+}
+
+// checkHTTP só roda depois que o jogador fez a conexão de verdade (o tcpdump
+// viu); aí o juiz repete a requisição, de uma porta reservada, e confere.
+func (g *Game) checkHTTP(ctx context.Context, c Check) bool {
+	u, err := url.Parse(c.URL)
+	if err != nil {
+		return false
+	}
+	port, _ := strconv.Atoi(u.Port())
+	if port == 0 {
+		port = 80
+	}
+	target := g.nameOf(u.Hostname())
+	key := fmt.Sprintf("%s>%s:%d", c.De, target, port)
+	g.mu.Lock()
+	want := g.httpWant[key]
+	delete(g.httpWant, key)
+	g.mu.Unlock()
+	if !want {
+		return false
+	}
+	from := g.node(c.De)
+	if from == nil {
+		return false
+	}
+	out, _, err := g.docker.Run(ctx, from.id, "curl", "-s", "-m", "3",
+		"--local-port", fmt.Sprintf("%d-%d", judgePortLo, judgePortHi), "-w", "\n%{http_code}", c.URL)
+	if err != nil {
+		return false
+	}
+	out = strings.TrimRight(out, "\n")
+	i := strings.LastIndex(out, "\n")
+	body, code := "", out
+	if i >= 0 {
+		body, code = out[:i], out[i+1:]
+	}
+	want200 := c.Status
+	if want200 == 0 {
+		want200 = 200
+	}
+	return code == strconv.Itoa(want200) && (c.Contem == "" || strings.Contains(strings.ToLower(body), strings.ToLower(c.Contem)))
+}
+
+// ---------- o que vai para a UI ----------
+
+type ObjState struct {
+	ID    string `json:"id"`
+	Texto string `json:"texto"`
+	Done  bool   `json:"done"`
+}
+
+type LevelState struct {
+	*Level
+	Objetivos  []ObjState `json:"objetivos"`
+	Dicas      []string   `json:"dicas"`
+	DicasTotal int        `json:"dicasTotal"`
+	Completed  bool       `json:"completed"`
+	Stars      int        `json:"stars"`
+	StartedAt  int64      `json:"startedAt"`
+}
+
+type Snapshot struct {
+	Type   string      `json:"type"`
+	Status string      `json:"status"`
+	Error  string      `json:"error,omitempty"`
+	Level  *LevelState `json:"level"`
+	Nodes  []NodeState `json:"nodes"`
+	Gw     string      `json:"gateway"`
+}
+
+func (g *Game) Snapshot() Snapshot {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	s := Snapshot{Type: "state", Status: g.status, Error: g.errMsg, Gw: netGW, Nodes: []NodeState{}}
+	if g.level != nil {
+		ls := &LevelState{Level: g.level, Dicas: append([]string{}, g.level.Dicas[:g.hints]...), DicasTotal: len(g.level.Dicas),
+			Completed: g.completed, Stars: g.stars}
+		if !g.started.IsZero() {
+			ls.StartedAt = g.started.UnixMilli()
+		}
+		for _, o := range g.level.Objetivos {
+			ls.Objetivos = append(ls.Objetivos, ObjState{ID: o.ID, Texto: o.Texto, Done: g.done[o.ID]})
+		}
+		s.Level = ls
+		for _, ln := range g.level.Nos {
+			if n := g.nodes[ln.Nome]; n != nil {
+				n.mu.Lock()
+				st := n.st
+				if st.Procs == nil {
+					st.Procs = []Proc{}
+				}
+				if st.Listen == nil {
+					st.Listen = []int{}
+				}
+				n.mu.Unlock()
+				s.Nodes = append(s.Nodes, st)
+			} else {
+				s.Nodes = append(s.Nodes, NodeState{Name: ln.Nome, IP: ln.IP, Procs: []Proc{}, Listen: []int{}})
+			}
+		}
+	}
+	return s
+}
