@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Gera os sprites em pixel art do Marcão (personagem original do SRE Journey).
+
+Cada camada é uma grade 40x44 de letras da paleta ('.' = transparente). O
+cliente compõe as camadas por quadro, troca as cores da roupa e desenha o
+contorno preto automaticamente. Rodar:
+
+    python3 tools/sprites.py            # escreve src/buddy/sprites.gen.ts
+    python3 tools/sprites.py --png out.png   # folha de prévia (precisa de Pillow)
+"""
+import json
+import math
+import sys
+
+W, H = 40, 44
+CX = 20
+
+
+def blank():
+    return [['.'] * W for _ in range(H)]
+
+
+def put(g, x, y, c):
+    if 0 <= x < W and 0 <= y < H:
+        g[y][x] = c
+
+
+def rect(g, x0, y0, x1, y1, c):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            put(g, x, y, c)
+
+
+def ellipse(g, cx, cy, rx, ry, c, half=None):
+    for y in range(H):
+        for x in range(W):
+            dx, dy = (x - cx) / rx, (y - cy) / ry
+            if dx * dx + dy * dy <= 1.0:
+                if half == 'bottom' and y < cy:
+                    continue
+                if half == 'top' and y > cy:
+                    continue
+                put(g, x, y, c)
+
+
+def line(g, x0, y0, x1, y1, w, c):
+    n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
+    r = w / 2
+    for i in range(n + 1):
+        t = i / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        for yy in range(int(y - r) - 1, int(y + r) + 2):
+            for xx in range(int(x - r) - 1, int(x + r) + 2):
+                if (xx + .5 - x - .5) ** 2 + (yy + .5 - y - .5) ** 2 <= r * r:
+                    put(g, xx, yy, c)
+
+
+def rows(g):
+    return [''.join(r) for r in g]
+
+
+L = {}
+
+# ---------- corpo (roupa: C principal, c sombra, D detalhe, Z acento) ----------
+g = blank()
+rect(g, 17, 22, 23, 26, 's')                      # pescoço
+for y in range(26, H):                             # tronco em trapézio
+    t = (y - 26) / (H - 26)
+    half = int(9 + 7 * min(1, t * 1.6))
+    rect(g, CX - half, y, CX + half - 1, y, 'C')
+ellipse(g, 11.5, 29, 3.2, 3, 'C'); ellipse(g, 28.5, 29, 3.2, 3, 'C')   # ombros
+for y in range(32, H):                             # sombra lateral
+    put(g, CX - 9 - min(7, (y - 26) // 2), y, 'c'); put(g, CX + 8 + min(7, (y - 26) // 2), y, 'c')
+ellipse(g, CX - .5, 26.5, 6, 2.6, 'c')            # gola do capuz
+rect(g, 18, 26, 22, 26, 's')
+line(g, 17.5, 28, 17.5, 32, 1, 'D'); line(g, 22.5, 28, 22.5, 32, 1, 'D')   # cordões
+rect(g, 13, 38, 27, 42, 'c'); rect(g, 14, 39, 26, 42, 'C'); rect(g, 14, 38, 26, 38, 'c')  # bolso
+L['body'] = rows(g)
+
+g = blank()                                        # crachá
+line(g, 16, 27, 23, 34, 1, 'Z'); line(g, 26, 27, 25, 34, 1, 'Z')
+rect(g, 22, 34, 26, 38, 'w'); rect(g, 22, 35, 26, 35, 'u')
+L['badge'] = rows(g)
+
+# ---------- cabeça ----------
+g = blank()
+ellipse(g, 11.6, 14, 1.8, 2.4, 'S'); ellipse(g, 28.4, 14, 1.8, 2.4, 'S')   # orelhas
+put(g, 12, 14, 's'); put(g, 28, 14, 's')
+ellipse(g, CX - .5, 13, 8.2, 10, 'S')
+for y in range(6, 20):                              # sombra do rosto
+    put(g, 27, y, 's')
+L['head'] = rows(g)
+
+g = blank()                                         # cabelo
+ellipse(g, CX - .5, 9, 8.6, 6.2, 'H', half='top')
+rect(g, 12, 7, 13, 11, 'H'); rect(g, 26, 7, 27, 11, 'H')
+rect(g, 14, 8, 25, 8, 'H')
+for x in (15, 18, 21, 24):
+    put(g, x, 9, 'H')
+put(g, 16, 4, 'h'); put(g, 17, 4, 'h'); put(g, 18, 3, 'h')
+L['hair'] = rows(g)
+
+g = blank()                                         # barba
+ellipse(g, CX - .5, 16.5, 8.6, 8.4, 'B', half='bottom')
+rect(g, 12, 13, 13, 17, 'B'); rect(g, 26, 13, 27, 17, 'B')
+for x in range(13, 27):
+    if (x * 7) % 3 == 0:
+        put(g, x, 24, 'b')
+put(g, 14, 22, 'b'); put(g, 25, 22, 'b'); put(g, 19, 24, 'b'); put(g, 21, 23, 'b')
+rect(g, 16, 18, 23, 18, 'B')                        # bigode
+rect(g, 17, 17, 22, 17, 'B')
+L['beard'] = rows(g)
+
+g = blank()                                         # óculos
+for x0 in (13, 22):
+    rect(g, x0, 11, x0 + 5, 15, 'F')
+    rect(g, x0 + 1, 12, x0 + 4, 14, 'l')
+rect(g, 18, 12, 21, 12, 'F')
+put(g, 12, 12, 'F'); put(g, 28, 12, 'F')
+put(g, 14, 12, 'w'); put(g, 23, 12, 'w')            # brilho
+L['glasses'] = rows(g)
+
+# olhos (dentro das lentes) e sobrancelhas
+def eyes(kind):
+    g = blank()
+    if kind == 'open':
+        rect(g, 15, 13, 16, 14, 'E'); rect(g, 24, 13, 25, 14, 'E')
+        rect(g, 14, 9, 17, 9, 'H'); rect(g, 23, 9, 26, 9, 'H')
+    elif kind == 'closed':
+        rect(g, 14, 14, 17, 14, 'E'); rect(g, 23, 14, 26, 14, 'E')
+        rect(g, 14, 10, 17, 10, 'H'); rect(g, 23, 10, 26, 10, 'H')
+    elif kind == 'wide':
+        rect(g, 15, 12, 16, 14, 'E'); rect(g, 24, 12, 25, 14, 'E')
+        rect(g, 14, 8, 17, 8, 'H'); rect(g, 23, 8, 26, 8, 'H')
+    elif kind == 'smug':                            # uma sobrancelha lá em cima
+        rect(g, 14, 13, 17, 13, 'E'); rect(g, 24, 13, 25, 14, 'E')
+        rect(g, 14, 10, 17, 10, 'H'); rect(g, 23, 8, 24, 8, 'H'); rect(g, 25, 7, 26, 7, 'H')
+    elif kind == 'up':                              # pensando
+        rect(g, 16, 12, 17, 12, 'E'); rect(g, 25, 12, 26, 12, 'E')
+        rect(g, 14, 9, 17, 9, 'H'); rect(g, 23, 8, 26, 8, 'H')
+    elif kind == 'happy':
+        put(g, 14, 14, 'E'); rect(g, 15, 13, 16, 13, 'E'); put(g, 17, 14, 'E')
+        put(g, 23, 14, 'E'); rect(g, 24, 13, 25, 13, 'E'); put(g, 26, 14, 'E')
+        rect(g, 14, 9, 17, 9, 'H'); rect(g, 23, 9, 26, 9, 'H')
+    elif kind == 'roll':                            # revirando os olhos
+        rect(g, 15, 12, 16, 12, 'E'); rect(g, 24, 12, 25, 12, 'E')
+        rect(g, 14, 10, 17, 10, 'H'); rect(g, 23, 10, 26, 10, 'H')
+    return rows(g)
+
+
+for k in ('open', 'closed', 'wide', 'smug', 'up', 'happy', 'roll'):
+    L['eyes_' + k] = eyes(k)
+
+
+def mouth(kind):
+    g = blank()
+    if kind == 'closed':
+        rect(g, 18, 20, 21, 20, 'M')
+    elif kind == 'smirk':
+        rect(g, 18, 20, 21, 20, 'M'); put(g, 22, 19, 'M')
+    elif kind == 'open':
+        rect(g, 18, 20, 21, 21, 'M'); rect(g, 19, 21, 20, 21, 't')
+    elif kind == 'big':
+        rect(g, 17, 19, 22, 22, 'M'); rect(g, 18, 19, 21, 19, 'T'); rect(g, 18, 22, 21, 22, 't')
+    elif kind == 'o':
+        rect(g, 19, 19, 20, 21, 'M')
+    elif kind == 'flat':
+        rect(g, 17, 20, 22, 20, 'M')
+    return rows(g)
+
+
+for k in ('closed', 'smirk', 'open', 'big', 'o', 'flat'):
+    L['mouth_' + k] = mouth(k)
+
+# ---------- braços ----------
+# o braço da caneca (lado direito da tela) fica parado; o outro anima
+g = blank()
+line(g, 30, 29, 33, 37, 4.2, 'C')
+ellipse(g, 32.5, 38.5, 1.8, 1.6, 'S')
+rect(g, 29, 34, 33, 40, 'w'); rect(g, 29, 36, 33, 36, 'r')
+put(g, 34, 35, 'w'); put(g, 35, 36, 'w'); put(g, 35, 37, 'w'); put(g, 34, 38, 'w')
+L['mug'] = rows(g)
+
+
+def arm(sx, sy, hx, hy, ex=None, ey=None):
+    g = blank()
+    # manga com borda escura, para não sumir na frente do moletom
+    if ex is None:
+        line(g, sx, sy, hx, hy, 5.4, 'c'); line(g, sx, sy, hx, hy, 3.4, 'C')
+    else:
+        line(g, sx, sy, ex, ey, 5.4, 'c'); line(g, ex, ey, hx, hy, 4.8, 'c')
+        line(g, sx, sy, ex, ey, 3.4, 'C'); line(g, ex, ey, hx, hy, 2.8, 'C')
+    ellipse(g, hx, hy, 2, 2, 'S')
+    return rows(g)
+
+
+L['arm_down'] = arm(10, 29, 8, 40)
+L['arm_wave1'] = arm(10, 29, 4, 16, 6, 24)
+L['arm_wave2'] = arm(10, 29, 8, 14, 6, 24)
+L['arm_up'] = arm(10, 29, 7, 6, 7, 18)
+L['arm_point'] = arm(10, 29, 2, 20, 5, 26)
+L['arm_chin'] = arm(10, 29, 17, 22, 11, 33)
+L['arm_palm'] = arm(10, 29, 17, 13, 10, 24)        # facepalm: a mão no rosto
+g = blank()                                         # braços cruzados (sem caneca)
+line(g, 11, 30, 27, 35, 5.4, 'c'); line(g, 11, 30, 27, 35, 3.4, 'C')
+line(g, 29, 30, 13, 35, 5.4, 'c'); line(g, 29, 30, 13, 35, 3.4, 'C')
+ellipse(g, 27.5, 35, 1.9, 1.7, 'S'); ellipse(g, 12.5, 35, 1.9, 1.7, 'S')
+L['arm_crossed'] = rows(g)
+
+# ---------- acessórios ----------
+g = blank()                                         # capacete de astronauta
+for y in range(H):
+    for x in range(W):
+        d = math.hypot((x - 19.5) / 12.5, (y - 13.5) / 13)
+        if .9 <= d <= 1.0:
+            put(g, x, y, 'v')
+put(g, 11, 6, 'w'); put(g, 12, 5, 'w'); put(g, 10, 8, 'w')
+rect(g, 10, 24, 29, 26, 'D')
+L['helmet'] = rows(g)
+
+g = blank()                                         # gola levantada da jaqueta
+line(g, 14, 25, 17, 30, 2.4, 'D'); line(g, 26, 25, 23, 30, 2.4, 'D')
+rect(g, 19, 30, 20, 43, 'Z')
+L['collar'] = rows(g)
+
+g = blank()                                         # pager de plantão
+rect(g, 27, 39, 31, 42, 'D'); rect(g, 28, 40, 30, 40, 'Z')
+L['pager'] = rows(g)
+
+g = blank()                                         # remendo da missão (astronauta)
+ellipse(g, 15, 34, 2.4, 2.4, 'D'); put(g, 15, 34, 'Z')
+L['patch'] = rows(g)
+
+
+# ---------- reações ----------
+for k, fn in {
+    'squint': lambda g: (rect(g, 14, 13, 17, 13, 'E'), rect(g, 23, 13, 26, 13, 'E'), rect(g, 14, 10, 17, 11, 'H'), rect(g, 23, 10, 26, 11, 'H')),
+    'angry': lambda g: (rect(g, 15, 13, 16, 14, 'E'), rect(g, 24, 13, 25, 14, 'E'),
+                        line(g, 13.5, 8.5, 17.5, 10.5, 1.4, 'H'), line(g, 26.5, 8.5, 22.5, 10.5, 1.4, 'H')),
+    'tired': lambda g: (rect(g, 15, 14, 16, 14, 'E'), rect(g, 24, 14, 25, 14, 'E'), rect(g, 14, 13, 17, 13, 's'), rect(g, 23, 13, 26, 13, 's'),
+                        rect(g, 14, 10, 17, 10, 'H'), rect(g, 23, 10, 26, 10, 'H')),
+    'down': lambda g: (rect(g, 14, 14, 15, 14, 'E'), rect(g, 23, 14, 24, 14, 'E'), rect(g, 14, 10, 17, 10, 'H'), rect(g, 23, 10, 26, 10, 'H')),
+}.items():
+    g = blank(); fn(g); L['eyes_' + k] = rows(g)
+
+g = blank(); rect(g, 17, 19, 22, 21, 'M'); rect(g, 17, 20, 22, 20, 'T'); put(g, 19, 19, 'T'); put(g, 21, 21, 'T')
+L['mouth_grit'] = rows(g)
+g = blank(); ellipse(g, 19.5, 20.5, 3, 2.6, 'M'); rect(g, 18, 21, 21, 22, 't')
+L['mouth_yawn'] = rows(g)
+
+g = blank()                                         # veia de raiva na testa
+for x, y in ((24, 4), (25, 5), (26, 4), (25, 3), (25, 6), (23, 5), (27, 5)):
+    put(g, x, y, 'R')
+put(g, 25, 5, 'S')
+L['vein'] = rows(g)
+for i, pts in enumerate([((8, 3), (9, 2), (10, 3), (30, 2), (31, 1), (32, 2)), ((7, 1), (8, 0), (9, 1), (31, 3), (32, 2), (33, 3))]):
+    g = blank()                                     # fumaça saindo da cabeça
+    for x, y in pts:
+        rect(g, x, y, x + 1, y + 1, 'g')
+    L['steam%d' % (i + 1)] = rows(g)
+g = blank(); put(g, 29, 8, 'v'); rect(g, 28, 9, 30, 10, 'v'); put(g, 29, 11, 'v')   # gota de suor
+L['sweat'] = rows(g)
+
+L['arm_watch'] = arm(10, 29, 15, 26, 9, 34)          # olhando o relógio
+g = blank(); rect(g, 14, 25, 16, 26, 'Z'); L['watch'] = rows(g)
+g = blank()                                          # caneca na boca (café nervoso)
+line(g, 30, 29, 26, 24, 5.4, 'c'); line(g, 30, 29, 26, 24, 3.4, 'C')
+rect(g, 18, 18, 23, 23, 'w'); rect(g, 18, 20, 23, 20, 'r'); put(g, 24, 19, 'w'); put(g, 25, 20, 'w'); put(g, 24, 22, 'w')
+ellipse(g, 25.5, 23, 1.8, 1.6, 'S')
+L['mug_drink'] = rows(g)
+g = blank()                                          # lupa de auditor
+line(g, 10, 29, 9, 22, 5.4, 'c'); line(g, 10, 29, 9, 22, 3.4, 'C')
+line(g, 10, 21, 13, 17, 1.6, 'F')
+for y in range(H):
+    for x in range(W):
+        d = math.hypot(x - 15.5, y - 13.5)
+        if 3.2 <= d <= 4.4: put(g, x, y, 'F')
+        elif d < 3.2 and g[y][x] == '.': pass
+ellipse(g, 9.5, 21.5, 1.9, 1.7, 'S')
+L['arm_magnify'] = rows(g)
+g = blank()
+for y in range(H):
+    for x in range(W):
+        if math.hypot(x - 15.5, y - 13.5) < 3.2: put(g, x, y, 'v')
+L['lens'] = rows(g)
+
+# ---------- o container de entrada ----------
+def box(open_doors=False, part='all'):
+    g = blank()
+    if part in ('all', 'back'):
+        rect(g, 5, 20, 34, 43, 'O')
+        for x in range(7, 34, 3):
+            rect(g, x, 22, x, 42, 'o')
+        rect(g, 5, 20, 34, 21, 'o'); rect(g, 5, 42, 34, 43, 'o')
+        if open_doors:
+            rect(g, 7, 22, 32, 41, 'k')
+            rect(g, 0, 21, 5, 42, 'O'); rect(g, 34, 21, 39, 42, 'O')
+            for x in (1, 3, 36, 38): rect(g, x, 23, x, 40, 'o')
+        else:
+            rect(g, 19, 22, 20, 41, 'o')
+            rect(g, 16, 28, 16, 34, 'F'); rect(g, 23, 28, 23, 34, 'F')
+            rect(g, 9, 24, 13, 26, 'w')          # etiqueta
+    if part == 'front':
+        rect(g, 5, 34, 34, 43, 'O')
+        for x in range(7, 34, 3): rect(g, x, 35, x, 42, 'o')
+        rect(g, 5, 34, 34, 35, 'o'); rect(g, 5, 42, 34, 43, 'o')
+        rect(g, 0, 33, 5, 42, 'O'); rect(g, 34, 33, 39, 42, 'O')
+    return rows(g)
+
+L['box_closed'] = box()
+L['box_open'] = box(True)
+L['box_front'] = box(True, 'front')
+g = blank()
+for cx, cy, r in ((3, 41, 2.6), (7, 43, 2), (36, 41, 2.6), (32, 43, 2), (1, 38, 1.5), (38, 38, 1.5)):
+    ellipse(g, cx, cy, r, r * .8, 'g')
+L['dust'] = rows(g)
+
+PALETTE = {
+    'S': '#f2bd8f', 's': '#d4935f', 'H': '#3a2414', 'h': '#6b4a2e', 'B': '#4b2d18', 'b': '#2b190c',
+    'E': '#120c08', 'w': '#ffffff', 'l': '#cfeaff', 'F': '#17120f', 'M': '#7a1e1e', 't': '#d65a5a',
+    'T': '#ffffff', 'r': '#c0392b', 'u': '#0b4fd8', 'v': '#9fd3ff',
+    'R': '#e0262a', 'g': '#d9d9d9', 'O': '#e07a1f', 'o': '#a8540f', 'k': '#2a1a10',
+}
+OUTFITS = {
+    'moletom': {'C': '#5a6b82', 'c': '#44526a', 'D': '#d9dee6', 'Z': '#c0392b'},
+    'plantao': {'C': '#26292f', 'c': '#17191d', 'D': '#3d4148', 'Z': '#e74c3c'},
+    'dourada': {'C': '#e3b23c', 'c': '#b07f22', 'D': '#fff1b0', 'Z': '#7a5512'},
+    'astronauta': {'C': '#eef1f5', 'c': '#b9c2cf', 'D': '#2e6fd8', 'Z': '#d23b3b'},
+}
+
+if __name__ == '__main__':
+    if '--png' in sys.argv:
+        from PIL import Image
+        out = sys.argv[sys.argv.index('--png') + 1]
+        combos = [
+            ('moletom', ['body', 'badge', 'mug', 'arm_down', 'head', 'hair', 'beard', 'eyes_open', 'glasses', 'mouth_smirk']),
+            ('moletom', ['body', 'badge', 'mug', 'arm_wave1', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big']),
+            ('moletom', ['body', 'badge', 'arm_crossed', 'head', 'hair', 'beard', 'eyes_smug', 'glasses', 'mouth_smirk']),
+            ('moletom', ['body', 'badge', 'mug', 'head', 'hair', 'beard', 'eyes_closed', 'glasses', 'mouth_flat', 'arm_palm']),
+            ('plantao', ['body', 'pager', 'mug', 'arm_chin', 'head', 'hair', 'beard', 'eyes_up', 'glasses', 'mouth_o']),
+            ('dourada', ['body', 'collar', 'mug', 'arm_up', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big']),
+            ('moletom', ['body', 'badge', 'arm_crossed', 'head', 'hair', 'beard', 'eyes_angry', 'glasses', 'mouth_grit', 'vein', 'steam1']),
+            ('moletom', ['body', 'badge', 'head', 'hair', 'beard', 'eyes_squint', 'glasses', 'mouth_flat', 'arm_magnify', 'lens']),
+            ('moletom', ['body', 'badge', 'arm_watch', 'watch', 'head', 'hair', 'beard', 'eyes_down', 'glasses', 'mouth_flat']),
+            ('moletom', ['body', 'badge', 'arm_down', 'head', 'hair', 'beard', 'eyes_closed', 'glasses', 'mouth_yawn', 'mug_drink']),
+            ('moletom', ['box_closed', 'dust']),
+            ('moletom', ['box_open', 'body', 'badge', 'mug', 'arm_wave1', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big', 'box_front']),
+            ('astronauta', ['body', 'patch', 'mug', 'arm_point', 'head', 'hair', 'beard', 'eyes_wide', 'glasses', 'mouth_open', 'helmet']),
+        ]
+        S = 6
+        img = Image.new('RGBA', (W * S * len(combos), H * S), (58, 110, 165, 255))
+        for i, (o, layers) in enumerate(combos):
+            pal = {**PALETTE, **OUTFITS[o]}
+            grid = blank()
+            for name in layers:
+                for y, r in enumerate(L[name]):
+                    for x, ch in enumerate(r):
+                        if ch != '.':
+                            grid[y][x] = ch
+            for y in range(H):                     # contorno automático
+                for x in range(W):
+                    if grid[y][x] == '.' and any(0 <= x + dx < W and 0 <= y + dy < H and grid[y + dy][x + dx] not in '.K'
+                                                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                        grid[y][x] = 'K'
+            for y in range(H):
+                for x in range(W):
+                    ch = grid[y][x]
+                    if ch == '.':
+                        continue
+                    col = '#140c08' if ch == 'K' else pal[ch]
+                    rgb = tuple(int(col[k:k + 2], 16) for k in (1, 3, 5))
+                    for yy in range(S):
+                        for xx in range(S):
+                            img.putpixel((i * W * S + x * S + xx, y * S + yy), rgb + (255,))
+        img.save(out)
+    else:
+        with open('src/buddy/sprites.gen.ts', 'w') as f:
+            f.write('// Gerado por tools/sprites.py. Não edite à mão.\n')
+            f.write(f'export const W = {W}, H = {H};\n')
+            f.write('export const LAYERS: Record<string, string[]> = ' + json.dumps(L, indent=0) + ';\n')
+            f.write('export const PALETTE: Record<string, string> = ' + json.dumps(PALETTE) + ';\n')
+            f.write('export const OUTFITS: Record<string, Record<string, string>> = ' + json.dumps(OUTFITS) + ';\n')

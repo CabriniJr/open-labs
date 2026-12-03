@@ -1,0 +1,200 @@
+/* O Journey como software de janela clássica (homenagem à estética de desktop
+   do começo dos anos 2000, desenho próprio). Só o viewport 3D é moderno. */
+.xpapp {
+  --face: #ece9d8; --hi: #fff; --sh: #aca899; --dk: #716f64; --blue: #316ac5; --text: #000;
+  --tahoma: Tahoma, Verdana, "Segoe UI", sans-serif;
+  --lucida: "Lucida Console", Consolas, "Courier New", monospace;
+  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;
+  background: var(--face); color: var(--text); font: 11.5px/1.35 var(--tahoma);
+}
+.xpapp button { font: inherit; color: inherit; }
+.xpapp code { font-family: var(--lucida); font-size: 11px; background: #fff; border: 1px solid #d6d2c2; padding: 0 3px; }
+.xp-dim { color: #6d6a5c; }
+
+/* ---------- barra de menus ---------- */
+.xp-menubar { display: flex; padding: 1px 2px; border-bottom: 1px solid #fff; box-shadow: 0 1px 0 var(--sh); position: relative; z-index: 30; }
+.xp-menu { position: relative; }
+.xp-menu-btn { background: none; border: 0; padding: 3px 8px; cursor: default; }
+.xp-menu-btn:hover, .xp-menu-btn.open { background: var(--blue); color: #fff; }
+.xp-dropdown { position: absolute; left: 0; top: 100%; min-width: 210px; background: #fff; border: 1px solid #8d8d8d; padding: 2px;
+  box-shadow: 2px 2px 3px #0005; z-index: 40; }
+.xp-item { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; padding: 3px 8px 3px 4px; text-align: left; cursor: default; }
+.xp-item:hover:not(:disabled) { background: var(--blue); color: #fff; }
+.xp-item:disabled { color: #aca899; }
+.xp-item-ico { width: 18px; display: grid; place-items: center; }
+.xp-item-l { flex: 1; }
+.xp-item-k { color: inherit; opacity: .75; padding-left: 18px; }
+.xp-sep { height: 1px; background: #c5c2b2; margin: 3px 2px; }
+
+/* ---------- barra de ferramentas ---------- */
+.xp-toolbar { display: flex; align-items: center; gap: 1px; padding: 2px 4px; border-bottom: 1px solid var(--sh);
+  background: linear-gradient(#fdfdfb, #f2f1ea 60%, #e6e3d6); }
+.xp-tool { display: flex; align-items: center; gap: 4px; padding: 2px 6px; background: none; border: 1px solid transparent; border-radius: 3px; cursor: default; }
+.xp-tool:hover:not(:disabled) { border-color: #fff #aca899 #aca899 #fff; background: #f8f7f2; }
+.xp-tool:active:not(:disabled), .xp-tool.pressed { border-color: #aca899 #fff #fff #aca899; background: #e3e0d2; }
+.xp-tool:disabled { opacity: .45; filter: grayscale(1); }
+.xp-tool-sep { width: 1px; height: 22px; background: var(--sh); box-shadow: 1px 0 #fff; margin: 0 4px; }
+
+/* ---------- área principal ---------- */
+.xp-main { flex: 1; min-height: 0; display: flex; }
+.xp-work { flex: 1; min-width: 0; display: flex; padding: 3px; }
+.xpapp .gutter { background: var(--face); border: 0; flex-basis: 5px; }
+.xpapp .split-h > .gutter { box-shadow: inset 1px 0 #fff, inset -1px 0 var(--sh); }
+.xpapp .split-v > .gutter { box-shadow: inset 0 1px #fff, inset 0 -1px var(--sh); }
+.xpapp .gutter:hover, .xpapp .gutter:active { background: #c1d2ee; }
+.xp-viewport { position: relative; display: flex; border: 1px solid; border-color: var(--sh) #fff #fff var(--sh); }
+.xp-viewport > * { flex: 1; border: 1px solid; border-color: var(--dk) var(--face) var(--face) var(--dk); }
+.xp-panel-blank { background: var(--face); }
+
+/* ---------- painel de tarefas ---------- */
+.xp-taskpane { flex: 0 0 236px; overflow: auto; padding: 12px 11px; background: linear-gradient(#7ba2e7, #6375d6); display: flex; flex-direction: column; gap: 12px; }
+.xp-tg { border-radius: 3px 3px 0 0; }
+.xp-tg-head { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 25px; padding: 0 4px 0 10px; border: 0; border-radius: 3px 3px 0 0; cursor: pointer;
+  background: linear-gradient(90deg, #fff 30%, #c6d3f7); color: #215dc6; font-weight: bold; text-align: left; position: relative; }
+.xp-tg-head:hover { color: #428eff; }
+.xp-tg-ico { margin: -6px 0 -2px -4px; }
+.xp-tg-title { flex: 1; }
+.xp-tg-chev { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1px solid #b6c4ea; position: relative; flex: none; }
+.xp-tg-chev::before, .xp-tg-chev::after { content: ""; position: absolute; left: 5px; width: 5px; height: 5px; border: solid #215dc6; border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); }
+.xp-tg-chev::before { top: 5px; } .xp-tg-chev::after { top: 9px; }
+.xp-tg-chev.closed { transform: rotate(180deg); }
+.xp-tg.special .xp-tg-head { background: linear-gradient(90deg, #0b4fd8, #3a83f3); color: #fff; }
+.xp-tg.special .xp-tg-head:hover { color: #c6dcff; }
+.xp-tg-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .2s ease; background: #d6dff7; border: 1px solid #fff; border-top: 0; }
+.xp-tg-body > div { overflow: hidden; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+.xp-tg-body.closed { grid-template-rows: 0fr; }
+.xp-tg-body.closed > div { padding-top: 0; padding-bottom: 0; }
+.xp-tg.special .xp-tg-body { background: #eff3ff; }
+.xp-mission { font-weight: bold; color: #0c2f8a; font-size: 12.5px; }
+.xp-brief { margin: 0; color: #1d2b4f; }
+.xp-objs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.xp-objs li { display: flex; gap: 7px; align-items: flex-start; color: #102a63; }
+.xp-objs li.done > span:last-child { color: #4a5a80; }
+.xp-check { flex: 0 0 13px; height: 13px; margin-top: 1px; border: 1px solid #1c5180; background: linear-gradient(135deg, #dcdcd7, #fff); position: relative; }
+.xp-objs li.done .xp-check::after { content: ""; position: absolute; left: 3.5px; top: 0; width: 4px; height: 8px; border: solid #21a121; border-width: 0 2.2px 2.2px 0; transform: rotate(40deg);
+  animation: xp-pop .3s ease; }
+@keyframes xp-pop { from { transform: rotate(40deg) scale(.2); } to { transform: rotate(40deg) scale(1); } }
+.xp-hint { margin: 0; padding: 5px 7px; background: #ffffe1; border: 1px solid #b5b39a; color: #000; }
+.xp-note { margin: 0; color: #4a5a80; font-size: 10.5px; }
+.xp-tlink { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 1px 0; color: #215dc6; cursor: pointer; text-align: left; }
+.xp-tlink:hover:not(:disabled) span { text-decoration: underline; color: #428eff; }
+.xp-tlink:disabled { color: #8494b8; cursor: default; filter: grayscale(.7); }
+.xp-node { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 5px; cursor: pointer; color: #102a63; }
+.xp-node:hover { border-color: #fff; background: #e4ebfb; }
+.xp-node.sel { border-color: #7d9be0; background: #fff; }
+.xp-node-h { display: flex; align-items: center; gap: 5px; }
+.xp-node-h span { margin-left: auto; color: #4a5a80; font-family: var(--lucida); font-size: 10.5px; }
+.xp-node-m { color: #4a5a80; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- barra de progresso em blocos ---------- */
+.xp-progress { height: 13px; border: 1px solid #686868; border-radius: 3px; background: #fff; padding: 1px; overflow: hidden; position: relative; }
+.xp-progress i { display: block; height: 100%; transition: width .5s;
+  background: linear-gradient(#ffffff80, transparent 45%, #0000001a), repeating-linear-gradient(90deg, #37c43d 0 7px, transparent 7px 9px); }
+.xp-progress.warn i { background: linear-gradient(#ffffff80, transparent 45%, #0000001a), repeating-linear-gradient(90deg, #e3a21a 0 7px, transparent 7px 9px); }
+.xp-progress.marquee i { width: 28%; position: absolute; top: 1px; bottom: 1px; animation: xp-marquee 1.6s linear infinite; }
+@keyframes xp-marquee { from { left: -30%; } to { left: 100%; } }
+
+/* ---------- editor ---------- */
+.xp-editor { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 3px; }
+.xp-addr { display: flex; align-items: center; gap: 5px; padding: 2px 2px 3px; border-bottom: 1px solid var(--sh); box-shadow: 0 1px #fff; }
+.xp-addr label { display: flex; align-items: center; gap: 4px; }
+.xp-addr select, .xp-addr input { font: 11.5px var(--tahoma); border: 1px solid #7f9db9; background: #fff; padding: 2px 3px; height: 21px; }
+.xp-addr input { flex: 1; min-width: 0; font-family: var(--lucida); font-size: 11px; }
+.xp-addr-l { color: #6d6a5c; }
+.xp-ed-main { flex: 1; min-height: 0; display: flex; gap: 3px; }
+.xp-tree { flex: 0 0 36%; max-width: 210px; display: flex; flex-direction: column; border: 1px solid #7f9db9; background: #fff; }
+.xp-tree-h { padding: 3px 6px; background: linear-gradient(#fff, #ebeadb); border-bottom: 1px solid #d6d2c2; color: #333; }
+.xp-tree-list { flex: 1; overflow: auto; padding: 2px 0; }
+.xp-te { display: flex; align-items: center; gap: 5px; padding: 2px 6px; cursor: default; white-space: nowrap; overflow: hidden; }
+.xp-te span { overflow: hidden; text-overflow: ellipsis; }
+.xp-te:hover { background: #e8eefb; }
+.xp-te.on { background: var(--blue); color: #fff; }
+.xp-te.hidden { opacity: .55; }
+.xp-te.dim { color: #8a8778; }
+.xp-doc { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.xp-doctabs { display: flex; align-items: flex-end; gap: 6px; height: 23px; padding-left: 2px; }
+.xp-doctab { display: flex; align-items: center; gap: 4px; padding: 2px 10px; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0;
+  background: linear-gradient(#fff, #ecebe6); color: #6d6a5c; position: relative; top: 1px; }
+.xp-doctab.on { background: #fff; color: #000; box-shadow: inset 0 2px #ffc83c; border-top-color: #e68b2c; }
+.xp-doctabs-path { color: #8a8778; font-family: var(--lucida); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; }
+.xp-code { flex: 1; min-height: 0; position: relative; border: 1px solid #7f9db9; background: #fff; }
+.xp-code .cm { position: absolute; inset: 0; }
+.xp-code .cm .cm-editor { height: 100%; }
+.xp-code .cm .cm-editor.cm-focused { outline: none; }
+.xp-code-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #8a8778; padding: 20px; line-height: 1.6; }
+
+/* ---------- abas e terminais ---------- */
+.xp-tabctl { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.xp-tabs { display: flex; align-items: flex-end; gap: 1px; padding: 3px 2px 0; }
+.xp-tab { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0;
+  background: linear-gradient(#fff, #ecebe6 80%, #e2e0d6); cursor: default; position: relative; top: 1px; }
+.xp-tab:hover:not(.lock) { box-shadow: inset 0 2px #ffc83c; border-top-color: #e68b2c; }
+.xp-tab.on { background: #fcfcfe; padding-top: 5px; box-shadow: inset 0 2px #ffc83c; border-top-color: #e68b2c; z-index: 1; }
+.xp-tab.lock { opacity: .5; }
+.xp-led { width: 7px; height: 7px; border-radius: 50%; background: #9a9787; border: 1px solid #5f5d52; }
+.xp-led.up { background: #4e8cf0; border-color: #1d4e9c; }
+.xp-led.busy { background: #3fcf3f; border-color: #1d6b1d; box-shadow: 0 0 4px #3fcf3f; }
+.xp-count { background: var(--blue); color: #fff; border-radius: 7px; padding: 0 5px; font-size: 10px; }
+.xp-tabpage { flex: 1; min-height: 0; position: relative; border: 1px solid #919b9c; background: #fcfcfe; padding: 3px; }
+.xp-term { position: absolute; inset: 3px; background: #000; padding: 4px 0 0 6px; border: 1px solid; border-color: var(--dk) #fff #fff var(--dk); }
+.xp-term .xterm-viewport { background: #000 !important; }
+.xp-list { position: absolute; inset: 3px; overflow: auto; background: #fff; border: 1px solid #7f9db9; }
+.xp-list table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.xp-list th { position: sticky; top: 0; text-align: left; font-weight: normal; padding: 3px 6px; background: linear-gradient(#fff, #ebeadb);
+  border-bottom: 1px solid #d6d2c2; border-right: 1px solid #d6d2c2; box-shadow: inset -1px 0 #fff; }
+.xp-list td { padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #f1efe6; }
+.xp-list tr:hover td { background: #e8eefb; }
+.xp-evtype { display: flex; align-items: center; gap: 4px; }
+
+/* ---------- barra de status ---------- */
+.xp-statusbar { display: flex; gap: 2px; padding: 2px 16px 2px 2px; border-top: 1px solid #fff; box-shadow: 0 -1px var(--sh); position: relative; }
+.xp-statusbar::after { content: ""; position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px;
+  background: repeating-linear-gradient(135deg, transparent 0 2px, var(--sh) 2px 3px, #fff 3px 4px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.xp-spane { display: flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid; border-color: var(--sh) #fff #fff var(--sh); white-space: nowrap; }
+.xp-spane.grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+/* ---------- estado vazio, caixas de grupo e diálogo ---------- */
+.xp-empty { flex: 1; display: grid; place-items: center; }
+.xp-groupbox { position: relative; border: 1px solid #d0d0bf; border-radius: 4px; padding: 18px 18px 14px; max-width: 380px; background: var(--face); }
+.xp-groupbox-t { position: absolute; top: -8px; left: 10px; padding: 0 4px; background: var(--face); color: #0046d5; }
+.xp-groupbox p { margin: 0 0 12px; }
+.xp-modal { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; background: #ece9d880; }
+.xp-dialog { width: min(400px, 90%); background: #0831d9; border-radius: 8px 8px 0 0; padding: 0 3px 3px; box-shadow: 3px 4px 14px #0007; }
+.xp-dialog-bar { height: 26px; display: flex; align-items: center; padding: 0 8px; color: #fff; font: bold 12.5px "Trebuchet MS", Tahoma, sans-serif;
+  text-shadow: 1px 1px #0a1f6e; background: linear-gradient(#3d95ff 0%, #0a62f0 10%, #0057e7 45%, #0064ff 85%, #0b4fd0 100%); border-radius: 7px 7px 0 0; }
+.xp-dialog-body { background: var(--face); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.xp-dialog-body p { margin: 0; }
+.xp-dialog-actions { display: flex; justify-content: flex-end; }
+.xp-err { color: #8f1d16; line-height: 1.5; }
+.xp-boot-anim { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 0; }
+.xp-boot-dots { display: flex; gap: 6px; }
+.xp-boot-dots i { width: 6px; height: 6px; background: #4e8cf0; border: 1px solid #1d4e9c; animation: xp-dot 1.2s ease-in-out infinite; }
+.xp-boot-dots i:nth-child(2) { animation-delay: .15s; } .xp-boot-dots i:nth-child(3) { animation-delay: .3s; }
+.xp-boot-dots i:nth-child(4) { animation-delay: .45s; } .xp-boot-dots i:nth-child(5) { animation-delay: .6s; }
+@keyframes xp-dot { 0%, 100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+/* ---------- viewport 3D (moderno) ---------- */
+.vp-legend { position: absolute; left: 10px; bottom: 7px; font: 11px Tahoma, sans-serif; color: #5d7190; pointer-events: none; z-index: 2; }
+
+@media (max-width: 900px) {
+  .xp-taskpane { display: none; }
+  .xp-toolbar .xp-tool span { display: none; }
+}
+
+/* ---------- camada de jogo no painel de tarefas ---------- */
+.xp-stars { list-style: none; margin: 4px 0 0; padding: 6px 0 0; border-top: 1px solid #c5d3f3; display: flex; flex-direction: column; gap: 3px; }
+.xp-stars li { display: flex; align-items: center; gap: 6px; color: #1d2b4f; }
+.xp-stars li small { margin-left: auto; color: #4a5a80; font-family: var(--lucida); font-size: 10px; }
+.xp-star { font-size: 15px; line-height: 1; color: #c6cede; text-shadow: 0 1px #fff; }
+.xp-stars li:not(.lost) .xp-star { color: #e9c54a; opacity: .55; }
+.xp-stars li.got .xp-star { color: #f2b705; opacity: 1; text-shadow: 0 0 6px #ffd84d, 0 1px #9a6b00; animation: xp-starpop .6s ease; }
+.xp-stars li.lost { color: #8a94ab; }
+.xp-stars li.lost span:nth-child(2) { text-decoration: line-through; }
+@keyframes xp-starpop { 0% { transform: scale(.2) rotate(-90deg); } 70% { transform: scale(1.5); } 100% { transform: scale(1); } }
+.xp-badge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px;
+  background: radial-gradient(circle at 35% 30%, #ffe27a, #e0a100 60%, #a86f00); box-shadow: 0 0 0 1px #8a5c00; }
+.xp-rank { display: flex; align-items: baseline; justify-content: space-between; color: #0c2f8a; }
+.xp-rank b { font-size: 13px; }
+.xp-rank span { color: #4a5a80; font-size: 10.5px; }
+.xp-objs li.done { animation: xp-flash 1.2s ease; }
+@keyframes xp-flash { 0% { background: #fff27a; } 100% { background: transparent; } }

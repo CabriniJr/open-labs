@@ -1,0 +1,65 @@
+id: linux-01-ola-maquina
+ato: 0
+ato_titulo: Linux
+ordem: 1
+titulo: Olá, máquina
+briefing: >
+  A cooperativa de entregas acabou de ganhar um datacenter vazio, e você é a
+  primeira pessoa de plataforma. Antes de tudo, conheça a sua primeira máquina:
+  quem ela é, quem é você nela, e como o editor e o terminal enxergam os mesmos
+  arquivos.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    LEIA-ME.md: |
+      # Bem-vindo ao node-1
+
+      Esta é uma máquina Ubuntu de verdade, rodando num container na sua máquina.
+      Tudo o que você digitar no terminal roda de fato.
+
+      O editor à esquerda grava arquivos DENTRO desta máquina.
+      Experimente: crie /root/notas.txt no editor e depois rode `cat notas.txt`.
+objetivos:
+  - id: hostname
+    texto: Descubra o nome da máquina (hostname)
+    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat /etc/hostname|uname -n)\b' }
+  - id: whoami
+    texto: Descubra com qual usuário você está logado
+    check: { tipo: historico, no: node-1, regex: '^\s*(whoami|id)\b' }
+  - id: notas
+    texto: No editor, crie /root/notas.txt com o seu nome
+    check: { tipo: arquivo, no: node-1, caminho: notas.txt, regex: '\S' }
+  - id: cat
+    texto: Leia o notas.txt pelo terminal
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\S*/)?notas\.txt' }
+dicas:
+  - '`hostname` mostra o nome da máquina; `whoami` mostra o seu usuário.'
+  - 'No editor, use o botão "Novo" da barra de ferramentas e dê o nome notas.txt. Ctrl+S grava.'
+  - 'Volte ao terminal e rode `cat notas.txt`. O arquivo que o editor gravou está ali, na mesma máquina.'
+tempo_max: 300
+conclusao: >
+  Editor e terminal mexem na mesma máquina, e você é o root dela. Repare que o
+  root pode tudo, o que vai ser um problema mais adiante.
+desbloqueia: 'Fase 2: O primeiro serviço'
+mentor:
+  intro:
+    - 'E aí, novato. Eu sou o Marcão, sênior aqui da cooperativa. Me colocaram pra te acompanhar. Ninguém me perguntou se eu queria.'
+    - 'Aquele rack brilhando no 3D é o **node-1**. Não é desenho: é um container Ubuntu rodando na sua máquina agora.'
+    - 'Primeira regra de plataforma: antes de sair digitando, descubra onde você está. O terminal é lá embaixo. A parte preta. Isso.'
+  objetivos:
+    hostname: '`node-1`. Parabéns, você sabe ler. Num cluster de 300 máquinas, rodar comando na errada é o esporte oficial de sexta-feira.'
+    whoami: '`root`. Você pode tudo aqui dentro. Guarda essa sensação, porque mais pra frente a gente vai tirar isso de você. Pelo seu bem.'
+    notas: 'O editor gravou o arquivo **dentro** do container, pela API do Docker. Nada foi parar no seu disco.'
+    cat: 'Editor e terminal, mesma máquina, mesmo arquivo. Parece bobo, mas é assim que um ConfigMap aparece dentro de um Pod, lá no Ato 5.'
+  eventos:
+    processo: 'Viu o LED novo no rack do {no}? Cada luzinha é um processo rodando de verdade. Eu leio isso do `ps` a cada segundo.'
+  perguntas:
+    - pergunta: 'O que é esse container? É uma máquina mesmo?'
+      resposta:
+        - 'É um processo da sua máquina com uma visão isolada: nome próprio, rede própria, sistema de arquivos próprio.'
+        - 'Para quem está dentro, parece uma máquina inteira. No Ato 2 você vai montar um desses na mão, com namespaces e cgroups.'
+    - pergunta: 'Por que começar pelo hostname?'
+      resposta:
+        - 'Porque incidente de verdade começa com "em qual máquina eu estou?". Já vi gente reiniciar o banco de produção achando que era o de teste.'
+        - 'Por isso o prompt mostra `aluno@node-1`. Olha sempre pra ele antes de apertar Enter.'

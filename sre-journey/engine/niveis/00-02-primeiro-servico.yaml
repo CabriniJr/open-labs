@@ -1,0 +1,77 @@
+id: linux-02-primeiro-servico
+ato: 0
+ato_titulo: Linux
+ordem: 2
+titulo: O primeiro serviço
+briefing: >
+  A cooperativa quer a primeira página no ar. O node-1 vai servir e o node-2
+  faz o papel de cliente. Escreva a página, suba um servidor HTTP de verdade e
+  prove, de outra máquina e pelo navegador, que ele responde.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: node-2, ip: 10.77.0.12, memoria_mb: 256 }
+arquivos:
+  node-1:
+    site/LEIA-ME.md: |
+      # O site da cooperativa
+
+      Crie aqui o index.html. Para servir esta pasta, o Python já vem instalado:
+
+          cd ~/site && python3 -m http.server 8080
+objetivos:
+  - id: ip
+    texto: Descubra o IP do node-1
+    check: { tipo: historico, no: node-1, regex: '^\s*(ip\s+(-\S+\s+)*a(ddr(ess)?)?\b|hostname\s+-I|ifconfig)' }
+  - id: html
+    texto: Crie /root/site/index.html com a palavra "cooperativa"
+    check: { tipo: arquivo, no: node-1, caminho: site/index.html, regex: '(?i)cooperativa' }
+  - id: listen
+    texto: Deixe um servidor HTTP ouvindo na porta 8080 do node-1
+    check: { tipo: porta, no: node-1, porta: 8080 }
+  - id: req
+    texto: Do node-2, receba a página do node-1 (HTTP 200)
+    check: { tipo: http, de: node-2, url: 'http://node-1:8080/', status: 200, contem: cooperativa }
+  - id: nav
+    texto: Abra http://node-1:8080 no Navegador
+    check: { tipo: navegador, no: node-1, porta: 8080 }
+dicas:
+  - 'Todo computador numa rede tem um endereço. `ip a` (de "ip address") mostra os dele.'
+  - 'No editor, abra a pasta site e crie index.html. Um <h1>Cooperativa</h1> já serve.'
+  - 'No terminal do node-1: `cd ~/site && python3 -m http.server 8080`. Repare no socket que acende na máquina.'
+  - 'Na aba do node-2: `curl http://node-1:8080/`. Veja a partícula atravessar o cabo.'
+  - 'Abra o Navegador (ícone na área de trabalho) e digite http://node-1:8080.'
+tempo_max: 600
+conclusao: >
+  Um processo ouvindo numa porta, um endereço para encontrá-lo e um pacote que
+  atravessa a rede. Todo serviço que você vai subir neste jogo, até um Pod no
+  Kubernetes, é isso, com mais camadas por cima.
+desbloqueia: 'Fase 3: Que sobreviva ao reboot (systemd)'
+mentor:
+  intro:
+    - 'Agora são duas máquinas. O **node-1** vai servir a página e o **node-2** faz o papel do cliente.'
+    - 'Repara no cabo azul indo até o switch: é a bridge `sj-net`, uma rede de verdade entre os containers.'
+    - 'Plano: descobrir o endereço, escrever a página, subir o servidor e provar que ele responde. Quatro passos. Dá pra errar uns seis.'
+  objetivos:
+    ip: '`10.77.0.11`. Endereço é como o resto da rede te encontra. O nome `node-1` só funciona porque o DNS do Docker traduz.'
+    html: 'Página escrita. Linda. Inútil. Arquivo parado no disco não atende ninguém: falta um processo.'
+    listen: 'O anel verde acendeu no rack: tem um processo **ouvindo** na 8080. Isso é um socket em LISTEN. Eu vejo pelo `ss`.'
+    req: 'A partícula atravessou o cabo e voltou com 200. Cliente, rede e servidor: isso é um sistema distribuído, o menor possível.'
+    nav: 'Até o seu navegador chegou lá, passando pelo gateway. O monitor no canto do 3D é você.'
+  eventos:
+    listen: 'Opa, {no} abriu a porta :{porta}. O anel no rack é ela.'
+    aceita: '{de} bateu na :{porta} do {no} e alguém atendeu. SYN, SYN-ACK: o aperto de mão do TCP.'
+    recusada: 'Recusada! {de} bateu na :{porta} do {no} e ninguém atendeu. O kernel respondeu RST. Isso é o "connection refused" que você vai ver mil vezes na vida.'
+    processo: 'LED novo no {no}: processo de pé.'
+  perguntas:
+    - pergunta: 'Qual a diferença entre "connection refused" e "timeout"?'
+      resposta:
+        - '**Refused**: a máquina existe e respondeu "não tem ninguém nessa porta". É rápido. A partícula volta vermelha.'
+        - '**Timeout**: ninguém respondeu nada, nem um não. Pode ser firewall, rota errada ou máquina fora do ar. Esse é o chato.'
+    - pergunta: 'Por que porta 8080 e não 80?'
+      resposta:
+        - 'Abaixo de 1024 só root abre porta, por tradição do Unix. Aqui você é root, mas o hábito de usar 8080 em app é bom.'
+        - 'Lá no Kubernetes o Service escuta na 80 e manda para a 8080 do Pod. Você vai ver isso no Ato 4.'
+    - pergunta: 'O que o python3 -m http.server faz?'
+      resposta:
+        - 'Abre um socket na porta, fica esperando e, a cada conexão, devolve o arquivo da pasta atual.'
+        - 'Nginx, seu app em Go e um Pod fazem exatamente isso, com mais cuidado. Por baixo é sempre processo + porta.'

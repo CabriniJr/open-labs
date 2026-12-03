@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRE Journey — protótipo da fase “O primeiro serviço”</title>
+<style>
+  /* ============ tema Clássico (padrão): homenagem ao desktop dos anos 2000. Desenhos próprios. ============ */
+  :root{
+    --ok:#3ef0c0; --err:#ff5c7a; --info:#6aa8ff; --warn:#ffc65c;
+    --mono: "Lucida Console", ui-monospace, Consolas, Menlo, monospace;
+    --ui: Tahoma, Verdana, "Segoe UI", sans-serif;
+    --title: "Trebuchet MS", Tahoma, sans-serif;
+    --task-h: 34px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:var(--ui);font-size:12px}
+  body{
+    background:
+      radial-gradient(ellipse 85% 42% at 28% 104%, #6cc24a 0 55%, #4f9e2f 70%, transparent 71%),
+      radial-gradient(ellipse 90% 38% at 85% 108%, #5bb33b 0 58%, #44902a 72%, transparent 73%),
+      radial-gradient(ellipse 30% 12% at 70% 22%, #ffffffcc, transparent 70%),
+      radial-gradient(ellipse 22% 9% at 25% 15%, #ffffffaa, transparent 70%),
+      linear-gradient(#3b7fe0 0%, #6aa5ee 45%, #b8d9f8 75%);
+  }
+  .desk{position:absolute;inset:0 0 var(--task-h) 0}
+
+  /* ícones do desktop */
+  .icons{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:14px;z-index:1}
+  .icon{width:78px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-align:center;
+    text-shadow:1px 1px 2px #000c;cursor:default;user-select:none;padding:3px;border:1px dotted transparent}
+  .icon .ico{font-size:30px;line-height:1;filter:drop-shadow(1px 2px 1px #0006)}
+  .icon:focus,.icon.sel{outline:none;border-color:#fff8}
+  .icon.sel span:last-child{background:#316ac5}
+
+  /* janelas */
+  .win{position:absolute;display:flex;flex-direction:column;min-width:260px;min-height:120px;
+    background:#0831d9;border-radius:8px 8px 0 0;padding:0 3px 3px;box-shadow:2px 3px 12px #0007;
+    animation:winin .18s ease-out}
+  .win.inactive{background:#7a96df}
+  .win.min{display:none}
+  @keyframes winin{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+  .bar{height:28px;display:flex;align-items:center;gap:6px;padding:0 3px 0 6px;border-radius:7px 7px 0 0;cursor:move;user-select:none;
+    background:linear-gradient(#3d95ff 0%,#0a62f0 10%,#0057e7 45%,#0064ff 85%,#0b4fd0 100%);color:#fff;
+    font:bold 13px var(--title);text-shadow:1px 1px #0a1f6e}
+  .win.inactive .bar{background:linear-gradient(#a8c0f0,#7f9de0 50%,#8aa6e6);color:#d8e4f8;text-shadow:none}
+  .bar .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .bi{font-size:14px}
+  .btns{display:flex;gap:2px}
+  .btns button{width:21px;height:21px;border:1px solid #fff;border-radius:3px;color:#fff;font:bold 11px var(--ui);
+    background:linear-gradient(135deg,#3c8cff,#1458e6);cursor:pointer;display:grid;place-items:center;padding:0;line-height:1}
+  .btns button.x{background:linear-gradient(135deg,#e88a6c,#c6401e)}
+  .btns button:hover{filter:brightness(1.15)}
+  .body{flex:1;background:#ece9d8;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .menubar{display:flex;gap:12px;padding:3px 8px;border-bottom:1px solid #c5c2b2;color:#000}
+  .menubar u{text-decoration:underline}
+  .resize{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+
+  /* mapa */
+  .scene{position:relative;flex:1;background:radial-gradient(ellipse at 50% 40%,#13203a 0%,#0a0f17 75%);overflow:hidden;min-height:0;margin:2px}
+  .scene svg{width:100%;height:100%;display:block}
+  .feed{position:absolute;right:8px;top:8px;width:min(270px,48%);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+  .ev{font:11px var(--mono);padding:5px 8px;border-radius:4px;background:#0d1522e6;border:1px solid #22324a;color:#b9c7d8;animation:slide .3s ease}
+  .ev.ok{border-left:3px solid var(--ok)} .ev.err{border-left:3px solid var(--err)} .ev.info{border-left:3px solid var(--info)}
+  @keyframes slide{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+  .status{display:flex;gap:2px;padding:2px}
+  .status span{flex:1;border:1px solid #fff;border-color:#aca899 #fff #fff #aca899;padding:2px 6px;color:#333;white-space:nowrap;overflow:hidden}
+
+  /* bloco de notas: objetivos */
+  .notes{flex:1;background:#fff;margin:0 2px 2px;border:1px solid #7f9db9;padding:10px 12px;overflow:auto;color:#000;font-size:12.5px;line-height:1.45}
+  .notes h3{margin:0 0 4px;font:bold 12.5px var(--ui)}
+  .notes p{margin:0 0 10px}
+  .objs{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+  .obj{display:flex;gap:8px;align-items:flex-start}
+  .obj .box{flex:0 0 13px;height:13px;margin-top:2px;border:1px solid #1c5180;background:linear-gradient(135deg,#dcdcd7,#fff);
+    display:grid;place-items:center;font-size:11px;color:transparent;font-weight:bold}
+  .obj.done .box{color:#21a121;animation:pop .35s ease}
+  .obj.done > span:last-child{color:#555;text-decoration:line-through;text-decoration-color:#21a12188}
+  @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+  code{font-family:var(--mono);font-size:.95em;background:#eef2fa;padding:0 3px;border:1px solid #d4dcea;border-radius:2px}
+  .xpbtn{font:12px var(--ui);padding:4px 14px;border:1px solid #003c74;border-radius:3px;cursor:pointer;color:#000;
+    background:linear-gradient(#fff,#ece9d8 85%,#d6d0c0)}
+  .xpbtn:hover{box-shadow:inset 0 0 0 2px #f8b33088}
+  .xpbtn:disabled{color:#999;border-color:#aaa;cursor:default}
+  .hints p{margin:8px 0 0;padding:6px 8px;background:#ffffe1;border:1px solid #999;animation:fade .25s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .small{color:#666;font-size:11px}
+
+  /* terminal */
+  .screen{flex:1;background:#000;color:#c0c0c0;overflow:auto;padding:6px 8px;font:13px/1.45 var(--mono);cursor:text;margin:0 2px 2px}
+  .screen .l{white-space:pre-wrap;word-break:break-word}
+  .p-user{color:#5ff55f} .p-path{color:#6aa8ff} .c-dim{color:#808080} .c-err{color:#ff6b6b} .c-ok{color:#5ff55f} .c-warn{color:#ffd75f}
+  .inrow{display:flex}
+  .inrow input{flex:1;background:none;border:0;outline:0;color:#e8e8e8;font:inherit;caret-color:#5ff55f;padding:0;min-width:0}
+
+  /* barra de tarefas */
+  .task{position:absolute;left:0;right:0;bottom:0;height:var(--task-h);display:flex;align-items:stretch;z-index:9000;
+    background:linear-gradient(#3168d5 0%,#4993e6 6%,#2157d7 14%,#2157d7 88%,#1941a5 100%);border-top:1px solid #0c2e8a}
+  .start{display:flex;align-items:center;gap:6px;padding:0 18px 0 10px;border:0;cursor:pointer;color:#fff;
+    font:italic bold 17px var(--title);text-shadow:1px 1px 2px #0008;border-radius:0 12px 12px 0;
+    background:linear-gradient(#3c9a3c 0%,#5fc65f 8%,#3a9a3a 20%,#2f8c2f 85%,#256e25 100%);box-shadow:inset -2px 0 3px #0005}
+  .start:hover{filter:brightness(1.1)}
+  .start .cube{width:18px;height:18px;transform:rotate(45deg);border-radius:3px;
+    background:conic-gradient(var(--ok) 0 25%,#6aa8ff 0 50%,#ffc65c 0 75%,#ff7a59 0)}
+  .tasks{flex:1;display:flex;gap:3px;padding:3px 6px;min-width:0}
+  .tbtn{max-width:170px;flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid #1a3e9e;border-radius:3px;
+    color:#fff;font:12px var(--ui);cursor:pointer;background:linear-gradient(#3c81f3,#2562dc);white-space:nowrap;overflow:hidden}
+  .tbtn span:last-child{overflow:hidden;text-overflow:ellipsis}
+  .tbtn.on{background:linear-gradient(#1e47b8,#1a3fa8);box-shadow:inset 1px 1px 3px #0007}
+  .tbtn.busy::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok);flex:0 0 7px}
+  .tray{display:flex;align-items:center;gap:8px;padding:0 12px;color:#fff;border-left:1px solid #0b3a9e;
+    background:linear-gradient(#0c59b9,#139ee9 8%,#18b9f5 50%,#1084d9 92%,#0c59b9)}
+  .tray .ti{font-size:14px;cursor:pointer}
+
+  /* balão */
+  .balloon{position:absolute;right:10px;bottom:calc(var(--task-h) + 10px);width:290px;background:#ffffe1;border:1px solid #000;border-radius:8px;
+    padding:9px 26px 10px 12px;box-shadow:2px 3px 8px #0006;z-index:9500;color:#000;display:none;animation:fade .2s}
+  .balloon.show{display:block}
+  .balloon::after{content:"";position:absolute;right:46px;bottom:-12px;border:12px solid transparent;border-top-color:#000;border-bottom:0}
+  .balloon::before{content:"";position:absolute;right:47px;bottom:-10px;border:11px solid transparent;border-top-color:#ffffe1;border-bottom:0;z-index:1}
+  #btitle{display:flex;gap:6px;align-items:center;margin-bottom:3px}
+  .balloon .bx{position:absolute;right:6px;top:5px;width:15px;height:15px;border:1px solid #888;border-radius:3px;font-size:10px;
+    display:grid;place-items:center;cursor:pointer;background:#fff}
+
+  /* menu iniciar */
+  .menu{position:absolute;left:0;bottom:var(--task-h);width:380px;border-radius:8px 8px 0 0;overflow:hidden;z-index:9600;display:none;
+    box-shadow:3px -2px 12px #0007;border:1px solid #0831d9;animation:fade .15s}
+  .menu.show{display:block}
+  .menu .head{display:flex;align-items:center;gap:10px;padding:8px 10px;color:#fff;font:bold 15px var(--title);text-shadow:1px 1px #0008;
+    background:linear-gradient(#1868ce,#0e60cb 30%,#3c8cf0 90%,#1868ce)}
+  .menu .ava{width:40px;height:40px;border-radius:4px;border:2px solid #fff;display:grid;place-items:center;font-size:24px;background:#dbe8ff}
+  .menu .cols{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid #ee8f2a}
+  .menu .c1{background:#fff;padding:6px}
+  .menu .c2{background:#d3e5fa;padding:6px;border-left:1px solid #95bdee}
+  .mi{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:2px;cursor:pointer;color:#000}
+  .mi .mico{font-size:20px}
+  .mi:hover{background:#316ac5;color:#fff}
+  .mi.dis{opacity:.5;cursor:default}
+  .mi.dis:hover{background:none;color:#000}
+  .menu .foot{display:flex;justify-content:flex-end;gap:12px;padding:6px 10px;background:linear-gradient(#1868ce,#3c8cf0)}
+  .menu .foot .mi{color:#fff}
+
+  /* diálogo de fim de fase */
+  .dlg-stars{font-size:30px;letter-spacing:6px;color:#e8a600;text-shadow:1px 1px #8a5c00}
+  .dlg{display:flex;gap:14px;padding:16px 16px 8px;color:#000;font-size:12.5px;line-height:1.45}
+  .dlg .di{font-size:34px}
+  .dlg-actions{display:flex;justify-content:center;padding:6px 0 12px}
+
+  /* svg */
+  .face-top{fill:#1d2a3d} .face-l{fill:#152033} .face-r{fill:#101a29}
+  .edge{stroke:#2f4a66;stroke-width:1;stroke-linejoin:round}
+  .floor{fill:#0c1420;stroke:#18263a;stroke-width:1}
+  .cable{stroke:#2a4060;stroke-width:3;fill:none;stroke-linecap:round}
+  .cable.live{stroke:#2f6f86}
+  .led{fill:var(--ok);filter:url(#glow)}
+  .led.new{animation:ledin .6s ease}
+  @keyframes ledin{0%{r:0}60%{r:5}100%{r:3}}
+  .mlabel{font-family:var(--mono);font-size:12px;fill:#d8e3f0;text-anchor:middle}
+  .mip{font-family:var(--mono);font-size:11px;fill:#7d8ea6;text-anchor:middle;transition:fill .4s}
+  .mip.known{fill:var(--info)}
+  .socket{fill:#0a0f17;stroke:#2f4a66;stroke-width:1.5;opacity:0;transition:opacity .3s}
+  .socket.open{opacity:1;stroke:var(--ok);fill:#0f3a33;filter:url(#glow);animation:sock 2s ease-in-out infinite}
+  @keyframes sock{50%{stroke-width:3}}
+  .sockl{font-family:var(--mono);font-size:11px;fill:var(--ok);opacity:0;transition:opacity .3s}
+  .sockl.open{opacity:1}
+  .locked{opacity:.28} .locked .edge{stroke-dasharray:4 4}
+  .mach{cursor:pointer}
+  .mach.hit{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  .mach.sel .edge{stroke:#4f7aa6}
+  .pkt{filter:url(#glow)}
+
+  /* ============ tema Moderno ============ */
+  body.moderno{background:radial-gradient(ellipse at 30% 20%,#14223a,#070b12 70%);--ui:Inter,ui-sans-serif,system-ui,sans-serif;--title:var(--ui);--mono:ui-monospace,"JetBrains Mono",Menlo,monospace}
+  .moderno .win,.moderno .win.inactive{background:#0f1622;border:1px solid #22324a;border-radius:12px;padding:0;overflow:hidden;box-shadow:0 18px 50px #000a}
+  .moderno .bar,.moderno .win.inactive .bar{background:#131c2b;border-radius:0;font:600 12.5px var(--ui);text-shadow:none;color:#d8e3f0;border-bottom:1px solid #22324a}
+  .moderno .win.inactive .bar{color:#7d8ea6}
+  .moderno .btns button{border:0;background:#22324a;border-radius:50%;width:13px;height:13px;font-size:0}
+  .moderno .btns button.x{background:#ff5c7a}
+  .moderno .body{background:#0f1622}
+  .moderno .menubar{display:none}
+  .moderno .notes{background:#0f1622;color:#d8e3f0;border:0}
+  .moderno .notes code{background:#1a2638;border-color:#22324a;color:#cfe3ff}
+  .moderno .obj .box{border-color:#3a4f6e;background:none;border-radius:4px}
+  .moderno .obj.done .box{background:var(--ok);color:#04201a;border-color:var(--ok)}
+  .moderno .obj.done > span:last-child{color:#7d8ea6}
+  .moderno .xpbtn{background:#131c2b;color:#d8e3f0;border-color:#22324a}
+  .moderno .hints p{background:#131c2b;border-color:#22324a;color:#b9c7d8}
+  .moderno .small{color:#7d8ea6}
+  .moderno .status span{border-color:#22324a;color:#7d8ea6}
+  .moderno .screen{background:#070b12;margin:0}
+  .moderno .scene{margin:0}
+  .moderno .task{background:#0b111bee;border-top:1px solid #22324a;backdrop-filter:blur(8px)}
+  .moderno .start{background:none;box-shadow:none;font:600 13px var(--ui);color:#d8e3f0;text-shadow:none;border-radius:0}
+  .moderno .tbtn{background:none;border-color:#22324a;color:#b9c7d8}
+  .moderno .tbtn.on{background:#1a2638;box-shadow:none}
+  .moderno .tray{background:none;border-left:1px solid #22324a;color:#b9c7d8}
+  .moderno .balloon{background:#131c2b;border-color:#22324a;color:#d8e3f0;border-radius:12px}
+  .moderno .balloon::after,.moderno .balloon::before{display:none}
+  .moderno .dlg{color:#d8e3f0} .moderno .dlg-stars{color:var(--warn);text-shadow:none}
+  .moderno .icon.sel span:last-child{background:#1a2638}
+
+  /* ============ celular: janelas viram cartões ============ */
+  @media (max-width: 900px){
+    html,body{overflow:auto}
+    .desk{position:static;padding:8px 8px calc(var(--task-h) + 8px);display:flex;flex-direction:column;gap:10px}
+    .icons{display:none}
+    .win{position:static !important;width:auto !important;height:auto !important}
+    .win[data-id="mapa"] .body{height:42vh}
+    .win[data-id^="node"] .body{height:48vh}
+    .bar{cursor:default}
+    .resize{display:none}
+    .task{position:fixed}
+    .tbtn{max-width:none}
+    .tray .clock{display:none}
+    .menu{width:100%}
+    .feed .ev:nth-child(n+3){display:none}
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important;transition:none !important} }
+</style>
+</head>
+<body>
+<div class="desk" id="desk">
+  <div class="icons" id="icons"></div>
+</div>
+
+<div class="balloon" id="balloon" role="status"><span class="bx" id="bx">✕</span><b id="btitle"></b><div id="btext"></div></div>
+
+<div class="menu" id="menu">
+  <div class="head"><div class="ava">🧑‍💻</div>aluno</div>
+  <div class="cols">
+    <div class="c1">
+      <div class="mi" data-open="node-1"><span class="mico">🖥️</span>Terminal: node-1</div>
+      <div class="mi" data-open="node-2"><span class="mico">🖥️</span>Terminal: node-2</div>
+      <div class="mi" data-open="mapa"><span class="mico">🗺️</span>Mapa do datacenter</div>
+      <div class="mi" data-open="obj"><span class="mico">📝</span>objetivos.txt</div>
+    </div>
+    <div class="c2">
+      <div class="mi dis"><span class="mico">🧠</span>Meu Cluster <span class="small">(Ato 3)</span></div>
+      <div class="mi dis"><span class="mico">📦</span>Repositório Git <span class="small">(Ato 5)</span></div>
+      <div class="mi" id="theme"><span class="mico">🎨</span><span id="themeLabel">Aparência: Moderno</span></div>
+      <div class="mi" data-open="obj" data-hint="1"><span class="mico">❓</span>Ajuda e dicas</div>
+    </div>
+  </div>
+  <div class="foot"><div class="mi" id="off"><span class="mico">⏻</span>Desligar o cluster</div></div>
+</div>
+
+<div class="task">
+  <button class="start" id="start"><span class="cube"></span>iniciar</button>
+  <div class="tasks" id="tasks"></div>
+  <div class="tray"><span class="ti" title="rede: br0 conectada">📶</span><span class="ti" id="trayStars" title="estrelas">☆☆☆</span><span class="clock" id="clock"></span></div>
+</div>
+
+<template id="tpl-mapa">
+  <div class="scene">
+    <svg viewBox="140 40 540 350" preserveAspectRatio="xMidYMid meet" role="img" aria-label="vista isométrica das máquinas">
+      <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <g id="world"></g>
+    </svg>
+    <div class="feed" id="feed" aria-live="polite"></div>
+  </div>
+  <div class="status"><span>● LED = processo</span><span>◎ socket = porta em LISTEN</span><span>• partícula = requisição</span></div>
+</template>
+
+<template id="tpl-obj">
+  <div class="menubar"><span><u>A</u>rquivo</span><span><u>E</u>ditar</span><span><u>F</u>ormatar</span><span><u>E</u>xibir</span><span>Aj<u>u</u>da</span></div>
+  <div class="notes">
+    <h3>ATO 0 · LINUX — Fase 3: O primeiro serviço</h3>
+    <p>A cooperativa quer a primeira página no ar. O <code>node-1</code> vai servir e o <code>node-2</code> faz o papel de
+      cliente. Suba o servidor e prove, <i>de outra máquina</i>, que ele responde.</p>
+    <ul class="objs">
+      <li class="obj" id="o-ip"><span class="box">✓</span><span>Descobrir o IP do <code>node-1</code></span></li>
+      <li class="obj" id="o-listen"><span class="box">✓</span><span>Deixar o <code>hello</code> ouvindo na porta <code>8080</code> do <code>node-1</code></span></li>
+      <li class="obj" id="o-req"><span class="box">✓</span><span>Do <code>node-2</code>, receber uma resposta <code>200</code> do <code>node-1</code></span></li>
+      <li class="obj" id="o-bg"><span class="box">✓</span><span>⭐ Desafio: servir sem prender o terminal do <code>node-1</code></span></li>
+    </ul>
+    <div class="hints"><button class="xpbtn" id="hint">💡 Pedir uma dica</button><div id="hintbox"></div></div>
+    <p class="small" style="margin-top:12px">Protótipo: o shell é simulado. No jogo, cada janela de terminal é uma máquina
+      de verdade e o mapa é desenhado a partir do que a engine observa (<code>/proc</code>, <code>ss</code>, conexões).
+      Digite <code>help</code> num terminal.</p>
+  </div>
+</template>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const desk = $('desk');
+  const mobile = () => matchMedia('(max-width: 900px)').matches;
+
+  // ================= gerenciador de janelas =================
+  const WINS = {}; let zTop = 10, focused = null;
+  const APPS = {
+    'mapa':   { title:'Mapa do datacenter', icon:'🗺️' },
+    'obj':    { title:'objetivos.txt - Bloco de notas', icon:'📝', short:'objetivos.txt' },
+    'node-1': { title:'aluno@node-1: ~', icon:'🖥️', short:'node-1' },
+    'node-2': { title:'aluno@node-2: ~', icon:'🖥️', short:'node-2' },
+  };
+  function layout() {
+    const W = innerWidth, H = innerHeight - 34, L = 100, G = 10;
+    const right = Math.min(330, W * .26);
+    const mapW = W - L - right - G * 3;
+    const topH = Math.round(H * .55);
+    return {
+      'mapa':   [L, G, mapW, topH],
+      'obj':    [L + mapW + G, G, right, topH],
+      'node-1': [L, topH + G * 2, (W - L - G * 3) / 2, H - topH - G * 3],
+      'node-2': [L + (W - L - G * 3) / 2 + G, topH + G * 2, (W - L - G * 3) / 2, H - topH - G * 3],
+    };
+  }
+  function makeWin(id) {
+    const a = APPS[id], w = document.createElement('div');
+    w.className = 'win'; w.dataset.id = id;
+    w.innerHTML = `<div class="bar"><span class="bi">${a.icon}</span><span class="t">${a.title}</span>
+      <span class="btns"><button title="Minimizar" data-a="min">_</button><button title="Maximizar" data-a="max">□</button><button class="x" title="Fechar" data-a="close">✕</button></span></div>
+      <div class="body"></div><div class="resize"></div>`;
+    const [x, y, ww, hh] = layout()[id] || [200, 120, 420, 260];
+    Object.assign(w.style, { left:x+'px', top:y+'px', width:ww+'px', height:hh+'px' });
+    desk.appendChild(w);
+    const body = w.querySelector('.body');
+    const tpl = $('tpl-' + id); if (tpl) body.appendChild(tpl.content.cloneNode(true));
+    w.addEventListener('pointerdown', () => focusWin(id));
+    w.querySelector('.btns').addEventListener('click', e => {
+      const act = e.target.dataset.a; e.stopPropagation();
+      if (act === 'min') { w.classList.add('min'); if (focused === id) focused = null; renderTasks(); }
+      if (act === 'close') { closeWin(id); }
+      if (act === 'max') toggleMax(id);
+    });
+    w.querySelector('.bar').addEventListener('dblclick', () => toggleMax(id));
+    drag(w, w.querySelector('.bar'), 'move'); drag(w, w.querySelector('.resize'), 'size');
+    WINS[id] = { el:w, body };
+    return WINS[id];
+  }
+  function toggleMax(id) {
+    const w = WINS[id].el;
+    if (w.dataset.prev) { Object.assign(w.style, JSON.parse(w.dataset.prev)); delete w.dataset.prev; }
+    else { w.dataset.prev = JSON.stringify({left:w.style.left,top:w.style.top,width:w.style.width,height:w.style.height});
+      Object.assign(w.style, { left:'0px', top:'0px', width:innerWidth+'px', height:(innerHeight-34)+'px' }); }
+  }
+  function drag(w, handle, mode) {
+    handle.addEventListener('pointerdown', e => {
+      if (mobile() || e.target.closest('.btns') || w.dataset.prev) return;
+      e.preventDefault(); handle.setPointerCapture(e.pointerId);
+      const sx = e.clientX, sy = e.clientY, r = { l:w.offsetLeft, t:w.offsetTop, w:w.offsetWidth, h:w.offsetHeight };
+      const move = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (mode === 'move') { w.style.left = Math.max(-r.w + 80, r.l + dx) + 'px'; w.style.top = Math.max(0, r.t + dy) + 'px'; }
+        else { w.style.width = Math.max(260, r.w + dx) + 'px'; w.style.height = Math.max(120, r.h + dy) + 'px'; }
+      };
+      const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); };
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+    });
+  }
+  function openWin(id) {
+    let w = WINS[id];
+    if (!w) { w = makeWin(id); if (id === 'mapa') buildScene(); if (id === 'obj') wireObj(); if (T[id]) renderScreen(id); }
+    w.el.classList.remove('min'); focusWin(id);
+  }
+  function closeWin(id) {
+    WINS[id].el.remove(); delete WINS[id];
+    if (id === 'mapa') VIEW = {};
+    if (focused === id) focused = null; renderTasks();
+  }
+  function focusWin(id) {
+    focused = id;
+    for (const k in WINS) WINS[k].el.classList.toggle('inactive', k !== id);
+    WINS[id].el.style.zIndex = ++zTop;
+    renderTasks();
+    if (T[id]) { const i = WINS[id].body.querySelector('input'); i && setTimeout(() => i.focus({ preventScroll:true }), 0); }
+  }
+  function renderTasks() {
+    const box = $('tasks'); box.replaceChildren();
+    for (const id of Object.keys(APPS)) {
+      if (!WINS[id]) continue;
+      const b = document.createElement('button');
+      const min = WINS[id].el.classList.contains('min');
+      b.className = 'tbtn' + (focused === id && !min ? ' on' : '') + (T[id] && T[id].fg ? ' busy' : '');
+      b.innerHTML = `<span>${APPS[id].icon}</span><span>${APPS[id].short || APPS[id].title}</span>`;
+      b.onclick = () => {
+        if (mobile()) { openWin(id); WINS[id].el.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+        if (focused === id && !min) { WINS[id].el.classList.add('min'); focused = null; renderTasks(); } else openWin(id);
+      };
+      box.appendChild(b);
+    }
+    for (const n in VIEW) VIEW[n].g.classList.toggle('sel', n === focused);
+  }
+
+  // ícones do desktop
+  const ICONS = [['node-1','🖥️','node-1'],['node-2','🖥️','node-2'],['mapa','🗺️','Mapa do datacenter'],['obj','📝','objetivos.txt'],['lixo','🗑️','Lixeira']];
+  for (const [id, ico, label] of ICONS) {
+    const d = document.createElement('div'); d.className = 'icon'; d.tabIndex = 0;
+    d.innerHTML = `<span class="ico">${ico}</span><span>${label}</span>`;
+    d.onclick = () => { document.querySelectorAll('.icon').forEach(i => i.classList.remove('sel')); d.classList.add('sel'); };
+    d.ondblclick = () => id === 'lixo' ? balloon('🗑️ Lixeira', 'Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.') : openWin(id);
+    d.onkeydown = e => { if (e.key === 'Enter') d.ondblclick(); };
+    $('icons').appendChild(d);
+  }
+
+  // menu iniciar
+  $('start').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('show'); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu,.start')) $('menu').classList.remove('show'); });
+  $('menu').addEventListener('click', e => {
+    const mi = e.target.closest('.mi'); if (!mi || mi.classList.contains('dis')) return;
+    if (mi.dataset.open) { openWin(mi.dataset.open); if (mi.dataset.hint) $('hint').click(); }
+    $('menu').classList.remove('show');
+  });
+  $('theme').onclick = () => {
+    const m = document.body.classList.toggle('moderno');
+    $('themeLabel').textContent = 'Aparência: ' + (m ? 'Clássico' : 'Moderno');
+  };
+  $('off').onclick = () => balloon('⏻ Desligar o cluster?', 'Você ainda nem montou um. Volte no Ato 3. 😄');
+
+  // relógio
+  const tick = () => $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  tick(); setInterval(tick, 30000);
+
+  // balão da bandeja
+  let bt;
+  function balloon(title, html) {
+    $('btitle').textContent = title; $('btext').innerHTML = html;
+    $('balloon').classList.add('show'); clearTimeout(bt); bt = setTimeout(() => $('balloon').classList.remove('show'), 5000);
+  }
+  $('bx').onclick = () => $('balloon').classList.remove('show');
+
+  // ================= estado do "mundo" (na versão real, vem da engine) =================
+  const W = {
+    machines: {
+      'node-1': { ip:'10.0.0.11', x:2, y:2, procs:[{pid:1,name:'systemd'},{pid:212,name:'sshd'}], listen:{}, ipKnown:false },
+      'node-2': { ip:'10.0.0.12', x:7, y:2, procs:[{pid:1,name:'systemd'},{pid:208,name:'sshd'}], listen:{}, ipKnown:false },
+    },
+    nextPid:4242, obj:{ ip:false, listen:false, req:false, bg:false }, hintsUsed:0, done:false, bgPid:null,
+  };
+
+  // ================= cena isométrica =================
+  const S = 27, OX = 395, OY = 95;
+  const iso = (x, y, z=0) => [OX + (x - y) * S * 0.866, OY + (x + y) * S * 0.5 - z * S];
+  const P = pts => pts.map(p => iso(...p).map(n => n.toFixed(1)).join(',')).join(' ');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs={}, parent) => { const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  let VIEW = {}, world = null, cable = null;
+
+  function box(g, x, y, w, d, h) {
+    el('polygon', { class:'face-l edge', points:P([[x,y+d,0],[x+w,y+d,0],[x+w,y+d,h],[x,y+d,h]]) }, g);
+    el('polygon', { class:'face-r edge', points:P([[x+w,y,0],[x+w,y+d,0],[x+w,y+d,h],[x+w,y,h]]) }, g);
+    el('polygon', { class:'face-top edge', points:P([[x,y,h],[x+w,y,h],[x+w,y+d,h],[x,y+d,h]]) }, g);
+    for (let z=0.6; z<h; z+=0.6) el('polyline',{class:'edge',fill:'none',opacity:.35,points:P([[x+.15,y+d,z],[x+w-.15,y+d,z]])},g);
+  }
+  function buildScene() {
+    world = $('world');
+    el('polygon', { class:'floor', points:P([[0,0,0],[11,0,0],[11,9,0],[0,9,0]]) }, world);
+    const grid = el('g', { opacity:.5 }, world);
+    for (let i=1;i<11;i++) el('polyline',{class:'floor',fill:'none',points:P([[i,0,0],[i,9,0]])},grid);
+    for (let j=1;j<9;j++) el('polyline',{class:'floor',fill:'none',points:P([[0,j,0],[11,j,0]])},grid);
+    cable = el('polyline', { class:'cable', points:P([[7,3,0.05],[4,3,0.05]]) }, world);
+    const [bx, by] = iso(5.5, 3, 0);
+    el('text', { x:bx, y:by+16, class:'mip' }, world).textContent = 'br0';
+    const lock = el('g', { class:'locked' }, world);
+    box(lock, 0.5, 6.5, 2, 2, 3.2);
+    const [lx, ly] = iso(1.5, 7.5, 3.2);
+    el('text', { x:lx, y:ly-12, class:'mlabel' }, lock).textContent = '🔒 control-plane';
+    el('text', { x:lx, y:ly+2, class:'mip' }, lock).textContent = 'Ato 3';
+    VIEW = {};
+    for (const [name, m] of Object.entries(W.machines)) {
+      const g = el('g', { class:'mach' }, world);
+      box(g, m.x, m.y, 2, 2, 3);
+      const [tx, ty] = iso(m.x+1, m.y+1, 3);
+      el('text', { x:tx, y:ty-14, class:'mlabel' }, g).textContent = name;
+      const ipT = el('text', { x:tx, y:ty, class:'mip' }, g);
+      const leds = el('g', {}, g);
+      const [sx, sy] = iso(m.x+2, m.y+1, 1.5);
+      const sock = el('circle', { class:'socket', cx:sx, cy:sy, r:6 }, g);
+      const sockL = el('text', { x:sx+10, y:sy+4, class:'sockl' }, g); sockL.textContent = ':8080';
+      g.addEventListener('click', () => openWin(name));
+      VIEW[name] = { g, ipT, leds, sock, sockL };
+    }
+    drawWorld();
+  }
+  function drawWorld(freshPid) {
+    if (!world) return;
+    for (const name in VIEW) {
+      const m = W.machines[name], v = VIEW[name];
+      v.leds.replaceChildren();
+      m.procs.forEach((p, i) => {
+        const [cx, cy] = iso(m.x + 0.35 + i*0.42, m.y + 2, 2.55);
+        const c = el('circle', { cx, cy, r:3, class:'led' + (p.pid===freshPid?' new':'') }, v.leds);
+        el('title', {}, c).textContent = `${p.name} (pid ${p.pid})`;
+      });
+      const open = !!m.listen[8080];
+      v.sock.classList.toggle('open', open); v.sockL.classList.toggle('open', open);
+      v.ipT.textContent = m.ipKnown ? m.ip : '?.?.?.?';
+      v.ipT.classList.toggle('known', m.ipKnown);
+    }
+    cable && cable.classList.toggle('live', !!W.machines['node-1'].listen[8080]);
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function packet(ok, onArrive) {
+    if (!world || !document.contains(world)) return onArrive();
+    const path = [[7,3,0.2],[4.15,3,0.2],[4,3,1.5]].map(p => iso(...p));
+    const dot = el('circle', { r:5, class:'pkt', fill: ok ? 'var(--ok)' : 'var(--err)' }, world);
+    const seg = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+    const l0 = Math.hypot(path[1][0]-path[0][0], path[1][1]-path[0][1]), l1 = Math.hypot(path[2][0]-path[1][0], path[2][1]-path[1][1]);
+    const at = t => { const d = t*(l0+l1); return d < l0 ? seg(path[0],path[1],d/l0) : seg(path[1],path[2],(d-l0)/l1); };
+    const dur = reduce ? 1 : 520; let t0 = null, back = false;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      const t = Math.min(1, (ts - t0) / dur), e = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+      const [x,y] = at(back ? 1-e : e); dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+      if (t < 1) return requestAnimationFrame(frame);
+      if (!back) {
+        onArrive();
+        if (!ok && VIEW['node-1']) { VIEW['node-1'].g.classList.add('hit'); setTimeout(() => VIEW['node-1'] && VIEW['node-1'].g.classList.remove('hit'), 400); }
+        back = true; t0 = null; dot.setAttribute('r', ok ? 4 : 3); return requestAnimationFrame(frame);
+      }
+      dot.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+  function ev(text, kind='info') {
+    const feed = $('feed'); if (!feed) return;
+    const d = document.createElement('div'); d.className = 'ev ' + kind; d.textContent = text;
+    feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove();
+    setTimeout(() => d.style.opacity = '.55', 5000);
+  }
+
+  // ================= terminais =================
+  const T = {};
+  for (const name of Object.keys(W.machines)) T[name] = { lines:[], hist:[], hi:0, fg:null, jobs:[] };
+  const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const prompt = name => `<span class="p-user">aluno@${name}</span>:<span class="p-path">~</span>$ `;
+  function out(name, html) { T[name].lines.push(html); renderScreen(name); }
+
+  function renderScreen(name) {
+    const w = WINS[name]; if (!w) return;
+    const t = T[name];
+    let screen = w.body.querySelector('.screen');
+    if (!screen) { screen = document.createElement('div'); screen.className = 'screen'; w.body.appendChild(screen);
+      screen.addEventListener('click', () => { const i = screen.querySelector('input'); i && i.focus(); }); }
+    const hadFocus = document.activeElement && screen.contains(document.activeElement);
+    screen.innerHTML = t.lines.map(l => `<div class="l">${l}</div>`).join('');
+    const row = document.createElement('div'); row.className = 'inrow';
+    row.innerHTML = (t.fg ? `<span class="c-dim">(${esc(t.fg.cmd)} em primeiro plano. Ctrl+C para parar)</span>` : prompt(name))
+      + `<input aria-label="terminal ${name}" autocomplete="off" spellcheck="false" autocapitalize="off">`;
+    screen.appendChild(row);
+    const inp = row.querySelector('input');
+    inp.addEventListener('keydown', e => onKey(name, e));
+    if (hadFocus || focused === name) inp.focus({ preventScroll:true });
+    screen.scrollTop = screen.scrollHeight;
+  }
+
+  function onKey(name, e) {
+    const t = T[name], inp = e.target;
+    if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      if (t.fg) { const pid = t.fg.pid; T[name].lines.push('<span class="c-dim">^C</span>'); killPid(name, pid, true); }
+      else out(name, prompt(name) + esc(inp.value) + '<span class="c-dim">^C</span>');
+      return;
+    }
+    if (t.fg) { if (e.key.length === 1 || e.key === 'Enter') e.preventDefault(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); if (t.hi > 0) inp.value = t.hist[--t.hi]; return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (t.hi < t.hist.length) inp.value = t.hist[++t.hi] || ''; return; }
+    if (e.key === 'Enter') {
+      const cmd = inp.value; t.lines.push(prompt(name) + esc(cmd));
+      if (cmd.trim()) { t.hist.push(cmd); t.hi = t.hist.length; }
+      run(name, cmd.trim()); renderScreen(name); renderTasks();
+    }
+  }
+
+  // ================= comandos (simulados neste protótipo) =================
+  function killPid(name, pid, quiet) {
+    const m = W.machines[name], t = T[name];
+    const p = m.procs.find(p => p.pid === pid);
+    if (!p || pid < 100) { out(name, `<span class="c-err">kill: (${pid}) - Operação não permitida ou processo inexistente</span>`); return; }
+    m.procs = m.procs.filter(p => p.pid !== pid);
+    for (const port in m.listen) if (m.listen[port] === pid) delete m.listen[port];
+    if (t.fg && t.fg.pid === pid) t.fg = null;
+    t.jobs = t.jobs.filter(j => j.pid !== pid);
+    if (pid === W.bgPid) W.bgPid = null;
+    if (!quiet) t.lines.push(`[1]+  Terminado              ${p.name}`);
+    ev(`${name}: processo ${p.name} (pid ${pid}) terminou`, 'err');
+    drawWorld(); check(); renderScreen(name); renderTasks();
+  }
+  function resolve(from, url) {
+    const host = url.replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+    let [h, port] = host.split(':'); port = +(port || 80);
+    const hh = (h === 'localhost' || h === '127.0.0.1') ? from : h;
+    const target = Object.keys(W.machines).find(n => n === hh || W.machines[n].ip === hh);
+    return { target, port, h };
+  }
+  function learnIp(name) {
+    const m = W.machines[name];
+    if (!m.ipKnown) { m.ipKnown = true; ev(`${name}: IP ${m.ip} revelado no mapa`, 'info'); drawWorld(); }
+    if (name === 'node-1' && !W.obj.ip) { W.obj.ip = true; balloon('🌐 Endereço descoberto', `O <b>node-1</b> responde em <code>${m.ip}</code>. Ele já aparece no mapa.`); }
+  }
+
+  function run(name, line) {
+    const m = W.machines[name], t = T[name];
+    if (!line) return;
+    const bg = /\s&$/.test(line), c = line.replace(/\s*&$/,'').replace(/^nohup\s+/,'');
+    const [cmd, ...args] = c.split(/\s+/);
+    const say = s => t.lines.push(s);
+    switch (cmd) {
+      case 'help':
+        say(`<span class="c-dim">comandos deste protótipo:</span> ls  cat  hostname  whoami  ip a  ss -ltn  ps  jobs  kill  curl  ./hello  clear
+<span class="c-dim">no jogo real, é um shell Linux completo.</span>`); break;
+      case 'clear': t.lines = []; break;
+      case 'whoami': say('aluno'); break;
+      case 'hostname': say(args[0] === '-I' ? m.ip : name); if (args[0] === '-I') learnIp(name); break;
+      case 'uname': say('Linux ' + name + ' 6.8.0-sj #1 SMP x86_64 GNU/Linux'); break;
+      case 'ls': say('<span class="c-ok">hello</span>  LEIA-ME.txt'); break;
+      case 'cat':
+        if (args[0] === 'LEIA-ME.txt') say('hello: um servidor HTTP mínimo.\nuso: ./hello --port PORTA   (acrescente & para rodar em segundo plano)');
+        else if (args[0] === '/etc/hosts') say('127.0.0.1  localhost\n10.0.0.11  node-1\n10.0.0.12  node-2');
+        else say(`<span class="c-err">cat: ${esc(args[0]||'')}: Arquivo ou diretório inexistente</span>`);
+        break;
+      case 'ip':
+        if (/^(a|addr|address)$/.test(args[0]||'')) {
+          say(`1: lo: &lt;LOOPBACK,UP&gt; mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: eth0@br0: &lt;BROADCAST,MULTICAST,UP&gt; mtu 1500\n    inet <span class="c-ok">${m.ip}</span>/24 brd 10.0.0.255 scope global eth0`);
+          learnIp(name);
+        } else say('uso: ip a');
+        break;
+      case 'ss': {
+        if (!/l/.test(args.join(''))) { say('<span class="c-dim">dica: -l mostra quem está ouvindo (LISTEN)</span>'); break; }
+        let s = 'State   Recv-Q  Send-Q  Local Address:Port   Peer Address:Port\nLISTEN  0       128     0.0.0.0:22           0.0.0.0:*';
+        for (const port in m.listen) s += `\n<span class="c-ok">LISTEN  0       128     0.0.0.0:${port}         0.0.0.0:*</span>`;
+        say(s); break; }
+      case 'ps': say('  PID CMD\n' + m.procs.map(p => String(p.pid).padStart(5) + ' ' + p.name).join('\n')); break;
+      case 'jobs': say(t.jobs.map((j,i) => `[${i+1}]+  Executando   ${esc(j.cmd)} &`).join('\n')); break;
+      case 'kill': {
+        const a = args[0] || ''; const pid = a.startsWith('%') ? (t.jobs[+a.slice(1)-1]||{}).pid : +a;
+        if (!pid) { say('uso: kill PID  ou  kill %1'); break; }
+        killPid(name, pid); return; }
+      case 'hello': say('<span class="c-err">hello: comando não encontrado</span>\n<span class="c-dim">o binário está no diretório atual: use ./hello</span>'); break;
+      case './hello': {
+        const pi = args.findIndex(a => a === '--port' || a === '-p'); const port = pi >= 0 ? +args[pi+1] : NaN;
+        if (!port) { say('uso: ./hello --port PORTA'); break; }
+        if (m.listen[port]) { say(`<span class="c-err">hello: listen tcp :${port}: bind: address already in use</span>`); ev(`${name}: porta ${port} já está em uso`, 'err'); break; }
+        const pid = W.nextPid++;
+        m.procs.push({ pid, name:'hello' }); m.listen[port] = pid;
+        ev(`${name}: processo hello (pid ${pid}) iniciou`, 'ok');
+        setTimeout(() => ev(`${name}: :${port} em LISTEN`, 'ok'), 250);
+        balloon('🔌 Nova porta encontrada', `<b>${name}</b> está ouvindo em <code>:${port}</code>. O socket acendeu no mapa.`);
+        if (bg) { t.jobs.push({ pid, cmd:c }); say(`[${t.jobs.length}] ${pid}`); if (name === 'node-1' && port === 8080) W.bgPid = pid; }
+        else { t.fg = { pid, cmd:c }; say(`<span class="c-dim">hello ouvindo em 0.0.0.0:${port}</span>`); }
+        drawWorld(pid); break; }
+      case 'curl': {
+        const url = args.find(a => !a.startsWith('-'));
+        if (!url) { say('uso: curl HOST:PORTA'); break; }
+        const { target, port, h } = resolve(name, url);
+        if (!target) { say(`<span class="c-err">curl: (6) Could not resolve host: ${esc(h)}</span>`); break; }
+        const pid = W.machines[target].listen[port];
+        const finish = () => {
+          if (pid) {
+            out(name, `olá do ${target} 👋`);
+            out(target, `<span class="c-dim">${new Date().toTimeString().slice(0,8)}</span> GET / <span class="c-ok">200</span> de ${W.machines[name].ip}`);
+            ev(`${name} → ${target}:${port}  200 em 3 ms`, 'ok');
+            if (target !== name && target === 'node-1' && port === 8080) W.obj.req = true;
+          } else {
+            out(name, `<span class="c-err">curl: (7) Failed to connect to ${esc(h)} port ${port}: Conexão recusada</span>`);
+            ev(`${name} → ${target}:${port}  recusada: ninguém em LISTEN`, 'err');
+          }
+          check(); renderTasks();
+        };
+        if (name === 'node-2' && target === 'node-1') packet(!!pid, finish); else setTimeout(finish, 60);
+        break; }
+      case 'systemctl': say('<span class="c-warn">systemctl: destrava na Fase 4 🔒</span>'); break;
+      case 'kubectl': say('<span class="c-warn">kubectl: ainda não existe cluster. Você vai montá-lo no Ato 3 🔒</span>'); break;
+      case 'git': say('<span class="c-warn">git: chega no Ato 5, logo depois de você sentir falta dele 🔒</span>'); break;
+      default: say(`<span class="c-err">${esc(cmd)}: comando não encontrado</span> <span class="c-dim">(neste protótipo; digite help)</span>`);
+    }
+    check();
+  }
+
+  // ================= juiz =================
+  function check() {
+    W.obj.listen = !!W.machines['node-1'].listen[8080];
+    W.obj.bg = !!W.bgPid && W.obj.listen;
+    for (const k of ['ip','listen','req','bg']) { const e = $('o-'+k); e && e.classList.toggle('done', !!W.obj[k]); }
+    if (!W.done && W.obj.ip && W.obj.listen && W.obj.req) {
+      W.done = true;
+      const n = 1 + (W.hintsUsed === 0 ? 1 : 0) + (W.obj.bg ? 1 : 0);
+      $('trayStars').textContent = '★'.repeat(n) + '☆'.repeat(3-n);
+      setTimeout(() => showDone(n), 600);
+    }
+  }
+  function showDone(n) {
+    APPS['fim'] = { title:'Fase concluída', icon:'🏆' };
+    const w = makeWin('fim');
+    const ww = Math.min(420, innerWidth - 20);
+    Object.assign(w.el.style, { width:ww+'px', height:'auto', left:(innerWidth-ww)/2+'px', top:Math.max(20, innerHeight/2-170)+'px' });
+    w.el.querySelector('.resize').remove();
+    w.body.innerHTML = `<div class="dlg"><div class="di">🏆</div><div>
+      <div class="dlg-stars">${'★'.repeat(n)}<span style="opacity:.25">${'★'.repeat(3-n)}</span></div>
+      <p style="margin:6px 0"><b>Serviço no ar.</b> Um processo ouvindo numa porta, um IP para encontrá-lo e um pacote que
+      atravessa o cabo. Todo serviço que você vai subir neste jogo, até um Pod no Kubernetes, é isso, com mais camadas por cima.</p>
+      <p style="margin:6px 0">🔓 Desbloqueado: <code>systemctl</code> e unit files.<br>Próxima: <i>Fase 4 — Que sobreviva ao reboot</i>.</p>
+      </div></div><div class="dlg-actions"><button class="xpbtn" id="ok">OK</button></div>`;
+    w.el.style.zIndex = 9400;
+    $('ok').onclick = () => closeWin('fim');
+    focusWin('fim'); $('ok').focus();
+    balloon('🏆 Fase concluída', `${'★'.repeat(n)}${'☆'.repeat(3-n)}. Novo programa no menu iniciar: <b>systemctl</b>.`);
+  }
+
+  const HINTS = [
+    'Todo computador numa rede tem um endereço. O comando <code>ip a</code> (de <i>ip address</i>) mostra os dele.',
+    'Leia o <code>LEIA-ME.txt</code> no node-1. O servidor precisa saber em que porta ouvir: <code>./hello --port 8080</code>.',
+    'Com o hello rodando, vá para a janela do <code>node-2</code> e faça <code>curl 10.0.0.11:8080</code>. Repare na partícula no mapa.',
+    'O desafio: termine o comando com <code>&amp;</code> para ele ir para segundo plano. Depois, <code>jobs</code> e <code>kill %1</code> controlam o processo.',
+  ];
+  function wireObj() {
+    $('hint').onclick = () => {
+      if (W.hintsUsed >= HINTS.length) return;
+      const p = document.createElement('p'); p.innerHTML = HINTS[W.hintsUsed++];
+      $('hintbox').appendChild(p);
+      if (W.hintsUsed >= HINTS.length) $('hint').disabled = true;
+    };
+    for (let i = 0; i < W.hintsUsed; i++) { const p = document.createElement('p'); p.innerHTML = HINTS[i]; $('hintbox').appendChild(p); }
+    if (W.hintsUsed >= HINTS.length) $('hint').disabled = true;
+    check();
+  }
+
+  // ================= início =================
+  T['node-1'].lines.push('<span class="c-dim">SRE Journey · node-1 · Debian 13 (máquina simulada neste protótipo)</span>',
+    '<span class="c-dim">digite help para ver os comandos. Clique numa máquina no mapa para trazer a janela dela.</span>');
+  T['node-2'].lines.push('<span class="c-dim">SRE Journey · node-2 · Debian 13</span>');
+  for (const id of ['mapa','obj','node-1','node-2']) openWin(id);
+  focusWin('node-1');
+  setTimeout(() => { ev('mundo pronto: 2 máquinas na bridge br0', 'info');
+    balloon('👋 Bem-vindo ao SRE Journey', 'Seu datacenter tem 2 máquinas. Os objetivos estão no <b>objetivos.txt</b>.'); }, 500);
+})();
+</script>
+</body>
+</html>

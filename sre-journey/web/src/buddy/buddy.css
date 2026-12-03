@@ -1,0 +1,75 @@
+/* O Marcão e o balão dele. O balão é o amarelo-claro das dicas de tela da
+   época, com borda preta e rabicho; o personagem é SVG animado em CSS. */
+.bd { position: fixed; z-index: 4000; width: 116px; display: flex; flex-direction: column; align-items: flex-end; font: 12px/1.45 Tahoma, Verdana, sans-serif; color: #000; }
+.bd.below { flex-direction: column-reverse; }
+
+/* ---------- personagem (pixel art) ---------- */
+.bd-char { position: relative; width: 120px; height: 132px; cursor: grab; touch-action: none; filter: drop-shadow(2px 3px 0 #0004); }
+.bd-char:active { cursor: grabbing; }
+.px-marcao { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.bd-fx { position: absolute; pointer-events: none; font: bold 16px "Lucida Console", monospace; text-shadow: 2px 2px 0 #000; }
+.bd-fx.bang { right: 4px; top: 0; color: #ff3b30; font-size: 30px; animation: bd-hop .3s steps(2) 3; }
+.bd-fx.dots { right: 0; top: 6px; color: #fff; letter-spacing: 2px; animation: bd-fade 1s steps(3) infinite alternate; }
+.bd-fx.stars { left: 0; right: 0; top: -6px; text-align: center; color: #ffd400; animation: bd-twinkle .5s steps(2) 6 alternate; }
+.bd-fx.zz { right: 0; top: 4px; color: #9fd3ff; }
+.bd-fx.zz i, .bd-fx.zz b { font-style: normal; position: relative; }
+.bd-fx.zz i { top: -8px; } .bd-fx.zz b { top: -16px; font-size: 20px; }
+.bd-fx.zz { animation: bd-fade 1.4s steps(2) infinite alternate; }
+@keyframes bd-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes bd-fade { from { opacity: .3; } to { opacity: 1; } }
+@keyframes bd-twinkle { from { opacity: .2; } to { opacity: 1; } }
+
+/* ---------- balão ---------- */
+.bd-bubble { position: relative; width: 300px; margin: 0 14px 10px 0; padding: 7px 11px 10px; background: #ffffe1; border: 1px solid #000; border-radius: 9px;
+  box-shadow: 3px 4px 8px #0004; transform-origin: 85% 100%; animation: bd-pop .18s ease-out; cursor: default; }
+.bd.below .bd-bubble { margin: 10px 14px 0 0; transform-origin: 85% 0; }
+.bd.left .bd-bubble { align-self: flex-start; margin-left: 30px; transform-origin: 15% 100%; }
+.bd-bubble::before, .bd-bubble::after { content: ""; position: absolute; right: 30px; border: solid transparent; }
+.bd-bubble::before { top: 100%; border-width: 16px 0 0 18px; border-top-color: #000; }
+.bd-bubble::after { top: calc(100% - 1px); right: 31px; border-width: 14px 0 0 16px; border-top-color: #ffffe1; }
+.bd.below .bd-bubble::before { top: auto; bottom: 100%; border-width: 0 0 16px 18px; border-color: transparent transparent #000 transparent; }
+.bd.below .bd-bubble::after { top: auto; bottom: calc(100% - 1px); border-width: 0 0 14px 16px; border-color: transparent transparent #ffffe1 transparent; }
+.bd.left .bd-bubble::before { right: auto; left: 40px; border-width: 16px 18px 0 0; border-color: #000 transparent transparent; }
+.bd.left .bd-bubble::after { right: auto; left: 41px; border-width: 14px 16px 0 0; border-color: #ffffe1 transparent transparent; }
+@keyframes bd-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.bd-who { display: flex; align-items: center; font-weight: bold; color: #0b3a9e; margin-bottom: 3px; }
+.bd-who span { font-weight: normal; color: #7a7650; margin-left: 3px; flex: 1; }
+.bd-x { border: 0; background: none; color: #7a7650; cursor: pointer; font-size: 11px; padding: 0 2px; }
+.bd-x:hover { color: #000; }
+.bd-text { white-space: pre-wrap; word-wrap: break-word; }
+.bd-text code { font: 11px "Lucida Console", Consolas, monospace; background: #fff; border: 1px solid #d8d4a8; padding: 0 3px; }
+.bd-caret { display: inline-block; width: 6px; height: 11px; margin-left: 1px; background: #0b3a9e; vertical-align: -1px; animation: bd-fade .5s steps(1) infinite alternate; }
+.bd-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.xpbtn.primary { font-weight: bold; box-shadow: inset 0 0 0 1px #6c97e8; }
+.bd-opts { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; }
+.bd-opt { display: flex; align-items: flex-start; gap: 7px; width: 100%; padding: 3px 4px; border: 1px solid transparent; border-radius: 3px; background: none; text-align: left; cursor: pointer; font: inherit; color: #000; }
+.bd-opt:hover:not(:disabled) { border-color: #c9c48f; background: #fff8c4; }
+.bd-opt:disabled { color: #9a967a; cursor: default; }
+.bd-opt small { display: block; color: #7a7650; font-size: 10.5px; }
+.bd-bullet { flex: 0 0 9px; height: 9px; margin-top: 4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9cc0ff, #1e56d6 60%, #0c3797); }
+.bd-opt:disabled .bd-bullet { filter: grayscale(1); opacity: .5; }
+.bd-skins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+.bd-skin { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; background: #fff; border: 1px solid #d8d4a8; border-radius: 4px; cursor: pointer; font: inherit; }
+.bd-skin canvas { margin: 2px 0; }
+.bd-skin.locked { cursor: default; background: #f1efe2; }
+.bd-skin.locked canvas { filter: brightness(0) opacity(.3); }
+.bd-skin.locked b { color: #8a8670; }
+.bd-skin b { font-size: 11px; }
+.bd-skin small { font-size: 9.5px; color: #7a7650; text-align: center; line-height: 1.2; }
+.bd-skin:hover { border-color: #316ac5; }
+.bd-skin.on { border-color: #316ac5; box-shadow: inset 0 0 0 1px #316ac5; background: #eef3ff; }
+
+.bd-tray { width: 20px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+.bd-tray canvas { margin-top: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-fx, .bd-bubble { animation: none !important; }
+}
+
+/* medidor de paciência no balão */
+.bd-anger { position: relative; overflow: hidden; display: inline-block; width: 74px; margin-right: 6px; padding: 0 4px; border: 1px solid #b9b48a; border-radius: 2px;
+  font: normal 10px Tahoma, sans-serif; color: #333; text-align: center; background: #fff; }
+.bd-anger i { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; transition: width .4s; background: #9fd36a; }
+.bd-anger.a1 i { background: #f2d13d; } .bd-anger.a2 i { background: #f08a3c; } .bd-anger.a3 i { background: #e0262a; }
+.bd-anger.a3 { color: #fff; animation: bd-hop .25s steps(2) infinite; }
+.bd-anger b { position: relative; z-index: 1; font-weight: normal; }
