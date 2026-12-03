@@ -57,6 +57,53 @@ dos times que usam.
   plataforma que roda dezenas de times — cada peça comprada com dinheiro,
   tempo e conhecimento aprendido nas fases.
 
+## A curva do jogo
+
+1. **Desempregado e sem saber nada.** É ruim, mas quase não tem custo: mora
+   com a família, miojo. Só o tutorial e as primeiras fases.
+2. **As contas fixas chegam** (aluguel, internet, celular) depois do tutorial.
+   Agora precisa de renda.
+3. **Freelas de hospedagem**: o mercadinho, a barbearia, a padaria. **O foco
+   não é a aplicação, é a plataforma**: te mandam o app pronto e você precisa
+   deixar ele rodando em prod. Sem plataforma boa, é tudo na mão (ssh, script,
+   deploy no susto), e dá problema.
+4. **Eventos de prod** ensinam o que falta: volume grande de usuários (load
+   balancing, réplicas, autoscaling), ataque hacker (rate limit, WAF, segredo
+   vazado), disco cheio, certificado vencido, dependência fora.
+5. **Emprego** via entrevista: salário melhor. Cada empresa e cada cargo muda
+   como você mexe em prod (permissões, plantão, ferramentas que já existem,
+   orçamento).
+6. **O loop na empresa**: receber demandas (desafios que seguem a trilha de
+   aprendizado) e cuidar do prod das suas apps.
+
+**Prod é simulado**, não roda em tempo real na máquina. **Montar prod é real**:
+o deploy local, com as ferramentas de verdade e o viewport, é o que vira prod.
+
+## Cobrança proporcional ao cargo
+
+| cargo | desafios | SLA ruim por muito tempo |
+|---|---|---|
+| estagiário | fáceis, com ajuda | "é estagiário": pouca consequência |
+| júnior | médios | conversa com o chefe |
+| pleno / sênior | difíceis, sem ajuda | **pênaltis** (advertência), demissão e **fama ruim** |
+
+## Fama
+
+Reputação no mercado, separada das estrelas (conhecimento) e do dinheiro.
+Sobe com SLA bom, incidente bem resolvido, entrega no prazo, postmortem bem
+feito; desce com demissão, incidente longo, SLA ruim como sênior. As empresas
+top e os sistemas grandes (o "puta sistema") **pedem fama mínima** para
+entrevistar. Demitido como sênior com fama baixa: só freela de novo.
+
+## Decisão: comprar ou montar
+
+O tycoon é decidir. Para cada peça dá para **comprar** (IaaS/serviço
+gerenciado: caro por mês, zero trabalho, pronto já) ou **montar** (seu
+Kubernetes na empresa: muito mais barato, mas pede a fase aprendida, tempo de
+montar e manutenção, e quebra se você montou mal). Ex.: Kubernetes gerenciado
+× k3s seu nas VMs; banco gerenciado × Postgres no cluster; observabilidade SaaS
+× Collector + Prometheus próprios; CDN/WAF pago × ingress com rate limit.
+
 ## Primeira fatia
 
 1. A Loja da cooperativa vira o prod da Cooperativa Digital; os manifests de
