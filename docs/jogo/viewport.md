@@ -74,6 +74,30 @@ salto, com o trace inteiro destacado ao clicar), lente de rede dos Pods
 animado ReplicaSet a ReplicaSet, e a lente 3D "Kubernetes" do datacenter
 aposentada se as dimensões cobrirem o que ela ensina.
 
+### Contexto dinâmico: a câmera segue o kubeconfig
+
+- **Quem manda é o arquivo, não o comando.** A engine vigia o `~/.kube/config` de
+  cada máquina (um `exec` por máquina, que avisa quando o arquivo muda). Então
+  `kubectl config use-context`, `set-context --namespace`, `kubens`, `kubectx`,
+  o editor, um `sed` ou um script movem o viewport, em menos de meio segundo.
+- **O cluster visto de cima.** O mapa fica inclinado em perspectiva, como uma
+  maquete sobre a mesa: o control plane no alto, os seus namespaces em quadros
+  grandes, o `default` e os `kube-*` numa fileira menor ("sistema e default"),
+  e os nós no chão.
+- **O voo** (`vooEntre`, `duracaoDoVoo` e `subidaDoVoo` em `dimensoes/modelo.ts`,
+  com testes):
+  - O zoom é geométrico, com aceleração no começo e desaceleração no fim.
+  - Mergulhar no namespace endireita a maquete.
+  - Trocar de namespace sobe no meio do caminho, com o mapa aceso e inclinado,
+    e desce no outro.
+  - Do datacenter para o cluster, a câmera desce de longe.
+  - Se a API mudar objetos no meio do voo, só o destino é corrigido; o voo não
+    recomeça.
+  - Num namespace quase vazio, o enquadramento mínimo é de três colunas de
+    cartões.
+- **Letreiro de chegada.** No alto aparece "namespace loja · 4 deploys · 4 pods"
+  (ou o cluster, com quantos namespaces e nós tem), e some sozinho.
+
 ## Estado
 
 **Feito (passo 1 e parte do 2):** modelo de cena puro (`web/src/cena/modelo.ts`),

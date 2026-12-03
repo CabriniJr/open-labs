@@ -229,3 +229,40 @@
 .dim-lentes .novo { position: absolute; top: -7px; right: -6px; padding: 0 5px; border-radius: 6px; background: var(--k-healthy, #3ef0c0); color: #04110d; font-size: 9px; font-weight: 800; letter-spacing: .06em; animation: pl-novo 1s ease-in-out infinite alternate; }
 @keyframes pl-novo { to { transform: translateY(-2px); box-shadow: 0 0 10px #3ef0c0; } }
 @media (prefers-reduced-motion: reduce) { .pl-andar, .pl-chip, .pl-borda, .pl-vert-svc { animation: none; } }
+
+/* ---------- o cluster visto de cima: uma maquete inclinada sobre a mesa,
+   que se endireita enquanto a câmera mergulha no namespace ---------- */
+.k8s-svg { transform-origin: 50% 62%; transition: transform 1.1s cubic-bezier(.65, 0, .35, 1); }
+.nivel-cluster .k8s-svg, .nivel-datacenter .k8s-svg { transform: perspective(1500px) rotateX(26deg) scale(.97); }
+.nivel-cluster .k8s-tile:not(.sistema) .tile-fundo { fill: #0d1a2ef0; }
+.nivel-cluster .k8s-tile:hover { opacity: 1; }
+.nivel-cluster .k8s-tile:hover .tile-fundo { stroke: #6aa8ff; stroke-width: 2; }
+
+/* letreiro de chegada: onde você está agora */
+.k8s-chegada { position: absolute; left: 50%; top: 50px; translate: -50% 0; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 26px 12px; border-radius: 12px;
+  background: #050b16d0; border: 1px solid #2a4877; box-shadow: 0 10px 40px #000a, 0 0 0 1px #6aa8ff22 inset;
+  color: var(--k-tinta); animation: k8s-chegada 2.6s cubic-bezier(.2, .8, .2, 1) both; }
+.k8s-chegada small { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--k-progressing); }
+.k8s-chegada b { font-size: 21px; font-weight: 700; letter-spacing: .02em; }
+.k8s-chegada span { font-size: 11px; color: var(--k-apagado); }
+@keyframes k8s-chegada {
+  0%, 22% { opacity: 0; transform: scale(.92); filter: blur(4px); }
+  34% { opacity: 1; transform: none; filter: none; }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) { .k8s-svg { transition: none; } .k8s-chegada { animation-duration: 2s; } }
+.banda-sistema { fill: var(--k-apagado); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; transition: opacity .6s; }
+.nivel-namespace .banda-sistema { opacity: .1; }
+.k8s-tile.sistema .tile-nome { font-size: 12px; }
+.k8s-tile.sistema .tile-conta { display: none; }
+.nivel-cluster .k8s-svg, .nivel-datacenter .k8s-svg { transform: perspective(1400px) rotateX(32deg) scale(1.06); }
+
+/* voltar ao cluster: a inclinação espera a câmera abrir; entrar endireita na hora */
+.nivel-cluster .k8s-svg { transition-delay: .55s; transition-duration: .9s; }
+/* no meio do voo entre namespaces o mapa acende e inclina um pouco */
+.voando .k8s-svg { transform: perspective(1400px) rotateX(20deg); transition-duration: .6s; transition-delay: 0s; }
+.voando.nivel-namespace .k8s-tile:not(.foco) { opacity: .55; }
+.voando.nivel-namespace .k8s-tile .tile-cab { opacity: 1; }
+.voando.nivel-namespace .k8s-plano, .voando.nivel-namespace .k8s-nos, .voando .banda-sistema { opacity: .5; }

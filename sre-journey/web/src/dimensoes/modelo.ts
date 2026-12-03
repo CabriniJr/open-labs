@@ -145,7 +145,7 @@ export const SISTEMA = new Set(['kube-system', 'kube-public', 'kube-node-lease']
 
 export type Retangulo = { x: number; y: number; w: number; h: number };
 export type Tile = Retangulo & { ns: string; sistema: boolean; saude: Saude; arvore: Arvore; k: number; interior: Retangulo; contagem: Record<string, number> };
-export type Mundo = { tiles: Tile[]; nos: { obj: KubeObj; x: number; y: number; w: number; pods: number }[]; plano: Retangulo; w: number; h: number };
+export type Mundo = { tiles: Tile[]; nos: { obj: KubeObj; x: number; y: number; w: number; pods: number }[]; plano: Retangulo; w: number; h: number; ySistema: number };
 
 /** Os namespaces seus primeiro, depois o default, depois os do sistema. */
 export function ordemDosNamespaces(objs: KubeObj[]): string[] {
@@ -154,29 +154,53 @@ export function ordemDosNamespaces(objs: KubeObj[]): string[] {
   return nomes.sort((a, b) => peso(a) - peso(b) || a.localeCompare(b));
 }
 
+/** Namespace "seu": não é do sistema, e o default só conta se você pôs algo nele. */
+export function ehSeu(ns: string, objs: KubeObj[]): boolean {
+  if (SISTEMA.has(ns)) return false;
+  return ns !== 'default' || objs.some((o) => o.ns === ns && (o.kind === 'Deployment' || o.kind === 'Pod'));
+}
+
+const LARGURA = 3 * TILE.w + 2 * TILE.gap;
+const GRANDE = { w: (LARGURA - TILE.gap) / 2, h: Math.round((LARGURA - TILE.gap) / 2 / VISTA) };
+const PEQUENO = { w: (LARGURA - 3 * TILE.gap) / 4, h: Math.round((LARGURA - 3 * TILE.gap) / 4 / VISTA) };
+
+/**
+ * O cluster visto de cima: o control plane no alto, os seus namespaces em
+ * quadros grandes (é neles que você trabalha), o default e os do sistema numa
+ * fileira menor embaixo, e os nós no chão.
+ */
 export function mundoDe(objs: KubeObj[]): Mundo {
   const nss = ordemDosNamespaces(objs);
-  const cols = Math.min(3, Math.max(1, nss.length));
-  const plano = { x: 0, y: 0, w: cols * TILE.w + (cols - 1) * TILE.gap, h: 64 };
-  const y0 = plano.h + 44;
-  const tiles: Tile[] = nss.map((ns, i) => {
-    const x = (i % cols) * (TILE.w + TILE.gap), y = y0 + Math.floor(i / cols) * (TILE.h + TILE.gap);
+  const seus = nss.filter((n) => ehSeu(n, objs)), resto = nss.filter((n) => !ehSeu(n, objs));
+  const plano = { x: 0, y: 0, w: LARGURA, h: 64 };
+  const tiles: Tile[] = [];
+  const tile = (ns: string, x: number, y: number, w: number, h: number) => {
     const arvore = arvoreDe(objs, ns);
     // o interior é a árvore inteira, encolhida para caber: entrar no namespace é dar zoom nela
-    const area = { x: x + 8, y: y + TILE.cab, w: TILE.w - 16, h: TILE.h - TILE.cab - 8 };
+    const cab = w < TILE.w ? 26 : TILE.cab;
+    const area = { x: x + 8, y: y + cab, w: w - 16, h: h - cab - 8 };
     const k = Math.min(area.w / arvore.w, area.h / arvore.h);
     const interior = { x: area.x + (area.w - arvore.w * k) / 2, y: area.y + (area.h - arvore.h * k) / 2, w: arvore.w * k, h: arvore.h * k };
     const contagem: Record<string, number> = {};
     for (const o of objs) if (o.ns === ns) contagem[o.kind] = (contagem[o.kind] ?? 0) + 1;
     const nsObj = objs.find((o) => o.kind === 'Namespace' && o.name === ns)!;
-    return { x, y, w: TILE.w, h: TILE.h, ns, sistema: SISTEMA.has(ns), saude: saudeDe(nsObj, objs), arvore, k, interior, contagem };
+    tiles.push({ x, y, w, h, ns, sistema: !ehSeu(ns, objs), saude: saudeDe(nsObj, objs), arvore, k, interior, contagem });
+  };
+  let y = plano.h + 44;
+  seus.forEach((ns, i) => {
+    const naLinha = Math.min(2, seus.length - (i - (i % 2)));
+    const x0 = (LARGURA - naLinha * GRANDE.w - (naLinha - 1) * TILE.gap) / 2;
+    tile(ns, x0 + (i % 2) * (GRANDE.w + TILE.gap), y + Math.floor(i / 2) * (GRANDE.h + TILE.gap), GRANDE.w, GRANDE.h);
   });
-  const linhas = Math.ceil(nss.length / cols) || 1;
-  const yNos = y0 + linhas * (TILE.h + TILE.gap) + 14;
+  if (seus.length) y += Math.ceil(seus.length / 2) * (GRANDE.h + TILE.gap) + 14;
+  const ySistema = resto.length ? y : -1;
+  resto.forEach((ns, i) => tile(ns, (i % 4) * (PEQUENO.w + TILE.gap), y + Math.floor(i / 4) * (PEQUENO.h + TILE.gap), PEQUENO.w, PEQUENO.h));
+  if (resto.length) y += Math.ceil(resto.length / 4) * (PEQUENO.h + TILE.gap);
+  const yNos = y + 14;
   const nodes = objs.filter((o) => o.kind === 'Node');
   const wNo = Math.min(260, (plano.w - (nodes.length - 1) * 20) / Math.max(1, nodes.length));
   const nos = nodes.map((obj, i) => ({ obj, x: i * (wNo + 20), y: yNos, w: wNo, pods: objs.filter((p) => p.kind === 'Pod' && p.node === obj.name).length }));
-  return { tiles, nos, plano, w: plano.w, h: yNos + 60 };
+  return { tiles, nos, plano, w: plano.w, h: yNos + 60, ySistema };
 }
 
 /** O retângulo da câmera para cada dimensão, já na proporção do viewport. */
@@ -185,7 +209,13 @@ export function cameraPara(m: Mundo, d: Dimensao, aspecto = VISTA): Retangulo {
   let r: Retangulo = { x: -40, y: -64, w: m.w + 80, h: m.h + 64 + 70 };
   if (d.nivel === 'namespace') {
     const t = m.tiles.find((x) => x.ns === d.ns);
-    if (t) { const p = 6 * t.k; r = { x: t.interior.x - p, y: t.interior.y - p, w: t.interior.w + 2 * p, h: t.interior.h + 2 * p }; }
+    if (t) {
+      const p = 6 * t.k;
+      r = { x: t.interior.x - p, y: t.interior.y - p, w: t.interior.w + 2 * p, h: t.interior.h + 2 * p };
+      // namespace quase vazio: não deixa um cartão sozinho ocupar a tela inteira
+      const min = 3 * (CARD.w + COL) * t.k;
+      if (r.w < min) r = { ...r, x: r.x - (min - r.w) / 2, w: min };
+    }
   }
   return encaixar(r, aspecto);
 }
@@ -194,4 +224,49 @@ export function encaixar(r: Retangulo, aspecto: number): Retangulo {
   if (r.w / r.h > aspecto) { const h = r.w / aspecto; return { ...r, y: r.y - (h - r.h) / 2, h }; }
   const w = r.h * aspecto;
   return { ...r, x: r.x - (w - r.w) / 2, w };
+}
+
+// ---------- o voo da câmera entre dimensões ----------
+
+const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+const contem = (a: Retangulo, b: Retangulo) =>
+  b.x >= a.x - 1 && b.y >= a.y - 1 && b.x + b.w <= a.x + a.w + 1 && b.y + b.h <= a.y + a.h + 1;
+
+/**
+ * Quanto a câmera precisa subir no meio do caminho para enxergar a origem e o
+ * destino juntos. Mergulhar (ou voltar) não sobe: um enquadramento contém o outro.
+ */
+export function subidaDoVoo(a: Retangulo, b: Retangulo): number {
+  if (contem(a, b) || contem(b, a)) return 0;
+  const d = Math.hypot(b.x + b.w / 2 - (a.x + a.w / 2), b.y + b.h / 2 - (a.y + a.h / 2));
+  return Math.max(0, 1.25 * (d + (a.w + b.w) / 2) - Math.sqrt(a.w * b.w));
+}
+
+/** Duração do voo: perto é rápido; trocar de namespace (subir e descer) demora mais. */
+export function duracaoDoVoo(a: Retangulo, b: Retangulo): number {
+  const zoom = Math.abs(Math.log(b.w / a.w));
+  return Math.round(Math.min(1500, 650 + zoom * 220 + (subidaDoVoo(a, b) / Math.max(a.w, b.w)) * 450));
+}
+
+/**
+ * A câmera no instante t (0 → 1) do voo de a até b. O zoom é geométrico (cada
+ * fatia do tempo aproxima a mesma proporção, que é o que o olho lê como
+ * velocidade constante) e, se os dois retângulos ficam longe um do outro,
+ * a câmera sobe no meio para mostrar o caminho, como um mapa.
+ */
+export function vooEntre(a: Retangulo, b: Retangulo, t: number): Retangulo {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const e = suave(t);
+  const w = a.w * (b.w / a.w) ** e + subidaDoVoo(a, b) * Math.sin(Math.PI * e);
+  const r = a.h / a.w + (b.h / b.w - a.h / a.w) * e;
+  const cx = a.x + a.w / 2 + (b.x + b.w / 2 - (a.x + a.w / 2)) * e;
+  const cy = a.y + a.h / 2 + (b.y + b.h / 2 - (a.y + a.h / 2)) * e;
+  return { x: cx - w / 2, y: cy - (w * r) / 2, w, h: w * r };
+}
+
+/** A câmera bem de longe, centrada no mesmo ponto: de onde ela desce ao entrar no cluster. */
+export function deLonge(r: Retangulo, k = 2.6): Retangulo {
+  return { x: r.x + r.w / 2 - (r.w * k) / 2, y: r.y + r.h / 2 - (r.h * k) / 2, w: r.w * k, h: r.h * k };
 }

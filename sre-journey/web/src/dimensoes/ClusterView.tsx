@@ -9,7 +9,7 @@
 // que sai de quem agiu (scheduler, controller-manager) e chega em quem mudou.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KubeEvent, KubeObj, KubeState } from '../world';
-import { CARD, VISTA, cameraPara, mundoDe, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Saude, type Tile } from './modelo';
+import { CARD, VISTA, cameraPara, deLonge, duracaoDoVoo, mundoDe, subidaDoVoo, vooEntre, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Saude, type Tile } from './modelo';
 import { ICONES_K8S, ICONE_DO_TIPO, type IconeK8s } from './icones';
 
 
@@ -194,28 +194,49 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   };
 
   // a câmera vai até a dimensão (mergulha no tile ou sobe para o mapa)
-  const chave = dim.nivel === 'namespace' ? dim.ns : dim.nivel;
+  const chave = dim.nivel === 'namespace' ? 'ns:' + dim.ns : dim.nivel;
   useEffect(() => { ajuste.current = { z: 1, dx: 0, dy: 0 }; setSel(null); }, [chave]);
-  // a câmera persegue o alvo (amortecida): trocar de alvo no meio do caminho,
-  // porque a API mudou ou porque você mudou de dimensão, não dá solavanco
-  const alvo = useRef<Retangulo>(cam.current);
+  // a câmera voa até o alvo: mergulha no namespace, sobe e desce para trocar
+  // de namespace, e desce de longe ao entrar no cluster vindo do datacenter.
+  // Se a API mudar no meio do voo, ela sai de onde está, sem solavanco.
+  const voo = useRef<{ de: Retangulo; para: Retangulo; t0: number; dur: number } | null>(null);
   const raf = useRef(0);
+  const chaveAntes = useRef(chave);
+  const [chegada, setChegada] = useState<{ k: number; chave: string } | null>(null);
+  // entre um namespace e outro a câmera sobe: no caminho, o mapa acende e inclina
+  const [voando, setVoando] = useState(false);
+  const fimDoVoo = useRef(0);
   useEffect(() => {
-    alvo.current = cameraPara(mundo, dim, aspecto);
+    const para = cameraPara(mundo, dim, aspecto);
+    const trocou = chaveAntes.current !== chave;
+    const doDatacenter = trocou && chaveAntes.current === 'datacenter';
+    chaveAntes.current = chave;
+    // a API mudou objetos no meio do voo (o tráfego faz isso o tempo todo): só
+    // corrige o destino; recomeçar o voo zeraria a velocidade e a câmera se arrastaria
+    const emVoo = voo.current && performance.now() < voo.current.t0 + voo.current.dur;
+    if (!trocou && emVoo) { voo.current!.para = para; return; }
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const de = doDatacenter ? deLonge(para) : cam.current;
+    const dur = quieto ? 0 : doDatacenter ? 1700 : trocou ? duracaoDoVoo(de, para) : 450;
+    voo.current = { de, para, t0: performance.now() + (doDatacenter ? 350 : 0), dur };
+    if (trocou && dim.nivel !== 'datacenter') setChegada({ k: performance.now(), chave });
+    if (trocou && dur && subidaDoVoo(de, para) > 0) {
+      setVoando(true);
+      clearTimeout(fimDoVoo.current);
+      fimDoVoo.current = window.setTimeout(() => setVoando(false), dur * 0.55);
+    }
     if (raf.current) return;
-    let t = performance.now();
     const passo = () => {
-      const agora = performance.now(), k = 1 - Math.exp(-(agora - t) / 150);
-      t = agora;
-      const c = cam.current, a = alvo.current;
-      cam.current = { x: c.x + (a.x - c.x) * k, y: c.y + (a.y - c.y) * k, w: c.w + (a.w - c.w) * k, h: c.h + (a.h - c.h) * k };
+      const v = voo.current!;
+      const t = v.dur ? Math.max(0, Math.min(1, (performance.now() - v.t0) / v.dur)) : 1;
+      cam.current = vooEntre(v.de, v.para, t);
       pintar(cam.current);
-      if (Math.abs(a.w - cam.current.w) + Math.abs(a.x - cam.current.x) + Math.abs(a.y - cam.current.y) > 0.05) raf.current = requestAnimationFrame(passo);
-      else { cam.current = a; pintar(a); raf.current = 0; }
+      raf.current = t < 1 ? requestAnimationFrame(passo) : 0;
     };
     raf.current = requestAnimationFrame(passo);
   }, [chave, mundo, aspecto]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => { if (!chegada) return; const t = setTimeout(() => setChegada(null), 2600); return () => clearTimeout(t); }, [chegada]);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); clearTimeout(fimDoVoo.current); }, []);
 
   // eventos novos da API: ficha voando, cartão piscando, linha no letreiro
   useEffect(() => {
@@ -267,7 +288,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   const cs = chips(mundo);
   const noNs = dim.nivel === 'namespace';
   return (
-    <div className={`k8s-vista nivel-${dim.nivel}`} ref={caixa}>
+    <div className={`k8s-vista nivel-${dim.nivel}${voando ? ' voando' : ''}`} ref={caixa}>
       <svg ref={svg} className="k8s-svg" preserveAspectRatio="xMidYMid meet" onWheel={onWheel}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (arrasto.current = null)} onPointerLeave={() => (arrasto.current = null)}
         onClick={() => setSel(null)} role="img" aria-label={noNs ? `Namespace ${dim.ns}: objetos e donos` : `Cluster ${kube.cluster}: namespaces`}>
@@ -287,6 +308,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
             </g>
           ))}
         </g>
+        {mundo.ySistema >= 0 && <text className="banda banda-sistema" x={0} y={mundo.ySistema - 7}>sistema e default</text>}
         {mundo.tiles.map((t) => (
           <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} onPick={setSel} onEntrar={onEntrar} />
         ))}
@@ -309,6 +331,17 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
           ))}
         </g>
       </svg>
+      {chegada && (() => {
+        const t = chegada.chave === 'cluster' ? null : mundo.tiles.find((x) => 'ns:' + x.ns === chegada.chave);
+        if (chegada.chave !== 'cluster' && !t) return null;
+        return (
+          <div key={chegada.k} className="k8s-chegada" aria-live="polite">
+            <small>{t ? 'namespace' : 'cluster'}</small>
+            <b>{t ? t.ns : kube.cluster}</b>
+            <span>{t ? contagemTexto(t.contagem) : `${mundo.tiles.length} namespaces · ${mundo.nos.length} ${mundo.nos.length === 1 ? 'nó' : 'nós'}`}</span>
+          </div>
+        );
+      })()}
       <div className="k8s-letreiro" aria-live="polite">
         {eventos.map((e) => (
           <div key={`${e.t}${e.reason}${e.name}`} className={e.type === 'Warning' ? 'quente' : ''}>

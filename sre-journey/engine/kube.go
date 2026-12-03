@@ -304,6 +304,7 @@ func (g *Game) clusterLoop(ctx context.Context, n *node, outras []*node) {
 		_, _, _ = g.docker.Run(c, o.id, "sh", "-c", "mkdir -p /root/.kube && ln -sf "+kubeBinDir+"/kubectl /usr/local/bin/kubectl")
 		_ = g.docker.PutFile(c, o.id, "/root/.kube", "config", []byte(cfgJogador))
 		g.lerContexto(c, o)
+		go g.vigiarKubeconfig(ctx, o)
 	}
 	cancel()
 	set(func(s *KubeState) { s.Fase = "pronto" })
@@ -352,6 +353,21 @@ func (g *Game) importarImagens(ctx context.Context, n *node) {
 }
 
 var reKubeConfig = regexp.MustCompile(`\b(kubectl\s+config|kubens|kubectx)\b|\bkubectl\b.*\s(-n|--namespace)[ =]`)
+
+// vigiarKubeconfig: o viewport segue o kubeconfig, não um comando. Qualquer
+// coisa que mude o arquivo (kubectl config, kubens, kubectx, o editor, um
+// sed, um script) move a dimensão. Um exec só por máquina, que imprime uma
+// linha quando o arquivo muda (data com nanossegundos e tamanho).
+func (g *Game) vigiarKubeconfig(ctx context.Context, n *node) {
+	const vigia = `a=; while :; do b=$(stat -L -c '%y %s' /root/.kube/config 2>/dev/null); [ "$b" != "$a" ] && { a=$b; echo mudou; }; sleep 0.25; done`
+	for ctx.Err() == nil {
+		_ = g.docker.Stream(ctx, n.id, func(string) { g.lerContexto(ctx, n) }, "sh", "-c", vigia)
+		select { // a máquina reiniciou ou o exec caiu: tenta de novo
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
 
 // lerContexto relê o kubeconfig de uma máquina: é assim que "kubectl config
 // use-context" e "set-context --namespace" movem o viewport.

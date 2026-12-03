@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KubeObj, KubeState } from '../world';
-import { CARD, arvoreDe, cameraPara, comandoPara, dimensaoDaApi, mundoDe, ordemDosNamespaces, podsDoServico, saudeDe } from './modelo';
+import { CARD, arvoreDe, cameraPara, deLonge, duracaoDoVoo, subidaDoVoo, vooEntre, comandoPara, dimensaoDaApi, mundoDe, ordemDosNamespaces, podsDoServico, saudeDe } from './modelo';
 
 let n = 0;
 const o = (kind: string, name: string, extra: Partial<KubeObj> = {}): KubeObj =>
@@ -89,5 +89,47 @@ describe('mundoDe e cameraPara', () => {
     expect(cam.x + cam.w).toBeGreaterThanOrEqual(t.interior.x + t.interior.w);
     const tudo = cameraPara(m, { nivel: 'cluster' }, 1.6);
     expect(tudo.w).toBeGreaterThan(cam.w * 2);
+  });
+});
+
+describe('namespace quase vazio', () => {
+  it('não dá zoom a ponto de um cartão ocupar a tela', () => {
+    const m = mundoDe(objs);
+    const t = m.tiles.find((x) => x.ns === 'kube-system')!;
+    const cam = cameraPara(m, { nivel: 'namespace', ns: 'kube-system' }, 1.6);
+    expect(cam.w).toBeGreaterThanOrEqual(3 * (CARD.w + 60) * t.k - 1e-6);
+  });
+});
+
+describe('voo da câmera', () => {
+  const cluster = { x: 0, y: 0, w: 1000, h: 600 };
+  const loja = { x: 100, y: 200, w: 200, h: 120 };
+  const sistema = { x: 700, y: 400, w: 200, h: 120 };
+
+  it('começa na origem e termina no destino', () => {
+    expect(vooEntre(cluster, loja, 0)).toEqual(cluster);
+    expect(vooEntre(cluster, loja, 1)).toEqual(loja);
+  });
+
+  it('mergulhar no namespace não sobe: só aproxima', () => {
+    expect(subidaDoVoo(cluster, loja)).toBe(0);
+    let w = cluster.w;
+    for (let t = 0.1; t <= 1; t += 0.1) { const c = vooEntre(cluster, loja, t); expect(c.w).toBeLessThanOrEqual(w + 1e-9); w = c.w; }
+  });
+
+  it('trocar de namespace sobe no meio para mostrar os dois', () => {
+    const meio = vooEntre(loja, sistema, 0.5);
+    expect(meio.w).toBeGreaterThan(800);
+    expect(meio.x).toBeLessThan(loja.x + loja.w);
+    expect(meio.x + meio.w).toBeGreaterThan(sistema.x);
+  });
+
+  it('mantém a proporção da tela', () => {
+    for (const t of [0.2, 0.5, 0.8]) { const c = vooEntre(loja, sistema, t); expect(c.w / c.h).toBeCloseTo(200 / 120, 5); }
+  });
+
+  it('a duração cresce com a distância, com teto', () => {
+    expect(duracaoDoVoo(loja, sistema)).toBeGreaterThan(duracaoDoVoo(cluster, cluster));
+    expect(duracaoDoVoo(deLonge(cluster, 50), loja)).toBeLessThanOrEqual(1500);
   });
 });
