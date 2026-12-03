@@ -178,6 +178,35 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	return out.Id, nil
 }
 
+// RunOnce roda um container até ele sair e o remove, devolvendo o log e o código de saída.
+func (d *Docker) RunOnce(ctx context.Context, s NodeSpec) (string, int, error) {
+	var out struct{ Id string }
+	body := map[string]any{
+		"Image": s.Image, "Cmd": s.Cmd,
+		"Labels":     map[string]string{"sre-journey": "1"},
+		"HostConfig": map[string]any{"Privileged": s.Privileged, "Binds": s.Binds, "NetworkMode": "none"},
+	}
+	if err := d.do(ctx, "POST", "/containers/create?"+url.Values{"name": {"sj-" + s.Name}}.Encode(), body, &out); err != nil {
+		return "", -1, err
+	}
+	defer d.do(context.Background(), "DELETE", "/containers/"+out.Id+"?force=1", nil, nil)
+	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/start", nil, nil); err != nil {
+		return "", -1, err
+	}
+	var w struct{ StatusCode int }
+	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/wait", nil, &w); err != nil {
+		return "", -1, err
+	}
+	var logs bytes.Buffer
+	if req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/containers/"+out.Id+"/logs?stdout=1&stderr=1", nil); err == nil {
+		if resp, err := d.http.Do(req); err == nil {
+			demux(resp.Body, &logs, &logs)
+			resp.Body.Close()
+		}
+	}
+	return strings.TrimSpace(logs.String()), w.StatusCode, nil
+}
+
 func (d *Docker) RemoveLabeled(ctx context.Context) error {
 	f, _ := json.Marshal(map[string][]string{"label": {"sre-journey"}})
 	var list []struct{ Id string }

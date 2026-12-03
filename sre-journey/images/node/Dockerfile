@@ -5,7 +5,7 @@ FROM ubuntu:24.04
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       bash-completion ca-certificates curl iproute2 iputils-ping procps \
-      tcpdump python3 less vim-tiny nano netcat-openbsd dnsutils \
+      tcpdump python3 less vim-tiny nano netcat-openbsd dnsutils kmod \
  && rm -rf /var/lib/apt/lists/*
 
 COPY bashrc /root/.bashrc

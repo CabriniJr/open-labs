@@ -496,6 +496,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus()}
 		if ln.k3s() {
 			spec = k3sSpec(ln)
+			g.prepararKernel(c)
 			if ok, _ := g.docker.ImageExists(c, k3sImage); !ok {
 				g.emit(Event{Kind: "info", Text: "baixando " + k3sImage + " (só da primeira vez)"})
 				if err := g.docker.ImagePull(c, k3sImage); err != nil {

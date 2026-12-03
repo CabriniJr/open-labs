@@ -16,7 +16,14 @@ representação visual que tira o mistério do que as ferramentas fazem.
 
 Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+. Para a janela nativa,
 também `libwebkit2gtk-4.1-dev` e `libgtk-3-dev` (no Ubuntu/Debian:
-`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`).
+`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`; no Fedora:
+`sudo dnf install webkit2gtk4.1-devel gtk3-devel`).
+
+No Fedora, Arch e outras distros que não carregam o módulo `br_netfilter`, o DNS
+de dentro do cluster (Ato 3) falha com "Temporary failure in name resolution". A
+engine carrega o módulo sozinha antes de subir o k3s (uma máquina privilegiada
+de vida curta roda `modprobe br_netfilter`, ver `engine/kernel.go`). Se isso não
+der certo, rode `sudo modprobe br_netfilter`.
 
 ```bash
 cd sre-journey
