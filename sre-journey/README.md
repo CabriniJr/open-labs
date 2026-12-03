@@ -1,0 +1,133 @@
+# SRE Journey
+
+Um jogo de progressão para aprender plataforma — Linux, rede, containers,
+Kubernetes do zero, GitOps, observabilidade e operators — **com as ferramentas
+reais**. O SRE Journey não simula nada: ele sobe máquinas de verdade
+(containers), liga os terminais da tela a shells de verdade e observa o que
+acontece. O jogo é a camada por cima: fases, objetivos, estrelas e uma
+representação visual que tira o mistério do que as ferramentas fazem.
+
+> Design e metodologia: [`docs/jogo/design.md`](../docs/jogo/design.md).
+> O protótipo visual que veio antes (shell simulado) está em
+> [`docs/jogo/prototipo.html`](../docs/jogo/prototipo.html).
+
+## Rodar
+
+Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+.
+
+```bash
+cd sre-journey
+make run          # imagem das máquinas + UI + engine
+# abra http://127.0.0.1:7777
+```
+
+`Ctrl+C` na engine desliga e remove as máquinas do jogo; `make clean` remove o
+que tiver sobrado (só o que tem o label `sre-journey`). O progresso (estrelas)
+fica em `~/.sre-journey/progresso.json`.
+
+## Cabe em 16 GB
+
+Uma fase por vez; cada máquina tem limite de RAM (`memoria_mb` na fase, sem
+swap) e CPU, e a engine recusa fases acima do teto (`-memoria-max-mb`, padrão
+6144). O uso real de cada nó aparece no rack e o total na bandeja (🧠). As
+fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
+[`docs/jogo/design.md`](../docs/jogo/design.md) (seção 5.1).
+
+## A tela
+
+- **Desktop** no estilo dos anos 2000 (homenagem com desenho próprio): ícones,
+  menu iniciar, barra de tarefas e balões na bandeja para o que acontece nas
+  máquinas ("🔌 Nova porta encontrada").
+- **Níveis**: a campanha, com estrelas e fases trancadas.
+- **Workspace**: editor à esquerda; à direita, o mapa 3D em cima e os
+  terminais embaixo. As divisórias e as janelas são redimensionáveis.
+- **Navegador**: abre as páginas e UIs que rodam nas máquinas.
+
+## O que é real
+
+| na tela | o que roda de fato |
+|---|---|
+| cada máquina (node-1, node-2…) | um container `sre-journey/node` (Ubuntu 24.04) com limite de RAM/CPU, numa rede bridge `sj-net` (10.77.0.0/24) |
+| aba de terminal | `docker exec` de um `bash` com TTY, ligado por WebSocket ao xterm.js |
+| editor | lê e grava arquivos **dentro** do container (API de arquivos do Docker); nada do seu disco é montado |
+| LED no rack | um processo visto por `ps` dentro da máquina |
+| anel na lateral do rack | uma porta em `LISTEN` vista por `ss -ltn` |
+| partícula no cabo | um aperto de mão TCP visto por `tcpdump` dentro do nó (SYN → SYN-ACK = verde, RST = vermelho) |
+| navegador | um iframe que passa pelo proxy da engine: `http://node-1:8080` → `http://node-1-8080.localhost:7777` → `10.77.0.11:8080` |
+| objetivo concluído | o juiz confere o estado real: histórico do bash, arquivo, porta, uma requisição HTTP repetida pelo próprio juiz, página aberta no navegador |
+
+## Arquitetura
+
+```
+sre-journey/
+├── engine/          # binário Go: Docker API, terminais, sondas, juiz, proxy, UI embutida
+│   ├── docker.go    #   cliente mínimo da Engine API (socket unix, sem SDK)
+│   ├── world.go     #   sondas: ps, ss e tcpdump → estado do mundo e eventos
+│   ├── game.go      #   fases (YAML), subida das máquinas, juiz, estrelas
+│   ├── server.go    #   WebSockets (mundo, terminal), arquivos, proxy do navegador
+│   └── niveis/      #   as fases
+├── web/             # UI: React + three.js + xterm.js + CodeMirror (Vite)
+│   └── src/
+│       ├── desktop/ #   o desktop, janelas, menu iniciar, bandeja e balões
+│       └── apps/    #   Workspace (editor | mapa 3D / terminais), Navegador, Níveis
+└── images/node/     # a imagem das máquinas
+```
+
+A UI nunca inventa estado. Ela recebe da engine um retrato do mundo (nós,
+processos, portas, objetivos) e eventos (conexões, portas que abrem, processos
+que nascem) e desenha a partir deles. O mapa 3D renderiza sob demanda (só
+quando algo muda) e o Workspace é carregado só quando abre: o desktop inicial
+pesa ~75 KB (gzip).
+
+## Escrever uma fase
+
+Uma fase é um YAML em `engine/niveis/`:
+
+```yaml
+id: linux-02-primeiro-servico
+ato: 0
+ato_titulo: Linux
+ordem: 2
+titulo: O primeiro serviço
+briefing: >
+  ...
+nos:
+  - { nome: node-1, ip: 10.77.0.11 }
+  - { nome: node-2, ip: 10.77.0.12 }
+arquivos:                 # sementes dentro das máquinas (relativo a /root)
+  node-1:
+    site/LEIA-ME.md: "..."
+objetivos:
+  - id: listen
+    texto: Deixe um servidor HTTP ouvindo na porta 8080 do node-1
+    check: { tipo: porta, no: node-1, porta: 8080 }
+dicas: ['...']
+tempo_max: 600            # ⭐ por terminar dentro do tempo
+conclusao: '...'
+desbloqueia: '...'
+```
+
+Tipos de checagem: `historico` (regex no histórico do bash), `arquivo` (regex
+no conteúdo), `porta` (LISTEN), `http` (o juiz repete a requisição de verdade,
+depois que o jogador a fez) e `navegador` (a página foi aberta no navegador do
+jogo). Estrelas: ★ concluir · ★ sem dicas · ★ dentro do `tempo_max`.
+
+Para testar fases sem jogar as anteriores:
+`./bin/sre-journey -tudo-liberado -niveis engine/niveis`.
+
+## Segurança
+
+- A engine escuta só em `127.0.0.1` por padrão.
+- WebSockets só aceitam a origem da própria UI: uma página qualquer da internet
+  não consegue abrir um terminal nas suas máquinas.
+- As máquinas não são privilegiadas e nada do seu disco é montado nelas.
+- O navegador do jogo só alcança as máquinas da fase atual.
+
+## Próximos passos
+
+- Fase 3 (systemd) e o Ato 1 (rede: bridge, rotas, iptables, NAT).
+- Máquinas privilegiadas por ato (do Ato 2 em diante: namespaces, containerd e
+  kubelet de verdade dentro dos nós).
+- Imagem por ato com os binários do Kubernetes em versão fixa, para subir
+  rápido e offline.
+- Medidor de mudança manual e o arco de release (design, seção 4).

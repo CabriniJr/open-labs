@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cluster Zero — protótipo da fase “O primeiro serviço”</title>
+<title>SRE Journey — protótipo da fase “O primeiro serviço”</title>
 <style>
   /* ============ tema Clássico (padrão): homenagem ao desktop dos anos 2000. Desenhos próprios. ============ */
   :root{
@@ -605,7 +605,7 @@
       case 'clear': t.lines = []; break;
       case 'whoami': say('aluno'); break;
       case 'hostname': say(args[0] === '-I' ? m.ip : name); if (args[0] === '-I') learnIp(name); break;
-      case 'uname': say('Linux ' + name + ' 6.8.0-cz #1 SMP x86_64 GNU/Linux'); break;
+      case 'uname': say('Linux ' + name + ' 6.8.0-sj #1 SMP x86_64 GNU/Linux'); break;
       case 'ls': say('<span class="c-ok">hello</span>  LEIA-ME.txt'); break;
       case 'cat':
         if (args[0] === 'LEIA-ME.txt') say('hello: um servidor HTTP mínimo.\nuso: ./hello --port PORTA   (acrescente & para rodar em segundo plano)');
@@ -719,13 +719,13 @@
   }
 
   // ================= início =================
-  T['node-1'].lines.push('<span class="c-dim">Cluster Zero · node-1 · Debian 13 (máquina simulada neste protótipo)</span>',
+  T['node-1'].lines.push('<span class="c-dim">SRE Journey · node-1 · Debian 13 (máquina simulada neste protótipo)</span>',
     '<span class="c-dim">digite help para ver os comandos. Clique numa máquina no mapa para trazer a janela dela.</span>');
-  T['node-2'].lines.push('<span class="c-dim">Cluster Zero · node-2 · Debian 13</span>');
+  T['node-2'].lines.push('<span class="c-dim">SRE Journey · node-2 · Debian 13</span>');
   for (const id of ['mapa','obj','node-1','node-2']) openWin(id);
   focusWin('node-1');
   setTimeout(() => { ev('mundo pronto: 2 máquinas na bridge br0', 'info');
-    balloon('👋 Bem-vindo ao Cluster Zero', 'Seu datacenter tem 2 máquinas. Os objetivos estão no <b>objetivos.txt</b>.'); }, 500);
+    balloon('👋 Bem-vindo ao SRE Journey', 'Seu datacenter tem 2 máquinas. Os objetivos estão no <b>objetivos.txt</b>.'); }, 500);
 })();
 </script>
 </body>

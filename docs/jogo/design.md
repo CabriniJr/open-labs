@@ -1,6 +1,6 @@
-# Cluster Zero — documento de design (rascunho v0)
+# SRE Journey — documento de design (rascunho v1)
 
-> Nome provisório. Um jogo de progressão em que você monta uma plataforma de
+> Um jogo de progressão em que você monta uma plataforma de
 > nuvem **do zero**, com ferramentas reais rodando na sua máquina. A entrada do
 > jogo é **shell e manifestos**. O que o jogo acrescenta é a **representação**:
 > cada coisa que você faz aparece como um objeto vivo, animado, que mostra o que
@@ -17,7 +17,7 @@ gênero vêm as mecânicas, mas o tema, os nomes, o visual e as fases são nosso
 
 1. **Mão na massa de verdade.** Nada de simulador de comando. `systemctl`,
    `ip`, `crictl`, `kubectl`, `git push` rodam de fato, em máquinas reais
-   (containers/VMs leves na sua máquina). Se funciona no jogo, funciona no
+   (containers na sua máquina). Se funciona no jogo, funciona no
    trabalho.
 2. **A representação é o produto.** O desenho é **derivado do estado real**
    observado, nunca roteirizado. Se a porta 8080 abriu, o socket acende porque
@@ -28,8 +28,12 @@ gênero vêm as mecânicas, mas o tema, os nomes, o visual e as fases são nosso
    efeitos servem para explicar e não podem pesar.
 4. **Progressão que ensina.** Cada fase introduz **um** conceito, cobra o
    anterior e destrava uma ferramenta, uma peça ou uma máquina.
-5. **Linux primeiro.** O começo é Linux puro (processos, rede, namespaces). O
-   Kubernetes só aparece depois que você já montou um container na mão.
+5. **Linux primeiro, nos dois sentidos.** O conteúdo começa em Linux puro
+   (processos, rede, namespaces), e o Kubernetes só aparece depois que você já
+   montou um container na mão. A plataforma-alvo também é Linux: a engine fala
+   direto com o Docker do host, sem VM no meio.
+7. **Cabe em 16 GB.** O jogo inteiro roda num notebook de 16 GB de RAM, com o
+   navegador e o resto do sistema abertos. Ver a seção 5.1.
 6. **Primeiro na mão, depois do jeito certo.** Ninguém ganha uma boa prática de
    graça. O jogador faz do jeito ingênuo, o jogo cobra o preço e só então a
    ferramenta aparece, como resposta a uma dor que ele sentiu. Ver a seção 4.
@@ -146,8 +150,8 @@ o jogador escreve é usado mais tarde no jogo:
 └───────────────▲──────────────────────────────────────────────┘
                 │ WebSocket: PTY dos terminais + stream do "mundo"
 ┌───────────────┴──── engine (binário Go, roda na sua máquina) ─┐
-│ máquinas : containers privilegiados com systemd (Docker/Podman)│
-│            → depois, microVMs (Firecracker) para o isolamento  │
+│ máquinas : containers com limite de RAM/CPU (Docker)           │
+│            privilegiados só nos atos que pedem (2 a 4)         │
 │ PTY      : um shell por máquina, transmitido para a aba        │
 │ sondas   : /proc, ss, iptables, crictl, kube API, Argo, Prom   │
 │            → normalizadas num único "estado do mundo"          │
@@ -166,6 +170,38 @@ o jogador escreve é usado mais tarde no jogo:
   passa a rodar remota (um servidor seu ou do telecentro) e o celular é só a
   tela. Nada no cliente pressupõe que a engine é local.
 
+### 5.1 Orçamento de memória: 16 GB
+
+O jogo roda num notebook Linux de 16 GB. A regra é **uma fase por vez**: ao
+abrir outra, as máquinas da anterior são destruídas. Cada máquina declara
+`memoria_mb` na fase, o Docker aplica o limite (sem swap) e a engine recusa uma
+fase cuja soma passe do teto (`-memoria-max-mb`, padrão 6 GB).
+
+| quem | quanto (aprox.) |
+|---|---|
+| sistema e desktop Linux | 2–3 GB |
+| navegador com a UI aberta (three.js, xterm, editor) | 0,6–1 GB |
+| engine (Go) + Docker | ~150 MB |
+| **máquinas do jogo (teto)** | **6 GB** |
+| folga para IDE, música, o que for | o resto |
+
+| atos | máquinas | RAM das máquinas |
+|---|---|---|
+| 0–1 · Linux e rede | 2–3 nós × 256–384 MB | ≤ 1,2 GB |
+| 2 · container na mão | 2 nós × 768 MB | ~1,5 GB |
+| 3–4 · Kubernetes do zero | control-plane 2 GB + 2 workers × 1 GB | ~4 GB |
+| 5–7 · apps, GitOps, observabilidade | o cluster do ato 4 + Argo CD + Prometheus/Grafana enxutos | ≤ 6 GB |
+| 8–9 · operators e incidentes | idem | ≤ 6 GB |
+
+Por que containers e não VMs: uma VM reserva a memória do kernel dela e o
+excesso de cada uma; um container só gasta o que os processos usam. Com três nós
+de Kubernetes, a diferença é de alguns GB, e é isso que faz caber em 16 GB.
+
+**O limite também ensina.** Sem swap, estourar a memória de uma máquina é um
+OOM de verdade. O uso real de cada nó (lido do cgroup) aparece no rack e na
+bandeja, e nos atos de SRE o limite vira mecânica: *requests/limits*, OOMKilled,
+capacidade.
+
 ## 6. Formato de uma fase
 
 ```yaml
@@ -176,8 +212,8 @@ briefing: >
   O node-1 vai servir a primeira página do time. Suba o servidor e prove,
   a partir do node-2, que ele responde.
 maquinas:
-  - { nome: node-1, imagem: cz/linux-base, ip: 10.0.0.11 }
-  - { nome: node-2, imagem: cz/linux-base, ip: 10.0.0.12 }
+  - { nome: node-1, imagem: sj/linux-base, ip: 10.0.0.11 }
+  - { nome: node-2, imagem: sj/linux-base, ip: 10.0.0.12 }
 ferramentas: [ip, ss, ps, curl, hello]
 objetivos:
   - id: ip
@@ -214,10 +250,10 @@ O fio da história é ficcional: você é a primeira pessoa de plataforma de uma
 cooperativa de entregas que acabou de ganhar um datacenter vazio. Cada ato é um
 pedido do negócio, e o datacenter enche à medida que você avança.
 
-## 8. MVP (feito: `cluster-zero/`)
+## 8. MVP (feito: `sre-journey/`)
 
 O MVP existe e roda com ferramentas reais: ver
-[`cluster-zero/README.md`](../../cluster-zero/README.md). Desktop clássico →
+[`sre-journey/README.md`](../../sre-journey/README.md). Desktop clássico →
 app **Níveis** → **Workspace** (editor à esquerda; mapa 3D em cima e terminais
 embaixo, à direita; tudo redimensionável) → **Navegador** para as UIs das
 máquinas. As fases 1 e 2 do Ato 0 são jogáveis, com o juiz conferindo o estado
@@ -236,7 +272,7 @@ O objetivo é provar a parte difícil, a cadeia **estado real → cena viva → 
 O protótipo visual (`docs/jogo/prototipo.html`) mostra a tela-alvo da fase
 *primeiro serviço*, com um shell simulado. A engine real o substitui.
 
-## 9. Interface: o desktop do Cluster Zero
+## 9. Interface: o desktop do SRE Journey
 
 A IDE é um **desktop**: cada máquina do datacenter é uma janela de terminal que
 você abre, arrasta e minimiza. O mapa, os objetivos e o editor de manifestos
@@ -253,14 +289,15 @@ sistema** ("Nova porta encontrada: :8080 no node-1").
 
 ## 10. Riscos e perguntas em aberto
 
-- **Containers privilegiados** para ter systemd/containerd dentro: aceitável na
-  máquina do jogador, mas o isolamento de verdade pede microVM (Firecracker), só
-  Linux. Mac/Windows ficam com a engine remota.
+- **Containers privilegiados** para ter containerd e kubelet dentro dos nós (atos
+  2 a 4): aceitável na máquina do jogador, ligado só nesses atos. MicroVMs
+  isolariam melhor, mas não cabem no orçamento de 16 GB. Mac/Windows ficam para
+  depois, com a engine remota.
 - **Como ver as partículas de rede de verdade**: logs do app (simples) →
   conntrack → eBPF (rico, mas complexo). Começar pelos logs.
 - **Juiz determinístico**: checks de carga variam. Fazer tolerâncias e
   repetição.
 - **Tamanho da imagem base** com todos os binários do Kubernetes: alguns
   centenas de MB. Baixar por ato.
-- **Repositório**: nasce aqui em `docs/jogo/` como design, e o código vai para
-  um repositório próprio quando a engine começar.
+- **Repositório**: o código está em `sre-journey/` neste repositório; pode ir
+  para um repositório próprio quando crescer.
