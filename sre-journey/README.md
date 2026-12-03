@@ -25,6 +25,14 @@ make run          # imagem das máquinas + UI + engine
 que tiver sobrado (só o que tem o label `sre-journey`). O progresso (estrelas)
 fica em `~/.sre-journey/progresso.json`.
 
+Papel de parede: o padrão é um desenho nosso (`web/src/desktop/colina.svg`).
+Para usar uma imagem sua, aponte para o arquivo; ele é servido só para a sua UI
+e nunca entra no repositório:
+
+```bash
+make run ARGS="-papel-de-parede ~/Imagens/meu-fundo.jpg"
+```
+
 ## Cabe em 16 GB
 
 Uma fase por vez; cada máquina tem limite de RAM (`memoria_mb` na fase, sem
@@ -47,6 +55,17 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
   redimensionáveis.
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
+- **O Marcão**, o colega sênior do canto da tela. Não é IA: fala o roteiro da
+  fase (`mentor:` no YAML) e reage ao que acontece de verdade nas máquinas
+  (primeira porta aberta, conexão recusada, objetivo concluído). O balão cresce
+  enquanto ele digita. Clique nele para pedir dica, perguntar o que é cada
+  coisa do 3D ou trocar de visual (Marcão, Bug, Chico e Pol). Se você travar,
+  ele oferece uma dica; se ninguém mexer, ele cochila. Arraste para mudar de
+  lugar, ou mande ficar quieto e chame de volta pela bandeja. Tem voz
+  robótica opcional.
+- **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
+  tarefas (com o cronômetro da estrela de tempo), e as estrelas somadas viram
+  um cargo na **carreira**: Estagiário, Júnior I, II, III, Pleno, Sênior, Staff.
 
 ## O que é real
 
@@ -110,7 +129,20 @@ dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
 conclusao: '...'
 desbloqueia: '...'
+mentor:                   # o que o Marcão diz (tudo opcional)
+  intro: ['...', '...']   # ao começar a fase, uma fala por balão
+  objetivos:              # ao concluir cada objetivo (pelo id)
+    listen: 'O anel verde acendeu: tem processo ouvindo na 8080.'
+  eventos:                # na primeira vez que acontece; {no} {porta} {de}
+    recusada: '{de} bateu na :{porta} do {no} e ninguém atendeu.'
+  perguntas:              # o menu "Tenho uma pergunta…"
+    - pergunta: 'Refused ou timeout?'
+      resposta: ['...', '...']
 ```
+
+O mentor explica o que a pessoa acabou de ver, ligando o comando ao que
+aparece no 3D. Ele não resolve a fase: a solução fica nas `dicas`, que custam
+estrela.
 
 Tipos de checagem: `historico` (regex no histórico do bash), `arquivo` (regex
 no conteúdo), `porta` (LISTEN), `http` (o juiz repete a requisição de verdade,

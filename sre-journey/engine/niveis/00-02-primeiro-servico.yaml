@@ -46,3 +46,32 @@ conclusao: >
   atravessa a rede. Todo serviço que você vai subir neste jogo, até um Pod no
   Kubernetes, é isso, com mais camadas por cima.
 desbloqueia: 'Fase 3: Que sobreviva ao reboot (systemd)'
+mentor:
+  intro:
+    - 'Agora são duas máquinas. O **node-1** vai servir a página e o **node-2** faz o papel do cliente.'
+    - 'Repara no cabo azul indo até o switch: é a bridge `sj-net`, uma rede de verdade entre os containers.'
+    - 'Plano: descobrir o endereço, escrever a página, subir o servidor e provar que ele responde. Bora.'
+  objetivos:
+    ip: '`10.77.0.11`. Endereço é como o resto da rede te encontra. O nome `node-1` só funciona porque o DNS do Docker traduz.'
+    html: 'Página escrita. Ainda não serve pra nada: arquivo parado no disco não atende ninguém. Falta um processo.'
+    listen: 'O anel verde acendeu no rack: tem um processo **ouvindo** na 8080. Isso é um socket em LISTEN. Eu vejo pelo `ss`.'
+    req: 'A partícula atravessou o cabo e voltou com 200. Cliente, rede e servidor: isso é um sistema distribuído, o menor possível.'
+    nav: 'Até o seu navegador chegou lá, passando pelo gateway. O monitor no canto do 3D é você.'
+  eventos:
+    listen: 'Opa, {no} abriu a porta :{porta}. O anel no rack é ela.'
+    aceita: '{de} bateu na :{porta} do {no} e alguém atendeu. SYN, SYN-ACK: o aperto de mão do TCP.'
+    recusada: 'Recusada! {de} bateu na :{porta} do {no} e ninguém atendeu. O kernel respondeu RST. Isso é o "connection refused" que você vai ver mil vezes na vida.'
+    processo: 'LED novo no {no}: processo de pé.'
+  perguntas:
+    - pergunta: 'Qual a diferença entre "connection refused" e "timeout"?'
+      resposta:
+        - '**Refused**: a máquina existe e respondeu "não tem ninguém nessa porta". É rápido. A partícula volta vermelha.'
+        - '**Timeout**: ninguém respondeu nada, nem um não. Pode ser firewall, rota errada ou máquina fora do ar. Esse é o chato.'
+    - pergunta: 'Por que porta 8080 e não 80?'
+      resposta:
+        - 'Abaixo de 1024 só root abre porta, por tradição do Unix. Aqui você é root, mas o hábito de usar 8080 em app é bom.'
+        - 'Lá no Kubernetes o Service escuta na 80 e manda para a 8080 do Pod. Você vai ver isso no Ato 4.'
+    - pergunta: 'O que o python3 -m http.server faz?'
+      resposta:
+        - 'Abre um socket na porta, fica esperando e, a cada conexão, devolve o arquivo da pasta atual.'
+        - 'Nginx, seu app em Go e um Pod fazem exatamente isso, com mais cuidado. Por baixo é sempre processo + porta.'

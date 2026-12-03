@@ -82,11 +82,14 @@ func (h *Hub) remove(c chan []byte) {
 // ---------- servidor ----------
 
 type Server struct {
-	g      *Game
-	ui     http.Handler
-	port   string
-	upg    websocket.Upgrader
+	g       *Game
+	ui      http.Handler
+	port    string
+	upg     websocket.Upgrader
 	proxyRe *regexp.Regexp
+	// wallpaper escolhido pela pessoa (-papel-de-parede); fica na máquina
+	// dela, nunca no repositório
+	Wallpaper string
 }
 
 func NewServer(g *Game, ui http.Handler, addr string) *Server {
@@ -108,6 +111,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.URL.Path == "/papel-de-parede":
+		if s.Wallpaper == "" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, s.Wallpaper)
 	case r.URL.Path == "/ws/world":
 		s.world(w, r)
 	case r.URL.Path == "/ws/term":

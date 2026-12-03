@@ -6,6 +6,10 @@ const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default:
 import { Levels } from '../apps/Levels';
 import { Browser } from '../apps/Browser';
 import { LevelDone } from '../apps/LevelDone';
+import { Buddy, BuddyTray } from '../buddy/Buddy';
+import { useBuddyBrain } from '../buddy/brain';
+import { buddy } from '../buddy/store';
+import { useCareer } from '../game/career';
 
 export type AppId = 'workspace' | 'niveis' | 'navegador' | 'concluida';
 
@@ -44,6 +48,8 @@ export function Desktop() {
   const zTop = useRef(10);
   const snap = useWorld();
   const online = useOnline();
+  const career = useCareer();
+  useBuddyBrain(snap, career);
 
   const open = useCallback((app: AppId, arg?: string) => {
     setWins((ws) => {
@@ -68,11 +74,22 @@ export function Desktop() {
   }, []);
   const shell: Shell = { open, close, balloon };
 
+  // papel de parede da pessoa (-papel-de-parede na engine), se houver
+  useEffect(() => {
+    fetch('/papel-de-parede', { method: 'HEAD' }).then((r) => {
+      if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) return;
+      document.body.style.setProperty('--wall', 'url(/papel-de-parede)');
+      document.body.classList.add('wall-user');
+    }).catch(() => {});
+  }, []);
+
   // primeira tela: a campanha aberta no desktop
   useEffect(() => { open('niveis'); }, [open]);
 
-  // eventos reais viram balões na bandeja
+  // eventos reais viram balões na bandeja (quando o Marcão está escondido;
+  // senão ele mesmo conta)
   useEffect(() => world.onEvent((e) => {
+    if (!buddy.s.hidden) return;
     if (e.kind === 'listen') balloon('🔌 Nova porta encontrada', <><b>{e.node}</b> está ouvindo em <code>:{e.port}</code>. O socket acendeu no mapa.</>);
     else if (e.kind === 'objective') balloon('✅ Objetivo concluído', e.text);
     else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
@@ -123,6 +140,8 @@ export function Desktop() {
         })}
       </div>
 
+      <Buddy />
+
       {bal && (
         <div className="balloon" key={bal.k} role="status">
           <button className="bx" onClick={() => setBal(null)}>✕</button>
@@ -133,7 +152,7 @@ export function Desktop() {
 
       {menu && (
         <div className="menu">
-          <div className="mhead"><div className="ava">🧑‍💻</div>aluno</div>
+          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{career.rank} · {career.stars}★</div>}</div></div>
           <div className="mcols">
             <div className="mc1">
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
@@ -169,6 +188,7 @@ export function Desktop() {
           })}
         </div>
         <div className="tray">
+          <BuddyTray />
           <span title={online ? 'engine conectada' : 'engine desconectada'} className={online ? 'net on' : 'net'}>{online ? '🟢' : '🔴'}</span>
           {snap.nodes.length > 0 && (() => {
             const used = snap.nodes.reduce((a, n) => a + n.memMB, 0);

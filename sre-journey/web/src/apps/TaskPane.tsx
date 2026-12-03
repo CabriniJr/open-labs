@@ -2,22 +2,48 @@ import type { LevelState, NodeState } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { Progress, TaskGroup, TaskLink } from './xp/widgets';
 import { IBulb, IComputer, IFlag, IGlobe, IList, IMap, IRefresh } from './xp/icons';
+import { useCareer } from '../game/career';
 
 // O painel azul à esquerda, como o das janelas de pasta: missão, objetivos,
 // dicas, as máquinas e as tarefas da fase.
-export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestart }: {
-  level: LevelState; nodes: NodeState[]; selected: string | null;
+export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestart, secs }: {
+  level: LevelState; secs: number; nodes: NodeState[]; selected: string | null;
   onSelect: (n: string) => void; onHint: () => void; onRestart: () => void;
 }) {
   const shell = useShell();
+  const career = useCareer();
+  const done = l.objetivos.filter((o) => o.done).length;
+  // as três estrelas, ao vivo: o que ainda dá para ganhar
+  const noHints = l.dicas.length === 0;
+  const inTime = l.completed ? l.stars - 1 - (noHints ? 1 : 0) > 0 : !l.tempoMax || secs <= l.tempoMax;
+  const left = l.tempoMax ? Math.max(0, l.tempoMax - secs) : 0;
+  const stars: [boolean, boolean, string, string][] = [
+    [l.completed, true, 'Concluir a fase', l.completed ? 'feito' : `${done}/${l.objetivos.length}`],
+    [l.completed && noHints, noHints, 'Sem pedir dicas', noHints ? (l.completed ? 'feito' : 'em jogo') : 'perdida'],
+    [l.completed && inTime, inTime, `Em até ${Math.round(l.tempoMax / 60)} min`, l.completed ? (inTime ? 'feito' : 'perdida') : inTime ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'perdida'],
+  ];
   return (
     <aside className="xp-taskpane">
       <TaskGroup title={`Ato ${l.ato} · ${l.atoTitulo}`} icon={<IFlag s={20} />} special>
         <div className="xp-mission">{l.titulo}</div>
         <p className="xp-brief">{l.briefing}</p>
+        <ul className="xp-stars">
+          {stars.map(([got, alive, label, st], i) => (
+            <li key={i} className={got ? 'got' : alive ? '' : 'lost'}><span className="xp-star">★</span><span>{label}</span><small>{st}</small></li>
+          ))}
+        </ul>
       </TaskGroup>
 
-      <TaskGroup title="Objetivos" icon={<IList s={18} />}>
+      {career && (
+        <TaskGroup title="Sua carreira" icon={<span className="xp-badge">★</span>}>
+          <div className="xp-rank"><b>{career.rank}</b><span>{career.stars} de {career.max}★</span></div>
+          <Progress value={career.frac * 100} />
+          <p className="xp-note">{career.next ? `Faltam ${career.nextAt - career.stars}★ para ${career.next}.` : 'Topo da carreira. Por enquanto.'}</p>
+        </TaskGroup>
+      )}
+
+      <TaskGroup title={`Objetivos (${done}/${l.objetivos.length})`} icon={<IList s={18} />}>
+        <Progress value={(done / l.objetivos.length) * 100} />
         <ul className="xp-objs">
           {l.objetivos.map((o) => (
             <li key={o.id} className={o.done ? 'done' : ''}>

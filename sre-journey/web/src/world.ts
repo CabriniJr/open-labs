@@ -5,10 +5,11 @@ export type Proc = { pid: number; name: string; args: string };
 export type NodeState = { name: string; ip: string; up: boolean; procs: Proc[]; listen: number[]; memMB: number; memMaxMB: number };
 export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number };
 export type Objective = { id: string; texto: string; done: boolean };
+export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null };
 export type LevelState = {
   id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; briefing: string;
   nos: { nome: string; ip: string }[]; objetivos: Objective[]; dicas: string[]; dicasTotal: number;
-  completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string;
+  completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string; mentor: Mentor;
 };
 export type Snapshot = {
   type: 'state'; status: 'idle' | 'starting' | 'running' | 'error'; error?: string;

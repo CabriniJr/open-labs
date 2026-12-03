@@ -10,13 +10,9 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; overflow: hidden; font-family: var(--ui); font-size: 12px; }
 body {
-  background:
-    radial-gradient(ellipse 85% 42% at 28% 104%, #6cc24a 0 55%, #4f9e2f 70%, transparent 71%),
-    radial-gradient(ellipse 90% 38% at 85% 108%, #5bb33b 0 58%, #44902a 72%, transparent 73%),
-    radial-gradient(ellipse 30% 12% at 70% 22%, #ffffffcc, transparent 70%),
-    radial-gradient(ellipse 22% 9% at 25% 15%, #ffffffaa, transparent 70%),
-    linear-gradient(#3b7fe0 0%, #6aa5ee 45%, #b8d9f8 75%);
+  background: #3f86ee url(./colina.svg) center / cover no-repeat;
 }
+body.wall-user { background: #3f86ee var(--wall) center / cover no-repeat; }
 body.dragging, body.dragging * { user-select: none !important; }
 body.dragging iframe { pointer-events: none; }
 code { font-family: var(--mono); font-size: .92em; }
@@ -119,3 +115,4 @@ code { font-family: var(--mono); font-size: .92em; }
   .tray .clock { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.mrank { font: normal 11px Tahoma, sans-serif; color: #dbe8ff; text-shadow: none; }

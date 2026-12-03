@@ -102,7 +102,7 @@ export function Workspace() {
       </Toolbar>
 
       <div className="xp-main">
-        {pane && <TaskPane level={l} nodes={snap.nodes} selected={active} onSelect={selectNode} onHint={hint} onRestart={restart} />}
+        {pane && <TaskPane level={l} nodes={snap.nodes} selected={active} onSelect={selectNode} onHint={hint} onRestart={restart} secs={secs} />}
         <div className="xp-work">
           <Split dir="h" initial={0.36}>
             <Editor key={key} nodes={snap.nodes.map((n) => n.name)} cmd={cmd} onMsg={setMsg} />

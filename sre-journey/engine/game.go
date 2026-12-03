@@ -42,6 +42,24 @@ type Level struct {
 	TempoMax    int                          `yaml:"tempo_max" json:"tempoMax"`
 	Conclusao   string                       `yaml:"conclusao" json:"conclusao"`
 	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
+	Mentor      Mentor                       `yaml:"mentor" json:"mentor"`
+}
+
+// Mentor é o roteiro do colega sênior que fica no canto da tela: o que ele diz
+// quando a fase começa, quando cada objetivo fecha e quando algo acontece de
+// verdade nas máquinas. Ele explica o que a pessoa acabou de ver; não resolve.
+type Mentor struct {
+	Intro     []string          `yaml:"intro" json:"intro"`
+	Objetivos map[string]string `yaml:"objetivos" json:"objetivos"`
+	// chaves: listen, aceita, recusada, processo. {no}, {porta} e {de} são
+	// trocados pelos valores do evento.
+	Eventos   map[string]string `yaml:"eventos" json:"eventos"`
+	Perguntas []Pergunta        `yaml:"perguntas" json:"perguntas"`
+}
+
+type Pergunta struct {
+	Pergunta string   `yaml:"pergunta" json:"pergunta"`
+	Resposta []string `yaml:"resposta" json:"resposta"`
 }
 
 type LevelNode struct {
@@ -152,19 +170,35 @@ func (l *Level) validate() error {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
 		}
 	}
+	ids := map[string]bool{}
+	for _, o := range l.Objetivos {
+		ids[o.ID] = true
+	}
+	for id := range l.Mentor.Objetivos {
+		if !ids[id] {
+			return fmt.Errorf("mentor: objetivo %q não existe", id)
+		}
+	}
+	for k := range l.Mentor.Eventos {
+		switch k {
+		case "listen", "aceita", "recusada", "processo":
+		default:
+			return fmt.Errorf("mentor: evento %q desconhecido (listen, aceita, recusada, processo)", k)
+		}
+	}
 	return nil
 }
 
 // ---------- jogo ----------
 
 type Game struct {
-	docker   *Docker
-	image    string
-	levels   []*Level
-	progPath string
+	docker    *Docker
+	image     string
+	levels    []*Level
+	progPath  string
 	unlockAll bool
-	memMaxMB int // teto de RAM para todas as máquinas do jogo
-	hub      *Hub
+	memMaxMB  int // teto de RAM para todas as máquinas do jogo
+	hub       *Hub
 
 	mu        sync.Mutex
 	status    string // idle | starting | running | error

@@ -35,10 +35,31 @@ objetivos:
     check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\S*/)?notas\.txt' }
 dicas:
   - '`hostname` mostra o nome da máquina; `whoami` mostra o seu usuário.'
-  - 'No editor, use o botão "+ novo" e dê o nome notas.txt. Ctrl+S grava.'
+  - 'No editor, use o botão "Novo" da barra de ferramentas e dê o nome notas.txt. Ctrl+S grava.'
   - 'Volte ao terminal e rode `cat notas.txt`. O arquivo que o editor gravou está ali, na mesma máquina.'
 tempo_max: 300
 conclusao: >
   Editor e terminal mexem na mesma máquina, e você é o root dela. Repare que o
   root pode tudo, o que vai ser um problema mais adiante.
 desbloqueia: 'Fase 2: O primeiro serviço'
+mentor:
+  intro:
+    - 'E aí! Eu sou o Marcão, sênior aqui da cooperativa. Vou ficar aqui no canto, palpitando. Clique em mim quando quiser papo.'
+    - 'Aquele rack brilhando no 3D é o **node-1**. Não é desenho: é um container Ubuntu rodando na sua máquina agora.'
+    - 'Primeira regra de plataforma: antes de mexer, descubra onde você está. Começa pelo terminal lá embaixo.'
+  objetivos:
+    hostname: 'Isso, `node-1`. Num cluster com 300 máquinas, rodar comando na máquina errada é o clássico de toda sexta-feira.'
+    whoami: '`root`. Você pode tudo aqui dentro. Guarda essa sensação, porque mais pra frente a gente vai tirar isso de você. Pelo seu bem.'
+    notas: 'O editor gravou o arquivo **dentro** do container, pela API do Docker. Nada foi parar no seu disco.'
+    cat: 'Editor e terminal, mesma máquina, mesmo arquivo. Parece bobo, mas é assim que um ConfigMap aparece dentro de um Pod, lá no Ato 5.'
+  eventos:
+    processo: 'Viu o LED novo no rack do {no}? Cada luzinha é um processo rodando de verdade. Eu leio isso do `ps` a cada segundo.'
+  perguntas:
+    - pergunta: 'O que é esse container? É uma máquina mesmo?'
+      resposta:
+        - 'É um processo da sua máquina com uma visão isolada: nome próprio, rede própria, sistema de arquivos próprio.'
+        - 'Para quem está dentro, parece uma máquina inteira. No Ato 2 você vai montar um desses na mão, com namespaces e cgroups.'
+    - pergunta: 'Por que começar pelo hostname?'
+      resposta:
+        - 'Porque incidente de verdade começa com "em qual máquina eu estou?". Já vi gente reiniciar o banco de produção achando que era o de teste.'
+        - 'Por isso o prompt mostra `aluno@node-1`. Olha sempre pra ele antes de apertar Enter.'

@@ -32,6 +32,7 @@ func main() {
 	niveis := flag.String("niveis", "", "pasta com fases .yaml (padrão: as embutidas)")
 	unlock := flag.Bool("tudo-liberado", false, "destranca todas as fases (para autores de fase)")
 	memMax := flag.Int("memoria-max-mb", 6144, "teto de RAM para as máquinas do jogo (padrão cabe num notebook de 16 GB)")
+	wall := flag.String("papel-de-parede", "", "imagem sua para o fundo do desktop (fica só na sua máquina)")
 	clean := flag.Bool("limpar", false, "remove as máquinas e a rede do jogo e sai")
 	flag.Parse()
 
@@ -77,7 +78,7 @@ func main() {
 		})
 	}
 
-	srv := &http.Server{Addr: *addr, Handler: NewServer(g, ui, *addr), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: *addr, Handler: withWallpaper(NewServer(g, ui, *addr), *wall), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -90,4 +91,15 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func withWallpaper(s *Server, path string) *Server {
+	if path != "" {
+		if _, err := os.Stat(path); err != nil {
+			log.Printf("papel de parede ignorado: %v", err)
+			return s
+		}
+	}
+	s.Wallpaper = path
+	return s
 }

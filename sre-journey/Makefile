@@ -4,7 +4,7 @@ IMAGE ?= sre-journey/node:0.1
 
 ## sobe tudo: imagem das máquinas, UI, engine — e abre em http://127.0.0.1:7777
 run: image web engine
-	./bin/sre-journey
+	./bin/sre-journey $(ARGS)
 
 ## a imagem real das máquinas (Ubuntu + ferramentas de rede e processo)
 image:
