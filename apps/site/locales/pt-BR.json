@@ -10748,5 +10748,6 @@
   "{0} — in 3D, each column's height is the window in segments; the red beam floats at the path's capacity": "{0} — no 3D, a altura de cada coluna é a janela em segmentos; a viga vermelha flutua na capacidade do caminho",
   "· link {0}": "· enlace {0}",
   "· t =": "· t =",
-  "— beyond the capacity: this queue is too shallow for HyStart to see it, the loss comes first.": "— além da capacidade: esta fila é rasa demais para o HyStart enxergá-la, a perda vem primeiro."
+  "— beyond the capacity: this queue is too shallow for HyStart to see it, the loss comes first.": "— além da capacidade: esta fila é rasa demais para o HyStart enxergá-la, a perda vem primeiro.",
+  "C · bit a bit": "C · bit a bit"
 }
