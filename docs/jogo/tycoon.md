@@ -84,6 +84,8 @@ sério"), com botão para abrir a Nuvenzinha ou o Banco Bão. No painel do
 incidente há **🧔 Pergunta pro Marcão**: ele explica o raciocínio do sintoma
 (`buddy/licoes.ts`), e fica um pouco mais impaciente.
 
+![O Marcão explicando o sintoma do incidente](demo/marcao-licao-incidente.png)
+
 ## Carreira: PDI, avaliação, demissão e a bifurcação
 
 - **Ciclo de avaliação** (a cada 30 dias, se o ciclo tiver pelo menos 10):

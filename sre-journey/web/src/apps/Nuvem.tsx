@@ -136,7 +136,7 @@ function Grafico({ p }: { p: Produto }) {
 /** o incidente detectado: sintoma e as três ações; o jogador escolhe */
 function IncidenteBox({ p, e, acao }: { p: Produto; e: Eco; acao: (f: () => Promise<unknown>) => void }) {
   const i = p.incidente!;
-  const horas = Math.max(0, (e.dia - i.desde) * 24);
+  const horas = Math.max(0, (e.dia - i.desde) * 8);
   const cuida = e.trilha === 'especialista' && e.cargo > 0 && !i.grande ? 'o plantão está segurando' : p.plantonista ? 'o bot plantonista está nisso' : '';
   return (
     <div className={`nv-incidente${i.grande ? ' grande' : ''}`} role="alert">

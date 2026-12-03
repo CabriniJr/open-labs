@@ -126,6 +126,11 @@ vinheta vermelhas piscando, no ALERTA ou quando o cliente reclama) e o
 `prefers-reduced-motion`, nada disso aparece. Dentro do cluster, os cards da
 árvore já entram, pingam e somem com a API, e os Planos mostram o tráfego.
 
+![O custo do comando subindo da máquina](demo/efeito-custo-comando.png)
+
+Vídeo (datacenter › cluster › namespace, Árvore e Planos, efeitos, o Marcão
+no incidente): [`demo/kubernetes-efeitos-marcao.mp4`](demo/kubernetes-efeitos-marcao.mp4).
+
 ## Onde estávamos
 
 `web/src/apps/Scene3D.ts` desenha à mão, direto do snapshot da engine:
