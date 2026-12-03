@@ -71,7 +71,7 @@ func TestSalarioCaiNoDia30(t *testing.T) {
 	e.Avancar(29.5, rng)
 	antes := e.Caixa
 	e.Avancar(0.6, rng)
-	if e.Caixa-antes < Cargos[1].Salario-CustoDeVida-1 {
+	if e.Caixa-antes < Cargos[1].Salario-CustoTutorial-1 {
 		t.Fatalf("salário não caiu: %v → %v", antes, e.Caixa)
 	}
 }
@@ -209,5 +209,21 @@ func TestBRL(t *testing.T) {
 		if brl(v) != s {
 			t.Errorf("%v: %s", v, brl(v))
 		}
+	}
+}
+
+func TestContasChegamDepoisDoTutorial(t *testing.T) {
+	e := NovaEco()
+	rng := rand.New(rand.NewSource(1))
+	if e.custoDeVida() != CustoTutorial || e.TotalContas() != 0 {
+		t.Fatal("tutorial devia ser barato")
+	}
+	e.Contas = true
+	e.Caixa = 5000
+	e.Avancar(29.5, rng)
+	antes := e.Caixa
+	e.Avancar(0.6, rng) // dia 30: contas do mês
+	if math.Abs(antes-e.Caixa-(CustoDeVida+e.TotalContas())) > 1 {
+		t.Fatalf("contas: %v → %v", antes, e.Caixa)
 	}
 }

@@ -607,6 +607,7 @@ export class Viewport3D {
   // Uma conexão de verdade: a ficha sai da origem, passa pela bridge e chega
   // na porta; se foi recusada, bate e volta vermelha.
   onEvent(e: Ev) {
+    this.efeito(e);
     if (e.kind !== 'conn' || !e.node) return;
     const de = e.from === 'navegador' ? GATEWAY : e.from ?? '';
     const pts = caminho(this.layout, de, e.node, e.ok ? portaId(e.node, e.port ?? 0) : undefined);
@@ -630,6 +631,95 @@ export class Viewport3D {
         acesos.forEach((f) => { f.mat.color.setHex(TOM.conduit); this.largura(f.mat, 3); });
       });
     });
+  }
+
+  // ---------- efeitos ----------
+
+  /** Cada coisa que acontece de verdade deixa um rastro no viewport. */
+  private efeito(e: Ev) {
+    const host = e.node ? this.layout.pos[e.node] : undefined;
+    switch (e.kind) {
+      case 'cmd': // digitou: uma onda sai da máquina
+        if (host) this.onda(host, TOM.container, 0.8, 700);
+        break;
+      case 'tempo': { // o comando custou horas: a etiqueta sobe da máquina
+        if (!host) break;
+        const [oque, quanto] = (e.text.split(' (')[0] ?? '').split(' · ');
+        const caro = /h/.test(quanto ?? '') && !/min/.test(quanto ?? '');
+        this.flutua(host, `−${quanto ?? ''} ${oque ?? ''}`, caro ? 'caro' : 'barato');
+        break;
+      }
+      case 'listen': { // porta nova: o soquete estoura em verde
+        const p = (e.port && e.node && this.layout.pos[portaId(e.node, e.port)]) || host;
+        if (p) { this.onda(p, TOM.live, 1.1, 900); this.faiscas(p, TOM.live, 18, 1000, 1.2); }
+        break;
+      }
+      case 'conn':
+        if (!e.ok && host) setTimeout(() => this.onda(host, TOM.high, 1.6, 800), 950); // bate e volta: onda de choque
+        break;
+      case 'proc':
+        if (host && !/^(bash|sh|sleep|runc|tini)/.test(/processo (\S+)/.exec(e.text)?.[1] ?? '')) this.faiscas(host, TOM.processor, 10, 800, 1.6);
+        break;
+      case 'objective': { // objetivo: confete onde está a ação
+        const p = (this.selected && this.layout.pos[this.selected]) || host || [0, 0, 0] as V3;
+        this.faiscas(p, TOM.controller, 40, 1500, 2.6);
+        this.faiscas(p, TOM.live, 24, 1300, 2.2);
+        break;
+      }
+    }
+  }
+
+  /** um anel que se abre no chão e some */
+  private onda(p: V3, cor: number, raio: number, dur: number) {
+    const geo = new THREE.RingGeometry(0.34, 0.42, 48);
+    const mat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(p[0], p[1] + 0.03, p[2]);
+    this.scene.add(m);
+    this.animar(dur, (k) => { m.scale.setScalar(1 + ease(k) * raio * 3); mat.opacity = 0.85 * (1 - k); }, () => {
+      this.scene.remove(m); geo.dispose(); mat.dispose();
+    });
+  }
+
+  /** faíscas que pulam e caem (pontos com gravidade) */
+  private faiscas(p: V3, cor: number, n: number, dur: number, alto: number) {
+    const pos = new Float32Array(n * 3), vel: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.6 + Math.random() * 1.4;
+      vel.push(Math.cos(a) * r, alto * (0.8 + Math.random() * 0.8), Math.sin(a) * r);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({ color: cor, size: 0.12, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(geo, mat);
+    pts.position.set(p[0], p[1] + 0.5, p[2]);
+    this.scene.add(pts);
+    const T = dur / 1000;
+    this.animar(dur, (k) => {
+      const t = k * T;
+      for (let i = 0; i < n; i++) {
+        pos[i * 3] = vel[i * 3] * t;
+        pos[i * 3 + 1] = vel[i * 3 + 1] * t - 4.5 * t * t;
+        pos[i * 3 + 2] = vel[i * 3 + 2] * t;
+      }
+      geo.attributes.position.needsUpdate = true;
+      mat.opacity = 1 - k * k;
+    }, () => { this.scene.remove(pts); geo.dispose(); mat.dispose(); });
+  }
+
+  /** uma etiqueta que sobe da máquina e some (o custo do comando) */
+  private flutua(p: V3, texto: string, cls: string) {
+    const el = document.createElement('div');
+    el.className = `fx-flutua ${cls}`;
+    el.textContent = texto;
+    const o = new CSS2DObject(el);
+    o.position.set(p[0], p[1] + 1.4, p[2]);
+    this.scene.add(o);
+    this.animar(1900, (k) => {
+      o.position.y = p[1] + 1.4 + ease(k) * 0.9;
+      el.style.opacity = String(k < 0.12 ? k / 0.12 : 1 - Math.max(0, k - 0.6) / 0.4);
+    }, () => { this.scene.remove(o); el.remove(); });
   }
 
   setSelected(node: string | null) {

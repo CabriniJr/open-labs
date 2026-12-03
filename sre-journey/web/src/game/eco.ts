@@ -35,7 +35,7 @@ export type Eco = {
   caixa: number; dia: number; cargo: number; produtos: Produto[] | null; extrato: Lanc[] | null; pago: Record<string, number>;
   ultima?: Entrega; fim?: Fim; esperaAte?: number; entrevista?: Entrevista; partidas: number; correndo: boolean;
   estrelas: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
-  limite: number; custoDeVida: number; horasDia: number; segundosPorHora: number; horasRestantes: number;
+  limite: number; custoDeVida: number; contasMes: number; contas?: boolean; horasDia: number; segundosPorHora: number; horasRestantes: number;
   empresa?: string; advertencias: number; trilha?: string; ultimaPromocao: number; ciclo: Ciclo; avaliacao?: Avaliacao;
   capacidades?: Record<string, boolean>;
   pdi: boolean; porquePDI?: string; precisaTrilha: boolean; previa?: Avaliacao; bots: number;
@@ -87,7 +87,7 @@ export function diasAteQuebrar(e: Eco): number | null {
   const paga = !(e.trilha === 'especialista' && e.cargo > 0);
   const prod = (e.produtos ?? []).reduce((a, p) => a + (paga ? lucroDia(p) : p.receitaDia), 0);
   const salario = e.cargoAtual.salario / 30;
-  const fluxo = prod + salario - e.custoDeVida;
+  const fluxo = prod + salario - e.custoDeVida - (e.contasMes ?? 0) / 30;
   if (fluxo >= 0) return null;
   return Math.max(0, (e.caixa - e.limite) / -fluxo);
 }

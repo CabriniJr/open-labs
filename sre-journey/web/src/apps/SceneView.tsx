@@ -10,6 +10,7 @@ import { dimensao, useDimensao } from '../dimensoes/dimensao';
 import { comandoPara, dimensaoDaApi, type Dimensao } from '../dimensoes/modelo';
 import { ICONES_K8S, type IconeK8s } from '../dimensoes/icones';
 import '../dimensoes/dimensoes.css';
+import { useEco } from '../game/useEco';
 
 function Ic({ n }: { n: IconeK8s }) {
   const g = ICONES_K8S[n] as { paths: readonly string[]; fill?: readonly string[] };
@@ -63,6 +64,22 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   const naPlanos = dim.nivel === 'namespace' && lenteAtiva === 'planos';
   const mudar = (p: Partial<Prefs>) => setPrefs((x) => { const n = { ...x, ...p }; localStorage.setItem(PREFS, JSON.stringify(n)); return n; });
 
+  // efeitos por cima do viewport inteiro: prod pegando fogo, o dia virando
+  const eco = useEco();
+  const [alerta, setAlerta] = useState(0);
+  const [noite, setNoite] = useState<{ k: number; dia: number } | null>(null);
+  const diaVisto = useRef<number | null>(null);
+  useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'grana' && /^(ALERTA|Cliente reclamou)/.test(e.text)) setAlerta((x) => x + 1);
+  }), []);
+  const diaAgora = eco ? Math.floor(eco.dia) : null;
+  useEffect(() => {
+    if (diaAgora === null) return;
+    if (diaVisto.current !== null && diaAgora > diaVisto.current) setNoite({ k: Date.now(), dia: diaAgora + 1 });
+    diaVisto.current = diaAgora;
+  }, [diaAgora]);
+  useEffect(() => { if (!noite) return; const t = setTimeout(() => setNoite(null), 2700); return () => clearTimeout(t); }, [noite]);
+
   useEffect(() => {
     const s = new Viewport3D(host.current!);
     vp.current = s;
@@ -114,6 +131,8 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
         </div>
       )}
       <div key={portal} className={`dim-portal${portal ? ' vai' : ''}`} />
+      {alerta > 0 && <div key={`a${alerta}`} className="fx-alerta" aria-hidden="true" />}
+      {noite && <div key={noite.k} className="fx-noite" aria-hidden="true"><span>🌙 virou o dia · dia {noite.dia}</span></div>}
       {kube && (
         <nav className="dim-trilha" aria-label="Dimensão do viewport">
           <button className={dim.nivel === 'datacenter' ? 'on' : ''} onClick={() => dimensao.ir({ nivel: 'datacenter' })} title="As máquinas, em 3D"><Ic n="datacenter" />datacenter</button>

@@ -36,7 +36,7 @@ function Saldo({ e }: { e: Eco }) {
         <span className={e.correndo ? 'eco-corre' : 'eco-parado'} title={`1 dia = ${e.horasDia} h de trabalho. Cada comando nas máquinas gasta horas (build e apply 1h, testar 15 min, olhar 5 min). Parado com a fase aberta, o relógio anda devagar (1 h a cada ${e.segundosPorHora} s).`}>
           ⏱ restam {fmtHoras(horasRestantes(e.dia))} hoje {e.correndo ? '' : '· parado'}
         </span>
-        <span>custo de vida {brl(e.custoDeVida)}/dia</span>
+        <span title={e.contasMes ? 'aluguel, internet e celular, todo dia 30' : 'morando com a família: quase sem custo, por enquanto'}>custo de vida {brl(e.custoDeVida)}/dia{e.contasMes ? ` · contas ${brl(e.contasMes)}/mês` : ' · mora com a família'}</span>
       </div>
       {quebra !== null && quebra < 25 && (
         <div className="eco-alerta">⚠ No ritmo de agora, o cheque especial ({brl(e.limite)}) estoura em {Math.ceil(quebra)} dia{Math.ceil(quebra) === 1 ? '' : 's'}. Entregue uma fase ou arrume um emprego.</div>

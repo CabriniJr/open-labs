@@ -181,3 +181,17 @@
 .vp-opcoes { left: auto; right: 8px; }
 .scene-host canvas.pixelado { image-rendering: pixelated; }
 .vp-lentes.abaixo { top: 36px; }
+
+/* efeitos do viewport: o custo do comando subindo da máquina, o alerta de
+   prod e o dia virando (por cima de tudo, sem pegar clique) */
+.fx-flutua { font: bold 12px Tahoma, sans-serif; padding: 2px 7px; border-radius: 10px; white-space: nowrap; pointer-events: none;
+  background: #0b1424d9; border: 1px solid #ffc65c88; color: #ffd98a; text-shadow: 0 0 6px #ffc65c99; }
+.fx-flutua.caro { border-color: #ff5c7a; color: #ffb3c0; text-shadow: 0 0 8px #ff5c7acc; font-size: 13px; }
+.fx-alerta { position: absolute; inset: 0; pointer-events: none; z-index: 30;
+  box-shadow: inset 0 0 0 3px #ff3355, inset 0 0 120px 30px #ff335566; animation: fx-alerta 0.9s ease-in-out 4 forwards; }
+@keyframes fx-alerta { 0%, 100% { opacity: 0; } 40% { opacity: 1; } }
+.fx-noite { position: absolute; inset: 0; pointer-events: none; z-index: 29; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 30%, #1a2a5a00, #050a1ccc 70%); animation: fx-noite 2.6s ease-in-out forwards; }
+.fx-noite span { font: bold 22px 'Trebuchet MS', Tahoma, sans-serif; color: #dfe8ff; text-shadow: 0 0 18px #7aa2ff; letter-spacing: .02em; }
+@keyframes fx-noite { 0% { opacity: 0; } 25%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-alerta, .fx-noite, .fx-flutua { display: none; } }

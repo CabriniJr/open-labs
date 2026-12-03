@@ -65,6 +65,25 @@ Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](p
    outros finais). Recomeçar zera o dinheiro e o cargo, mas as estrelas
    ficam: o que você aprendeu ninguém tira.
 
+## Curva: começa barato, depois as contas chegam
+
+No tutorial você mora com a família: custo de vida de R$ 5/dia e nenhuma
+conta fixa. Entregou duas fases, **acabou a moleza**: você sai de casa, o
+custo de vida vai a R$ 15/dia e todo dia 30 chegam aluguel (R$ 600), internet
+(R$ 100) e celular (R$ 50). O Banco Bão mostra as contas do mês.
+
+## O Marcão no tycoon
+
+Ele não some quando a fase acaba (`web/src/buddy/tycoon.ts`): comenta alerta
+de prod, cliente reclamando, ação errada no incidente (e explica o sintoma),
+avaliação do ciclo, promoção, contratação, "open to work", contas chegando,
+salário, cheque especial, spot sumindo, pico de tráfego, o dia acabando e o
+primeiro build/apply/rollback (quanto custa e por quê). Nas coisas sérias ele
+volta sozinho mesmo escondido ("eu sei que você me escondeu, mas isso aqui é
+sério"), com botão para abrir a Nuvenzinha ou o Banco Bão. No painel do
+incidente há **🧔 Pergunta pro Marcão**: ele explica o raciocínio do sintoma
+(`buddy/licoes.ts`), e fica um pouco mais impaciente.
+
 ## Carreira: PDI, avaliação, demissão e a bifurcação
 
 - **Ciclo de avaliação** (a cada 30 dias, se o ciclo tiver pelo menos 10):

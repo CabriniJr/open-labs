@@ -8,6 +8,8 @@
 import { useState } from 'react';
 import { ACOES, botsEmUso, brl, dicaDe, disponibilidade, ecoApi, lucroDia, pct, quando, type Eco, type Produto } from '../game/eco';
 import { useEco } from '../game/useEco';
+import { buddy } from '../buddy/store';
+import { licaoDoSintoma } from '../buddy/tycoon';
 
 export function Nuvem() {
   const e = useEco();
@@ -145,6 +147,11 @@ function IncidenteBox({ p, e, acao }: { p: Produto; e: Eco; acao: (f: () => Prom
       <p>Sintoma: <b>{i.sintoma}</b>.{cuida && <i> ({cuida})</i>}</p>
       <div className="nv-inc-acoes">
         {ACOES.map((a) => <button key={a.id} className="xpbtn" onClick={() => acao(() => ecoApi.resolver(p.id, a.id))}>{a.nome}</button>)}
+        <button className="xpbtn nv-marcao" title="Ele explica o raciocínio (e fica um pouco impaciente)" onClick={() => {
+          if (buddy.s.hidden) buddy.show();
+          buddy.annoy(6);
+          buddy.say([{ text: `Sintoma: ${i.sintoma}. Vamos pensar juntos.`, mood: 'think' }, ...(licaoDoSintoma(i.sintoma) ?? [])], { interrupt: true });
+        }}>🧔 Pergunta pro Marcão</button>
       </div>
       <small>Ação errada não resolve e conta uma hora a mais no MTTR. O MTTR entra na avaliação do ciclo.</small>
     </div>

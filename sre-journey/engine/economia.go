@@ -19,7 +19,9 @@ import (
 
 const (
 	CaixaInicial    = 250.0  // o que sobrou na conta
-	CustoDeVida     = 25.0   // por dia: aluguel dividido, miojo, internet do vizinho
+	CustoTutorial   = 5.0    // por dia, morando com a família: miojo e o wi-fi do vizinho
+	CustoDeVida     = 15.0   // por dia, depois que as contas chegam: mercado, ônibus
+	FasesTutorial   = 2      // entregou duas fases: acabou a moleza, chegam as contas fixas
 	LimiteCheque    = -2000. // abaixo disso: bad ending
 	JurosCheque     = 0.01   // ao dia, sobre o saldo negativo
 	DiasPorMes      = 30
@@ -156,6 +158,7 @@ type Eco struct {
 	Ciclo          Ciclo           `json:"ciclo"`
 	Avaliacao      *Avaliacao      `json:"avaliacao,omitempty"`
 	Capacidades    map[string]bool `json:"capacidades,omitempty"` // o que você já sabe pôr em prod
+	Contas         bool            `json:"contas,omitempty"`      // acabou o tutorial: contas fixas todo mês
 }
 
 func NovaEco() *Eco {
@@ -452,10 +455,47 @@ func (e *Eco) Avancar(dt float64, rng *rand.Rand) []string {
 	return avisos
 }
 
+// as contas fixas do mês, depois do tutorial
+var ContasFixas = []struct {
+	Nome  string  `json:"nome"`
+	Valor float64 `json:"valor"`
+}{{"Aluguel do quartinho", 600}, {"Internet (a do vizinho caiu)", 100}, {"Celular pré-pago", 50}}
+
+func (e *Eco) custoDeVida() float64 {
+	if e.Contas {
+		return CustoDeVida
+	}
+	return CustoTutorial
+}
+
+// TotalContas por mês (0 no tutorial)
+func (e *Eco) TotalContas() float64 {
+	if !e.Contas {
+		return 0
+	}
+	t := 0.0
+	for _, c := range ContasFixas {
+		t += c.Valor
+	}
+	return t
+}
+
 func (e *Eco) virada(d int) []string {
 	var avisos []string
-	e.Caixa -= CustoDeVida
-	e.lanca("Custo de vida (aluguel, miojo, internet)", -CustoDeVida)
+	cv := e.custoDeVida()
+	e.Caixa -= cv
+	if e.Contas {
+		e.lanca("Custo de vida (mercado, ônibus)", -cv)
+	} else {
+		e.lanca("Custo de vida (miojo, morando com a família)", -cv)
+	}
+	if e.Contas && d%DiasPorMes == 0 {
+		for _, c := range ContasFixas {
+			e.Caixa -= c.Valor
+			e.lanca(c.Nome, -c.Valor)
+		}
+		avisos = append(avisos, fmt.Sprintf("Contas do mês pagas: %s (aluguel, internet, celular)", brl(e.TotalContas())))
+	}
 	for _, p := range e.Produtos {
 		if p.recDia > 0.5 {
 			e.Caixa += p.recDia
@@ -491,7 +531,7 @@ func (e *Eco) virada(d int) []string {
 	if e.Caixa < LimiteCheque {
 		e.Fim = finalRuim(d, e)
 		avisos = append(avisos, e.Fim.Titulo)
-	} else if e.Caixa < 0 && e.Caixa-CustoDeVida*3 < LimiteCheque {
+	} else if e.Caixa < 0 && e.Caixa-e.custoDeVida()*3 < LimiteCheque {
 		avisos = append(avisos, "O banco ligou. Três vezes. Você está quase no limite do cheque especial.")
 	}
 	return avisos

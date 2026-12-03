@@ -148,7 +148,13 @@ func (g *Game) relogio() {
 
 // pagarEntrega: chamar com g.mu travado, quando a fase acaba.
 func (g *Game) pagarEntrega(l *Level, estrelas int) Entrega {
+	tinha := g.eco.Contas
 	en := g.eco.Entrega(l, estrelas)
+	if !tinha && len(g.eco.Pago) >= FasesTutorial {
+		g.eco.Contas = true
+		g.eco.lanca("Acabou a moleza: você saiu de casa", 0)
+		go g.emit(Event{Kind: "grana", OK: false, Text: fmt.Sprintf("Acabou a moleza: você saiu de casa. Agora tem aluguel, internet e celular todo mês (%s) e o mercado é por sua conta.", brl(g.eco.TotalContas()))})
+	}
 	g.salvarEco()
 	return en
 }
@@ -171,6 +177,7 @@ type EcoSnap struct {
 	Catalogo      []TipoMaquina `json:"catalogo"`
 	Limite        float64       `json:"limite"`
 	Vida          float64       `json:"custoDeVida"`
+	Contas        float64       `json:"contasMes"`
 	HorasDia      float64       `json:"horasDia"`
 	SegHora       float64       `json:"segundosPorHora"`
 	Restam        float64       `json:"horasRestantes"`
@@ -179,7 +186,7 @@ type EcoSnap struct {
 // ecoJSON: chamar com g.mu travado. Serializa já, para o snapshot não
 // correr junto com o relógio.
 func (g *Game) ecoJSON() json.RawMessage {
-	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: CustoDeVida, HorasDia: HorasPorDia, SegHora: SegundosPorHora, Restam: g.eco.HorasRestantes()}
+	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: g.eco.custoDeVida(), Contas: g.eco.TotalContas(), HorasDia: HorasPorDia, SegHora: SegundosPorHora, Restam: g.eco.HorasRestantes()}
 	if alvo, ok := g.eco.ProximoCargo(s.Estrelas); alvo > 0 {
 		c := Cargos[alvo]
 		s.Proximo, s.Elegivel = &c, ok && g.eco.EsperaAte <= g.eco.Dia
@@ -245,8 +252,12 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 		var r ResultadoEntrevista
 		r, err = g.eco.Responder(body.Respostas, rng())
 		res = r
-		if err == nil && r.Demitido {
+		switch {
+		case err != nil:
+		case r.Demitido:
 			defer g.emit(Event{Kind: "grana", OK: false, Text: "Demitido: o Marcão viu seu \"open to work\""})
+		case r.Passou:
+			defer g.emit(Event{Kind: "grana", OK: true, Text: r.Fala})
 		}
 	case "trilha":
 		err = g.eco.EscolherTrilha(body.Trilha)
@@ -259,6 +270,8 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 		msg, err = g.eco.Resolver(body.Produto, body.Acao, rng())
 		if err == nil {
 			defer g.emit(Event{Kind: "grana", OK: true, Text: msg})
+		} else if strings.HasPrefix(err.Error(), "não resolveu") {
+			defer g.emit(Event{Kind: "grana", OK: false, Text: "Ação errada: " + err.Error()})
 		}
 	case "recomecar":
 		if g.eco.Fim == nil {

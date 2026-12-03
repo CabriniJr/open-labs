@@ -9,6 +9,7 @@ import { LevelDone } from '../apps/LevelDone';
 import { Conquistas, MedalToast } from '../apps/Conquistas';
 import { Buddy, BuddyTray } from '../buddy/Buddy';
 import { useBuddyBrain } from '../buddy/brain';
+import { useBuddyTycoon } from '../buddy/tycoon';
 import { buddy } from '../buddy/store';
 import { useCareer } from '../game/career';
 import { Grana, GameOver } from '../apps/Grana';
@@ -63,6 +64,7 @@ export function Desktop() {
   const career = useCareer();
   const eco = useEco();
   useBuddyBrain(snap, career);
+  useBuddyTycoon();
 
   const open = useCallback((app: AppId, arg?: string) => {
     setWins((ws) => {
@@ -108,6 +110,13 @@ export function Desktop() {
     else if (e.kind === 'grana') return; // dinheiro avisa sempre (abaixo)
     else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
   }), [balloon]);
+
+  // o Marcão pede para abrir um app (botão na fala dele)
+  useEffect(() => {
+    const f = (e: Event) => { const app = (e as CustomEvent).detail as AppId; if (app in APPS) open(app); };
+    window.addEventListener('sj-abrir', f);
+    return () => window.removeEventListener('sj-abrir', f);
+  }, [open]);
 
   // cada comando gasta horas: a etiqueta sobe da carteira e some
   const [gasto, setGasto] = useState<{ texto: string; k: number } | null>(null);

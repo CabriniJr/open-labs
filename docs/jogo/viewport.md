@@ -106,6 +106,26 @@ redes) — vira fase do Ato de redes.
 Prévia: `docs/jogo/demo/viewport-lentes.mp4`, `viewport-fisico.png`,
 `viewport-rede.png`, `viewport-k8s.png`, `viewport-2d.png`.
 
+## Efeitos (tudo que acontece de verdade deixa rastro)
+
+No datacenter 3D (`Viewport3D.efeito`), cada evento da engine vira um efeito
+curto, desenhado só enquanto anima:
+
+| evento | efeito |
+|---|---|
+| comando digitado (`cmd`) | uma onda azul sai do chão da máquina |
+| custo do comando (`tempo`) | a etiqueta "−1h build de imagem" sobe da máquina (vermelha se custa hora) |
+| porta em LISTEN | o soquete estoura em anel e faíscas verdes |
+| conexão recusada | depois da ficha bater, uma onda de choque vermelha |
+| processo novo | faíscas da cor do processador sobem do servidor |
+| objetivo concluído | confete onde está a ação |
+
+Por cima do viewport inteiro (`SceneView`): **alerta de prod** (borda e
+vinheta vermelhas piscando, no ALERTA ou quando o cliente reclama) e o
+**dia virando** (escurece, "🌙 virou o dia · dia N", clareia). Com
+`prefers-reduced-motion`, nada disso aparece. Dentro do cluster, os cards da
+árvore já entram, pingam e somem com a API, e os Planos mostram o tráfego.
+
 ## Onde estávamos
 
 `web/src/apps/Scene3D.ts` desenha à mão, direto do snapshot da engine:

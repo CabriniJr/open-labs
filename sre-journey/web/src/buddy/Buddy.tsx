@@ -127,8 +127,9 @@ export function Buddy() {
 
   // terminou de falar: segue a fila ou some
   useEffect(() => {
-    if (!st.line || typing || st.line.actions) return;
-    const wait = st.queue.length ? 1800 + total * 22 : Math.max(5000, total * 45);
+    if (!st.line || typing) return;
+    // com botão, ele espera mais para você decidir, mas não trava a fila para sempre
+    const wait = st.line.actions ? Math.max(14000, total * 60) : st.queue.length ? 1800 + total * 22 : Math.max(5000, total * 45);
     const t = setTimeout(function tick() {
       if (hover.current) { tt = setTimeout(tick, 800); return; }
       if (st.queue.length) buddy.next(); else buddy.dismiss();

@@ -36,7 +36,7 @@ func TestTrabalharViraODia(t *testing.T) {
 		t.Fatalf("restam %v caixa %v", e.HorasRestantes(), e.Caixa)
 	}
 	e.Trabalhar(3, rng) // passa das 8: virou o dia, saiu o custo de vida
-	if int(e.Dia) != 1 || e.Caixa != CaixaInicial-CustoDeVida {
+	if int(e.Dia) != 1 || e.Caixa != CaixaInicial-CustoTutorial {
 		t.Fatalf("dia %v caixa %v", e.Dia, e.Caixa)
 	}
 	if fmtHoras(5.0/60) != "5 min" || fmtHoras(1) != "1h" || fmtHoras(1.5) != "1h30" {
