@@ -4,15 +4,19 @@
 // Puro e determinístico: testado em modelo.test.ts sem desenhar nada.
 import type { NodeState, Proc } from '../world';
 
-export type Lente = 'fisico' | 'rede';
+export type Lente = 'fisico' | 'rede' | 'k8s';
 export const LENTES: { id: Lente; nome: string; tecla: string }[] = [
   { id: 'fisico', nome: 'Físico', tecla: '1' },
   { id: 'rede', nome: 'Rede', tecla: '2' },
+  { id: 'k8s', nome: 'Kubernetes', tecla: '3' },
 ];
 
-export type Porta = { id: string; host: string; port: number; proc?: string; pid?: number };
+export type Porta = { id: string; host: string; port: number; proc?: string; pid?: number; pod?: string };
+/** Na lente Kubernetes, cada programa que roda numa máquina vira o Pod que ele
+ *  seria no cluster. O shell não vira Pod: é você entrando (kubectl exec). */
+export type Pod = { id: string; host: string; pid: number; nome: string };
 export type Host = {
-  id: string; ip: string; up: boolean; procs: Proc[]; portas: Porta[];
+  id: string; ip: string; up: boolean; procs: Proc[]; portas: Porta[]; pods: Pod[];
   memMB: number; memMaxMB: number;
 };
 /** Um fio sempre liga algo à bridge: é uma rede só, um switch só. */
@@ -24,8 +28,11 @@ export type Grafo = {
   fios: Fio[];
 };
 
-export const BRIDGE = 'br0', GATEWAY = 'gw';
+export const BRIDGE = 'br0', GATEWAY = 'gw', CONTROL_PLANE = 'cp';
+export const SHELLS = new Set(['bash', 'sh', 'dash', 'zsh', 'login']);
+export const MAX_PODS = 4;
 export const portaId = (host: string, port: number) => `${host}:${port}`;
+export const podId = (host: string, pid: number) => `pod:${host}:${pid}`;
 export const fioDe = (de: string) => `fio:${de}`;
 
 /** Rede /24 a partir de um IP (10.77.0.11 → 10.77.0.0/24). */
@@ -39,11 +46,15 @@ export function cenaDe(nodes: NodeState[], gateway = ''): Grafo {
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
     .map((n) => {
       const dono = new Map((n.sockets ?? []).map((s) => [s.port, s]));
+      const pods: Pod[] = (n.procs ?? []).filter((p) => !SHELLS.has(p.name)).slice(0, MAX_PODS)
+        .map((p) => ({ id: podId(n.name, p.pid), host: n.name, pid: p.pid, nome: p.name }));
+      const temPod = new Set(pods.map((p) => p.pid));
       return {
-        id: n.name, ip: n.ip, up: n.up, procs: n.procs ?? [], memMB: n.memMB, memMaxMB: n.memMaxMB,
+        id: n.name, ip: n.ip, up: n.up, procs: n.procs ?? [], memMB: n.memMB, memMaxMB: n.memMaxMB, pods,
         portas: [...(n.listen ?? [])].sort((a, b) => a - b).map((port) => {
           const s = dono.get(port);
-          return { id: portaId(n.name, port), host: n.name, port, proc: s?.proc, pid: s?.pid };
+          const pod = s?.pid && temPod.has(s.pid) ? podId(n.name, s.pid) : undefined;
+          return { id: portaId(n.name, port), host: n.name, port, proc: s?.proc, pid: s?.pid, ...(pod ? { pod } : {}) };
         }),
       };
     });

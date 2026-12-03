@@ -57,11 +57,14 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 · O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
 [`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
 
-**Lentes do viewport**: a mesma fase no Físico e na Rede
+**Lentes do viewport**: a mesma fase no Físico, na Rede e no Kubernetes,
+pixelada, e a vista chapada (2D)
 ([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
 
 ![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
 ![Lente Rede](../docs/jogo/demo/viewport-rede.png)
+![Lente Kubernetes](../docs/jogo/demo/viewport-k8s.png)
+![Vista 2D](../docs/jogo/demo/viewport-2d.png)
 
 **Na janela nativa** (WebKitGTK, sem navegador)
 
@@ -110,13 +113,19 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   com brilho e partículas) e os terminais embaixo, em abas, junto da aba
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
   redimensionáveis.
-- **Viewport com lentes** (barra no canto, teclas 1 e 2): o mesmo mundo em
-  dois níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
-  outra. **Físico**: racks com LED por processo e patch panel com um conector
-  por porta em LISTEN, cabos subindo para a bandeja e descendo juntos no
-  switch. **Rede**: a altura é a camada (L2 a bridge, L3 um card por IP, L4 as
-  portas com o processo dono, tirado do `ss -p`). Cada fase escolhe a lente
-  com que abre (`viewport:` no YAML). Plano completo em
+- **Viewport com lentes** (barra no canto, teclas 1, 2 e 3): o mesmo mundo em
+  três níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
+  outra. **Físico**, no padrão de datacenter: servidores empilhados no rack
+  (seis por rack), LED por processo e RJ45 por porta em LISTEN na frente,
+  switch top-of-rack (a bridge) no topo, cabos pela lateral e, entre racks,
+  pela bandeja. **Rede**: a altura é a camada (L2 a bridge, L3 um card por
+  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Kubernetes**: a
+  vista do `kubectl` — cada máquina é um Node, cada programa (menos o shell)
+  um Pod em cima dele, a porta vira `containerPort`, embaixo a rede dos Pods
+  e, tracejado, o lugar do control plane que você monta no Ato 3. No canto
+  direito: **2D** (tecla V, câmera ortográfica de frente) e **Pixel** (tecla
+  P, desenha em 1/3 da resolução e amplia sem suavizar: mais leve, não mais
+  pesado). Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
   [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 - **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
@@ -233,7 +242,7 @@ objetivos:
     check: { tipo: porta, no: node-1, porta: 8080 }
 dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
-viewport: rede            # lente com que a fase abre: fisico (padrão) ou rede
+viewport: rede            # lente com que a fase abre: fisico (padrão), rede ou k8s
 conclusao: '...'
 desbloqueia: '...'
 mentor:                   # o que o Marcão diz (tudo opcional)

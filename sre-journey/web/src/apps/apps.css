@@ -24,8 +24,8 @@
 .scene-host canvas { display: block; cursor: grab; }
 .labels3d { position: absolute; inset: 0; pointer-events: none; }
 .l3d { font: 11px var(--mono); color: #9fb0c6; text-align: center; white-space: nowrap; text-shadow: 0 1px 3px #000; }
-.l3d-node { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 8px; border-radius: 6px; background: #0b111bcc; border: 1px solid #22324a; transition: border-color .2s; }
-.l3d-node.sel { border-color: var(--ok); }
+.l3d-node .lb { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 8px; border-radius: 6px; background: #0b111bcc; border: 1px solid #22324a; transition: border-color .2s; }
+.l3d-node.sel .lb { border-color: var(--ok); }
 .l3d-node .nm { color: #e6eef8; font-size: 12.5px; font-weight: 600; }
 .l3d-node .ip { color: #6aa8ff; }
 .l3d-node .pr { color: #3ef0c0; font-size: 10.5px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
@@ -140,12 +140,12 @@
 .ip canvas { display: block; }
 
 /* ---------- lentes do viewport ---------- */
-.labels3d.lente-fisico .so-rede, .labels3d.lente-rede .so-fis { display: none; }
+.labels3d.lente-fisico :is(.so-rede, .so-k8s), .labels3d.lente-rede :is(.so-fisico, .so-k8s), .labels3d.lente-k8s :is(.so-fisico, .so-rede) { display: none; }
 .l3d .ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .l3d-node .nm .ic { color: #6aa8ff; }
 .l3d-node .nic { color: #9fb0c6; font-size: 11px; }
 .l3d-node .nic b { color: #6aa8ff; font-weight: 600; }
-.labels3d.lente-rede .l3d-node { background: transparent; border-color: transparent; padding: 0; }
+.labels3d.lente-rede .l3d-node .lb { background: transparent; border-color: transparent; padding: 0; }
 .labels3d.lente-rede .l3d-node.sel .nm { color: var(--ok); }
 .l3d-port em { font-style: normal; color: #c8f7ea; font-weight: normal; margin-left: 4px; }
 .l3d-port .ic { width: 11px; height: 11px; }
@@ -162,3 +162,21 @@
 .vp-lentes button.on { border-color: #7d8ea6; background: #fff; box-shadow: inset 1px 1px 2px #0003; font-weight: bold; }
 .scene3d:focus { outline: none; }
 .l3d-nivel span { display: block; translate: -50% 0; text-align: right; }
+
+/* físico: a etiqueta fica à esquerda do rack, alinhada à direita */
+.labels3d.lente-fisico .l3d-node .lb { translate: -50% 0; flex-direction: row; align-items: center; gap: 6px; padding: 1px 6px; }
+.labels3d.lente-fisico .l3d-node .nm { font-size: 11.5px; }
+.labels3d.lente-fisico .l3d-node .pr { display: none; }
+.labels3d.lente-fisico .l3d-node .membar { width: 36px; min-width: 36px; }
+.labels3d.lente-fisico .l3d-bridge { translate: -50% 0; }
+.labels3d.lente-fisico .l3d-port { font-size: 9.5px; padding: 0 3px; }
+.l3d-node .tipo { color: #ffc65c; font-weight: normal; font-size: 10.5px; }
+.labels3d.lente-k8s .l3d-port { color: #9ff6dc; font-weight: normal; font-size: 10px; }
+.labels3d.lente-k8s .l3d-port b { color: var(--ok); }
+.l3d-pod { color: #3ef0c0; font-size: 10.5px; background: #0b111bcc; padding: 1px 5px; border-radius: 4px; border: 1px dashed #1f5a4c; }
+.l3d-pod b { color: #c8f7ea; }
+.l3d-cp { color: #c9a75a; font-size: 10.5px; line-height: 1.35; }
+.l3d-cp b { color: #ffc65c; }
+.l3d-cp small { color: #8a7a55; }
+.vp-opcoes { left: auto; right: 8px; }
+.scene-host canvas.pixelado { image-rendering: pixelated; }

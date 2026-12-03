@@ -1,11 +1,13 @@
 // O viewport: desenha o grafo de cena (modelo.ts) na lente atual, com o
 // layout de layout.ts. Cada peça tem uma forma por lente; trocar de lente
-// leva a MESMA peça de uma forma à outra (o rack achata e vira o card do
-// host, o RJ45 do patch panel sobe e vira o soquete em L4), para a pessoa
-// ver que é a mesma coisa olhada de outro jeito.
+// leva a MESMA peça de uma forma à outra (o servidor do rack vira o card do
+// IP e depois a base do Node; o RJ45 vira o soquete em L4 e depois a porta do
+// container no Pod), para a pessoa ver que é a mesma coisa olhada de outro
+// jeito.
 //
-// Estilo vetorial: faces chapadas, contorno grosso (linhas com largura em
-// pixels), cor só por sentido. Desenha sob demanda.
+// Estilo: faces chapadas, contorno grosso, cor só por sentido, e um
+// modo opcional que pixela tudo (combina com o Marcão). A vista
+// chapada (2D) é uma câmera ortográfica de frente. Desenha sob demanda.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
@@ -19,8 +21,8 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { Ev, NodeState } from '../world';
-import { BRIDGE, GATEWAY, cenaDe, fioDe, portaId, type Grafo, type Host, type Lente, type Porta } from './modelo';
-import { NIVEL, RACK, caminho, layoutDe, lerp3, type Layout, type V3 } from './layout';
+import { BRIDGE, CONTROL_PLANE, GATEWAY, LENTES, cenaDe, fioDe, portaId, type Grafo, type Host, type Lente, type Pod, type Porta } from './modelo';
+import { CARD, K8S, NIVEL, RACK, SERVIDOR, caminho, layoutDe, lerp3, rackId, type Layout, type V3 } from './layout';
 import { icone } from './icones';
 
 // tons por sentido (os mesmos nomes do catálogo do OpenLabs)
@@ -28,20 +30,25 @@ export const TOM = {
   container: 0x6aa8ff, processor: 0x3ef0c0, conduit: 0x4f6f9c, live: 0x3ef0c0, high: 0xff5c7a,
   controller: 0xffc65c, ink: 0xdbe7ff, gateway: 0x8597b8, muted: 0x2c4466, face: 0x15213a, faceTop: 0x22355a, fundo: 0x070b12,
 };
-const { w: W, h: H, d: D } = RACK;
 const EPS = 0.001;
-const CARD = 2.9; // largura do card de host na lente Rede
 const DUR = 950;
+const PIXEL = 3; // tamanho do "pixel" do modo pixelado, em pixels de tela
+const DPR = Math.min(devicePixelRatio, 1.5);
+const ORTO_Z = 20; // distância da câmera chapada (dentro do maxDistance)
+
+type Peso = Record<Lente, number>;
+const um = (l: Lente): Peso => ({ fisico: l === 'fisico' ? 1 : 0, rede: l === 'rede' ? 1 : 0, k8s: l === 'k8s' ? 1 : 0 });
+const IDS = LENTES.map((l) => l.id);
 
 type Label = { obj: CSS2DObject; el: HTMLDivElement };
 type Ent = {
-  id: string; g: THREE.Group; fis: THREE.Group; red: THREE.Group;
-  /** a forma física achata (rack) em vez de encolher por igual */
+  id: string; g: THREE.Group; forma: Record<Lente, THREE.Group>;
+  /** a forma física achata (o servidor) em vez de encolher por igual */
   achata?: boolean;
-  label?: Label; labelY?: [number, number];
-  outline?: LineMaterial;
+  label?: Label; labelOff?: Partial<Record<Lente, V3>>;
+  outline?: LineMaterial; alvo?: Partial<Record<Lente, THREE.Mesh>>;
 };
-type HostEnt = Ent & { leds: THREE.Group; chips: THREE.Group; procsKey: string; status: THREE.MeshBasicMaterial; body: THREE.Mesh; card: THREE.Mesh };
+type HostEnt = Ent & { leds: THREE.Group; chips: THREE.Group; procsKey: string; status: THREE.MeshBasicMaterial };
 type Fio = { id: string; line: Line2; geo: LineGeometry; mat: LineMaterial; pts: V3[] };
 type Anim = { t0: number; dur: number; step: (k: number) => void; done?: () => void };
 
@@ -51,22 +58,33 @@ export class Viewport3D {
   private renderer: THREE.WebGLRenderer;
   private labels: CSS2DRenderer;
   private scene = new THREE.Scene();
-  private camera: THREE.PerspectiveCamera;
+  private persp: THREE.PerspectiveCamera;
+  private orto: THREE.OrthographicCamera;
+  private meiaAltura = 3;
+  private meiaLargura = 4;
+  private nevoa = new THREE.Fog(TOM.fundo, 22, 46);
   private controls: OrbitControls;
   private composer: EffectComposer;
+  private passNormal: RenderPass;
+  private bloom: UnrealBloomPass;
   private lineMats = new Set<LineMaterial>();
   private hosts = new Map<string, HostEnt>();
   private portas = new Map<string, Ent>();
+  private pods = new Map<string, Ent>();
+  private racks = new Map<string, Ent>();
   private fios = new Map<string, Fio>();
-  private bridge!: Ent & { luzes: THREE.Group; bus: THREE.Mesh };
+  private bridge!: Ent & { luzes: THREE.Group; bus: THREE.Group[] };
   private gateway!: Ent;
+  private cp!: Ent;
   private guias!: { g: THREE.Group; mats: LineMaterial[]; els: HTMLElement[] };
   private grid!: THREE.GridHelper;
   private chao!: THREE.MeshLambertMaterial;
   private grafo: Grafo = cenaDe([]);
   private layout: Layout;
   private lente: Lente = 'fisico';
-  private morph = 0;      // 0 = físico, 1 = rede
+  private peso: Peso = um('fisico');
+  private pixel = false;
+  private plano = false;
   private tween: Anim | null = null;
   private anims: Anim[] = [];
   private dirty = true;
@@ -80,7 +98,7 @@ export class Viewport3D {
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(DPR);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.setClearColor(TOM.fundo);
     host.appendChild(this.renderer.domElement);
@@ -88,12 +106,14 @@ export class Viewport3D {
     this.labels.domElement.className = 'labels3d lente-fisico';
     host.appendChild(this.labels.domElement);
 
-    this.scene.fog = new THREE.Fog(TOM.fundo, 22, 44);
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.scene.fog = this.nevoa;
+    this.persp = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
+    this.orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.controls = new OrbitControls(this.persp, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
-    this.controls.minDistance = 6; this.controls.maxDistance = 34;
+    this.controls.minDistance = 5; this.controls.maxDistance = 34;
+    this.controls.minZoom = 0.5; this.controls.maxZoom = 4;
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.addEventListener('change', () => (this.dirty = true));
 
@@ -105,10 +125,13 @@ export class Viewport3D {
     this.montarGuias();
     this.bridge = this.montarBridge();
     this.gateway = this.montarGateway();
+    this.cp = this.montarControlPlane();
 
     this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.32));
+    this.passNormal = new RenderPass(this.scene, this.persp);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.32);
+    this.composer.addPass(this.passNormal);
+    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
     this.layout = layoutDe(this.grafo, this.lente);
@@ -121,11 +144,14 @@ export class Viewport3D {
     this.loop();
   }
 
+  private get cam(): THREE.Camera { return this.plano ? this.orto : this.persp; }
+  private get dominante(): Lente { return IDS.reduce((a, b) => (this.peso[b] > this.peso[a] ? b : a)); }
+
   // ---------- peças ----------
 
-  private linhaMat(cor: number, largura: number, extra: Partial<THREE.LineBasicMaterialParameters & { dashed: boolean; dashSize: number; gapSize: number }> = {}) {
-    const m = new LineMaterial({ color: cor, linewidth: largura, transparent: true, ...extra } as never);
-    m.resolution.set(this.host.clientWidth || 1, this.host.clientHeight || 1);
+  private linhaMat(cor: number, largura: number, extra: Record<string, unknown> = {}) {
+    const m = new LineMaterial({ color: cor, linewidth: largura, transparent: true, ...extra });
+    this.largura(m, largura);
     this.lineMats.add(m);
     return m;
   }
@@ -133,34 +159,50 @@ export class Viewport3D {
   private caixa(w: number, h: number, d: number, tom: number, face = TOM.face, largura = 2.2) {
     const g = new THREE.Group();
     const geo = new THREE.BoxGeometry(w, h, d);
-    const lados = new THREE.MeshLambertMaterial({ color: face, flatShading: true });
-    const topo = new THREE.MeshLambertMaterial({ color: TOM.faceTop, flatShading: true });
+    // as faces recuam um tico na profundidade: o contorno nunca briga com elas
+    // (no pixelado, em resolução baixa, a briga picotava as linhas)
+    const off = { flatShading: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 };
+    const lados = new THREE.MeshLambertMaterial({ color: face, ...off });
+    const topo = new THREE.MeshLambertMaterial({ color: TOM.faceTop, ...off });
     const mesh = new THREE.Mesh(geo, [lados, lados, topo, lados, lados, lados]);
     g.add(mesh);
     const mat = this.linhaMat(tom, largura);
-    const borda = new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(geo)), mat);
-    g.add(borda);
+    g.add(new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(geo)), mat));
     return { g, mesh, mat };
   }
-  private label(cls: string, html: string): Label {
+  private tracejada(w: number, h: number, d: number, tom: number) {
+    const geo = new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)));
+    const mat = this.linhaMat(tom, 1.6, { dashed: true, dashSize: 0.16, gapSize: 0.12, opacity: 0.8 });
+    const l = new LineSegments2(geo, mat); l.computeLineDistances();
+    return l;
+  }
+  private plaquinha(w: number, h: number, cor: number, z: number, x = 0, y = 0) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: cor }));
+    m.position.set(x, y, z);
+    return m;
+  }
+  private label(cls: string, html = ''): Label {
     const el = document.createElement('div');
     el.className = `l3d l3d-${cls}`;
     el.innerHTML = html;
     return { obj: new CSS2DObject(el), el };
   }
-  private ent(id: string): Ent {
-    const g = new THREE.Group(), fis = new THREE.Group(), red = new THREE.Group();
-    g.add(fis, red); g.userData.node = id;
+  private ent(id: string, cls?: string, off?: Partial<Record<Lente, V3>>): Ent {
+    const g = new THREE.Group();
+    const forma = { fisico: new THREE.Group(), rede: new THREE.Group(), k8s: new THREE.Group() };
+    g.add(forma.fisico, forma.rede, forma.k8s); g.userData.node = id;
     this.scene.add(g);
-    return { id, g, fis, red };
+    const e: Ent = { id, g, forma };
+    if (cls) { e.label = this.label(cls); e.labelOff = off; g.add(e.label.obj); }
+    return e;
   }
 
   private montarChao() {
     this.chao = new THREE.MeshLambertMaterial({ color: 0x0b111b, transparent: true });
-    const chao = new THREE.Mesh(new THREE.CircleGeometry(22, 64), this.chao);
+    const chao = new THREE.Mesh(new THREE.CircleGeometry(24, 64), this.chao);
     chao.rotation.x = -Math.PI / 2;
     this.scene.add(chao);
-    this.grid = new THREE.GridHelper(44, 44, 0x1d3150, 0x132036);
+    this.grid = new THREE.GridHelper(48, 48, 0x1d3150, 0x132036);
     const gm = this.grid.material as THREE.Material; gm.transparent = true; gm.opacity = 0.55;
     this.grid.position.y = 0.002;
     this.scene.add(this.grid);
@@ -182,80 +224,117 @@ export class Viewport3D {
   }
 
   private montarBridge() {
-    const e = this.ent(BRIDGE) as Ent & { luzes: THREE.Group; bus: THREE.Mesh };
-    const sw = this.caixa(2.4, 0.26, 0.95, TOM.conduit, 0x111b2f);
-    e.fis.add(sw.g);
-    e.luzes = new THREE.Group(); e.fis.add(e.luzes);
-    const bus = this.caixa(1, 0.16, 0.16, TOM.conduit, 0x1a2c4a, 2.6);
-    e.red.add(bus.g); e.bus = bus.mesh;
-    e.label = this.label('bridge', '');
-    e.labelY = [-0.6, -0.42];
-    e.g.add(e.label.obj);
+    const e = this.ent(BRIDGE, 'bridge', { fisico: [-RACK.w / 2 - 0.25, 0, 0.3], rede: [0, -0.42, 0], k8s: [0, -0.3, 0.2] }) as Ent & { luzes: THREE.Group; bus: THREE.Group[] };
+    // físico: o switch 1U no topo do rack, com uma luz de link por cabo
+    const sw = this.caixa(RACK.w - 0.14, 0.2, SERVIDOR.d + 0.1, TOM.conduit, 0x0f182b);
+    e.forma.fisico.add(sw.g);
+    e.forma.fisico.add(this.plaquinha(RACK.w - 0.4, 0.1, 0x070c16, SERVIDOR.d / 2 + 0.056, 0.05));
+    e.luzes = new THREE.Group(); e.forma.fisico.add(e.luzes);
+    // rede e kubernetes: o barramento (a bridge; no cluster, a rede dos Pods)
+    e.bus = [];
+    for (const l of ['rede', 'k8s'] as const) {
+      const bus = this.caixa(1, l === 'rede' ? 0.16 : 0.1, l === 'rede' ? 0.16 : 0.5, TOM.conduit, 0x1a2c4a, 2.6);
+      e.forma[l].add(bus.g); e.bus.push(bus.g);
+    }
     return e;
   }
 
   private montarGateway() {
-    const e = this.ent(GATEWAY);
-    const pe = this.caixa(0.2, 0.7, 0.2, TOM.muted); pe.g.position.y = 0.35; e.fis.add(pe.g);
-    const tela = this.caixa(1.6, 1.05, 0.12, TOM.gateway, 0x0d1a30); tela.g.position.y = 1.2; e.fis.add(tela.g);
-    const brilho = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), new THREE.MeshBasicMaterial({ color: 0x1b3d70 }));
-    brilho.position.set(0, 1.2, 0.07); e.fis.add(brilho);
-    const card = this.caixa(CARD, 0.9, 0.16, TOM.gateway, 0x182540, 2.4); e.red.add(card.g);
-    const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.red.add(nic.g);
-    e.label = this.label('gw', '');
-    e.labelY = [2.3, 0];
-    e.g.add(e.label.obj);
+    const e = this.ent(GATEWAY, 'gw', { fisico: [0, 2.3, 0], rede: [0, 0, 0], k8s: [0, 0, 0] });
+    const pe = this.caixa(0.2, 0.7, 0.2, TOM.muted); pe.g.position.y = 0.35; e.forma.fisico.add(pe.g);
+    const tela = this.caixa(1.6, 1.05, 0.12, TOM.gateway, 0x0d1a30); tela.g.position.y = 1.2; e.forma.fisico.add(tela.g);
+    e.forma.fisico.add(this.plaquinha(1.4, 0.85, 0x1b3d70, 0.07, 0, 1.2));
+    for (const l of ['rede', 'k8s'] as const) {
+      const card = this.caixa(l === 'rede' ? CARD : 2.2, 0.9, 0.16, TOM.gateway, 0x182540, 2.4); e.forma[l].add(card.g);
+      const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.forma[l].add(nic.g);
+    }
+    return e;
+  }
+
+  /** Só no Kubernetes: o lugar do control plane, tracejado até o Ato 3. */
+  private montarControlPlane() {
+    const e = this.ent(CONTROL_PLANE, 'cp', { k8s: [0, 1.75, 0] });
+    e.forma.k8s.add(this.tracejada(2.0, 0.24, 1.7, TOM.controller));
+    for (let i = 0; i < 3; i++) { const p = this.tracejada(0.5, 0.5, 0.5, TOM.controller); p.position.set(-0.6 + i * 0.6, 0.4, 0); e.forma.k8s.add(p); }
+    e.label!.el.innerHTML = `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 3</small>`;
+    return e;
+  }
+
+  private montarRack(id: string): Ent {
+    const e = this.ent(id);
+    const f = e.forma.fisico;
+    const { w, h, d } = RACK;
+    const pm = new THREE.MeshLambertMaterial({ color: 0x101a2c, flatShading: true });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // os quatro montantes
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), pm); p.position.set(sx * (w / 2 - 0.04), h / 2, sz * (d / 2 - 0.04)); f.add(p);
+    }
+    const tampa = this.caixa(w, 0.08, d, TOM.muted, 0x101a2c, 1.6); tampa.g.position.y = h; f.add(tampa.g);
+    const base = this.caixa(w, 0.12, d, TOM.muted, 0x101a2c, 1.6); base.g.position.y = 0.06; f.add(base.g);
+    const contorno = this.tracejada(w, h, d, TOM.muted); contorno.position.y = h / 2; f.add(contorno);
+    // trilhos com furos de U, na frente
+    for (const sx of [-1, 1]) for (let k = 0; k < 18; k++) f.add(this.plaquinha(0.03, 0.03, 0x2a4166, d / 2 + 0.001, sx * (w / 2 - 0.12), 0.25 + k * 0.15));
     return e;
   }
 
   private montarHost(h: Host): HostEnt {
-    const e = this.ent(h.id) as HostEnt;
+    const e = this.ent(h.id, 'node', { fisico: [-RACK.w / 2 - 0.2, 0, 0.4], rede: [0, 0.02, 0], k8s: [0, -0.02, 0.95] }) as HostEnt;
     e.achata = true;
-    // físico: o rack, com friso, LED de status, fileira de LEDs e patch panel
-    const rack = this.caixa(W, H, D, TOM.container);
-    rack.g.position.y = H / 2; e.fis.add(rack.g);
-    rack.mesh.userData.node = h.id; e.body = rack.mesh; e.outline = rack.mat;
-    for (let k = 1; k < 9; k++) {
-      if (k === 5) continue; // o patch panel fica aqui
-      const s = new THREE.Mesh(new THREE.BoxGeometry(W - 0.3, 0.014, 0.01), new THREE.MeshBasicMaterial({ color: 0x2a4166 }));
-      s.position.set(0, k * 0.27, D / 2 + 0.006); e.fis.add(s);
-    }
-    const painel = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.34, 0.02), new THREE.MeshLambertMaterial({ color: 0x0c1424 }));
-    painel.position.set(0, H * 0.56 - 0.02, D / 2 + 0.012); e.fis.add(painel);
+    e.alvo = {};
+    // físico: o servidor 2U, com LED de status, um LED por processo e grade de ventilação
+    const srv = this.caixa(SERVIDOR.w, SERVIDOR.h, SERVIDOR.d, TOM.container);
+    srv.mesh.userData.node = h.id; e.alvo.fisico = srv.mesh; e.outline = srv.mat;
+    e.forma.fisico.add(srv.g);
+    const fz = SERVIDOR.d / 2 + 0.003;
+    e.forma.fisico.add(this.plaquinha(SERVIDOR.w - 0.1, SERVIDOR.h - 0.08, 0x0c1424, fz));
+    for (let k = 0; k < 5; k++) e.forma.fisico.add(this.plaquinha(0.025, SERVIDOR.h - 0.14, 0x22365a, fz + 0.001, -0.15 + k * 0.06));
     e.status = new THREE.MeshBasicMaterial({ color: TOM.live });
-    const st = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), e.status);
-    st.position.set(W / 2 - 0.18, H - 0.18, D / 2 + 0.012); e.fis.add(st);
-    e.leds = new THREE.Group(); e.fis.add(e.leds);
-    // rede: o card do host, com a placa de rede embaixo (de onde sai o fio)
+    const st = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), e.status);
+    st.position.set(-SERVIDOR.w / 2 + 0.12, 0.06, fz + 0.002); e.forma.fisico.add(st);
+    e.leds = new THREE.Group(); e.forma.fisico.add(e.leds);
+    // rede: o card do IP, com a placa de rede embaixo (de onde sai o fio)
     const card = this.caixa(CARD, 0.9, 0.16, TOM.container, 0x182540, 2.4);
-    card.mesh.userData.node = h.id; e.card = card.mesh; e.red.add(card.g);
-    const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.red.add(nic.g);
-    e.chips = new THREE.Group(); e.red.add(e.chips);
+    card.mesh.userData.node = h.id; e.alvo.rede = card.mesh; e.forma.rede.add(card.g);
+    const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.forma.rede.add(nic.g);
+    e.chips = new THREE.Group(); e.forma.rede.add(e.chips);
+    // kubernetes: o Node é a base onde os Pods ficam, com o kubelet na frente
+    const node = this.caixa(K8S.passo - 0.6, 0.24, 1.7, TOM.container, 0x182540, 2.4);
+    node.mesh.userData.node = h.id; e.alvo.k8s = node.mesh; e.forma.k8s.add(node.g);
+    const kubelet = this.caixa(0.42, 0.14, 0.14, TOM.controller, 0x2a2410, 1.6); kubelet.g.position.set(-(K8S.passo - 0.6) / 2 + 0.4, 0, 0.86); e.forma.k8s.add(kubelet.g);
     e.procsKey = '';
-    e.label = this.label('node', '');
-    e.labelY = [H + 0.55, 0.02];
-    e.g.add(e.label.obj);
+    return e;
+  }
+
+  private montarPod(p: Pod): Ent {
+    const e = this.ent(p.id, 'pod', { k8s: [0, 0.48, 0] });
+    e.g.userData.node = p.host;
+    // o Pod é uma caixa com o container dentro: o programa de verdade
+    e.forma.k8s.add(this.tracejada(0.84, 0.66, 0.84, TOM.processor));
+    const ctr = this.caixa(0.56, 0.42, 0.56, TOM.processor, 0x0f2a28, 2); e.forma.k8s.add(ctr.g);
+    e.label!.el.innerHTML = `${icone('pod')}pod <b>${p.nome}</b>`;
     return e;
   }
 
   private montarPorta(p: Porta): Ent {
-    const e = this.ent(p.id);
+    const e = this.ent(p.id, 'port', { fisico: [0, 0.2, 0], rede: [0, 0.42, 0], k8s: [0, 0.3, 0] });
     e.g.userData.node = p.host;
-    // físico: o RJ45 no patch panel, com o LED de link
-    const jack = this.caixa(0.22, 0.16, 0.05, TOM.processor, 0x05080e, 1.6);
-    e.fis.add(jack.g);
-    const led = new THREE.Mesh(new THREE.CircleGeometry(0.025, 8), new THREE.MeshBasicMaterial({ color: TOM.live }));
-    led.position.set(0.07, 0.11, 0.03); e.fis.add(led);
+    // físico: o RJ45 na frente do servidor, com o LED de link
+    const jack = this.caixa(0.14, 0.11, 0.04, TOM.processor, 0x05080e, 1.4); e.forma.fisico.add(jack.g);
+    e.forma.fisico.add(this.plaquinha(0.03, 0.03, TOM.live, 0.025, 0.05, 0.075));
     // rede: o soquete em L4, preso ao card por uma haste
-    const anel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 36), new THREE.MeshBasicMaterial({ color: p.port === 22 ? TOM.container : TOM.processor }));
-    e.red.add(anel);
+    const cor = p.port === 22 ? TOM.container : TOM.processor;
+    const anel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 36), new THREE.MeshBasicMaterial({ color: cor }));
+    e.forma.rede.add(anel);
     const miolo = new THREE.Mesh(new THREE.CircleGeometry(0.15, 28), new THREE.MeshBasicMaterial({ color: 0x0b2e2a }));
-    miolo.position.z = -0.005; e.red.add(miolo);
-    const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, NIVEL.l4 - NIVEL.l3 - 0.62, 8), new THREE.MeshBasicMaterial({ color: TOM.processor }));
-    haste.position.y = -(NIVEL.l4 - NIVEL.l3 - 0.62) / 2 - 0.22; e.red.add(haste);
-    e.label = this.label('port', '');
-    e.labelY = [0.24, 0.42];
-    e.g.add(e.label.obj);
+    miolo.position.z = -0.005; e.forma.rede.add(miolo);
+    const hr = NIVEL.l4 - NIVEL.l3 - 0.66;
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, hr, 8), new THREE.MeshBasicMaterial({ color: cor }));
+    haste.position.y = -hr / 2 - 0.22; e.forma.rede.add(haste);
+    // kubernetes: a porta do container, em cima do Pod
+    const anel2 = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 28), new THREE.MeshBasicMaterial({ color: cor }));
+    e.forma.k8s.add(anel2);
+    const hk = K8S.porta - K8S.pod - 0.33 - 0.13;
+    const haste2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, Math.max(0.05, hk), 6), new THREE.MeshBasicMaterial({ color: cor }));
+    haste2.position.y = -hk / 2 - 0.13; e.forma.k8s.add(haste2);
     // nasce com um pulo: porta nova é notícia
     e.g.scale.setScalar(0.01);
     this.animar(700, (k) => e.g.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.6 - (1 - k) * (1 - k) * 0.99)));
@@ -276,32 +355,39 @@ export class Viewport3D {
     const g = cenaDe(nodes, gateway);
     const antes = this.grafo;
     this.grafo = g;
-    const vivos = new Set(g.hosts.map((h) => h.id));
-    for (const [id, e] of this.hosts) if (!vivos.has(id)) { this.remover(e); this.hosts.delete(id); }
-    const portasVivas = new Set(g.hosts.flatMap((h) => h.portas.map((p) => p.id)));
-    for (const [id, e] of this.portas) if (!portasVivas.has(id)) { this.remover(e); this.portas.delete(id); }
+    const sumir = <T extends Ent>(m: Map<string, T>, vivos: Set<string>) => { for (const [id, e] of m) if (!vivos.has(id)) { this.remover(e); m.delete(id); } };
+    sumir(this.hosts, new Set(g.hosts.map((h) => h.id)));
+    sumir(this.portas, new Set(g.hosts.flatMap((h) => h.portas.map((p) => p.id))));
+    sumir(this.pods, new Set(g.hosts.flatMap((h) => h.pods.map((p) => p.id))));
+    const nRacks = layoutDe(g, 'fisico').racks;
+    sumir(this.racks, new Set(Array.from({ length: nRacks }, (_, i) => rackId(i))));
     const fiosVivos = new Set(g.fios.map((f) => f.id));
     for (const [id, f] of this.fios) if (!fiosVivos.has(id)) { this.scene.remove(f.line); f.geo.dispose(); this.fios.delete(id); }
 
+    for (let i = 0; i < nRacks; i++) if (!this.racks.has(rackId(i))) this.racks.set(rackId(i), this.montarRack(rackId(i)));
     for (const h of g.hosts) {
       let e = this.hosts.get(h.id);
       if (!e) { e = this.montarHost(h); this.hosts.set(h.id, e); }
       this.sincHost(e, h);
+      for (const p of h.pods) if (!this.pods.has(p.id)) this.pods.set(p.id, this.montarPod(p));
       for (const p of h.portas) {
         let pe = this.portas.get(p.id);
         if (!pe) { pe = this.montarPorta(p); this.portas.set(p.id, pe); }
-        pe.label!.el.innerHTML = `<span class="so-fis">:${p.port}</span><span class="so-rede">${icone('porta')}:${p.port}${p.proc ? ` <em>${icone('processo')}${p.proc}</em>` : ''}</span>`;
+        pe.label!.el.innerHTML =
+          `<span class="so-fisico">:${p.port}</span>` +
+          `<span class="so-rede">${icone('porta')}:${p.port}${p.proc ? ` <em>${icone('processo')}${p.proc}</em>` : ''}</span>` +
+          `<span class="so-k8s">containerPort <b>${p.port}</b></span>`;
       }
     }
     for (const f of g.fios) if (!this.fios.has(f.id)) this.fios.set(f.id, this.montarFio(f.id));
-    this.bridge.label!.el.innerHTML = `${icone('bridge')}<b>br0</b><span class="so-fis"> · switch virtual sj-net</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span>`;
-    this.gateway.label!.el.innerHTML = `${icone('gateway')}<span class="so-fis">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span>`;
+    this.bridge.label!.el.innerHTML = `${icone('bridge')}<b>br0</b><span class="so-fisico"> switch</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span><span class="so-k8s"> · rede dos Pods (CNI) · ${g.bridge.rede}</span>`;
+    this.gateway.label!.el.innerHTML = `${icone('gateway')}<span class="so-fisico">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span><span class="so-k8s"><b>você</b><br/><small>kubectl · navegador</small></span>`;
     this.sincLuzes();
 
-    // mudou a forma do mundo (máquina ou porta nova)? reorganiza, animando
-    const forma = (x: Grafo) => x.hosts.map((h) => h.id + ':' + h.portas.map((p) => p.port).join('.')).join(',');
+    // mudou a forma do mundo (máquina, porta ou Pod novo)? reorganiza, animando
+    const forma = (x: Grafo) => x.hosts.map((h) => h.id + ':' + h.portas.map((p) => p.port).join('.') + ':' + h.pods.map((p) => p.pid).join('.')).join(',');
     if (forma(antes) !== forma(g) || this.primeira) {
-      this.irPara(layoutDe(g, this.lente), this.primeira && g.hosts.length > 0);
+      this.irPara(layoutDe(g, this.lente), this.primeira && g.hosts.length > 0, this.primeira);
       if (g.hosts.length) this.primeira = false;
     }
     this.dirty = true;
@@ -310,22 +396,23 @@ export class Viewport3D {
   private sincHost(e: HostEnt, h: Host) {
     const frac = h.memMaxMB ? Math.min(1, h.memMB / h.memMaxMB) : 0;
     const nomes = h.procs.map((p) => p.name).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
-    e.label!.el.innerHTML =
-      `<div class="nm">${icone('host')}${h.id}</div>` +
-      `<div class="so-fis ip">${h.ip}</div><div class="so-fis pr">${nomes}</div>` +
-      `<div class="so-fis mem">RAM ${h.memMB} / ${h.memMaxMB} MB</div><div class="so-fis membar${frac > 0.8 ? ' hot' : ''}"><i style="width:${Math.max(2, frac * 100)}%"></i></div>` +
-      `<div class="so-rede nic">eth0 · <b>${h.ip}</b>/24</div>`;
+    e.label!.el.innerHTML = `<div class="lb">` +
+      `<div class="nm">${icone('host')}${h.id}<span class="so-k8s tipo"> Node</span></div>` +
+      `<div class="so-fisico ip">${h.ip}</div><div class="so-fisico pr">${nomes}</div>` +
+      `<div class="so-fisico membar${frac > 0.8 ? ' hot' : ''}" title="RAM ${h.memMB} / ${h.memMaxMB} MB"><i style="width:${Math.max(2, frac * 100)}%"></i></div>` +
+      `<div class="so-rede nic">eth0 · <b>${h.ip}</b>/24</div>` +
+      `<div class="so-k8s nic">${h.pods.length ? `${h.pods.length} pod${h.pods.length > 1 ? 's' : ''}` : 'sem pods'} · ${h.memMB}/${h.memMaxMB} Mi</div></div>`;
     e.label!.el.classList.toggle('sel', h.id === this.selected);
     e.status.color.setHex(h.up ? TOM.live : TOM.high);
     const key = h.procs.map((p) => p.pid).join(',');
     if (key === e.procsKey) return;
     e.procsKey = key;
-    // um processo é um LED no rack e um chip no card: a mesma coisa nas duas lentes
+    // um processo é um LED no servidor e um chip no card: a mesma coisa nas duas lentes
     for (const grp of [e.leds, e.chips]) { grp.children.forEach((c) => (c as THREE.Mesh).geometry?.dispose()); grp.clear(); }
-    h.procs.slice(0, 12).forEach((p, i) => {
+    h.procs.slice(0, 10).forEach((p, i) => {
       const cor = p.name === 'bash' ? TOM.container : TOM.processor;
-      const led = new THREE.Mesh(new THREE.CircleGeometry(0.055, 12), new THREE.MeshBasicMaterial({ color: cor }));
-      led.position.set(-W / 2 + 0.25 + (i % 5) * 0.24, H - 0.3 - Math.floor(i / 5) * 0.2, D / 2 + 0.012);
+      const led = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), new THREE.MeshBasicMaterial({ color: cor }));
+      led.position.set(-SERVIDOR.w / 2 + 0.12 + (i % 5) * 0.07, -0.05 - Math.floor(i / 5) * 0.06, SERVIDOR.d / 2 + 0.006);
       e.leds.add(led);
       const chip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.04), new THREE.MeshBasicMaterial({ color: cor }));
       chip.position.set(-CARD / 2 + 0.3 + i * 0.2, -0.29, 0.1);
@@ -333,16 +420,12 @@ export class Viewport3D {
     });
   }
 
-  /** Uma luz por fio no switch, como as luzes de link de verdade. */
+  /** Uma luz por cabo no switch, como as luzes de link de verdade. */
   private sincLuzes() {
     const n = this.grafo.fios.length;
     if (this.bridge.luzes.children.length === n) return;
     this.bridge.luzes.clear();
-    for (let i = 0; i < n; i++) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.02), new THREE.MeshBasicMaterial({ color: TOM.live }));
-      l.position.set(-0.9 + i * (1.8 / Math.max(1, n - 1)), 0.04, 0.49);
-      this.bridge.luzes.add(l);
-    }
+    for (let i = 0; i < n; i++) this.bridge.luzes.add(this.plaquinha(0.07, 0.05, TOM.live, SERVIDOR.d / 2 + 0.058, -0.7 + (i % 12) * 0.12, 0.01));
   }
 
   private remover(e: Ent) {
@@ -351,7 +434,7 @@ export class Viewport3D {
     e.g.traverse((o) => { if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose(); });
   }
 
-  // ---------- lentes ----------
+  // ---------- lentes, pixel e 2D ----------
 
   setLente(l: Lente) {
     if (l === this.lente) return;
@@ -359,16 +442,73 @@ export class Viewport3D {
     this.irPara(layoutDe(this.grafo, l), false, true);
   }
 
+  /** Pixelado: a cena inteira é desenhada em 1/PIXEL da resolução e o canvas
+   *  é ampliado sem suavizar (image-rendering: pixelated). Fica mais leve, não
+   *  mais pesado, e o contorno vira degrau de pixel de verdade. */
+  setPixel(on: boolean) {
+    this.pixel = on;
+    const pr = on ? DPR / PIXEL : DPR;
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+    this.renderer.domElement.classList.toggle('pixelado', on);
+    this.bloom.strength = on ? 0.4 : 0.55;
+    this.lineMats.forEach((m) => this.largura(m, m.userData.base));
+    this.resize();
+  }
+
+  /** Vista chapada: câmera ortográfica, de frente, sem girar. */
+  setPlano(on: boolean) {
+    if (on === this.plano) return;
+    this.plano = on;
+    this.controls.object = this.cam;
+    this.passNormal.camera = this.cam;
+    this.controls.enableRotate = !on;
+    // de frente de verdade, e sem névoa: no 2D a distância não quer dizer nada
+    this.controls.maxPolarAngle = on ? Math.PI / 2 : Math.PI * 0.47;
+    this.scene.fog = on ? null : this.nevoa;
+    const l = this.layout;
+    if (on) {
+      this.orto.zoom = 1; this.meiaAltura = l.plano.meiaAltura; this.meiaLargura = l.plano.meiaLargura;
+      this.controls.target.set(...l.plano.alvo);
+      this.orto.position.set(l.plano.alvo[0], l.plano.alvo[1], l.plano.alvo[2] + ORTO_Z);
+      this.ajustarOrto();
+    } else {
+      this.controls.target.set(...l.camera.alvo);
+      this.persp.position.set(...l.camera.pos);
+    }
+    this.controls.update();
+    this.dirty = true;
+  }
+
+  private ajustarOrto() {
+    const a = (this.host.clientWidth || 1) / (this.host.clientHeight || 1);
+    const h = Math.max(this.meiaAltura, this.meiaLargura / a);
+    Object.assign(this.orto, { left: -h * a, right: h * a, top: h, bottom: -h });
+    this.orto.updateProjectionMatrix();
+  }
+
+  // O Line2 mede a espessura em pixels de tela (ele mesmo lê a resolução a
+  // cada quadro). No pixelado, a espessura vira "pixels grandes": senão o
+  // contorno fica com menos de um pixel e some aos pedaços.
+  private largura(m: LineMaterial, base: number) {
+    m.userData.base = base;
+    m.linewidth = base * (this.pixel ? PIXEL * 0.8 : 1);
+  }
+
   /** Leva todas as peças, fios, forma e câmera até o layout novo. */
   private irPara(alvo: Layout, instantaneo: boolean, moverCamera = instantaneo) {
-    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), this.bridge, this.gateway];
+    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp];
     const de = new Map(ents.map((e) => [e.id, [e.g.position.x, e.g.position.y, e.g.position.z] as V3]));
     const novos = new Set(ents.filter((e) => this.layout.pos[e.id] === undefined && !instantaneo).map((e) => e.id));
     const fiosDe = new Map([...this.fios.values()].map((f) => [f.id, f.pts.length ? f.pts : alvo.rotas[f.id]]));
-    const m0 = this.morph, m1 = alvo.lente === 'rede' ? 1 : 0;
-    const camDe = this.camera.position.clone(), alvoDe = this.controls.target.clone();
-    const camPara = new THREE.Vector3(...alvo.camera.pos), alvoPara = new THREE.Vector3(...alvo.camera.alvo);
-    const barDe = this.bridge.bus.scale.x, barPara = Math.max(1, alvo.barramento);
+    const p0 = { ...this.peso }, p1 = um(alvo.lente);
+    const camDe = this.persp.position.clone(), alvoDe = this.controls.target.clone();
+    const camPara = new THREE.Vector3(...alvo.camera.pos);
+    const alvoPara = new THREE.Vector3(...(this.plano ? alvo.plano.alvo : alvo.camera.alvo));
+    const ortoDe = this.orto.position.clone(), ortoPara = new THREE.Vector3(alvo.plano.alvo[0], alvo.plano.alvo[1], alvo.plano.alvo[2] + ORTO_Z);
+    const mhDe = this.meiaAltura, mhPara = alvo.plano.meiaAltura;
+    const mlDe = this.meiaLargura, mlPara = alvo.plano.meiaLargura;
+    const barDe = this.bridge.bus.map((b) => b.scale.x), barPara = Math.max(1, alvo.barramento);
     // os nomes das camadas ficam à esquerda do barramento, fora das peças
     if (alvo.lente === 'rede') {
       const x0 = alvo.pos[BRIDGE][0] - alvo.barramento / 2 - 0.7;
@@ -390,34 +530,53 @@ export class Viewport3D {
         f.geo.setPositions(f.pts.flat());
         f.line.computeLineDistances();
       }
-      this.aplicarForma(m0 + (m1 - m0) * k);
-      this.bridge.bus.scale.x = barDe + (barPara - barDe) * k;
-      (this.bridge.bus.parent!.children[1] as THREE.Object3D).scale.x = this.bridge.bus.scale.x;
-      if (moverCamera) { this.camera.position.lerpVectors(camDe, camPara, k); this.controls.target.lerpVectors(alvoDe, alvoPara, k); }
+      const pk = {} as Peso;
+      for (const l of IDS) pk[l] = p0[l] + (p1[l] - p0[l]) * k;
+      this.aplicarForma(pk);
+      this.bridge.bus.forEach((b, i) => (b.scale.x = barDe[i] + (barPara - barDe[i]) * k));
+      if (moverCamera) {
+        this.controls.target.lerpVectors(alvoDe, alvoPara, k);
+        if (this.plano) { this.orto.position.lerpVectors(ortoDe, ortoPara, k); this.meiaAltura = mhDe + (mhPara - mhDe) * k; this.meiaLargura = mlDe + (mlPara - mlDe) * k; this.ajustarOrto(); }
+        else this.persp.position.lerpVectors(camDe, camPara, k);
+      }
     };
     this.tween = null;
-    if (instantaneo) { passo(1); this.camera.position.copy(camPara); this.controls.target.copy(alvoPara); this.dirty = true; return; }
+    if (instantaneo) {
+      passo(1);
+      this.persp.position.copy(camPara); this.controls.target.copy(alvoPara);
+      this.orto.position.copy(ortoPara); this.meiaAltura = mhPara; this.meiaLargura = mlPara; this.ajustarOrto();
+      this.dirty = true; return;
+    }
     this.tween = { t0: performance.now(), dur: DUR, step: passo };
   }
 
-  /** m: 0 é a forma física, 1 a forma de rede. No meio, as duas se trocam. */
-  private aplicarForma(m: number) {
-    this.morph = m;
-    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), this.bridge, this.gateway];
+  /** Cada forma aparece com o peso da sua lente; no meio, elas se trocam. */
+  private aplicarForma(p: Peso) {
+    this.peso = p;
+    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp];
     for (const e of ents) {
-      const f = Math.max(EPS, 1 - m), r = Math.max(EPS, m);
-      e.fis.visible = m < 1 - EPS; e.red.visible = m > EPS;
-      if (e.achata) e.fis.scale.set(1, f, 1); else e.fis.scale.setScalar(f);
-      e.red.scale.setScalar(r);
-      if (e.label && e.labelY) e.label.obj.position.y = e.labelY[0] + (e.labelY[1] - e.labelY[0]) * m;
+      let lx = 0, ly = 0, lz = 0, vis = 0;
+      for (const l of IDS) {
+        const w = p[l], f = e.forma[l];
+        f.visible = w > EPS && f.children.length > 0;
+        const s = Math.max(EPS, w);
+        if (l === 'fisico' && e.achata) f.scale.set(1, s, 1); else f.scale.setScalar(s);
+        const o = e.labelOff?.[l];
+        if (o) { lx += o[0] * w; ly += o[1] * w; lz += o[2] * w; vis += w; }
+      }
+      if (e.label) {
+        e.label.obj.position.set(lx / (vis || 1), ly / (vis || 1), lz / (vis || 1));
+        e.label.obj.visible = vis > 0.5;
+      }
     }
+    const m = p.rede;
     (this.grid.material as THREE.Material).opacity = 0.55 * (1 - m);
     this.chao.opacity = 1 - m; // na Rede não há chão: é um diagrama de camadas
     this.guias.mats.forEach((mt) => (mt.opacity = 0.7 * m));
     this.guias.els.forEach((el) => (el.style.opacity = String(m)));
     this.guias.g.visible = m > EPS;
-    const cls = m < 0.5 ? 'lente-fisico' : 'lente-rede';
-    if (!this.labels.domElement.classList.contains(cls)) this.labels.domElement.className = `labels3d ${cls}`;
+    const cls = `labels3d lente-${this.dominante}`;
+    if (this.labels.domElement.className !== cls) this.labels.domElement.className = cls;
     this.dirty = true;
   }
 
@@ -430,23 +589,23 @@ export class Viewport3D {
     const de = e.from === 'navegador' ? GATEWAY : e.from ?? '';
     const pts = caminho(this.layout, de, e.node, e.ok ? portaId(e.node, e.port ?? 0) : undefined);
     if (pts.length < 2) return;
-    const curva = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.06, p[2])), false, 'centripetal');
+    const curva = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.04, p[2])), false, 'centripetal');
     const cor = e.ok ? TOM.live : TOM.high;
-    const ficha = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshBasicMaterial({ color: cor, transparent: true }));
-    const rastro = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.25 }));
+    const ficha = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshBasicMaterial({ color: cor, transparent: true }));
+    const rastro = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.25 }));
     this.scene.add(ficha, rastro);
     const acesos = [this.fios.get(fioDe(de)), this.fios.get(fioDe(e.node))].filter(Boolean) as Fio[];
-    acesos.forEach((f) => { f.mat.color.setHex(cor); f.mat.linewidth = 4; });
+    acesos.forEach((f) => { f.mat.color.setHex(cor); this.largura(f.mat, 4); });
     const alvo = this.hosts.get(e.node);
     this.animar(1000, (k) => { const t = ease(k); ficha.position.copy(curva.getPointAt(t)); rastro.position.copy(curva.getPointAt(Math.max(0, t - 0.035))); }, () => {
       this.animar(e.ok ? 700 : 520, (k) => {
         const p = curva.getPointAt(1 - ease(k)); ficha.position.copy(p); rastro.position.copy(p);
         (ficha.material as THREE.MeshBasicMaterial).opacity = 1 - k;
         (rastro.material as THREE.MeshBasicMaterial).opacity = 0.25 * (1 - k);
-        if (!e.ok && alvo) alvo.g.position.x = (this.layout.pos[alvo.id]?.[0] ?? 0) + Math.sin(k * 40) * 0.06 * (1 - k);
+        if (!e.ok && alvo) alvo.g.position.x = (this.layout.pos[alvo.id]?.[0] ?? 0) + Math.sin(k * 40) * 0.05 * (1 - k);
       }, () => {
         this.scene.remove(ficha, rastro); ficha.geometry.dispose(); rastro.geometry.dispose();
-        acesos.forEach((f) => { f.mat.color.setHex(TOM.conduit); f.mat.linewidth = 3; });
+        acesos.forEach((f) => { f.mat.color.setHex(TOM.conduit); this.largura(f.mat, 3); });
       });
     });
   }
@@ -489,7 +648,7 @@ export class Viewport3D {
     if (!this.dirty && !moving) return;
     this.dirty = false;
     this.composer.render();
-    this.labels.render(this.scene, this.camera);
+    this.labels.render(this.scene, this.cam);
   };
 
   private resize() {
@@ -498,16 +657,17 @@ export class Viewport3D {
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.labels.setSize(w, h);
-    this.lineMats.forEach((m) => m.resolution.set(w, h));
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.persp.aspect = w / h;
+    this.persp.updateProjectionMatrix();
+    this.ajustarOrto();
     this.dirty = true;
   }
 
   private pick(ev: PointerEvent | MouseEvent): string | null {
     const r = this.renderer.domElement.getBoundingClientRect();
-    this.ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), this.camera);
-    const alvos = [...this.hosts.values()].map((x) => (this.morph < 0.5 ? x.body : x.card));
+    this.ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), this.cam);
+    const l = this.dominante;
+    const alvos = [...this.hosts.values()].map((x) => x.alvo?.[l]).filter(Boolean) as THREE.Mesh[];
     const hit = this.ray.intersectObjects(alvos)[0];
     return (hit?.object.userData.node as string) ?? null;
   }

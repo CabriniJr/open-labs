@@ -2,29 +2,51 @@
 // o mesmo grafo dá sempre o mesmo desenho, e uma máquina nova só abre espaço.
 //
 // A altura tem significado:
-//  - Físico: é o rack de verdade; os cabos sobem para uma bandeja aérea,
-//    andam juntos num feixe e descem no switch.
-//  - Rede: é a camada. L2 (a bridge, o barramento) embaixo, L3 (os IPs, um
-//    card por máquina) no meio, L4 (as portas TCP) em cima.
-import { BRIDGE, GATEWAY, fioDe, type Grafo, type Lente } from './modelo';
+//  - Físico: o padrão de um datacenter. Cada máquina é um servidor 2U num
+//    rack, de cima para baixo pela ordem do nome; o switch é o 1U no topo do
+//    primeiro rack (top-of-rack). Os cabos descem pelo canal lateral do rack;
+//    os de outros racks passam pela bandeja aérea.
+//  - Rede: a camada. L2 (a bridge, o barramento) embaixo, L3 (um card por
+//    IP) no meio, L4 (as portas TCP) em cima.
+//  - Kubernetes: a abstração. O Node é a base, os Pods ficam em cima dele, e
+//    a porta do container no Pod; a rede do cluster passa por baixo.
+//
+// Toda peça tem posição em todas as lentes (as que não existem numa lente
+// saem de dentro da peça-mãe), e toda rota tem o mesmo número de pontos: é o
+// que permite levar uma lente à outra animando.
+import { BRIDGE, CONTROL_PLANE, GATEWAY, fioDe, type Grafo, type Lente } from './modelo';
 
 export type V3 = [number, number, number];
 export type Layout = {
   lente: Lente;
-  pos: Record<string, V3>;      // hosts, bridge, gateway e portas
+  pos: Record<string, V3>;      // hosts, bridge, gateway, portas, pods, racks
   rotas: Record<string, V3[]>;  // fio → pontos, da peça até a bridge
-  /** comprimento do barramento (lente Rede) */
+  racks: number;
+  /** comprimento do barramento (Rede e Kubernetes) */
   barramento: number;
   camera: { pos: V3; alvo: V3 };
+  /** enquadramento da vista chapada (2D, ortográfica, de frente) */
+  /** vista chapada: o centro e quanto precisa caber, em altura e em largura */
+  plano: { alvo: V3; meiaAltura: number; meiaLargura: number };
 };
 
-// dimensões do rack (o renderizador usa as mesmas)
-export const RACK = { w: 1.6, h: 2.6, d: 1.4 };
+export const SERVIDOR = { w: 1.6, h: 0.3, d: 1.0 };
+export const RACK = { w: 1.9, h: 3.0, d: 1.2, porRack: 6, passo: 2.5 };
+export const SWITCH_Y = RACK.h - 0.28;
 export const NIVEL = { l2: 0.35, l3: 1.55, l4: 2.85 };
-const PONTOS = 48; // toda rota tem o mesmo número de pontos: dá para interpolar entre lentes
+export const K8S = { base: 0.4, pod: 1.15, porta: 1.95, rede: 0.08, passo: 4.0 };
+export const CARD = 2.9;
+const PONTOS = 48;
+
+export const rackId = (i: number) => `rack:${i}`;
 
 export function layoutDe(g: Grafo, lente: Lente): Layout {
-  return lente === 'rede' ? rede(g) : fisico(g);
+  const f = fisico(g);
+  if (lente === 'fisico') return f;
+  const l = lente === 'rede' ? rede(g) : kubernetes(g);
+  // racks que não existem nesta lente ficam onde estavam (e encolhem)
+  for (let i = 0; i < f.racks; i++) l.pos[rackId(i)] ??= f.pos[rackId(i)];
+  return l;
 }
 
 // ---------- Físico ----------
@@ -32,38 +54,55 @@ function fisico(g: Grafo): Layout {
   const pos: Record<string, V3> = {};
   const rotas: Record<string, V3[]> = {};
   const n = g.hosts.length;
-  const porFila = 4, passo = 3.4;
-  const filas = Math.max(1, Math.ceil(n / porFila));
-  g.hosts.forEach((h, i) => {
-    const fila = Math.floor(i / porFila), naFila = Math.min(porFila, n - fila * porFila), col = i % porFila;
-    pos[h.id] = [(col - (naFila - 1) / 2) * passo, 0, -fila * 4.2];
-    h.portas.forEach((p, k) => {
-      const [x, , z] = pos[h.id];
-      pos[p.id] = [x - RACK.w / 2 + 0.32 + (k % 4) * 0.32, RACK.h * 0.56 - Math.floor(k / 4) * 0.26, z + RACK.d / 2 + 0.03];
-    });
-  });
-  const sw: V3 = [0, 0.12, 3.4];
-  pos[BRIDGE] = sw;
-  const largura = Math.min(porFila, Math.max(1, n)) * passo;
-  pos[GATEWAY] = [largura / 2 + 1.2, 0, 3.6];
+  const racks = Math.max(1, Math.ceil(n / RACK.porRack));
+  const xr = (r: number) => (r - (racks - 1) / 2) * RACK.passo;
+  for (let r = 0; r < racks; r++) pos[rackId(r)] = [xr(r), 0, 0];
+  const frente = SERVIDOR.d / 2 + 0.02;
 
-  // bandeja: cada cabo sobe atrás do rack, vai pela bandeja até o tronco
-  // (x = 0) e desce junto com os outros, lado a lado, no switch
-  const bandeja = RACK.h + 0.55;
   g.hosts.forEach((h, i) => {
-    const [x, , z] = pos[h.id];
-    const off = (i - (n - 1) / 2) * 0.07; // o feixe: cabos lado a lado
-    const zb = z - RACK.d / 2 - 0.25;
-    rotas[fioDe(h.id)] = reamostrar(arredondar([
-      [x + 0.3, RACK.h - 0.1, z - RACK.d / 2 + 0.05], [x + 0.3, bandeja + i * 0.04, zb], [off, bandeja + i * 0.04, zb],
-      [off, bandeja + i * 0.04, sw[2] - 0.5], [off, sw[1] + 0.12, sw[2] - 0.5], [off, sw[1] + 0.12, sw[2] - 0.3],
-    ], 0.35));
+    const r = Math.floor(i / RACK.porRack), s = i % RACK.porRack;
+    const y = SWITCH_Y - 0.5 - s * (SERVIDOR.h + 0.08);
+    pos[h.id] = [xr(r), y, 0];
+    h.portas.forEach((p, k) => { pos[p.id] = [xr(r) + 0.2 + (k % 4) * 0.18, y, frente]; });
+    h.pods.forEach((p) => { pos[p.id] = pos[h.id]; });
+  });
+  const x0 = xr(0);
+  pos[BRIDGE] = [x0, SWITCH_Y, 0];
+  pos[CONTROL_PLANE] = [x0, SWITCH_Y, 0];
+  const xFim = xr(racks - 1) + RACK.w / 2;
+  pos[GATEWAY] = [xFim + 1.9, 0, -0.6];
+
+  // cada cabo sai de trás do servidor, vai pelo canal do lado direito do rack
+  // (lado a lado, um feixe) e entra na sua porta do switch, por trás
+  const canal = (r: number) => xr(r) + RACK.w / 2 + 0.12;
+  const bandeja = RACK.h + 0.35;
+  const portaSw = (i: number) => x0 - 0.7 + (i % 12) * 0.12;
+  const zTras = -SERVIDOR.d / 2 - 0.08;
+  g.hosts.forEach((h, i) => {
+    const r = Math.floor(i / RACK.porRack);
+    const [x, y] = pos[h.id];
+    const dz = zTras - (i % RACK.porRack) * 0.045;
+    const pts: V3[] = [[x + 0.5, y, zTras + 0.05], [x + 0.5, y, dz], [canal(r), y, dz]];
+    if (r === 0) pts.push([canal(0), SWITCH_Y, dz]);
+    else pts.push([canal(r), bandeja, dz], [canal(0), bandeja, dz], [canal(0), SWITCH_Y, dz]);
+    pts.push([portaSw(i), SWITCH_Y, dz], [portaSw(i), SWITCH_Y, zTras + 0.05]);
+    rotas[fioDe(h.id)] = reamostrar(arredondar(pts, 0.16));
   });
   const [gx, , gz] = pos[GATEWAY];
-  rotas[fioDe(GATEWAY)] = reamostrar(arredondar([[gx, 0.04, gz], [gx, 0.04, sw[2]], [sw[0] + 1.1, 0.04, sw[2]], [sw[0] + 1.1, sw[1], sw[2]]], 0.4));
+  const dzg = zTras - 0.3;
+  rotas[fioDe(GATEWAY)] = reamostrar(arredondar([
+    [gx, 0.04, gz], [gx, 0.04, dzg], [canal(0) + 0.1, 0.04, dzg], [canal(0) + 0.1, SWITCH_Y, dzg],
+    [portaSw(n), SWITCH_Y, dzg], [portaSw(n), SWITCH_Y, zTras + 0.05],
+  ], 0.25));
 
-  const alcance = Math.max(8, largura + 6) + (filas - 1) * 3;
-  return { lente: 'fisico', pos, rotas, barramento: 0, camera: { pos: [alcance * 0.62, alcance * 0.68, alcance * 0.95], alvo: [0, 0.9, 0.6 - (filas - 1) * 2] } };
+  const largura = xFim - xr(0) + RACK.w + 2.5;
+  const dist = Math.max(8.6, largura * 1.15);
+  const cx = (xr(0) + xFim + 1.5) / 2;
+  return {
+    lente: 'fisico', pos, rotas, racks, barramento: 0,
+    camera: { pos: [cx + dist * 0.42, RACK.h * 1.15, dist * 0.92], alvo: [cx, RACK.h * 0.52, 0] },
+    plano: { alvo: [cx, RACK.h * 0.55, 0], meiaAltura: 2.4, meiaLargura: Math.max(cx - (xr(0) - RACK.w / 2 - 2.7), gx + 1.1 - cx) },
+  };
 }
 
 // ---------- Rede ----------
@@ -73,25 +112,74 @@ function rede(g: Grafo): Layout {
   const n = g.hosts.length;
   const passo = 3.7;
   // as máquinas numa linha só, o gateway na ponta: é um barramento
-  const xs = g.hosts.map((_, i) => (i - n / 2) * passo); // deixa uma vaga à direita para o gateway
+  const xs = g.hosts.map((_, i) => (i - n / 2) * passo);
   g.hosts.forEach((h, i) => {
     pos[h.id] = [xs[i], NIVEL.l3, 0];
     const m = h.portas.length;
     h.portas.forEach((p, k) => { pos[p.id] = [xs[i] + (k - (m - 1) / 2) * 0.78, NIVEL.l4, 0]; });
+    h.pods.forEach((p) => { pos[p.id] = pos[h.id]; });
   });
   const gx = (n / 2) * passo + 0.4;
   pos[GATEWAY] = [gx, NIVEL.l3, 0];
   const x0 = Math.min(...xs, gx) - 1.4, x1 = gx + 1.4;
   pos[BRIDGE] = [(x0 + x1) / 2, NIVEL.l2, 0];
+  pos[CONTROL_PLANE] = pos[BRIDGE];
   for (const id of [...g.hosts.map((h) => h.id), GATEWAY]) {
     const [x] = pos[id];
-    rotas[fioDe(id)] = reamostrar(arredondar([[x, NIVEL.l3 - 0.42, 0], [x, NIVEL.l2, 0], [pos[BRIDGE][0], NIVEL.l2, 0]], 0.25));
+    rotas[fioDe(id)] = reamostrar(arredondar([[x, NIVEL.l3 - 0.45, 0], [x, NIVEL.l2, 0], [pos[BRIDGE][0], NIVEL.l2, 0]], 0.25));
   }
   const largura = x1 - x0;
   // enquadra o barramento e os nomes das camadas, que ficam à esquerda dele
   const dist = Math.max(9.5, (largura + 3.5) * 0.98);
   const cx = pos[BRIDGE][0] - 1.3;
-  return { lente: 'rede', pos, rotas, barramento: largura, camera: { pos: [cx, 4.2, dist], alvo: [cx, 1.55, 0] } };
+  return {
+    lente: 'rede', pos, rotas, racks: 0, barramento: largura,
+    camera: { pos: [cx, 4.2, dist], alvo: [cx, 1.55, 0] },
+    plano: { alvo: [cx, 1.6, 0], meiaAltura: 2.2, meiaLargura: Math.max(cx - (x0 - 2.3), x1 + 0.3 - cx) },
+  };
+}
+
+// ---------- Kubernetes ----------
+function kubernetes(g: Grafo): Layout {
+  const pos: Record<string, V3> = {};
+  const rotas: Record<string, V3[]> = {};
+  const n = g.hosts.length;
+  const xs = g.hosts.map((_, i) => (i - (n - 1) / 2) * K8S.passo);
+  g.hosts.forEach((h, i) => {
+    pos[h.id] = [xs[i], K8S.base, 0];
+    const m = h.pods.length;
+    h.pods.forEach((p, k) => { pos[p.id] = [xs[i] + (k - (m - 1) / 2) * 0.95, K8S.pod, 0]; });
+    // a porta mora no Pod do processo dono; sem dono conhecido, no Node
+    const soltas = h.portas.filter((p) => !p.pod);
+    h.portas.forEach((p) => {
+      if (p.pod) {
+        const irmas = h.portas.filter((q) => q.pod === p.pod);
+        pos[p.id] = [pos[p.pod][0] + (irmas.indexOf(p) - (irmas.length - 1) / 2) * 0.5, K8S.porta, 0];
+      } else {
+        pos[p.id] = [xs[i] + 1.1 + soltas.indexOf(p) * 0.5, K8S.base + 0.45, 0.55];
+      }
+    });
+  });
+  const xMin = (xs[0] ?? 0) - K8S.passo / 2, xMax = (xs[n - 1] ?? 0) + K8S.passo / 2;
+  pos[CONTROL_PLANE] = [xMin - 1.6, K8S.base, 0];
+  pos[GATEWAY] = [xMax + 1.8, K8S.base + 0.5, 1.4];
+  const x0 = pos[CONTROL_PLANE][0] - 1.2, x1 = xMax + 0.6;
+  pos[BRIDGE] = [(x0 + x1) / 2, K8S.rede, 1.25];
+  for (const h of g.hosts) {
+    const [x] = pos[h.id];
+    rotas[fioDe(h.id)] = reamostrar(arredondar([[x, K8S.base - 0.12, 0.8], [x, K8S.rede, 1.25], [pos[BRIDGE][0], K8S.rede, 1.25]], 0.2));
+  }
+  const [gx, gy, gz] = pos[GATEWAY];
+  rotas[fioDe(GATEWAY)] = reamostrar(arredondar([[gx, gy - 0.45, gz], [gx, K8S.rede, gz], [gx, K8S.rede, 1.25], [pos[BRIDGE][0], K8S.rede, 1.25]], 0.2));
+  const xd = gx + 1.3; // a borda direita do card "você"
+  const largura = xd - x0;
+  const cx = (x0 + xd) / 2;
+  const dist = Math.max(10, largura * 1.1);
+  return {
+    lente: 'k8s', pos, rotas, racks: 0, barramento: x1 - x0,
+    camera: { pos: [cx + 1.2, dist * 0.68, dist * 0.82], alvo: [cx, 0.8, 0.3] },
+    plano: { alvo: [cx, 1.1, 0], meiaAltura: 2.2, meiaLargura: largura / 2 + 0.3 },
+  };
 }
 
 // ---------- geometria das rotas ----------

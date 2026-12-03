@@ -7,25 +7,32 @@ import { joke } from './zoeira';
 import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } from '../game/medals';
 import { ItemPreview } from '../apps/Conquistas';
 import { lente } from '../cena/lente';
-import type { Lente } from '../cena/modelo';
+import { LENTES, type Lente } from '../cena/modelo';
 import './buddy.css';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
 // sempre sabe explicar o que está na tela.
 const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
   fisico: [
-    { text: 'Esta é a lente **Físico**. Cada **rack** é uma máquina: um container de verdade, com IP próprio na rede `sj-net`.', mood: 'point' },
-    'Os **LEDs** no rack são processos. Eu leio o `ps` de cada máquina a cada segundo; processo novo, LED novo.',
-    'No **patch panel** fica um conector por porta em LISTEN, que eu tiro do `ss`. Sem conector, ninguém atende.',
-    'Os cabos sobem pra **bandeja** e descem juntos no **switch**, que é a bridge da rede. As **bolinhas** são conexões que o `tcpdump` viu: verde atendeu, vermelha voltou recusada.',
-    'Aperta **2** pra ver a mesma coisa na lente Rede. Mesmas máquinas, outro jeito de olhar.',
+    { text: 'Esta é a lente **Físico**, no padrão de datacenter: cada **servidor** é uma máquina, um container de verdade com IP próprio na `sj-net`.', mood: 'point' },
+    'Os servidores ficam empilhados no **rack**, seis por rack. Os **LEDs** na frente são processos: eu leio o `ps` a cada segundo.',
+    'O **RJ45** na frente é uma porta em LISTEN, tirada do `ss`. Sem conector, ninguém atende.',
+    'No topo do rack fica o **switch** (top-of-rack): é a bridge da rede. Os cabos descem pela lateral; de outro rack, passam pela **bandeja**. As **bolinhas** são conexões que o `tcpdump` viu: verde atendeu, vermelha voltou recusada.',
+    'Aperta **2** pra lente Rede, **3** pra lente Kubernetes. Mesmas máquinas, outro jeito de olhar.',
   ],
   rede: [
     { text: 'Lente **Rede**: aqui a altura é a camada. Embaixo, **L2**, a bridge: o barramento onde todo mundo se enxerga.', mood: 'point' },
     'No meio, **L3**: um card por máquina, com o IP da `eth0`. É o endereço que você usa no `curl`.',
     'Em cima, **L4**: as portas TCP. Cada soquete mostra **quem** está ouvindo, tirado do `ss -p`. Porta sem dono não existe.',
     'Uma conexão desce do card, anda pelo barramento e sobe até a porta. Se não tem soquete lá em cima, volta vermelha: é o **connection refused**.',
-    'Aperta **1** pra voltar pro datacenter. O rack vira card e o card vira rack: é a mesma máquina.',
+    'Aperta **1** pra voltar pro datacenter, **3** pra ver como o Kubernetes enxerga. O servidor vira card e o card vira Node: é a mesma máquina.',
+  ],
+  k8s: [
+    { text: 'Lente **Kubernetes**: é o jeito que o `kubectl` vai te mostrar o mundo. Cada máquina vira um **Node**, a base onde as coisas rodam.', mood: 'point' },
+    'Em cima do Node ficam os **Pods**: cada programa que você sobe (menos o seu shell) vira um. O shell é você entrando, tipo `kubectl exec`.',
+    'A argolinha em cima do Pod é a **containerPort**: a mesma porta do `ss`, agora dita do jeito do manifesto.',
+    'Embaixo corre a **rede dos Pods** (CNI). E à esquerda, tracejado, o **control plane**: apiserver, etcd, scheduler. Hoje tá vazio porque quem monta é você, no Ato 3.',
+    'Aperta **1** pra voltar pro rack. O servidor é o Node, o processo é o Pod: nada mágico, é Linux por baixo.',
   ],
 };
 
@@ -202,7 +209,7 @@ export function Buddy() {
               <div className="bd-text">O que você quer fazer?</div>
               <div className="bd-opts">
                 {l && opt('Me dá uma dica', () => api.hint().catch((e) => buddy.say(String(e.message || e))), 'custa a estrela "sem dicas"', !hintOk)}
-                {opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D[lente.get()]), `lente ${lente.get() === 'rede' ? 'Rede' : 'Físico'}`)}
+                {opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D[lente.get()]), `lente ${LENTES.find((x) => x.id === lente.get())!.nome}`)}
                 {perguntas.length > 0 && opt('Tenho uma pergunta…', () => buddy.panel('perguntas'))}
                 {l && opt('Repete a missão', () => buddy.say([{ text: `**${l.titulo}**: ${l.briefing}`, mood: 'point' }, ...(l.mentor?.intro ?? []).slice(1)]))}
                 {!l && opt('Por onde eu começo?', () => { shell.open('niveis'); buddy.say({ text: 'Abre os **Níveis** e escolhe a primeira fase. As máquinas sobem de verdade, na sua máquina.', mood: 'point' }); })}

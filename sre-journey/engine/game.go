@@ -193,9 +193,9 @@ func (l *Level) validate() error {
 		}
 	}
 	switch l.Viewport {
-	case "", "fisico", "rede":
+	case "", "fisico", "rede", "k8s":
 	default:
-		return fmt.Errorf("viewport %q: use fisico ou rede", l.Viewport)
+		return fmt.Errorf("viewport %q: use fisico, rede ou k8s", l.Viewport)
 	}
 	for i := range l.Coletaveis {
 		c := &l.Coletaveis[i]

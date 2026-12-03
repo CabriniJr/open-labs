@@ -11,15 +11,34 @@ sentido, altura com significado, rótulo que cede, nada se mexe sem motivo.
 ## Estado
 
 **Feito (passo 1 e parte do 2):** modelo de cena puro (`web/src/cena/modelo.ts`),
-layout por lente (`layout.ts`, com testes em `modelo.test.ts`), lentes
-**Físico** e **Rede** com a passagem animada, peças vetoriais com contorno
-grosso, catálogo `ICONES_SRE`, cabos em bandeja com feixe no Físico,
-barramento e camadas L2/L3/L4 na Rede, porta ligada ao processo dono
-(`ss -ltnp` na engine) e `viewport:` no YAML da fase. Teclas 1 e 2 trocam a
-lente; o Marcão explica a lente atual.
+layout por lente (`layout.ts`, com testes em `modelo.test.ts`), três lentes com
+a passagem animada (cada peça tem uma forma por lente e troca de forma no
+meio do caminho), peças vetoriais com contorno grosso, catálogo `ICONES_SRE`,
+porta ligada ao processo dono (`ss -ltnp` na engine) e `viewport:` no YAML.
+Teclas 1, 2 e 3 trocam a lente; V liga a vista 2D; P liga o pixelado; o
+Marcão explica a lente atual.
+
+- **Físico**, no padrão de datacenter: servidor 2U empilhado no rack (seis por
+  rack, de cima para baixo), switch top-of-rack 1U no topo com uma luz de link
+  por cabo, cabos saindo por trás, descendo pelo canal lateral e, de outro
+  rack, passando pela bandeja acima dos racks.
+- **Rede**: a altura é a camada (L2 bridge, L3 card por IP, L4 soquetes).
+- **Kubernetes**: Node (base com kubelet), Pod por programa (o shell não é
+  Pod: é você entrando, o `kubectl exec`), `containerPort` em cima do Pod dono,
+  rede dos Pods (CNI) embaixo, control plane tracejado à esquerda.
+- **2D**: câmera ortográfica de frente, sem névoa, enquadrando altura e
+  largura do layout (`plano.meiaAltura`/`meiaLargura`).
+- **Pixel**: o renderer desenha em 1/3 da resolução e o canvas é ampliado com
+  `image-rendering: pixelated`; a espessura do contorno é escalada para
+  continuar inteira em "pixels grandes". O `RenderPixelatedPass` do three foi
+  testado e descartado: picotava as linhas e custava mais.
+
+**Próximo (não prioritário):** montar os racks e o switch você mesmo
+(arrastar servidor para o rack, ligar cabo na porta do switch, rotas entre
+redes) — vira fase do Ato de redes.
 
 Prévia: `docs/jogo/demo/viewport-lentes.mp4`, `viewport-fisico.png`,
-`viewport-rede.png`.
+`viewport-rede.png`, `viewport-k8s.png`, `viewport-2d.png`.
 
 ## Onde estávamos
 
