@@ -51,7 +51,7 @@ tecnologia. O lugar é o pretexto; o assunto é **como os protocolos funcionam**
 - **Pronto quando.** Testes do modelo e do filme verdes, `qa:labs` passando nos dois modos, e os prints da equipe registrados em `PRINTS`. Feito em 13/11/2026: os sete capítulos têm print real.
 
 #### how-a-switch-learns · a fazer (do B&BLab: Switch Ethernet · Tabela CAM)
-Um switch começa sem saber nada: inunda, aprende pelo MAC de origem, esquece com o tempo e quando o enlace cai. **Altura:** hosts no chão, o switch em 16; a tabela CAM vira prateleira no teto do switch.
+Um switch começa sem saber nada: inunda, aprende pelo MAC de origem, esquece com o tempo e quando o enlace cai. **Mídia:** modelo de estado (`interactive-core`), a tabela protagoniza. **Altura:** hosts no chão, o switch em 16; a tabela CAM vira prateleira no teto do switch.
 
 #### subnetting-by-need · a fazer
 Dividir uma /24 pelo número de pessoas de cada setor, e ver o que quebra quando um setor cresce.
@@ -59,13 +59,13 @@ Dividir uma /24 pelo número de pessoas de cada setor, e ver o que quebra quando
 ## Fase 2 — sair do prédio
 
 #### too-big-for-the-next-link · a fazer (do B&BLab: IP · Fragmentação e PMTUD)
-O mesmo pacote num caminho com MTUs diferentes: IPv4 fragmenta no roteador ou, com DF=1, recebe ICMP 3/4; IPv6 só fragmenta na origem, depois do ICMPv6 Packet Too Big; o black hole quando o ICMP é filtrado. **Cuidado ao portar** (ver `docs/qa/2026-12-03-bblab-validacao.md`): o pacote descartado não segue adiante, a descoberta leva uma rodada por gargalo, e IPv6 não admite enlace abaixo de 1280 B.
+O mesmo pacote num caminho com MTUs diferentes: IPv4 fragmenta no roteador ou, com DF=1, recebe ICMP 3/4; IPv6 só fragmenta na origem, depois do ICMPv6 Packet Too Big; o black hole quando o ICMP é filtrado. **Mídia:** filme com o pacote protagonista (o papelzinho que se parte). **Cuidado ao portar** (ver `docs/qa/2026-12-03-bblab-validacao.md`): o pacote descartado não segue adiante, a descoberta leva uma rodada por gargalo, e IPv6 não admite enlace abaixo de 1280 B.
 
 #### every-router-draws-the-same-map · a fazer (do B&BLab: OSPF e Dijkstra)
-Hello, LSA inundado, todos com o mesmo grafo, cada um roda Dijkstra a partir de si. Correlação com `shortest-path` (algoritmos): o mesmo Dijkstra, agora distribuído.
+Hello, LSA inundado, todos com o mesmo grafo, cada um roda Dijkstra a partir de si. **Mídia:** especializado; o que é novo aqui é a inundação, não o Dijkstra. Correlação com `shortest-path` (algoritmos): o mesmo Dijkstra, agora distribuído.
 
 #### daemon-or-container · a fazer (do B&BLab: Daemon × Container na nuvem)
-Um serviço no host e outro num contêiner atrás do mesmo IP público: portas, NAT do Docker e o que o firewall do host enxerga.
+Um serviço no host e outro num contêiner atrás do mesmo IP público: portas, NAT do Docker e o que o firewall do host enxerga. **Mídia:** filme + 3D.
 
 #### nat-table · a fazer
 Várias conversas ao mesmo tempo atrás de um endereço público: a tabela de PAT com portas diferentes.
@@ -89,7 +89,7 @@ Mover uma linha da ACL e ver o que passa a vazar ou a quebrar.
 - **Pronto quando.** 19 testes do modelo e 8 do filme verdes (plano e iso com os mesmos tempos; alturas proporcionais à cwnd), e2e `congestion-window.spec.ts`, `qa:labs` sem falha nem alerta. Feito em 03/12/2026.
 
 #### the-receivers-window · a fazer (do B&BLab: TCP · Janela deslizante)
-A outra metade: rwnd, janela zero, persist timer, Nagle e Clark, RTO pela RFC 6298 com Karn. Completa o `congestion-window` — a janela efetiva é min(cwnd, rwnd).
+A outra metade: rwnd, janela zero, persist timer, Nagle e Clark, RTO pela RFC 6298 com Karn. Completa o `congestion-window` — a janela efetiva é min(cwnd, rwnd). **Mídia:** filme com os segmentos protagonistas + simulação de eventos.
 
 ## Correlações
 
