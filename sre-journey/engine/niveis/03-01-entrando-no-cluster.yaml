@@ -35,7 +35,7 @@ dicas:
   - '`kubectl create namespace loja` e depois `kubectl config set-context --current --namespace=loja`.'
   - '`kubectl create deployment web --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80`. A imagem já está no nó: o cluster não tem internet.'
   - '`kubectl scale deployment web --replicas=3` e `kubectl expose deployment web --port 80`.'
-desbloqueia: ''
+desbloqueia: k8s-02-sua-primeira-stack
 conclusao: >
   Você saiu do datacenter e entrou numa outra dimensão: o cluster, que é só
   uma API em cima de máquinas. Deployment cria ReplicaSet, ReplicaSet cria

@@ -46,6 +46,9 @@ type Level struct {
 	Coletaveis  []Coletavel                  `yaml:"coletaveis" json:"-"`
 	// lente com que o viewport abre a fase: fisico (padrão) ou rede
 	Viewport string `yaml:"viewport" json:"viewport"`
+	// lentes das dimensões do cluster que a fase libera: nome → objetivo que
+	// destrava ("" = desde o começo). Ex.: planos: estoque
+	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
 }
 
 // Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
@@ -145,6 +148,11 @@ type Check struct {
 	Desejadas int    `yaml:"desejadas"` // pedidas (spec): "escale para 3"
 	// contexto: para onde o kubectl do jogador aponta
 	Contexto string `yaml:"contexto"`
+	// trafego: requisições vistas nos logs dos Pods, de um Deployment para outro
+	Para string `yaml:"para"`
+	Erro bool   `yaml:"erro"` // true: só conta resposta 5xx
+	// só começa a valer depois deste objetivo (quebrar → consertar)
+	Depois string `yaml:"depois"`
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -197,7 +205,7 @@ func (l *Level) validate() error {
 				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
 			}
 		case "porta", "navegador":
-		case "kube", "contexto":
+		case "kube", "contexto", "trafego":
 			if !temK3s {
 				return fmt.Errorf("objetivo %s: %s pede uma máquina tipo: k3s", o.ID, c.Tipo)
 			}
@@ -240,6 +248,19 @@ func (l *Level) validate() error {
 	for _, o := range l.Objetivos {
 		ids[o.ID] = true
 	}
+	for _, o := range l.Objetivos {
+		if o.Check.Depois != "" && !ids[o.Check.Depois] {
+			return fmt.Errorf("objetivo %s: depois %q não existe", o.ID, o.Check.Depois)
+		}
+	}
+	for nome, obj := range l.Lentes {
+		if nome != "arvore" && nome != "planos" {
+			return fmt.Errorf("lente %q desconhecida (arvore, planos)", nome)
+		}
+		if obj != "" && !ids[obj] {
+			return fmt.Errorf("lente %s: objetivo %q não existe", nome, obj)
+		}
+	}
 	for id := range l.Mentor.Objetivos {
 		if !ids[id] {
 			return fmt.Errorf("mentor: objetivo %q não existe", id)
@@ -272,6 +293,7 @@ type Game struct {
 	level     *Level
 	nodes     map[string]*node
 	done      map[string]bool
+	doneAt    map[string]time.Time // quando cada objetivo caiu (depois: só vale o que veio depois)
 	hints     int
 	started   time.Time
 	completed bool
@@ -406,6 +428,7 @@ func (g *Game) StartLevel(id string) error {
 	g.level = l
 	g.nodes = map[string]*node{}
 	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
+	g.doneAt = map[string]time.Time{}
 	g.hints, g.completed, g.stars = 0, false, 0
 	g.kube = nil
 	for _, ln := range l.Nos {
@@ -596,7 +619,7 @@ func (g *Game) judge(ctx context.Context) {
 	newly := false
 	for _, o := range l.Objetivos {
 		g.mu.Lock()
-		already := g.done[o.ID]
+		already := g.done[o.ID] || (o.Check.Depois != "" && !g.done[o.Check.Depois])
 		g.mu.Unlock()
 		if already {
 			continue
@@ -604,6 +627,7 @@ func (g *Game) judge(ctx context.Context) {
 		if g.check(ctx, o.Check, history) {
 			g.mu.Lock()
 			g.done[o.ID] = true
+			g.doneAt[o.ID] = time.Now()
 			g.mu.Unlock()
 			newly = true
 			g.emit(Event{Kind: "objective", OK: true, Text: o.Texto})
@@ -690,6 +714,11 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		return g.checarKube(c)
 	case "contexto":
 		return g.checarContexto(c)
+	case "trafego":
+		g.mu.Lock()
+		desde := g.doneAt[c.Depois]
+		g.mu.Unlock()
+		return g.checarTrafego(c, desde)
 	}
 	return false
 }

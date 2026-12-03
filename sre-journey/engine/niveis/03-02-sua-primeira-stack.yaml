@@ -1,0 +1,305 @@
+id: k8s-02-sua-primeira-stack
+ato: 3
+ato_titulo: Kubernetes
+ordem: 2
+titulo: Sua primeira stack
+briefing: >
+  A loja da cooperativa tem três peças: o site (loja), a API e o estoque.
+  Os manifestos estão em ~/stack na sua estação. Suba de baixo para cima,
+  ligue um cliente comprando sem parar e veja os pedidos atravessarem a stack
+  no viewport. Depois derrube o estoque, veja o erro subir, e conserte.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+lentes: { arvore: '', planos: estoque }
+objetivos:
+  - id: base
+    texto: Aplique a base (namespace loja e o código da stack)
+    check: { tipo: kube, recurso: namespace/loja }
+  - id: fixa
+    texto: Aponte o kubectl para o cluster, no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: estoque
+    texto: Suba o estoque
+    check: { tipo: kube, recurso: deployment/estoque, namespace: loja, replicas: 1 }
+  - id: api
+    texto: Suba a API
+    check: { tipo: kube, recurso: deployment/api, namespace: loja, replicas: 1 }
+  - id: loja
+    texto: Suba o site
+    check: { tipo: kube, recurso: deployment/loja, namespace: loja, replicas: 1 }
+  - id: cliente
+    texto: Ligue o cliente e faça um pedido chegar até o estoque
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque }
+  - id: quebra
+    texto: Derrube o estoque (zero réplicas) e veja o erro chegar no cliente
+    check: { tipo: trafego, namespace: loja, de: cliente, para: loja, erro: true }
+  - id: conserta
+    texto: Traga o estoque de volta e veja os pedidos voltarem a dar certo
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque, depois: quebra }
+dicas:
+  - '`kubectl config use-context sj`, `kubectl apply -f stack/00-base.yaml` e `kubectl config set-context --current --namespace=loja`.'
+  - 'De baixo para cima: `kubectl apply -f stack/estoque.yaml`, depois `stack/api.yaml` e `stack/loja.yaml`. `kubectl get pods -w` mostra eles nascendo.'
+  - '`kubectl apply -f stack/cliente.yaml` liga o cliente. Na lente Planos, cada bolinha é uma linha de log de verdade.'
+  - '`kubectl scale deployment estoque --replicas=0` derruba; `--replicas=1` traz de volta. Quer ver lentidão? `kubectl set env deployment/api LATENCIA_MS=600`.'
+desbloqueia: ''
+conclusao: >
+  Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa
+  pelo Service da loja, desce para a API, para o estoque, e volta. Quando o
+  estoque caiu, o erro subiu a stack inteira até o cliente. É isso que
+  observabilidade mede: o caminho de um pedido, e onde ele quebra.
+mentor:
+  intro:
+    - 'Fase nova: uma **stack** de verdade. Site, API e estoque, cada um num Deployment, cada um com o seu Service.'
+    - 'Os manifestos já estão em `~/stack`. Abre um com `cat` antes de aplicar: é só YAML.'
+    - 'Sobe de baixo pra cima. Quem depende de alguém precisa desse alguém no ar.'
+  objetivos:
+    base: 'O **ConfigMap** `app` carrega o código. Os três Deployments montam o mesmo arquivo e mudam o papel por variável de ambiente.'
+    fixa: 'Dentro da loja. Por enquanto é só a árvore: nada rodando ainda.'
+    estoque: 'Desbloqueou a lente **Planos**! Em cima os Services, no meio os Pods, embaixo os nós. Clica em Planos lá em cima.'
+    api: 'A API acha o estoque pelo nome: `http://estoque`. Quem responde esse nome é o CoreDNS, e quem entrega no Pod é o Service.'
+    loja: 'Stack de pé. Mas ninguém está usando: falta cliente.'
+    cliente: 'Olha as bolinhas! Cada uma é uma linha de log que a API do Kubernetes devolveu. O pedido **sobe** no Service e **desce** no Pod escolhido.'
+    quebra: 'Vermelho subindo a stack: o estoque caiu, a API devolveu 502, a loja também. O cliente só vê "deu erro". Por isso a gente mede cada salto.'
+    conserta: 'Voltou. O Deployment recriou o Pod, o Service achou ele pelo rótulo, e o tráfego voltou sozinho.'
+  perguntas:
+    - pergunta: 'De onde vêm as bolinhas?'
+      resposta:
+        - 'Do log de cada Pod: o engine pede `/api/v1/namespaces/loja/pods/<pod>/log` uma vez por segundo, igual ao `kubectl logs`.'
+        - 'O IP de quem pediu está na linha. O engine procura qual Pod tem aquele IP e desenha a bolinha saindo dele.'
+    - pergunta: 'Por que a bolinha passa pelo Service?'
+      resposta:
+        - 'Porque é por ali que o pedido vai: a API chama `estoque`, que é o nome do Service. O kube-proxy troca o IP do Service pelo de um Pod.'
+        - 'Com duas réplicas, cada bolinha desce num Pod diferente. Testa: `kubectl scale deployment estoque --replicas=2`.'
+arquivos:
+  estacao:
+    stack/00-base.yaml: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: app
+        namespace: loja
+      data:
+        app.py: |
+          # Uma loja em três peças e um cliente, só com a biblioteca padrão do Python.
+          # PAPEL diz quem eu sou; PROXIMO, para quem eu peço. Cada requisição que eu
+          # recebo vira uma linha no log, no formato comum, com o tempo no fim: é dessa
+          # linha que o viewport tira as bolinhas que andam entre os Pods.
+          import json, os, signal, sys, time, urllib.request
+          from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+          PAPEL = os.environ.get("PAPEL", "estoque")
+          PROXIMO = os.environ.get("PROXIMO", "")
+          ESTOQUE = {"caneca": 12, "camiseta": 4, "adesivo": 40}
+
+
+          def latencia():
+              return int(os.environ.get("LATENCIA_MS", "0") or 0) / 1000
+
+
+          class Pedido(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path == "/saude":  # a readinessProbe: não depende de ninguém
+                      return self.responder(200, "ok", silencioso=True)
+                  t0 = time.time()
+                  time.sleep(latencia())
+                  try:
+                      if PAPEL == "estoque":
+                          cod, corpo = 200, json.dumps(ESTOQUE)
+                      else:
+                          with urllib.request.urlopen(PROXIMO, timeout=3) as r:
+                              dado = r.read().decode()
+                          if PAPEL == "api":
+                              cod, corpo = 200, json.dumps({"produtos": json.loads(dado)})
+                          else:
+                              cod, corpo = 200, "<h1>Loja da cooperativa</h1><pre>" + dado + "</pre>"
+                  except Exception as e:
+                      cod, corpo = 502, f"{PAPEL}: {PROXIMO} não respondeu ({e})"
+                  self.ms = int((time.time() - t0) * 1000)
+                  self.responder(cod, corpo)
+
+              def responder(self, cod, corpo, silencioso=False):
+                  self.silencioso = silencioso
+                  b = corpo.encode()
+                  self.send_response(cod)
+                  self.send_header("Content-Type", "text/html; charset=utf-8")
+                  self.send_header("Content-Length", str(len(b)))
+                  self.end_headers()
+                  self.wfile.write(b)
+
+              def log_request(self, code="-", size="-"):
+                  if not getattr(self, "silencioso", False):
+                      self.log_message('"%s" %s %s %dms', self.requestline, code, size, getattr(self, "ms", 0))
+
+
+          def cliente():
+              intervalo = float(os.environ.get("INTERVALO", "0.8"))
+              while True:
+                  try:
+                      urllib.request.urlopen(PROXIMO, timeout=3).read()
+                  except Exception as e:
+                      print("cliente:", e, flush=True)
+                  time.sleep(intervalo)
+
+
+          if __name__ == "__main__":
+              # o Kubernetes manda SIGTERM antes de matar: sair na hora é educado (sem
+              # isso o Pod fica 30 s em Terminating, ainda recebendo pedidos)
+              signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+              if PAPEL == "cliente":
+                  cliente()
+              print(f"{PAPEL} ouvindo na porta 80, pedindo para {PROXIMO or 'ninguém'}", flush=True)
+              ThreadingHTTPServer(("", 80), Pedido).serve_forever()
+    stack/estoque.yaml: |
+      # o banco da loja: guarda quanto tem de cada coisa
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: estoque
+        namespace: loja
+        labels: { app: estoque, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: estoque }
+        template:
+          metadata:
+            labels: { app: estoque, stack: loja }
+          spec:
+            containers:
+              - name: estoque
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: estoque }
+                  - { name: PROXIMO, value: "" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: estoque
+        namespace: loja
+      spec:
+        selector: { app: estoque }
+        ports: [{ port: 80 }]
+    stack/api.yaml: |
+      # a API: pede para o estoque, pelo nome do Service
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        namespace: loja
+        labels: { app: api, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: api }
+        template:
+          metadata:
+            labels: { app: api, stack: loja }
+          spec:
+            containers:
+              - name: api
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: api }
+                  - { name: PROXIMO, value: "http://estoque/itens" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api
+        namespace: loja
+      spec:
+        selector: { app: api }
+        ports: [{ port: 80 }]
+    stack/loja.yaml: |
+      # o site: pede para a API
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: loja
+        namespace: loja
+        labels: { app: loja, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: loja }
+        template:
+          metadata:
+            labels: { app: loja, stack: loja }
+          spec:
+            containers:
+              - name: loja
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: loja }
+                  - { name: PROXIMO, value: "http://api/produtos" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: loja
+        namespace: loja
+      spec:
+        selector: { app: loja }
+        ports: [{ port: 80 }]
+    stack/cliente.yaml: |
+      # alguém comprando sem parar: um pedido a cada 0,8 s
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: cliente
+        namespace: loja
+        labels: { app: cliente, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: cliente }
+        template:
+          metadata:
+            labels: { app: cliente, stack: loja }
+          spec:
+            containers:
+              - name: cliente
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: cliente }
+                  - { name: PROXIMO, value: "http://loja/" }
+                  - { name: INTERVALO, value: "0.8" }
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }

@@ -38,8 +38,39 @@ em tamanho de leitura (a descida de nível dos labs do OpenLabs).
 - Modelo puro e testado em `dimensoes/modelo.ts` (dimensão a partir da API,
   saúde, árvore, mapa, câmera).
 
-**Próximo:** lentes dentro do cluster (rede dos Pods e Services, Pods por Node,
-fluxo de tráfego), mais tipos (StatefulSet, Ingress, ConfigMap, Job), rollout
+### Lente Planos: a stack rodando
+
+Dentro do namespace há lentes, cada uma com o seu motor, e a fase decide
+quando cada uma destrava (`lentes: { planos: estoque }` no YAML: a aba mostra
+o cadeado com o objetivo que falta e um selo NOVO quando abre).
+
+| lente | ensina | motor |
+|---|---|---|
+| Árvore | quem é dono de quem | `ClusterView.tsx` (cartões estilo Argo) |
+| Planos | por onde o pedido passa | `PlanosView.tsx` (três andares em perspectiva oblíqua) |
+
+- **Andares**: Services (nome e IP estáveis), Pods (onde o código roda),
+  Nodes (as máquinas). Verticais: o seletor do Service até os Pods (tracejado
+  correndo) e cada Pod no seu Node. Colunas por app, na ordem de quem chama
+  quem (aprendida do próprio tráfego).
+- **Tráfego de verdade**: a engine lê, pela API, o log recente de cada Pod
+  (`/api/v1/namespaces/<ns>/pods/<pod>/log?sinceSeconds=10&timestamps=true`)
+  uma vez por segundo, tira as linhas de log de acesso e resolve a origem pelo
+  IP do Pod. O snapshot leva uma janela de 8 s (`kube.trafego`).
+- **Fichas**: o pedido desce a stack salto a salto (sobe no Service do
+  chamado, desce no Pod que atendeu); a resposta volta de baixo para cima na
+  cor do salto — verde, amarela se passou de 300 ms (e anda mais devagar),
+  vermelha se 5xx. Quem recebe pisca. Cada Service mostra RED: req/s, % de
+  erro e a mediana do tempo.
+- O lote de cada segundo é tocado com o espaçamento real entre as linhas, e as
+  fichas andam num laço de rAF fora do React.
+- Modelo puro e testado em `dimensoes/planos.ts`.
+
+Vídeo: [`demo/viewport-planos.mp4`](demo/viewport-planos.mp4).
+
+**Próximo:** traces do OpenTelemetry no lugar do log de acesso (um span por
+salto, com o trace inteiro destacado ao clicar), lente de rede dos Pods
+(CNI, kube-proxy), mais tipos (StatefulSet, Ingress, ConfigMap, Job), rollout
 animado ReplicaSet a ReplicaSet, e a lente 3D "Kubernetes" do datacenter
 aposentada se as dimensões cobrirem o que ela ensina.
 

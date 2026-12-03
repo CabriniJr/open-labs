@@ -66,6 +66,17 @@ estilo Argo CD, desenhada direto da API do Kubernetes
 ![Dimensão cluster](../docs/jogo/demo/dimensao-cluster.png)
 ![Dimensão namespace](../docs/jogo/demo/dimensao-namespace.png)
 
+**Lente Planos** (fase "Sua primeira stack"): dentro do namespace, a stack em
+três andares — Services em cima, Pods no meio, Nodes embaixo — com o tráfego
+de verdade passando. Cada ficha é uma linha do log de acesso de um Pod, lida
+pela API: o pedido sobe no Service de quem é chamado e desce no Pod que
+atendeu; a resposta volta verde, amarela se lenta, vermelha se 5xx. Cada
+Service mostra taxa, erro e tempo (RED). A lente destrava quando o primeiro
+serviço sobe ([vídeo](../docs/jogo/demo/viewport-planos.mp4)).
+
+![Planos com tráfego](../docs/jogo/demo/planos-trafego.png)
+![Planos com o estoque fora](../docs/jogo/demo/planos-erro.png)
+
 **Lentes do datacenter**: a mesma fase no Físico, na Rede e no Kubernetes,
 e a vista chapada (2D)
 ([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
@@ -280,7 +291,18 @@ objetivos:
     check: { tipo: contexto, contexto: sj, namespace: loja }
   - id: escala              # um objeto da API: prontas (replicas) ou pedidas (desejadas)
     check: { tipo: kube, recurso: deployment/web, namespace: loja, desejadas: 3 }
+  - id: quebra              # tráfego visto nos logs de acesso: de um Deployment para outro
+    check: { tipo: trafego, namespace: loja, de: cliente, para: loja, erro: true }
+  - id: conserta            # depois: só conta o que aconteceu depois daquele objetivo
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque, depois: quebra }
+lentes: { arvore: '', planos: estoque }   # lente do namespace → objetivo que destrava
 ```
+
+O tráfego sai do log de acesso no formato comum (`IP - - [data] "GET / HTTP/1.1"
+200 -`, o do `http.server` do Python e do nginx), com o tempo opcional no fim
+(` 12ms`). A origem é o Pod dono do IP. O k3s sobe com
+`restrict_oom_score_adj` no containerd, para os Pods rodarem também em VMs e
+containers aninhados que não deixam baixar o `oom_score_adj`.
 
 Coletáveis escondidos (o item com cada id fica em `web/src/game/medals.ts`):
 

@@ -13,6 +13,8 @@ export type LevelState = {
   completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string; mentor: Mentor;
   coletaveis: string[] | null;
   viewport?: string;
+  /** lentes das dimensões do cluster: nome → objetivo que destrava ('' = livre) */
+  lentes?: Record<string, string>;
 };
 // O cluster como a API do Kubernetes devolve (ver engine/kube.go)
 export type KubeObj = {
@@ -22,9 +24,12 @@ export type KubeObj = {
   node?: string; ip?: string; ports?: number[]; image?: string; revision?: string; created: number;
 };
 export type KubeEvent = { type: string; reason: string; message: string; kind: string; ns: string; name: string; t: number };
+/** uma requisição de verdade entre Pods, lida do log de acesso de quem recebeu */
+export type KubeHop = { de?: string; deIP: string; para: string; ns: string; metodo: string; caminho: string; status: number; ms?: number; t: number };
 export type KubeState = {
   up: boolean; fase: 'subindo' | 'pronto' | 'erro'; erro?: string; cluster: string; maquina: string;
   context: string; namespace: string; de?: string; objetos: KubeObj[]; eventos: KubeEvent[];
+  trafego?: KubeHop[];
 };
 export type Snapshot = {
   type: 'state'; status: 'idle' | 'starting' | 'running' | 'error'; error?: string;

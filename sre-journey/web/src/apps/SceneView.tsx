@@ -4,6 +4,8 @@ import { LENTES, type Lente } from '../cena/modelo';
 import { lente, useLente } from '../cena/lente';
 import { useWorld, world } from '../world';
 import { ClusterView } from '../dimensoes/ClusterView';
+import { PlanosView } from '../dimensoes/PlanosView';
+import { lenteLivre } from '../dimensoes/planos';
 import { dimensao, useDimensao } from '../dimensoes/dimensao';
 import { comandoPara, dimensaoDaApi, type Dimensao } from '../dimensoes/modelo';
 import { ICONES_K8S, type IconeK8s } from '../dimensoes/icones';
@@ -15,6 +17,14 @@ function Ic({ n }: { n: IconeK8s }) {
 }
 
 const LEGENDA_K8S = '♥ Healthy   ◌ Progressing   ✕ Degraded   ? Missing   ·   roda: zoom   arraste: mover   clique: inspecionar';
+const LEGENDA_PLANOS = 'em cima Services   ·   no meio Pods   ·   embaixo Nodes   ·   cada ficha é uma linha de log de acesso   ·   clique: inspecionar';
+
+// as lentes de dentro do namespace, cada uma com o seu motor
+const LENTES_NS = [
+  { id: 'arvore', nome: 'Árvore', icone: 'arvore', dica: 'Quem é dono de quem (estilo Argo CD)' },
+  { id: 'planos', nome: 'Planos', icone: 'planos', dica: 'Services, Pods e Nodes em andares, com o tráfego de verdade' },
+] as const;
+type LenteNs = (typeof LENTES_NS)[number]['id'];
 
 const LEGENDA: Record<Lente, string> = {
   fisico: 'rack com servidores   ·   switch no topo   ·   ● processo (LED)   ▭ porta em LISTEN (RJ45)   • conexão TCP',
@@ -43,6 +53,14 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   const naK8s = dim.nivel !== 'datacenter' && !!kube;
   const [portal, setPortal] = useState(0);
   const antes = useRef<Dimensao['nivel']>('datacenter');
+  // lentes do namespace: liberadas pelos objetivos da fase (lentes: no YAML)
+  const feitos = new Set((snap.level?.objetivos ?? []).filter((o) => o.done).map((o) => o.id));
+  const livre = (id: string) => lenteLivre(id, snap.level?.lentes, feitos);
+  const [lenteNs, setLenteNs] = useState<LenteNs>('arvore');
+  const [vistas, setVistas] = useState<Set<string>>(() => new Set(['arvore']));
+  const escolher = (id: LenteNs) => { setLenteNs(id); setVistas((v) => new Set(v).add(id)); };
+  const lenteAtiva: LenteNs = livre(lenteNs) ? lenteNs : 'arvore';
+  const naPlanos = dim.nivel === 'namespace' && lenteAtiva === 'planos';
   const mudar = (p: Partial<Prefs>) => setPrefs((x) => { const n = { ...x, ...p }; localStorage.setItem(PREFS, JSON.stringify(n)); return n; });
 
   useEffect(() => {
@@ -88,6 +106,11 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
       {kube && (
         <div className={`dim-k8s${naK8s ? ' on' : ''}`} aria-hidden={!naK8s}>
           <ClusterView kube={kube} dim={dim} onEntrar={(ns) => dimensao.ir({ nivel: 'namespace', ns })} />
+          {dim.nivel === 'namespace' && livre('planos') && (
+            <div className={`dim-planos${naPlanos ? ' on' : ''}`} aria-hidden={!naPlanos}>
+              <PlanosView kube={kube} ns={dim.ns} ativo={naK8s && naPlanos} />
+            </div>
+          )}
         </div>
       )}
       <div key={portal} className={`dim-portal${portal ? ' vai' : ''}`} />
@@ -98,6 +121,21 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
           <button className={dim.nivel === 'cluster' ? 'on' : ''} disabled={!pronto} onClick={() => dimensao.ir({ nivel: 'cluster' })} title={pronto ? 'O que a API do Kubernetes sabe' : 'o cluster ainda está subindo'}><Ic n="cluster" />{kube.cluster}</button>
           {dim.nivel === 'namespace' && <><span className="sep">›</span><button className="on"><Ic n="namespace" />{dim.ns}</button></>}
         </nav>
+      )}
+      {naK8s && dim.nivel === 'namespace' && (
+        <div className="dim-lentes" role="tablist" aria-label="Lente do namespace">
+          {LENTES_NS.map((x) => {
+            const ok = livre(x.id), quando = snap.level?.lentes?.[x.id];
+            const trava = quando ? snap.level?.objetivos.find((o) => o.id === quando)?.texto : undefined;
+            return (
+              <button key={x.id} role="tab" aria-selected={lenteAtiva === x.id} className={lenteAtiva === x.id ? 'on' : ''} disabled={!ok}
+                title={ok ? x.dica : trava ? `Desbloqueia em: ${trava}` : 'Desbloqueia mais adiante no Ato 3'} onClick={() => escolher(x.id)}>
+                <Ic n={x.icone} />{x.nome}{!ok && ' 🔒'}
+                {ok && !vistas.has(x.id) && <span className="novo">NOVO</span>}
+              </button>
+            );
+          })}
+        </div>
       )}
       {kube && dimensao.manual() && <div className="dim-comando">pro kubectl ir junto: <b>{comandoPara(dim)}</b></div>}
       {kube && !pronto && <div className="dim-subindo">{kube.fase === 'erro' ? `cluster com erro: ${kube.erro}` : 'cluster subindo…'}</div>}
@@ -117,7 +155,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
           <button className={prefs.pixel ? 'on' : ''} aria-pressed={prefs.pixel} title="Estilo retrô, pixel sutil (tecla P)" onClick={() => mudar({ pixel: !prefs.pixel })}>Retrô</button>
         </div>
       )}
-      <div className="vp-legend">{naK8s ? LEGENDA_K8S : LEGENDA[l]}</div>
+      <div className="vp-legend">{naK8s ? (naPlanos ? LEGENDA_PLANOS : LEGENDA_K8S) : LEGENDA[l]}</div>
     </div>
   );
 }

@@ -121,6 +121,8 @@ type NodeSpec struct {
 	Privileged bool
 	Cmd        []string
 	Binds      []string // volumes nomeados, "nome:/caminho"
+	// arquivos gravados entre criar e iniciar (caminho absoluto → conteúdo)
+	Antes map[string]string
 }
 
 func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
@@ -164,6 +166,11 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	err := d.do(ctx, "POST", "/containers/create?"+q.Encode(), body, &out)
 	if err != nil {
 		return "", err
+	}
+	if len(s.Antes) > 0 {
+		if err := d.putTree(ctx, out.Id, s.Antes); err != nil {
+			return "", fmt.Errorf("gravando arquivos antes de iniciar: %w", err)
+		}
 	}
 	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/start", nil, nil); err != nil {
 		return "", err
@@ -219,6 +226,37 @@ func (d *Docker) PutFile(ctx context.Context, id, dir, name string, data []byte)
 	}
 	q := url.Values{"path": {dir}}
 	return d.do(ctx, "PUT", "/containers/"+id+"/archive?"+q.Encode(), &buf, nil)
+}
+
+// putTree grava arquivos com os diretórios que faltarem (serve em container
+// criado e ainda parado: é como a config chega antes do programa ler).
+func (d *Docker) putTree(ctx context.Context, id string, files map[string]string) error {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	dirs := map[string]bool{}
+	for p, content := range files {
+		p = strings.TrimPrefix(p, "/")
+		parts := strings.Split(p, "/")
+		for i := 1; i < len(parts); i++ {
+			dir := strings.Join(parts[:i], "/") + "/"
+			if !dirs[dir] {
+				dirs[dir] = true
+				if err := tw.WriteHeader(&tar.Header{Name: dir, Typeflag: tar.TypeDir, Mode: 0o755, ModTime: time.Now()}); err != nil {
+					return err
+				}
+			}
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(content)), ModTime: time.Now()}); err != nil {
+			return err
+		}
+		if _, err := tw.Write([]byte(content)); err != nil {
+			return err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	return d.do(ctx, "PUT", "/containers/"+id+"/archive?path=%2F", &buf, nil)
 }
 
 // ---------- exec ----------

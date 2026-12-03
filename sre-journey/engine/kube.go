@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -81,6 +82,22 @@ type KubeState struct {
 	De        string      `json:"de,omitempty"` // a máquina de onde veio o último kubectl config
 	Objetos   []KubeObj   `json:"objetos"`
 	Eventos   []KubeEvent `json:"eventos"`
+	Trafego   []KubeHop   `json:"trafego"`
+}
+
+// KubeHop é uma requisição de verdade entre Pods, tirada do log de acesso de
+// quem recebeu (o formato comum: "IP - - [data] "GET /x HTTP/1.1" 200 -").
+// De é o Pod dono do IP de origem; vazio quando veio de fora do cluster.
+type KubeHop struct {
+	De      string `json:"de,omitempty"`
+	DeIP    string `json:"deIP"`
+	Para    string `json:"para"`
+	NS      string `json:"ns"`
+	Metodo  string `json:"metodo"`
+	Caminho string `json:"caminho"`
+	Status  int    `json:"status"`
+	Ms      int    `json:"ms,omitempty"` // quando o servidor anota "12ms" no fim
+	T       int64  `json:"t"`
 }
 
 type kube struct {
@@ -91,6 +108,8 @@ type kube struct {
 	cfg   kubeconfig // o do k3s, com os certificados do admin
 	sig   string     // assinatura do último estado, para só avisar quando muda
 	nodes map[string]string
+	visto map[string]time.Time // último instante de log lido, por Pod
+	hops  []KubeHop
 }
 
 // ---------- kubeconfig ----------
@@ -185,11 +204,49 @@ func clienteDaAPI(c kubeconfig) (*http.Client, error) {
 
 func (n LevelNode) k3s() bool { return n.Tipo == "k3s" }
 
+// A config do containerd do k3s, igual à que ele gera, com uma linha a mais:
+// restrict_oom_score_adj. O kubelet pede oom_score_adj -998 para o sandbox
+// de cada Pod, e em máquinas que não deixam baixar esse valor (VMs aninhadas,
+// containers dentro de containers) o Pod nunca sai de ContainerCreating.
+// Com a linha, o Pod herda o valor do containerd e sobe em qualquer lugar.
+const containerdTmpl = `version = 2
+
+[plugins."io.containerd.internal.v1.opt"]
+  path = "/var/lib/rancher/k3s/agent/containerd"
+[plugins."io.containerd.grpc.v1.cri"]
+  stream_server_address = "127.0.0.1"
+  stream_server_port = "10010"
+  enable_selinux = false
+  enable_unprivileged_ports = true
+  enable_unprivileged_icmp = true
+  device_ownership_from_security_context = false
+  sandbox_image = "rancher/mirrored-pause:3.6"
+  restrict_oom_score_adj = true
+
+[plugins."io.containerd.grpc.v1.cri".containerd]
+  snapshotter = "overlayfs"
+  disable_snapshot_annotations = true
+
+[plugins."io.containerd.grpc.v1.cri".cni]
+  bin_dir = "/bin"
+  conf_dir = "/var/lib/rancher/k3s/agent/etc/cni/net.d"
+
+[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+  runtime_type = "io.containerd.runc.v2"
+
+[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+  SystemdCgroup = false
+
+[plugins."io.containerd.grpc.v1.cri".registry]
+  config_path = "/var/lib/rancher/k3s/agent/etc/containerd/certs.d"
+`
+
 func k3sSpec(ln LevelNode) NodeSpec {
 	return NodeSpec{
 		Name: ln.Nome, Image: k3sImage, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus(),
 		Privileged: true,
 		Binds:      []string{kubeVolume + ":" + kubeBinDir},
+		Antes:      map[string]string{"/var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl": containerdTmpl},
 		Cmd: []string{"server", "--node-name=" + ln.Nome, "--tls-san=" + ln.Nome, "--tls-san=" + ln.IP,
 			"--disable=traefik,metrics-server,local-storage", "--disable-network-policy", "--write-kubeconfig-mode=644"},
 	}
@@ -583,16 +640,174 @@ func (g *Game) observarAPI(ctx context.Context) {
 		}
 		return a.Name < b.Name
 	})
-	sig, _ := json.Marshal([]any{objs, eventos})
+	hops := g.observarTrafego(c, objs)
+	sig, _ := json.Marshal([]any{objs, eventos, hops})
 	k := g.kube
 	k.mu.Lock()
 	mudou := string(sig) != k.sig || !k.st.Up
 	k.sig = string(sig)
-	k.st.Up, k.st.Objetos, k.st.Eventos = true, objs, eventos
+	k.st.Up, k.st.Objetos, k.st.Eventos, k.st.Trafego = true, objs, eventos, hops
 	k.mu.Unlock()
 	if mudou {
 		g.changed()
 	}
+}
+
+// ---------- tráfego ----------
+
+// O log de acesso no formato comum, que o http.server do Python, o nginx e o
+// Apache escrevem. O tempo de resposta é opcional: " 12ms" no fim da linha.
+var reAcesso = regexp.MustCompile(`^(\S+) \S+ \S+ \[[^\]]*\] "(\S+) (\S+)[^"]*" (\d{3}) \S+(?: (\d+)ms)?`)
+
+// janela de tráfego que vai no snapshot e que o juiz olha
+const janelaTrafego = 8 * time.Second
+
+// lerAcesso transforma linhas "timestamp linha" (kubectl logs --timestamps)
+// em hops novos, depois de `desde`. Devolve o último instante visto.
+func lerAcesso(log string, desde time.Time) (hops []KubeHop, ultimo time.Time) {
+	ultimo = desde
+	for _, ln := range strings.Split(log, "\n") {
+		ts, resto, ok := strings.Cut(ln, " ")
+		if !ok {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, ts)
+		if err != nil || !t.After(desde) {
+			continue
+		}
+		ultimo = t
+		m := reAcesso.FindStringSubmatch(resto)
+		if m == nil {
+			continue
+		}
+		st, _ := strconv.Atoi(m[4])
+		ms, _ := strconv.Atoi(m[5])
+		hops = append(hops, KubeHop{DeIP: m[1], Metodo: m[2], Caminho: m[3], Status: st, Ms: ms, T: t.UnixMilli()})
+	}
+	return hops, ultimo
+}
+
+// observarTrafego lê, pela API, o log recente de cada Pod rodando fora do
+// kube-system e junta numa janela curta. Quem é a origem sai do IP.
+func (g *Game) observarTrafego(ctx context.Context, objs []KubeObj) []KubeHop {
+	k := g.kube
+	porIP := map[string]string{}
+	var pods []KubeObj
+	for _, o := range objs {
+		if o.Kind != "Pod" || o.IP == "" {
+			continue
+		}
+		porIP[o.IP] = o.Name
+		if o.NS != "kube-system" && o.Status == "Running" && len(pods) < 24 {
+			pods = append(pods, o)
+		}
+	}
+	type res struct {
+		pod  KubeObj
+		hops []KubeHop
+		t    time.Time
+	}
+	k.mu.Lock()
+	if k.visto == nil {
+		k.visto = map[string]time.Time{}
+	}
+	desde := map[string]time.Time{}
+	for _, p := range pods {
+		desde[p.UID] = k.visto[p.UID]
+	}
+	k.mu.Unlock()
+	agora := time.Now()
+	out := make(chan res, len(pods))
+	var wg sync.WaitGroup
+	for _, p := range pods {
+		wg.Add(1)
+		go func(p KubeObj) {
+			defer wg.Done()
+			d := desde[p.UID]
+			if d.IsZero() {
+				d = agora.Add(-janelaTrafego)
+			}
+			txt, err := g.texto(ctx, fmt.Sprintf("/api/v1/namespaces/%s/pods/%s/log?timestamps=true&sinceSeconds=10&limitBytes=262144", p.NS, p.Name))
+			if err != nil {
+				return
+			}
+			h, t := lerAcesso(txt, d)
+			out <- res{p, h, t}
+		}(p)
+	}
+	wg.Wait()
+	close(out)
+
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for r := range out {
+		k.visto[r.pod.UID] = r.t
+		for _, h := range r.hops {
+			h.Para, h.NS, h.De = r.pod.Name, r.pod.NS, porIP[h.DeIP]
+			k.hops = append(k.hops, h)
+		}
+	}
+	corte := agora.Add(-janelaTrafego).UnixMilli()
+	vivos := k.hops[:0]
+	for _, h := range k.hops {
+		if h.T >= corte {
+			vivos = append(vivos, h)
+		}
+	}
+	sort.SliceStable(vivos, func(i, j int) bool { return vivos[i].T < vivos[j].T })
+	if len(vivos) > 120 {
+		vivos = vivos[len(vivos)-120:]
+	}
+	k.hops = vivos
+	return append([]KubeHop{}, vivos...)
+}
+
+func (g *Game) texto(ctx context.Context, caminho string) (string, error) {
+	k := g.kube
+	k.mu.Lock()
+	api, base := k.api, k.url
+	k.mu.Unlock()
+	req, _ := http.NewRequestWithContext(ctx, "GET", base+caminho, nil)
+	resp, err := api.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("%s: %s", caminho, resp.Status)
+	}
+	return string(b), err
+}
+
+// doDeployment: o Pod web-7944bd8dd6-s8qx2 é do Deployment web.
+func doDeployment(pod, dep string) bool {
+	if dep == "" {
+		return true
+	}
+	if !strings.HasPrefix(pod, dep+"-") {
+		return false
+	}
+	// web-xxxxxxxxx-yyyyy: dois pedaços depois do nome
+	return strings.Count(pod[len(dep)+1:], "-") == 1
+}
+
+// checarTrafego: "o cliente chamou a loja e deu certo" (ou deu 5xx, com erro).
+func (g *Game) checarTrafego(c Check, desde time.Time) bool {
+	if g.kube == nil {
+		return false
+	}
+	g.kube.mu.Lock()
+	defer g.kube.mu.Unlock()
+	for _, h := range g.kube.hops {
+		if h.T <= desde.UnixMilli() || (c.Namespace != "" && h.NS != c.Namespace) || !doDeployment(h.De, c.De) || !doDeployment(h.Para, c.Para) || h.De == "" && c.De != "" {
+			continue
+		}
+		if c.Erro == (h.Status >= 500) && (c.Erro || h.Status < 400) {
+			return true
+		}
+	}
+	return false
 }
 
 type podCS struct {
@@ -679,6 +894,9 @@ func (g *Game) kubeSnapshot() *KubeState {
 	}
 	if s.Eventos == nil {
 		s.Eventos = []KubeEvent{}
+	}
+	if s.Trafego == nil {
+		s.Trafego = []KubeHop{}
 	}
 	return &s
 }

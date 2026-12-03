@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestContextoAtual(t *testing.T) {
@@ -78,5 +79,35 @@ func TestReKubeConfig(t *testing.T) {
 	}
 	if reKubeConfig.MatchString("kubectl get pods") {
 		t.Error("get pods não muda contexto")
+	}
+}
+
+func TestLerAcesso(t *testing.T) {
+	log := "2026-12-03T20:00:01.100000000Z 10.42.0.9 - - [03/Dec/2026 20:00:01] \"GET /produtos HTTP/1.1\" 200 - 14ms\n" +
+		"2026-12-03T20:00:01.200000000Z servindo na porta 80\n" +
+		"2026-12-03T20:00:02.000000000Z 10.42.0.7 - - [03/Dec/2026 20:00:02] \"GET / HTTP/1.1\" 502 -\n"
+	desde, _ := time.Parse(time.RFC3339, "2026-12-03T20:00:01Z")
+	hops, ultimo := lerAcesso(log, desde)
+	if len(hops) != 2 || hops[0].DeIP != "10.42.0.9" || hops[0].Ms != 14 || hops[0].Caminho != "/produtos" || hops[1].Status != 502 {
+		t.Fatalf("%+v", hops)
+	}
+	if again, _ := lerAcesso(log, ultimo); len(again) != 0 {
+		t.Fatalf("leu de novo: %+v", again)
+	}
+}
+
+func TestDoDeployment(t *testing.T) {
+	for _, c := range []struct {
+		pod, dep string
+		ok       bool
+	}{
+		{"web-7944bd8dd6-s8qx2", "web", true},
+		{"web-api-7944bd8dd6-s8qx2", "web", false},
+		{"web-api-7944bd8dd6-s8qx2", "web-api", true},
+		{"loja-1", "", true},
+	} {
+		if doDeployment(c.pod, c.dep) != c.ok {
+			t.Errorf("%s / %s", c.pod, c.dep)
+		}
 	}
 }
