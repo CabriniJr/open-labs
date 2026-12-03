@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
-	"sort"
 	"strings"
 )
 
@@ -27,26 +26,6 @@ const (
 	DiasPorMes      = 30
 	DescontoReserva = 0.35 // compromisso de 30 dias na Nuvenzinha
 )
-
-// ---------- cargos ----------
-
-type Cargo struct {
-	Nome     string  `json:"nome"`
-	Estrelas int     `json:"estrelas"` // para poder fazer a entrevista
-	Salario  float64 `json:"salario"`  // por mês
-}
-
-var Cargos = []Cargo{
-	{"Desempregado", 0, 0},
-	{"Estagiário", 2, 1600},
-	{"Júnior I", 3, 3200},
-	{"Júnior II", 6, 4500},
-	{"Júnior III", 10, 6000},
-	{"Pleno I", 16, 8500},
-	{"Pleno II", 24, 11000},
-	{"Sênior", 34, 15000},
-	{"Staff", 48, 22000},
-}
 
 // ---------- a nuvem ----------
 
@@ -82,20 +61,33 @@ type ProdutoSpec struct {
 	Crescimento float64 `yaml:"crescimento" json:"crescimento"` // ao dia, com reputação boa
 	ReceitaMil  float64 `yaml:"receita_mil" json:"receitaMil"`  // R$ por mil pedidos atendidos
 	Mercado     float64 `yaml:"mercado" json:"mercado"`         // teto da demanda média (padrão: 10× a inicial)
+	SLO         float64 `yaml:"slo" json:"slo"`                 // disponibilidade prometida (padrão 99%)
+}
+
+func (p *Produto) slo() float64 {
+	if p.SLO > 0 {
+		return p.SLO
+	}
+	return 0.99
 }
 
 type Produto struct {
 	ID string `json:"id"` // a fase que entregou
 	ProdutoSpec
-	Desde      float64        `json:"desde"`
-	Base       float64        `json:"base"` // demanda média de hoje, sem pico nem evento
-	Maquinas   map[string]int `json:"maquinas"`
-	Reserva    map[string]int `json:"reserva,omitempty"` // máquinas compromissadas (pagas mesmo desligadas)
-	ReservaAte float64        `json:"reservaAte,omitempty"`
-	Rep        float64        `json:"rep"` // reputação 0..100
-	Evento     string         `json:"evento,omitempty"`
-	EventoAte  float64        `json:"eventoAte,omitempty"`
-	EventoX    float64        `json:"eventoX,omitempty"`
+	Desde       float64        `json:"desde"`
+	Base        float64        `json:"base"` // demanda média de hoje, sem pico nem evento
+	Maquinas    map[string]int `json:"maquinas"`
+	Reserva     map[string]int `json:"reserva,omitempty"` // máquinas compromissadas (pagas mesmo desligadas)
+	ReservaAte  float64        `json:"reservaAte,omitempty"`
+	Rep         float64        `json:"rep"` // reputação 0..100
+	Evento      string         `json:"evento,omitempty"`
+	EventoAte   float64        `json:"eventoAte,omitempty"`
+	EventoX     float64        `json:"eventoX,omitempty"`
+	Obs         bool           `json:"obs"`                   // stack de observabilidade ligada
+	Plantonista bool           `json:"plantonista,omitempty"` // um bot do seu time (gestão)
+	Incidente   *Incidente     `json:"incidente,omitempty"`
+	CicloAtend  float64        `json:"cicloAtend"` // pedidos atendidos e pedidos feitos no ciclo (para o SLO)
+	CicloDem    float64        `json:"cicloDem"`
 	// o agora, para o console
 	DemandaAgora float64 `json:"demandaAgora"`
 	Capacidade   float64 `json:"capacidade"`
@@ -156,6 +148,15 @@ type Eco struct {
 	Entrevista *Entrevista        `json:"entrevista,omitempty"`
 	Partidas   int                `json:"partidas"` // quantas vezes já recomeçou
 	Correndo   bool               `json:"correndo"` // o relógio está andando agora
+	// carreira (carreira.go)
+	Empresa        string          `json:"empresa,omitempty"`
+	Salario        float64         `json:"salario,omitempty"` // o negociado (0: o da tabela)
+	Advertencias   int             `json:"advertencias"`
+	Trilha         string          `json:"trilha,omitempty"`
+	UltimaPromocao float64         `json:"ultimaPromocao"`
+	Ciclo          Ciclo           `json:"ciclo"`
+	Avaliacao      *Avaliacao      `json:"avaliacao,omitempty"`
+	Capacidades    map[string]bool `json:"capacidades,omitempty"` // o que você já sabe pôr em prod
 }
 
 func NovaEco() *Eco {
@@ -239,6 +240,19 @@ func (e *Eco) Entrega(l *Level, estrelas int) Entrega {
 	en.Total = math.Round(en.Base * en.Qualidade * en.Prazo)
 	en.JaPago = e.Pago[l.ID]
 	en.Valor = math.Max(0, en.Total-en.JaPago)
+	if e.empregado() {
+		if en.Prazo >= 1 {
+			e.Ciclo.NoPrazo++
+		} else {
+			e.Ciclo.Atrasadas++
+		}
+	}
+	for _, c := range l.Habilita {
+		if e.Capacidades == nil {
+			e.Capacidades = map[string]bool{}
+		}
+		e.Capacidades[c] = true
+	}
 	if en.Valor > 0 {
 		e.Pago[l.ID] = en.Total
 		e.Caixa += en.Valor
@@ -318,6 +332,9 @@ func picoDoDia(dia float64) float64 {
 
 func (p *Produto) custoPorDia(dia float64) float64 {
 	c := 0.0
+	if p.Obs {
+		c += ObsPrecoDia
+	}
 	reserva := p.ReservaAte > dia
 	for _, t := range Catalogo {
 		n := p.Maquinas[t.ID]
@@ -348,8 +365,9 @@ func (e *Eco) medir(p *Produto) {
 		x = p.EventoX
 	}
 	p.DemandaAgora = p.Base * picoDoDia(e.Dia) * x
-	p.Capacidade = p.capacidade()
-	atendido := math.Min(p.DemandaAgora, p.Capacidade)
+	capX, perda, recX := p.efeitoIncidente(e.Dia)
+	p.Capacidade = math.Round(p.capacidade() * capX)
+	atendido := math.Min(p.DemandaAgora, p.Capacidade) * (1 - perda)
 	p.Erro = 0
 	if p.DemandaAgora > 0 {
 		p.Erro = 1 - atendido/p.DemandaAgora
@@ -358,7 +376,7 @@ func (e *Eco) medir(p *Produto) {
 	if p.Capacidade > 0 {
 		p.Utilizacao = math.Min(1, p.DemandaAgora/p.Capacidade)
 	}
-	p.ReceitaDia = atendido * 86400 / 1000 * p.ReceitaMil
+	p.ReceitaDia = atendido * 86400 / 1000 * p.ReceitaMil * recX
 	p.CustoDia = p.custoPorDia(e.Dia)
 }
 
@@ -388,16 +406,23 @@ func (e *Eco) Avancar(dt float64, rng *rand.Rand) []string {
 			p.Maquinas["xepa"] = n - 1
 			avisos = append(avisos, fmt.Sprintf("%s: a Nuvenzinha tomou de volta uma xepa.micro (é spot, né)", p.Nome))
 		}
+		avisos = append(avisos, e.incidentes(p, dt, rng)...)
 		e.medir(p)
 		// reputação: erro derruba rápido, estabilidade sobe devagar
 		if ligado || p.DemandaAgora > 0 {
 			if p.Erro > 0.02 {
 				p.Rep -= p.Erro * 40 * dt
-			} else {
+			} else if p.Incidente == nil {
 				p.Rep += 3 * dt
+			}
+			if p.Incidente != nil && p.Incidente.Tipo == "dependencia" {
+				p.Rep -= 6 * dt // venda que não fecha também vira reclamação
 			}
 			p.Rep = math.Max(0, math.Min(100, p.Rep))
 		}
+		// o SLO do ciclo: pedidos atendidos sobre pedidos feitos
+		p.CicloDem += p.DemandaAgora * dt
+		p.CicloAtend += p.DemandaAgora * (1 - p.Erro) * dt
 		// a demanda cresce com reputação boa (até o tamanho do mercado: logística)
 		// e encolhe com reputação ruim
 		taxa := p.Crescimento * (p.Rep - 45) / 55
@@ -437,8 +462,12 @@ func (e *Eco) virada(d int) []string {
 			e.lanca("Receita de prod: "+p.Nome, p.recDia)
 		}
 		if p.custoAcum > 0.5 {
-			e.Caixa -= p.custoAcum
-			e.lanca("Fatura Nuvenzinha: "+p.Nome, -p.custoAcum)
+			if e.especialista() {
+				e.lanca(fmt.Sprintf("Fatura Nuvenzinha: %s (%s, paga pela empresa: custo? que custo)", p.Nome, brl(p.custoAcum)), 0)
+			} else {
+				e.Caixa -= p.custoAcum
+				e.lanca("Fatura Nuvenzinha: "+p.Nome, -p.custoAcum)
+			}
 		}
 		p.recDia, p.custoAcum = 0, 0
 		if p.ReservaAte > 0 && float64(d) >= p.ReservaAte {
@@ -446,10 +475,13 @@ func (e *Eco) virada(d int) []string {
 			avisos = append(avisos, p.Nome+": a reserva de 30 dias acabou, preço cheio de novo")
 		}
 	}
-	if s := Cargos[e.Cargo].Salario; s > 0 && d%DiasPorMes == 0 {
+	if s := e.salarioAtual(); s > 0 && d%DiasPorMes == 0 {
 		e.Caixa += s
 		e.lanca("Salário ("+Cargos[e.Cargo].Nome+")", s)
 		avisos = append(avisos, fmt.Sprintf("Caiu o salário: %s", brl(s)))
+	}
+	if d%DiasPorMes == 0 {
+		avisos = append(avisos, e.avaliar()...)
 	}
 	if e.Caixa < 0 {
 		j := -e.Caixa * JurosCheque
@@ -499,133 +531,4 @@ func brl(v float64) string {
 		return "-R$ " + b.String()
 	}
 	return "R$ " + b.String()
-}
-
-// ---------- entrevistas ----------
-
-type Questao struct {
-	Nivel    int      `yaml:"nivel" json:"-"` // a partir de que cargo (índice) ela aparece
-	Texto    string   `yaml:"texto" json:"texto"`
-	Opcoes   []string `yaml:"opcoes" json:"opcoes"`
-	Certa    int      `yaml:"certa" json:"-"`
-	Feedback string   `yaml:"feedback" json:"-"`
-}
-
-type Entrevista struct {
-	Para       int       `json:"para"` // cargo em jogo
-	Empresa    string    `json:"empresa"`
-	Recrutador string    `json:"recrutador"`
-	Perguntas  []Questao `json:"perguntas"`
-	certas     []int
-	feedbacks  []string
-}
-
-type ResultadoEntrevista struct {
-	Passou    bool     `json:"passou"`
-	Acertos   int      `json:"acertos"`
-	Total     int      `json:"total"`
-	Cargo     string   `json:"cargo"`
-	Salario   float64  `json:"salario"`
-	Certas    []int    `json:"certas"`
-	Feedbacks []string `json:"feedbacks"`
-	Fala      string   `json:"fala"`
-}
-
-var empresas = []struct{ nome, recrutador string }{
-	{"PagaLogo", "Tati do RH, com um café maior que a cabeça"},
-	{"Fintech do Primo", "o primo, de bermuda, na call com a câmera desligada"},
-	{"Cooperativa Digital", "Dona Cida, que já viu muito estagiário passar"},
-	{"Unicórnio Série A", "um VP de 24 anos que fala \"escalar\" a cada frase"},
-	{"Banco Bão", "um comitê de quatro pessoas e um formulário de 12 páginas"},
-}
-
-// ProximoCargo: o cargo que a entrevista disputa e se as estrelas deixam.
-func (e *Eco) ProximoCargo(estrelas int) (int, bool) {
-	if e.Cargo+1 >= len(Cargos) {
-		return 0, false
-	}
-	return e.Cargo + 1, estrelas >= Cargos[e.Cargo+1].Estrelas
-}
-
-const perguntasPorEntrevista = 5
-const acertosParaPassar = 4
-
-func (e *Eco) ComecaEntrevista(estrelas int, banco []Questao, rng *rand.Rand) (*Entrevista, error) {
-	if e.Fim != nil {
-		return nil, fmt.Errorf("game over: recomece primeiro")
-	}
-	if e.Entrevista != nil {
-		return e.Entrevista, nil
-	}
-	alvo, ok := e.ProximoCargo(estrelas)
-	if !ok {
-		if alvo == 0 {
-			return nil, fmt.Errorf("você já está no topo")
-		}
-		return nil, fmt.Errorf("para %s precisa de %d★ (você tem %d)", Cargos[alvo].Nome, Cargos[alvo].Estrelas, estrelas)
-	}
-	if e.EsperaAte > e.Dia {
-		return nil, fmt.Errorf("o RH disse \"a gente te liga\": espere até o dia %d", int(e.EsperaAte)+1)
-	}
-	var pool []Questao
-	for _, p := range banco {
-		if p.Nivel <= alvo {
-			pool = append(pool, p)
-		}
-	}
-	if len(pool) < perguntasPorEntrevista {
-		return nil, fmt.Errorf("banco de perguntas pequeno demais para %s", Cargos[alvo].Nome)
-	}
-	// as mais difíceis que cabem no cargo primeiro, embaralhadas
-	rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
-	sort.SliceStable(pool, func(i, j int) bool { return pool[i].Nivel > pool[j].Nivel })
-	esc := pool[:perguntasPorEntrevista]
-	rng.Shuffle(len(esc), func(i, j int) { esc[i], esc[j] = esc[j], esc[i] })
-	emp := empresas[rng.Intn(len(empresas))]
-	en := &Entrevista{Para: alvo, Empresa: emp.nome, Recrutador: emp.recrutador}
-	for _, p := range esc {
-		// as opções embaralhadas: a certa não pode morar sempre no mesmo lugar
-		ordem := rng.Perm(len(p.Opcoes))
-		q := p
-		q.Opcoes = make([]string, len(p.Opcoes))
-		for novo, velho := range ordem {
-			q.Opcoes[novo] = p.Opcoes[velho]
-			if velho == p.Certa {
-				q.Certa = novo
-			}
-		}
-		en.Perguntas = append(en.Perguntas, q)
-		en.certas = append(en.certas, q.Certa)
-		en.feedbacks = append(en.feedbacks, q.Feedback)
-	}
-	e.Entrevista = en
-	// entrevista custa um dia: você faltou no bico para ir
-	e.Dia += 1
-	e.lanca("Dia perdido indo na entrevista ("+emp.nome+")", 0)
-	return en, nil
-}
-
-func (e *Eco) Responder(respostas []int) (ResultadoEntrevista, error) {
-	en := e.Entrevista
-	if en == nil {
-		return ResultadoEntrevista{}, fmt.Errorf("nenhuma entrevista em andamento")
-	}
-	r := ResultadoEntrevista{Total: len(en.Perguntas), Certas: en.certas, Feedbacks: en.feedbacks}
-	for i, c := range en.certas {
-		if i < len(respostas) && respostas[i] == c {
-			r.Acertos++
-		}
-	}
-	r.Passou = r.Acertos >= acertosParaPassar
-	e.Entrevista = nil
-	if r.Passou {
-		e.Cargo = en.Para
-		r.Cargo, r.Salario = Cargos[e.Cargo].Nome, Cargos[e.Cargo].Salario
-		r.Fala = fmt.Sprintf("Parabéns! A %s te contratou como %s. Salário: %s por mês, cai a cada 30 dias.", en.Empresa, r.Cargo, brl(r.Salario))
-		e.lanca("Contratado: "+r.Cargo+" na "+en.Empresa, 0)
-	} else {
-		e.EsperaAte = e.Dia + 3
-		r.Fala = fmt.Sprintf("\"Gostamos muito do seu perfil, mas seguimos com outro candidato.\" Dá para tentar de novo no dia %d.", int(e.EsperaAte)+1)
-	}
-	return r, nil
 }

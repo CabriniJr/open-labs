@@ -55,6 +55,21 @@ func (g *Game) carregarEco() {
 	g.eco = &e
 }
 
+// aprendeu: o que as fases já feitas ensinaram vira capacidade em prod. O
+// conhecimento sobrevive ao Recomeçar (as estrelas também).
+func (g *Game) aprendeu() {
+	for _, l := range g.levels {
+		if g.progress[l.ID] > 0 {
+			for _, c := range l.Habilita {
+				if g.eco.Capacidades == nil {
+					g.eco.Capacidades = map[string]bool{}
+				}
+				g.eco.Capacidades[c] = true
+			}
+		}
+	}
+}
+
 // salvarEco: chamar com g.mu travado.
 func (g *Game) salvarEco() {
 	if g.progPath == "" {
@@ -100,7 +115,7 @@ func (g *Game) relogio() {
 		}
 		g.mu.Unlock()
 		for _, a := range avisos {
-			g.emit(Event{Kind: "grana", OK: !strings.HasPrefix(a, "BAD") && !strings.Contains(a, "banco"), Text: a})
+			g.emit(Event{Kind: "grana", OK: !avisoRuim(a), Text: a})
 		}
 		if mudou {
 			g.changed()
@@ -118,14 +133,22 @@ func (g *Game) pagarEntrega(l *Level, estrelas int) Entrega {
 // EcoSnap é o que a UI recebe: o estado e o que dá para fazer com ele.
 type EcoSnap struct {
 	*Eco
-	Estrelas int           `json:"estrelas"`
-	CargoAt  Cargo         `json:"cargoAtual"`
-	Proximo  *Cargo        `json:"proximo,omitempty"`
-	Elegivel bool          `json:"elegivel"`
-	Catalogo []TipoMaquina `json:"catalogo"`
-	Limite   float64       `json:"limite"`
-	Vida     float64       `json:"custoDeVida"`
-	SegDia   float64       `json:"segundosPorDia"`
+	Estrelas      int           `json:"estrelas"`
+	CargoAt       Cargo         `json:"cargoAtual"`
+	Proximo       *Cargo        `json:"proximo,omitempty"`
+	Elegivel      bool          `json:"elegivel"`
+	PDI           bool          `json:"pdi"`
+	PorquePDI     string        `json:"porquePDI,omitempty"`
+	PrecisaTrilha bool          `json:"precisaTrilha"`
+	Previa        *Avaliacao    `json:"previa,omitempty"`
+	Bots          int           `json:"bots"`
+	ObsLiberada   bool          `json:"obsLiberada"`
+	ObsPreco      float64       `json:"obsPreco"`
+	Cargos        []Cargo       `json:"cargos"`
+	Catalogo      []TipoMaquina `json:"catalogo"`
+	Limite        float64       `json:"limite"`
+	Vida          float64       `json:"custoDeVida"`
+	SegDia        float64       `json:"segundosPorDia"`
 }
 
 // ecoJSON: chamar com g.mu travado. Serializa já, para o snapshot não
@@ -136,19 +159,42 @@ func (g *Game) ecoJSON() json.RawMessage {
 		c := Cargos[alvo]
 		s.Proximo, s.Elegivel = &c, ok && g.eco.EsperaAte <= g.eco.Dia
 	}
+	s.CargoAt.Salario = g.eco.salarioAtual() // o negociado, não o da tabela
+	s.PDI, s.PorquePDI = g.eco.PodePDI(s.Estrelas)
+	s.PrecisaTrilha, s.Bots, s.Cargos = g.eco.PrecisaTrilha(), g.eco.Bots(), Cargos
+	s.ObsLiberada, s.ObsPreco = g.eco.Capacidades["observabilidade"], ObsPrecoDia
+	if g.eco.empregado() {
+		p := g.eco.Previa()
+		s.Previa = &p
+	}
 	b, _ := json.Marshal(s)
 	return b
 }
 
 // ---------- API ----------
 
+// avisoRuim: o balão sai vermelho (alerta, reclamação, demissão, quebra)
+func avisoRuim(a string) bool {
+	for _, p := range []string{"BAD", "ALERTA", "Cliente reclamou", "Você foi demitido", "Demitido"} {
+		if strings.HasPrefix(a, p) {
+			return true
+		}
+	}
+	return strings.Contains(a, "banco") || strings.Contains(a, "Advertência")
+}
+
+func rng() *rand.Rand { return rand.New(rand.NewSource(time.Now().UnixNano())) }
+
 func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 	g := s.g
 	var body struct {
 		Produto   string `json:"produto"`
-		Tipo      string `json:"tipo"`
+		Tipo      string `json:"tipo"` // máquina, ou entrevista: externa | pdi
 		Delta     int    `json:"delta"`
 		Respostas []int  `json:"respostas"`
+		Acao      string `json:"acao"` // resolver: rollback | reiniciar | circuit
+		On        bool   `json:"on"`   // obs, plantonista
+		Trilha    string `json:"trilha"`
 	}
 	if r.Method != "POST" {
 		http.Error(w, "use POST", http.StatusMethodNotAllowed)
@@ -169,14 +215,32 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 	case "reservar":
 		err = g.eco.Reservar(body.Produto)
 	case "entrevista":
-		res, err = g.eco.ComecaEntrevista(g.estrelas(), g.banco, rand.New(rand.NewSource(time.Now().UnixNano())))
+		res, err = g.eco.ComecaEntrevista(body.Tipo, g.estrelas(), g.banco, rng())
 	case "entrevista/responder":
-		res, err = g.eco.Responder(body.Respostas)
+		var r ResultadoEntrevista
+		r, err = g.eco.Responder(body.Respostas, rng())
+		res = r
+		if err == nil && r.Demitido {
+			defer g.emit(Event{Kind: "grana", OK: false, Text: "Demitido: o Marcão viu seu \"open to work\""})
+		}
+	case "trilha":
+		err = g.eco.EscolherTrilha(body.Trilha)
+	case "obs":
+		err = g.eco.Observabilidade(body.Produto, body.On)
+	case "plantonista":
+		err = g.eco.EscalarPlantonista(body.Produto, body.On)
+	case "resolver":
+		var msg string
+		msg, err = g.eco.Resolver(body.Produto, body.Acao)
+		if err == nil {
+			defer g.emit(Event{Kind: "grana", OK: true, Text: msg})
+		}
 	case "recomecar":
 		if g.eco.Fim == nil {
 			err = fmt.Errorf("ainda dá para virar o jogo: recomeçar só depois do bad ending")
 		} else {
 			g.eco = g.eco.Recomecar()
+			g.aprendeu()
 		}
 	default:
 		g.mu.Unlock()

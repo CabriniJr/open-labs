@@ -63,8 +63,15 @@ fase é uma entrega paga por qualidade (estrelas) e prazo (dias de jogo, 1 dia
 salário; e o que você entrega vai para "prod" na **Nuvenzinha**, um negócio
 simulado com demanda, pico, eventos, máquinas spot, reserva e fatura — FinOps
 na prática. Estourou o cheque especial: bad ending, motorista de aplicativo.
+Empregado, a cada 30 dias tem avaliação (SLOs de prod, prazo, MTTR dos
+incidentes): duas advertências e é rua. Sobe pelo **PDI com o Marcão** (seguro)
+ou por **entrevista em outro lugar** (paga mais, mas se reprovar ele pode ver
+o seu "open to work"). Prod quebra sozinho, e sem **observabilidade** você só
+sabe quando o cliente reclama. No Sênior, a carreira bifurca: **gestão** (bots
+plantonistas) ou **especialista** (a empresa paga a fatura, você só pega SEV1).
 Detalhes em [`docs/jogo/tycoon.md`](../docs/jogo/tycoon.md)
-([vídeo](../docs/jogo/demo/tycoon.mp4)).
+([vídeo do tycoon](../docs/jogo/demo/tycoon.mp4),
+[vídeo da carreira](../docs/jogo/demo/carreira.mp4)).
 
 **Dimensões do viewport**: o seu kubectl leva o viewport do datacenter para
 dentro do cluster e do namespace — `kubectl config use-context sj` mergulha na

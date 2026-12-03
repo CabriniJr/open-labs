@@ -2,8 +2,11 @@
 // container de verdade: é o negócio. Demanda que cresce com a reputação,
 // pico à noite, eventos (influencer, Black Friday), spot que some, fatura
 // diária. A graça é atender o pico sem pagar máquina parada: FinOps.
+// E prod quebra: incidentes aleatórios que só se veem com observabilidade
+// ligada (senão, quando o cliente reclama), e um SLO por ciclo que pesa na
+// avaliação do Marcão.
 import { useState } from 'react';
-import { brl, dicaDe, ecoApi, lucroDia, quando, type Eco, type Produto } from '../game/eco';
+import { ACOES, botsEmUso, brl, dicaDe, disponibilidade, ecoApi, lucroDia, pct, quando, type Eco, type Produto } from '../game/eco';
 import { useEco } from '../game/useEco';
 
 export function Nuvem() {
@@ -17,7 +20,8 @@ export function Nuvem() {
         <div className="nv-marca">☁ Nuvenzinha <small>console · região sa-leste-do-bairro-1</small></div>
         <div className="nv-totais">
           <span>receita <b className="pos">{brl(receita)}/dia</b></span>
-          <span>fatura <b className="neg">{brl(fatura)}/dia</b></span>
+          <span>fatura <b className="neg">{brl(fatura)}/dia</b>{e.trilha === 'especialista' && e.cargo > 0 && <small className="nv-paga"> (a empresa paga)</small>}</span>
+          {e.bots > 0 && <span title="bots plantonistas do seu time">🤖 {botsEmUso(e)}/{e.bots} escalados</span>}
           <span>{quando(e.dia)}</span>
         </div>
       </header>
@@ -40,26 +44,40 @@ function ProdutoCard({ p, e }: { p: Produto; e: Eco }) {
   const reservado = !!p.reservaAte && p.reservaAte > e.dia;
   const acao = (f: () => Promise<unknown>) => { setErro(''); f().catch((x) => setErro(String(x.message ?? x))); };
   return (
-    <section className={`nv-prod${p.erro > 0.02 ? ' caindo' : ''}`}>
+    <section className={`nv-prod${p.erro > 0.02 ? ' caindo' : ''}${p.incidente?.detectado ? ' fogo' : ''}`}>
       <div className="nv-prod-cab">
         <b>{p.nome}</b>
         <span className="nv-desde">em prod desde o dia {Math.floor(p.desde) + 1}</span>
         <span className={`nv-lucro ${lucro >= 0 ? 'pos' : 'neg'}`}>{lucro >= 0 ? '+' : ''}{brl(lucro)}/dia</span>
       </div>
+      {p.incidente?.detectado && <IncidenteBox p={p} e={e} acao={acao} />}
       {p.evento && <div className="nv-evento">📈 {p.evento}: ×{p.eventoX?.toFixed(1)} de tráfego até {quando(p.eventoAte ?? 0)}</div>}
       <div className="nv-corpo">
-        <Grafico p={p} />
+        {p.obs ? <Grafico p={p} /> : <div className="nv-graf nv-cego" title="Sem observabilidade não tem métrica: você vê a fatura e a receita, mais nada">🙈 sem observabilidade<small>você não vê demanda, erro nem latência: só a fatura</small></div>}
         <dl className="nv-kpis">
-          <dt>demanda agora</dt><dd>{p.demandaAgora.toFixed(1)} req/s</dd>
+          <dt>demanda agora</dt><dd>{p.obs ? `${p.demandaAgora.toFixed(1)} req/s` : '?'}</dd>
           <dt>capacidade</dt><dd>{p.capacidade} req/s</dd>
-          <dt>pedidos perdidos</dt><dd className={p.erro > 0.02 ? 'neg' : ''}>{(p.erro * 100).toFixed(1)}%</dd>
-          <dt>utilização</dt><dd className={p.utilizacao < 0.3 ? 'aviso' : ''}>{Math.round(p.utilizacao * 100)}%</dd>
+          <dt>pedidos perdidos</dt><dd className={p.obs && p.erro > 0.02 ? 'neg' : ''}>{p.obs ? `${(p.erro * 100).toFixed(1)}%` : '?'}</dd>
+          <dt>utilização</dt><dd className={p.obs && p.utilizacao < 0.3 ? 'aviso' : ''}>{p.obs ? `${Math.round(p.utilizacao * 100)}%` : '?'}</dd>
           <dt>receita</dt><dd className="pos">{brl(p.receitaDia)}/dia</dd>
           <dt>fatura</dt><dd className="neg">{brl(p.custoDia)}/dia</dd>
           <dt>reputação</dt><dd><span className="nv-rep"><i style={{ width: `${p.rep}%`, background: p.rep < 40 ? '#d33' : p.rep < 65 ? '#e9a400' : '#2a9d3c' }} /></span> {Math.round(p.rep)}</dd>
         </dl>
       </div>
-      <div className={`nv-dica ${dica.tom}`}>💡 {dica.texto}</div>
+      <SLOBar p={p} />
+      <div className={`nv-dica ${dica.tom}`}>💡 {p.obs ? dica.texto : 'Sem observabilidade, isto é chute: liga a stack para ver demanda e erro, e para o alerta chegar antes do cliente reclamar.'}</div>
+      <div className="nv-ops">
+        <label className={e.obsLiberada ? '' : 'trancado'} title={e.obsLiberada ? `Métricas, logs e alertas: ${brl(e.obsPreco)}/dia` : 'Você ainda não aprendeu: termine "Sua primeira stack" para saber montar observabilidade em prod'}>
+          <input type="checkbox" checked={p.obs} disabled={!e.obsLiberada} onChange={(x) => acao(() => ecoApi.obs(p.id, x.target.checked))} />
+          📡 Observabilidade {e.obsLiberada ? <small>{brl(e.obsPreco)}/dia</small> : <small>🔒 aprenda numa fase</small>}
+        </label>
+        {e.bots > 0 && (
+          <label title="Um bot do seu time fica de plantão: resolve o que o alerta pegar (precisa de observabilidade)">
+            <input type="checkbox" checked={!!p.plantonista} disabled={!p.plantonista && botsEmUso(e) >= e.bots} onChange={(x) => acao(() => ecoApi.plantonista(p.id, x.target.checked))} />
+            🤖 Bot plantonista
+          </label>
+        )}
+      </div>
       <table className="nv-maqs">
         <thead><tr><th>máquina</th><th>req/s</th><th>R$/dia</th><th>ligadas</th></tr></thead>
         <tbody>
@@ -110,5 +128,41 @@ function Grafico({ p }: { p: Produto }) {
       <text x={4} y={11}>{Math.round(max)} req/s</text>
       <text x={W - 4} y={H - 4} textAnchor="end">agora</text>
     </svg>
+  );
+}
+
+/** o incidente detectado: sintoma e as três ações; o jogador escolhe */
+function IncidenteBox({ p, e, acao }: { p: Produto; e: Eco; acao: (f: () => Promise<unknown>) => void }) {
+  const i = p.incidente!;
+  const horas = Math.max(0, (e.dia - i.desde) * 24);
+  const cuida = e.trilha === 'especialista' && e.cargo > 0 && !i.grande ? 'o plantão está segurando' : p.plantonista ? 'o bot plantonista está nisso' : '';
+  return (
+    <div className={`nv-incidente${i.grande ? ' grande' : ''}`} role="alert">
+      <div className="nv-inc-cab">
+        <b>{i.como === 'alerta' ? '🚨 ALERTA' : '🐦 Cliente reclamou'}{i.grande ? ' · SEV1' : ''}</b>
+        <span>começou há {horas < 1 ? 'menos de 1h' : `${Math.round(horas)}h`}{i.como === 'reclamação' ? ' (você soube agora)' : ''}</span>
+      </div>
+      <p>Sintoma: <b>{i.sintoma}</b>.{cuida && <i> ({cuida})</i>}</p>
+      <div className="nv-inc-acoes">
+        {ACOES.map((a) => <button key={a.id} className="xpbtn" onClick={() => acao(() => ecoApi.resolver(p.id, a.id))}>{a.nome}</button>)}
+      </div>
+      <small>Ação errada não resolve e conta uma hora a mais no MTTR. O MTTR entra na avaliação do ciclo.</small>
+    </div>
+  );
+}
+
+/** o SLO do ciclo: atendidos ÷ pedidos, contra a meta */
+function SLOBar({ p }: { p: Produto }) {
+  const meta = p.slo || 0.99;
+  const d = disponibilidade(p);
+  if (d === null) return null;
+  // a barra mostra de (meta − 5 pontos) a 100%: o que importa é a beira
+  const piso = meta - 0.05, f = (x: number) => Math.max(0, Math.min(1, (x - piso) / (1 - piso))) * 100;
+  return (
+    <div className={`nv-slo ${d >= meta ? 'ok' : 'furado'}`} title="Disponibilidade do ciclo: pedidos atendidos sobre pedidos feitos. Furou, pesa na avaliação">
+      <span>SLO do ciclo</span>
+      <div className="nv-slo-barra"><i style={{ width: `${f(d)}%` }} /><b style={{ left: `${f(meta)}%` }} /></div>
+      <span><b>{p.obs ? pct(d, 2) : '?'}</b> / meta {pct(meta, 1)}</span>
+    </div>
   );
 }

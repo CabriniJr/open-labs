@@ -117,7 +117,8 @@ func TestDemandaParaNoMercado(t *testing.T) {
 	rng := rand.New(rand.NewSource(2))
 	for i := 0; i < 400; i++ {
 		e.Avancar(1, rng)
-		e.Caixa = 1e6 // não quebrar no meio do teste
+		e.Caixa = 1e6     // não quebrar no meio do teste
+		p.Incidente = nil // aqui só interessa o mercado: alguém sempre resolve
 	}
 	if p.Base > 100.5 || p.Base < 60 {
 		t.Fatalf("base %v: devia crescer e parar perto de 100", p.Base)
@@ -157,10 +158,10 @@ func TestEntrevista(t *testing.T) {
 	}
 	e := NovaEco()
 	rng := rand.New(rand.NewSource(3))
-	if _, err := e.ComecaEntrevista(0, banco, rng); err == nil {
+	if _, err := e.ComecaEntrevista("externa", 0, banco, rng); err == nil {
 		t.Fatal("sem estrelas não devia ter entrevista")
 	}
-	en, err := e.ComecaEntrevista(2, banco, rng)
+	en, err := e.ComecaEntrevista("externa", 2, banco, rng)
 	if err != nil || len(en.Perguntas) != perguntasPorEntrevista || en.Para != 1 {
 		t.Fatalf("%v %+v", err, en)
 	}
@@ -168,7 +169,7 @@ func TestEntrevista(t *testing.T) {
 	pos := map[int]bool{}
 	for k := 0; k < 20; k++ {
 		x := NovaEco()
-		y, _ := x.ComecaEntrevista(2, banco, rng)
+		y, _ := x.ComecaEntrevista("externa", 2, banco, rng)
 		for i, q := range y.Perguntas {
 			pos[y.certas[i]] = true
 			if q.Opcoes[y.certas[i]] == "" {
@@ -188,16 +189,16 @@ func TestEntrevista(t *testing.T) {
 	for i, c := range en.certas {
 		errado[i] = (c + 1) % len(en.Perguntas[i].Opcoes)
 	}
-	r, _ := e.Responder(errado)
+	r, _ := e.Responder(errado, rng)
 	if r.Passou || e.Cargo != 0 || e.EsperaAte <= e.Dia {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := e.ComecaEntrevista(2, banco, rng); err == nil {
+	if _, err := e.ComecaEntrevista("externa", 2, banco, rng); err == nil {
 		t.Fatal("devia esperar o RH ligar")
 	}
 	e.Dia = e.EsperaAte
-	en, _ = e.ComecaEntrevista(2, banco, rng)
-	r, _ = e.Responder(append([]int{}, en.certas...))
+	en, _ = e.ComecaEntrevista("externa", 2, banco, rng)
+	r, _ = e.Responder(append([]int{}, en.certas...), rng)
 	if !r.Passou || e.Cargo != 1 || r.Salario != Cargos[1].Salario {
 		t.Fatalf("%+v", r)
 	}

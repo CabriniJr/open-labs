@@ -2,26 +2,44 @@
 // Nuvenzinha, entrevistas e o bad ending. Aqui só tipos, chamadas e as
 // leituras que a UI faz (dicas de FinOps, formato de dinheiro).
 
-export type Cargo = { nome: string; estrelas: number; salario: number };
+export type Cargo = { nome: string; estrelas: number; salario: number; trilha?: 'especialista' | 'gestao' };
+export type Incidente = {
+  tipo: string; nome: string; sintoma: string; acao: string; acaoNome: string; desde: number;
+  grande?: boolean; detectado: boolean; detectadoEm?: number; como?: 'alerta' | 'reclamação';
+};
+export type IncidenteFeito = { produto: string; nome: string; mttr: number; quem: string; grande?: boolean };
+export type Ciclo = { inicio: number; noPrazo: number; atrasadas: number; incidentes: IncidenteFeito[] | null };
+export type Avaliacao = { dia: number; nota: number; motivos: string[] | null; resultado?: string };
+/** as três ações de incidente: o jogador escolhe pelo sintoma */
+export const ACOES = [
+  { id: 'rollback', nome: '⏪ Rollback do deploy' },
+  { id: 'reiniciar', nome: '🔄 Reiniciar as máquinas' },
+  { id: 'circuit', nome: '🔌 Ligar o circuit breaker' },
+] as const;
 export type TipoMaquina = { id: string; nome: string; precoDia: number; cap: number; spot?: boolean; desc: string };
 export type Ponto = { d: number; dem: number; cap: number };
 export type Produto = {
   id: string; nome: string; demanda: number; crescimento: number; receitaMil: number; desde: number; base: number;
   maquinas: Record<string, number>; reserva?: Record<string, number>; reservaAte?: number; rep: number;
-  evento?: string; eventoAte?: number; eventoX?: number;
+  evento?: string; eventoAte?: number; eventoX?: number; slo?: number;
+  obs: boolean; plantonista?: boolean; incidente?: Incidente; cicloAtend: number; cicloDem: number;
   demandaAgora: number; capacidade: number; erro: number; utilizacao: number; receitaDia: number; custoDia: number; serie: Ponto[] | null;
 };
 export type Lanc = { dia: number; texto: string; valor: number };
 export type Entrega = { fase: string; valor: number; total: number; jaPago: number; base: number; qualidade: number; prazo: number; dias: number; prazoDias: number; estrelas: number; prod?: string };
 export type Fim = { dia: number; titulo: string; texto: string };
 export type Questao = { texto: string; opcoes: string[] };
-export type Entrevista = { para: number; empresa: string; recrutador: string; perguntas: Questao[] };
-export type Resultado = { passou: boolean; acertos: number; total: number; cargo: string; salario: number; certas: number[]; feedbacks: string[]; fala: string };
+export type Entrevista = { tipo: 'externa' | 'pdi'; precisa: number; risco?: boolean; para: number; empresa: string; recrutador: string; perguntas: Questao[] };
+export type Resultado = { passou: boolean; acertos: number; total: number; cargo: string; salario: number; certas: number[]; feedbacks: string[]; fala: string; demitido?: boolean };
 export type Eco = {
   caixa: number; dia: number; cargo: number; produtos: Produto[] | null; extrato: Lanc[] | null; pago: Record<string, number>;
   ultima?: Entrega; fim?: Fim; esperaAte?: number; entrevista?: Entrevista; partidas: number; correndo: boolean;
   estrelas: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
   limite: number; custoDeVida: number; segundosPorDia: number;
+  empresa?: string; advertencias: number; trilha?: string; ultimaPromocao: number; ciclo: Ciclo; avaliacao?: Avaliacao;
+  capacidades?: Record<string, boolean>;
+  pdi: boolean; porquePDI?: string; precisaTrilha: boolean; previa?: Avaliacao; bots: number;
+  obsLiberada: boolean; obsPreco: number; cargos: Cargo[];
 };
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
@@ -32,7 +50,11 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 export const ecoApi = {
   maquinas: (produto: string, tipo: string, delta: number) => post('maquinas', { produto, tipo, delta }),
   reservar: (produto: string) => post('reservar', { produto }),
-  entrevista: () => post<Entrevista>('entrevista'),
+  entrevista: (tipo: 'externa' | 'pdi') => post<Entrevista>('entrevista', { tipo }),
+  trilha: (trilha: 'especialista' | 'gestao') => post('trilha', { trilha }),
+  obs: (produto: string, on: boolean) => post('obs', { produto, on }),
+  plantonista: (produto: string, on: boolean) => post('plantonista', { produto, on }),
+  resolver: (produto: string, acao: string) => post('resolver', { produto, acao }),
   responder: (respostas: number[]) => post<Resultado>('entrevista/responder', { respostas }),
   recomecar: () => post('recomecar'),
 };
@@ -51,7 +73,9 @@ export const lucroDia = (p: Produto) => p.receitaDia - p.custoDia;
 
 /** quantos dias até estourar o cheque especial, no ritmo de agora (null: não estoura) */
 export function diasAteQuebrar(e: Eco): number | null {
-  const prod = (e.produtos ?? []).reduce((a, p) => a + lucroDia(p), 0);
+  // especialista: a empresa paga a fatura, só a receita conta
+  const paga = !(e.trilha === 'especialista' && e.cargo > 0);
+  const prod = (e.produtos ?? []).reduce((a, p) => a + (paga ? lucroDia(p) : p.receitaDia), 0);
   const salario = e.cargoAtual.salario / 30;
   const fluxo = prod + salario - e.custoDeVida;
   if (fluxo >= 0) return null;
@@ -73,3 +97,14 @@ export function dicaDe(p: Produto, catalogo: TipoMaquina[]): Dica {
   if (!p.reservaAte && maqs >= 2 && p.rep > 70) return { tom: 'bom', texto: 'Carga estável e reputação boa: reservar 30 dias corta 35% da base. Spot (xepa) pode cobrir o pico, se aguentar sumir.' };
   return { tom: 'bom', texto: 'No ponto: atende o pico sem pagar demais. É isso que o FinOps chama de unit economics saudável.' };
 }
+
+/** disponibilidade do ciclo (null: ninguém pediu nada ainda) */
+export function disponibilidade(p: Produto): number | null {
+  return p.cicloDem > 0.5 ? p.cicloAtend / p.cicloDem : null;
+}
+
+/** bots escalados em todos os produtos */
+export const botsEmUso = (e: Eco) => (e.produtos ?? []).filter((p) => p.plantonista).length;
+
+/** % com vírgula: 99,5% */
+export const pct = (x: number, casas = 1) => (x * 100).toFixed(casas).replace('.', ',') + '%';

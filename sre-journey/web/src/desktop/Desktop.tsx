@@ -47,7 +47,7 @@ function defaultGeom(app: AppId): Geom {
 type Shell = {
   open: (app: AppId, arg?: string) => void;
   close: (app: AppId) => void;
-  balloon: (title: string, body: ReactNode) => void;
+  balloon: (title: string, body: ReactNode, alerta?: boolean) => void;
 };
 const ShellCtx = createContext<Shell>(null!);
 export const useShell = () => useContext(ShellCtx);
@@ -56,7 +56,7 @@ export function Desktop() {
   const [wins, setWins] = useState<Partial<Record<AppId, Win>>>({});
   const [focus, setFocus] = useState<AppId | null>(null);
   const [menu, setMenu] = useState(false);
-  const [bal, setBal] = useState<{ title: string; body: ReactNode; k: number } | null>(null);
+  const [bal, setBal] = useState<{ title: string; body: ReactNode; k: number; alerta?: boolean } | null>(null);
   const zTop = useRef(10);
   const snap = useWorld();
   const online = useOnline();
@@ -80,10 +80,10 @@ export function Desktop() {
   const patch = (app: AppId, p: Partial<Win>) => setWins((ws) => (ws[app] ? { ...ws, [app]: { ...ws[app]!, ...p } } : ws));
 
   const balloonT = useRef<number>(0);
-  const balloon = useCallback((title: string, body: ReactNode) => {
-    setBal({ title, body, k: Date.now() });
+  const balloon = useCallback((title: string, body: ReactNode, alerta?: boolean) => {
+    setBal({ title, body, k: Date.now(), alerta });
     clearTimeout(balloonT.current);
-    balloonT.current = window.setTimeout(() => setBal(null), 5500);
+    balloonT.current = window.setTimeout(() => setBal(null), alerta ? 9000 : 5500);
   }, []);
   const shell: Shell = { open, close, balloon };
 
@@ -111,8 +111,12 @@ export function Desktop() {
 
   // dinheiro e prod avisam mesmo com o Marcão na tela: é o tycoon
   useEffect(() => world.onEvent((e) => {
-    if (e.kind === 'grana') balloon(e.ok ? '💰 Grana' : '🚨 Grana', e.text);
-  }), [balloon]);
+    if (e.kind === 'grana') {
+      const t = e.text ?? '';
+      const prod = /^ALERTA|^Cliente reclamou/.test(t);
+      balloon(e.ok ? '💰 Grana' : prod ? '🚨 Prod pegando fogo' : '🚨 Grana', prod ? <>{t} <button className="linkbtn" onClick={() => open('nuvem')}>Abrir a Nuvenzinha</button></> : t, !e.ok);
+    }
+  }), [balloon, open]);
 
   // fase concluída: abre o diálogo uma vez
   const wasDone = useRef<string | null>(null);
@@ -170,7 +174,7 @@ export function Desktop() {
       <GameOver />
 
       {bal && (
-        <div className="balloon" key={bal.k} role="status">
+        <div className={`balloon${bal.alerta ? ' alerta' : ''}`} key={bal.k} role={bal.alerta ? 'alert' : 'status'}>
           <button className="bx" onClick={() => setBal(null)}>✕</button>
           <b className="btitle">{bal.title}</b>
           <div>{bal.body}</div>

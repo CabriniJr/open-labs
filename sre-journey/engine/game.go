@@ -56,6 +56,8 @@ type Level struct {
 		PrazoDias float64 `yaml:"prazo_dias" json:"prazoDias,omitempty"`
 	} `yaml:"entrega" json:"entrega"`
 	Produto *ProdutoSpec `yaml:"produto" json:"produto,omitempty"`
+	// o que a fase te ensina a pôr em prod (ex.: observabilidade)
+	Habilita []string `yaml:"habilita" json:"habilita,omitempty"`
 }
 
 // Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
@@ -330,6 +332,7 @@ func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAl
 		_ = json.Unmarshal(b, &g.medals)
 	}
 	g.carregarEco()
+	g.aprendeu()
 	g.banco = carregarBanco()
 	go g.relogio()
 	return g

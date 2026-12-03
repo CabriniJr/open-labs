@@ -44,7 +44,9 @@ dicas:
   - '`kubectl scale deployment estoque --replicas=0` derruba; `--replicas=1` traz de volta. Quer ver lentidão? `kubectl set env deployment/api LATENCIA_MS=600`.'
 tempo_max: 1200
 entrega: { valor: 2600 }
-produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80 }
+produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80, slo: 0.995 }
+# quem viu o pedido atravessar a stack sabe montar observabilidade em prod
+habilita: [observabilidade]
 desbloqueia: ''
 conclusao: >
   Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa

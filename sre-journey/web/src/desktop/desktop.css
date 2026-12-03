@@ -116,3 +116,8 @@ code { font-family: var(--mono); font-size: .92em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .mrank { font: normal 11px Tahoma, sans-serif; color: #dbe8ff; text-shadow: none; }
+.balloon.alerta { background: #fff0f0; border-color: #a00; box-shadow: 0 0 0 2px #e0303066, 2px 3px 8px #0006; animation: fade .2s, balao-alerta 1s ease-in-out 3; }
+.balloon.alerta::before { border-top-color: #fff0f0; }
+.balloon.alerta::after { border-top-color: #a00; }
+.balloon.alerta .btitle { color: #a00; }
+@keyframes balao-alerta { 50% { box-shadow: 0 0 0 5px #e0303044, 2px 3px 8px #0006; } }

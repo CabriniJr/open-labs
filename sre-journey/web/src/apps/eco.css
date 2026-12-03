@@ -117,3 +117,53 @@
 .eco-fim dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 2px 14px; margin: 16px 0; color: #d9b3b3; }
 .eco-fim dd { margin: 0; text-align: left; color: #fff; }
 .eco-fim-moral { color: #c99; font-style: italic; }
+
+/* carreira: ciclo, caminhos (PDI × fora), trilha */
+.eco-empresa { text-transform: none !important; letter-spacing: 0 !important; }
+.eco-cargo b.neg { color: #b3121b; }
+.eco-ciclo { margin-top: 10px; padding: 8px 10px; background: #f6f7fb; border: 1px solid #d5d9e6; border-radius: 4px; }
+.eco-ciclo-cab { display: flex; justify-content: space-between; color: #445; font-size: 11px; margin-bottom: 6px; }
+.eco-nota { position: relative; height: 18px; border-radius: 3px; background: #e5e5e5; overflow: hidden; }
+.eco-nota i { position: absolute; inset: 0 auto 0 0; transition: width .6s; background: #8a8a8a; }
+.eco-nota.bom i { background: #2a9d3c; } .eco-nota.ok i { background: #e0a400; } .eco-nota.ruim i { background: #d33; }
+.eco-nota span { position: relative; padding-left: 6px; line-height: 18px; font-size: 11px; color: #111; text-shadow: 0 0 3px #fff; }
+.eco-motivos { margin: 6px 0 0; padding-left: 18px; color: #444; font-size: 11px; }
+.eco-ultima { margin: 6px 0 0; color: #556; font-size: 11px; font-style: italic; }
+.eco-caminhos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.eco-caminho { padding: 8px; border: 1px solid #c9d3e6; border-radius: 4px; background: #f7faff; }
+.eco-caminho.arriscado { border-color: #e6c66e; background: #fffaf0; }
+.eco-caminho p { font-size: 11px; margin: 6px 0 2px !important; }
+.eco-caminho .eco-motivo { display: block; margin: 4px 0 0; }
+.eco-trilhas { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ccc; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eco-trilhas > div:first-child { grid-column: 1 / -1; }
+.eco-trilha { text-align: left; border: 2px solid #b9c4dc; border-radius: 6px; padding: 10px; background: #fff; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 4px; }
+.eco-trilha:hover { border-color: #3a6ad4; background: #f3f7ff; }
+.eco-trilha.especialista:hover { border-color: #7a3ad4; background: #f8f3ff; }
+.eco-trilha b { font-size: 14px; }
+.eco-trilha small { color: #667; font-size: 10.5px; }
+.eco-trilha p { margin: 0; color: #444; font-size: 11px; }
+.eco-risco { margin: 4px 0; padding: 4px 8px; background: #fff3cd; border: 1px solid #e0c060; border-radius: 3px; color: #7a5200; font-size: 11px; }
+
+/* prod: incidente, observabilidade, SLO */
+.nv-paga { color: #1d5a26; font-weight: normal; }
+.nv-prod.fogo { border-color: #c22 !important; box-shadow: 0 0 0 2px #e0303033; }
+.nv-incidente { margin: 6px 0; padding: 8px 10px; border-radius: 4px; background: #fdeaea; border: 1px solid #d77; color: #5c0b0b; animation: eco-chega .3s ease-out; }
+.nv-incidente.grande { background: repeating-linear-gradient(-45deg, #fdeaea 0 12px, #fbdcdc 12px 24px); border-color: #a00; }
+.nv-inc-cab { display: flex; justify-content: space-between; gap: 8px; }
+.nv-inc-cab b { color: #a00; animation: nv-pisca 1s steps(2) infinite; }
+@keyframes nv-pisca { 50% { opacity: .55; } }
+.nv-incidente p { margin: 4px 0 6px; }
+.nv-inc-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.nv-incidente small { color: #7a3a3a; font-size: 10.5px; }
+.nv-cego { display: flex; flex-direction: column; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #f0f0f0 0 8px, #e8e8e8 8px 16px); color: #666; font-size: 13px; border: 1px dashed #bbb; border-radius: 3px; min-height: 110px; text-align: center; }
+.nv-cego small { font-size: 10.5px; margin-top: 4px; max-width: 220px; }
+.nv-slo { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 11px; color: #445; }
+.nv-slo-barra { position: relative; flex: 1; height: 8px; background: #e6e6e6; border-radius: 4px; }
+.nv-slo-barra i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #2a9d3c; transition: width .6s; }
+.nv-slo.furado .nv-slo-barra i { background: #d33; }
+.nv-slo-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #222; }
+.nv-slo.furado > span:last-child b { color: #b3121b; }
+.nv-ops { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; }
+.nv-ops label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.nv-ops label.trancado { color: #999; cursor: not-allowed; }
+.nv-ops small { color: #778; }

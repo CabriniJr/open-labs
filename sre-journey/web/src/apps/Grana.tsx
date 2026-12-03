@@ -1,5 +1,6 @@
-// Carreira & Grana: o saldo, o cargo, a entrevista para o próximo e o
-// extrato. Quem calcula é a engine; aqui é o internet banking do jogo.
+// Carreira & Grana: o saldo, o cargo, o ciclo de avaliação, os dois jeitos
+// de subir (PDI com o Marcão ou entrevista fora), a trilha e o extrato.
+// Quem calcula é a engine; aqui é o internet banking do jogo.
 import { useState } from 'react';
 import { brl, diasAteQuebrar, ecoApi, quando, type Eco, type Entrevista, type Resultado } from '../game/eco';
 import { useEco } from '../game/useEco';
@@ -14,7 +15,7 @@ export function Grana() {
   return (
     <div className="eco">
       <Saldo e={e} />
-      {fim ? <section className="eco-carreira"><ResultadoBox r={fim.r} perguntas={fim.en.perguntas} respostas={fim.resp} onOk={() => setFim(null)} /></section>
+      {fim ? <section className="eco-carreira"><ResultadoBox r={fim.r} tipo={fim.en.tipo} perguntas={fim.en.perguntas} respostas={fim.resp} onOk={() => setFim(null)} /></section>
         : e.entrevista ? <Quiz key={e.entrevista.empresa + e.dia} en={e.entrevista} onFim={(r, resp) => setFim({ r, en: e.entrevista!, resp })} /> : <Carreira e={e} />}
       <Extrato e={e} />
     </div>
@@ -48,27 +49,92 @@ function Carreira({ e }: { e: Eco }) {
   const [erro, setErro] = useState('');
   const shell = useShell();
   const p = e.proximo;
-  const motivo = !p ? 'Topo da carreira. Por enquanto.'
+  const empregado = e.cargo > 0;
+  const tenta = (f: () => Promise<unknown>) => { setErro(''); f().catch((x) => setErro(String(x.message ?? x))); };
+  const motivoFora = !p ? 'Topo da carreira. Por enquanto.'
     : e.estrelas < p.estrelas ? `Precisa de ${p.estrelas}★ para tentar (você tem ${e.estrelas}). Faça fases.`
       : e.esperaAte && e.esperaAte > e.dia ? `O RH disse "a gente te liga". Pode tentar de novo no dia ${Math.floor(e.esperaAte) + 1}.` : '';
   return (
     <section className="eco-carreira">
       <div className="eco-cargo">
-        <div><small>cargo</small><b>{e.cargoAtual.nome}</b></div>
+        <div><small>cargo</small><b>{e.cargoAtual.nome}</b>{e.empresa && <small className="eco-empresa">na {e.empresa}</small>}</div>
         <div><small>salário</small><b>{e.cargoAtual.salario ? `${brl(e.cargoAtual.salario)}/mês` : 'nenhum'}</b></div>
         <div><small>estrelas</small><b>{e.estrelas}★</b></div>
+        {empregado && <div title="Duas advertências e é rua"><small>advertências</small><b className={e.advertencias ? 'neg' : ''}>{e.advertencias ? '⚠'.repeat(e.advertencias) + ` ${e.advertencias}/2` : 'nenhuma'}</b></div>}
       </div>
-      {p && (
+      {empregado && <CicloBox e={e} />}
+      {e.precisaTrilha ? <Trilhas e={e} onErro={setErro} /> : p && (
         <div className="eco-proximo">
-          <div>Próximo degrau: <b>{p.nome}</b> · {brl(p.salario)}/mês</div>
-          <p>A entrevista tem 5 perguntas do que você já aprendeu nas fases. Passa com 4. Custa um dia (você falta no bico pra ir).</p>
-          <button className="xpbtn" disabled={!e.elegivel} title={motivo} onClick={() => { setErro(''); ecoApi.entrevista().catch((x) => setErro(String(x.message ?? x))); }}>💼 Marcar entrevista</button>
-          {motivo && <span className="eco-motivo">{motivo}</span>}
-          {erro && <div className="eco-erro">{erro}</div>}
+          <div>Próximo degrau: <b>{p.nome}</b> · {brl(p.salario)}/mês{p.trilha && <small> · trilha {p.trilha === 'gestao' ? 'gestão' : 'especialista'}</small>}</div>
+          {empregado ? (
+            <div className="eco-caminhos">
+              <div className="eco-caminho">
+                <button className="xpbtn" disabled={!e.pdi} title={e.porquePDI} onClick={() => tenta(() => ecoApi.entrevista('pdi'))}>📋 PDI com o Marcão</button>
+                <p>Seguro: 3 perguntas, passa com 2, sem faltar. Mas só com nota ≥ 70 no último ciclo, uma vez por ciclo.</p>
+                {e.porquePDI && <span className="eco-motivo">{e.porquePDI}</span>}
+              </div>
+              <div className="eco-caminho arriscado">
+                <button className="xpbtn" disabled={!e.elegivel} title={motivoFora} onClick={() => tenta(() => ecoApi.entrevista('externa'))}>💼 Entrevista em outro lugar</button>
+                <p>Paga 10% a mais e não depende do Marcão. 5 perguntas, passa com 4, custa um dia. <b>Se reprovar, 40% de chance dele ver seu "open to work"</b>, e aí é demissão.</p>
+                {motivoFora && <span className="eco-motivo">{motivoFora}</span>}
+              </div>
+            </div>
+          ) : (
+            <>
+              <p>{e.partidas || e.avaliacao ? 'Sem emprego. ' : ''}A entrevista tem 5 perguntas do que você já aprendeu nas fases. Passa com 4. Custa um dia (você falta no bico pra ir).</p>
+              <button className="xpbtn" disabled={!e.elegivel} title={motivoFora} onClick={() => tenta(() => ecoApi.entrevista('externa'))}>💼 Procurar emprego</button>
+              {motivoFora && <span className="eco-motivo">{motivoFora}</span>}
+            </>
+          )}
         </div>
       )}
+      {erro && <div className="eco-erro">{erro}</div>}
       {(e.produtos?.length ?? 0) > 0 && <button className="xpbtn eco-nuvem-btn" onClick={() => shell.open('nuvem')}>☁ Abrir a Nuvenzinha ({e.produtos!.length} em prod)</button>}
     </section>
+  );
+}
+
+/** o ciclo de avaliação: a nota que o Marcão daria hoje, e por quê */
+function CicloBox({ e }: { e: Eco }) {
+  const pv = e.previa;
+  const proxima = (Math.floor(e.dia / 30) + 1) * 30;
+  const curto = proxima - e.ciclo.inicio < 10;
+  const tom = !pv ? '' : pv.nota >= 80 ? 'bom' : pv.nota >= 50 ? 'ok' : 'ruim';
+  return (
+    <div className="eco-ciclo">
+      <div className="eco-ciclo-cab">
+        <b>Ciclo de avaliação</b>
+        <span>avaliação no dia {curto ? proxima + 31 : proxima + 1}</span>
+      </div>
+      {pv && (
+        <>
+          <div className={`eco-nota ${tom}`} title="≥ 80 destaque (tira advertência) · 50–79 ok · < 50 advertência">
+            <i style={{ width: `${pv.nota}%` }} /><span>se fosse hoje: <b>{pv.nota}</b></span>
+          </div>
+          {(pv.motivos?.length ?? 0) > 0 && <ul className="eco-motivos">{pv.motivos!.map((m, k) => <li key={k}>{m}</li>)}</ul>}
+        </>
+      )}
+      {e.avaliacao && <p className="eco-ultima">Última (dia {e.avaliacao.dia + 1}): nota {e.avaliacao.nota}. {e.avaliacao.resultado}</p>}
+    </div>
+  );
+}
+
+/** Sênior: a bifurcação */
+function Trilhas({ e, onErro }: { e: Eco; onErro: (s: string) => void }) {
+  const de = (t: string) => e.cargos.filter((c) => c.trilha === t);
+  const card = (t: 'especialista' | 'gestao', titulo: string, texto: string) => (
+    <button className={`eco-trilha ${t}`} onClick={() => ecoApi.trilha(t).catch((x) => onErro(String(x.message ?? x)))}>
+      <b>{titulo}</b>
+      <small>{de(t).map((c) => `${c.nome} (${c.estrelas}★, ${brl(c.salario)})`).join(' → ')}</small>
+      <p>{texto}</p>
+    </button>
+  );
+  return (
+    <div className="eco-trilhas">
+      <div>Você chegou a <b>Sênior</b>. Daqui, a carreira bifurca e não tem volta:</div>
+      {card('gestao', '👥 Gestão', 'Foco total em prod: você ganha um time de bots plantonistas para escalar nos produtos, e eles resolvem os incidentes que o alerta pegar. Sua nota é a do time.')}
+      {card('especialista', '🧠 Especialista', '"Fodasse custo": a empresa paga a fatura da Nuvenzinha. O plantão segura os incidentes pequenos; você só entra nos grandes, e nas arquiteturas difíceis.')}
+    </div>
   );
 }
 
@@ -79,9 +145,10 @@ function Quiz({ en, onFim }: { en: Entrevista; onFim: (r: Resultado, resp: numbe
   return (
     <section className="eco-quiz">
       <div className="eco-quiz-cab">
-        <b>💼 Entrevista na {en.empresa}</b>
+        <b>{en.tipo === 'pdi' ? '📋 PDI com o Marcão' : `💼 Entrevista na ${en.empresa}`}</b>
         <span>com {en.recrutador}</span>
       </div>
+      {en.risco && <div className="eco-risco">⚠ Você está empregado(a). Reprovar aqui pode custar o emprego.</div>}
       <div className="eco-quiz-prog">{en.perguntas.map((_, k) => <i key={k} className={k === i ? 'on' : resp[k] >= 0 ? 'ok' : ''} />)}</div>
       <p className="eco-q"><b>{i + 1}.</b> <Md t={q.texto} /></p>
       <div className="eco-opcoes">
@@ -102,10 +169,11 @@ function Quiz({ en, onFim }: { en: Entrevista; onFim: (r: Resultado, resp: numbe
   );
 }
 
-function ResultadoBox({ r, perguntas, respostas, onOk }: { r: Resultado; perguntas?: Entrevista['perguntas']; respostas?: number[]; onOk: () => void }) {
+function ResultadoBox({ r, tipo, perguntas, respostas, onOk }: { r: Resultado; tipo: Entrevista['tipo']; perguntas?: Entrevista['perguntas']; respostas?: number[]; onOk: () => void }) {
+  const cab = r.demitido ? '📦 Reprovou, e o Marcão viu' : !r.passou ? '📭 Não foi dessa vez' : tipo === 'pdi' ? '🎉 Promovido!' : '🎉 Contratado!';
   return (
     <div className={`eco-res ${r.passou ? 'ok' : 'nao'}`}>
-      <div className="eco-res-cab">{r.passou ? '🎉 Contratado!' : '📭 Não foi dessa vez'} · {r.acertos}/{r.total}</div>
+      <div className="eco-res-cab">{cab} · {r.acertos}/{r.total}</div>
       <p>{r.fala}</p>
       {perguntas && (
         <ol>
