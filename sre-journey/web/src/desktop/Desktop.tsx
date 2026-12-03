@@ -6,17 +6,19 @@ const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default:
 import { Levels } from '../apps/Levels';
 import { Browser } from '../apps/Browser';
 import { LevelDone } from '../apps/LevelDone';
+import { Conquistas, MedalToast } from '../apps/Conquistas';
 import { Buddy, BuddyTray } from '../buddy/Buddy';
 import { useBuddyBrain } from '../buddy/brain';
 import { buddy } from '../buddy/store';
 import { useCareer } from '../game/career';
 
-export type AppId = 'workspace' | 'niveis' | 'navegador' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'navegador' | 'conquistas' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
+  conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -28,6 +30,7 @@ function defaultGeom(app: AppId): Geom {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
     case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
+    case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'concluida': { const w = Math.min(440, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 190), w, h: 300 }; }
   }
 }
@@ -116,6 +119,7 @@ export function Desktop() {
           <DeskIcon ico="🧊" label="SRE Journey" onOpen={() => open('workspace')} />
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
           <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
+          <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -134,6 +138,7 @@ export function Desktop() {
               {app === 'workspace' && <Suspense fallback={<div className="ws-loading">carregando o workspace…</div>}><Workspace /></Suspense>}
               {app === 'niveis' && <Levels />}
               {app === 'navegador' && <Browser initial={w.arg} />}
+              {app === 'conquistas' && <Conquistas />}
               {app === 'concluida' && <LevelDone />}
             </Window>
           );
@@ -141,6 +146,7 @@ export function Desktop() {
       </div>
 
       <Buddy />
+      <MedalToast />
 
       {bal && (
         <div className="balloon" key={bal.k} role="status">
@@ -158,6 +164,7 @@ export function Desktop() {
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
               <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
               <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
+              <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
             </div>
             <div className="mc2">
               <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 3" disabled />

@@ -50,10 +50,10 @@ mentor:
   intro:
     - 'Agora são duas máquinas. O **node-1** vai servir a página e o **node-2** faz o papel do cliente.'
     - 'Repara no cabo azul indo até o switch: é a bridge `sj-net`, uma rede de verdade entre os containers.'
-    - 'Plano: descobrir o endereço, escrever a página, subir o servidor e provar que ele responde. Bora.'
+    - 'Plano: descobrir o endereço, escrever a página, subir o servidor e provar que ele responde. Quatro passos. Dá pra errar uns seis.'
   objetivos:
     ip: '`10.77.0.11`. Endereço é como o resto da rede te encontra. O nome `node-1` só funciona porque o DNS do Docker traduz.'
-    html: 'Página escrita. Ainda não serve pra nada: arquivo parado no disco não atende ninguém. Falta um processo.'
+    html: 'Página escrita. Linda. Inútil. Arquivo parado no disco não atende ninguém: falta um processo.'
     listen: 'O anel verde acendeu no rack: tem um processo **ouvindo** na 8080. Isso é um socket em LISTEN. Eu vejo pelo `ss`.'
     req: 'A partícula atravessou o cabo e voltou com 200. Cliente, rede e servidor: isso é um sistema distribuído, o menor possível.'
     nav: 'Até o seu navegador chegou lá, passando pelo gateway. O monitor no canto do 3D é você.'

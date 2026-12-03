@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
-import { buddy, useBuddy, type Line } from './store';
-import { SKINS, SkinSvg, skinOf } from './skins';
+import { buddy, useBuddy, type Line, type OutfitId } from './store';
+import { PixelMarcao } from './pixel';
+import { joke } from './zoeira';
+import { MEDALS, OUTFIT_INFO, outfitUnlocked, useMedals } from '../game/medals';
 import './buddy.css';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
@@ -36,7 +38,8 @@ export function Buddy() {
   const st = useBuddy();
   const snap = useWorld();
   const shell = useShell();
-  const skin = skinOf(st.skin);
+  const md = useMedals();
+  const pokes = useRef<number[]>([]);
   const l = snap.level;
   const [pos, setPos] = useState<Pos>(loadPos);
   const [n, setN] = useState(0);
@@ -55,7 +58,7 @@ export function Buddy() {
     if (st.voice && 'speechSynthesis' in window) {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(segs.map((g) => g.s).join(''));
-      u.lang = 'pt-BR'; u.pitch = skin.pitch; u.rate = 1.1;
+      u.lang = 'pt-BR'; u.pitch = 0.7; u.rate = 1.12;
       speechSynthesis.speak(u);
     }
     return () => clearInterval(t);
@@ -91,7 +94,10 @@ export function Buddy() {
   const onUp = () => {
     const d = drag.current; drag.current = null;
     if (!d || d.moved) return;
-    if (st.mood === 'sleep') { buddy.poke(); buddy.say({ text: 'Hã? Tô acordado! Tava só… compilando.', mood: 'shock' }); return; }
+    if (st.mood === 'sleep') { buddy.poke(); buddy.say(joke('acordar', st.humor)!); return; }
+    const now = Date.now();
+    pokes.current = [...pokes.current.filter((t) => now - t < 3000), now];
+    if (pokes.current.length >= 5) { pokes.current = []; buddy.say(joke('cutucar', st.humor)!, { interrupt: true }); return; }
     if (st.panel || st.line) buddy.dismiss(); else buddy.panel('menu');
   };
 
@@ -114,7 +120,7 @@ export function Buddy() {
       {open && (
         <div className="bd-bubble" key={st.panel ?? st.seq} onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
           onClick={() => { if (typing) setN(total); }}>
-          <div className="bd-who">{skin.name}<span> · dev sênior</span>
+          <div className="bd-who">Marcão<span> · dev sênior{st.humor === 'zoeiro' ? ' · modo zoeiro' : ''}</span>
             <button className="bd-x" title="fechar" onClick={(e) => { e.stopPropagation(); buddy.dismiss(); }}>✕</button>
           </div>
 
@@ -141,7 +147,12 @@ export function Buddy() {
                 {perguntas.length > 0 && opt('Tenho uma pergunta…', () => buddy.panel('perguntas'))}
                 {l && opt('Repete a missão', () => buddy.say([{ text: `**${l.titulo}**: ${l.briefing}`, mood: 'point' }, ...(l.mentor?.intro ?? []).slice(1)]))}
                 {!l && opt('Por onde eu começo?', () => { shell.open('niveis'); buddy.say({ text: 'Abre os **Níveis** e escolhe a primeira fase. As máquinas sobem de verdade, na sua máquina.', mood: 'point' }); })}
-                {opt('Trocar de visual…', () => buddy.panel('skins'))}
+                {opt('Trocar de roupa…', () => buddy.panel('roupas'), `${Object.keys(OUTFIT_INFO).filter((o) => outfitUnlocked(o as OutfitId, md.got)).length} de ${Object.keys(OUTFIT_INFO).length} coletadas`)}
+                {opt(st.humor === 'zoeiro' ? 'Modo família (sem palavrão)' : 'Modo zoeiro (com palavrão)', () => {
+                  const h = st.humor === 'zoeiro' ? 'familia' : 'zoeiro';
+                  buddy.humor(h);
+                  buddy.say(h === 'zoeiro' ? { text: 'Agora sim, porra. Vou falar como falo no café.', mood: 'smug' } : { text: 'Tá bom, vou me comportar. Mas a ironia fica.', mood: 'roll' });
+                })}
                 {opt(st.voice ? 'Desligar a voz' : 'Ligar a voz (robótica, de propósito)', () => { buddy.voice(!st.voice); buddy.say(st.voice ? 'Ok, volto pro texto.' : 'Agora eu falo. Me desculpa antecipadamente.'); })}
                 {opt('Fica quieto um pouco', () => buddy.hide(), 'ele espera na bandeja, ao lado do relógio')}
               </div>
@@ -158,26 +169,37 @@ export function Buddy() {
             </>
           )}
 
-          {st.panel === 'skins' && (
+          {st.panel === 'roupas' && (
             <>
-              <div className="bd-text">Mesmo sênior, outra roupa:</div>
+              <div className="bd-text">Roupa se ganha, não se compra. {MEDALS.filter((m) => m.id in md.got).length} de {MEDALS.length} conquistas.</div>
               <div className="bd-skins">
-                {SKINS.map((s) => (
-                  <button key={s.id} className={`bd-skin${s.id === st.skin ? ' on' : ''}`}
-                    onClick={() => { buddy.skin(s.id); buddy.say({ text: s.hello, mood: 'wave' }); }}>
-                    <SkinSvg id={s.id} /><b>{s.name}</b><small>{s.title}</small>
-                  </button>
-                ))}
+                {(Object.keys(OUTFIT_INFO) as OutfitId[]).map((o) => {
+                  const ok = outfitUnlocked(o, md.got);
+                  const medal = MEDALS.find((m) => m.id === OUTFIT_INFO[o].medal);
+                  return (
+                    <button key={o} className={`bd-skin${o === st.outfit ? ' on' : ''}${ok ? '' : ' locked'}`} disabled={!ok}
+                      title={ok ? OUTFIT_INFO[o].desc : `Trancada: ${medal?.desc}`}
+                      onClick={() => { buddy.outfit(o); buddy.say(joke('roupa', st.humor)!); }}>
+                      <PixelMarcao mood="idle" talking={false} outfit={o} scale={1.4} still />
+                      <b>{OUTFIT_INFO[o].nome}</b>
+                      <small>{ok ? 'vestir' : medal?.futura ? `🔒 ${medal.futura}` : `🔒 ${medal?.nome}`}</small>
+                    </button>
+                  );
+                })}
               </div>
             </>
           )}
         </div>
       )}
 
-      <div className={`bd-char st-${pose}${typing ? ' talking' : ''}`} key={`${st.skin}`}
+      <div className={`bd-char st-${pose}`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-        title={`${skin.name}, dev sênior. Clique para conversar, arraste para mudar de lugar.`}>
-        <SkinSvg id={st.skin} className="bd-svg" />
+        title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
+        <PixelMarcao mood={pose} talking={typing} outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
+        {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}
+        {pose === 'shock' && <span className="bd-fx bang">!</span>}
+        {pose === 'think' && <span className="bd-fx dots">...</span>}
+        {pose === 'celebrate' && <span className="bd-fx stars">✦ ✧ ✦</span>}
       </div>
     </div>
   );
@@ -188,9 +210,9 @@ export function BuddyTray() {
   const st = useBuddy();
   if (!st.hidden) return null;
   return (
-    <button className="bd-tray" title={`Chamar o ${skinOf(st.skin).name}`}
-      onClick={() => { buddy.show(); buddy.say({ text: 'Voltei. Sentiu falta, né?', mood: 'wave' }); }}>
-      <SkinSvg id={st.skin} />
+    <button className="bd-tray" title="Chamar o Marcão"
+      onClick={() => { buddy.show(); buddy.say({ text: 'Voltei. Sentiu falta, né? Claro que sentiu.', mood: 'smug' }); }}>
+      <PixelMarcao mood="idle" talking={false} outfit={st.outfit} scale={0.5} still />
     </button>
   );
 }

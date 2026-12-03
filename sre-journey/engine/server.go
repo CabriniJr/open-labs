@@ -113,7 +113,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/papel-de-parede":
 		if s.Wallpaper == "" {
-			http.NotFound(w, r)
+			w.WriteHeader(http.StatusNoContent) // sem papel de parede próprio: usa o padrão
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
@@ -131,6 +131,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusAccepted)
+	case r.URL.Path == "/api/conquistas" && r.Method == "GET":
+		writeJSON(w, s.g.Medals())
+	case strings.HasPrefix(r.URL.Path, "/api/conquistas/") && r.Method == "POST":
+		isNew, err := s.g.Award(strings.TrimPrefix(r.URL.Path, "/api/conquistas/"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]bool{"nova": isNew})
 	case r.URL.Path == "/api/hint" && r.Method == "POST":
 		h, err := s.g.Hint()
 		if err != nil {

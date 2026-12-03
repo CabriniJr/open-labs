@@ -214,6 +214,7 @@ type Game struct {
 	httpWant  map[string]bool // "de>nó:porta" a conferir pelo juiz
 	cancel    context.CancelFunc
 	progress  map[string]int
+	medals    map[string]int64 // conquistas: id → quando (unix)
 }
 
 func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
@@ -223,7 +224,43 @@ func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAl
 	if b, err := os.ReadFile(progPath); err == nil {
 		_ = json.Unmarshal(b, &g.progress)
 	}
+	g.medals = map[string]int64{}
+	if b, err := os.ReadFile(g.medalsPath()); err == nil {
+		_ = json.Unmarshal(b, &g.medals)
+	}
 	return g
+}
+
+// As conquistas ficam ao lado do progresso, em conquistas.json. A regra de
+// cada uma mora no cliente (é jogo, não segurança); a engine só guarda.
+func (g *Game) medalsPath() string { return filepath.Join(filepath.Dir(g.progPath), "conquistas.json") }
+
+var medalID = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+
+func (g *Game) Medals() map[string]int64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	out := make(map[string]int64, len(g.medals))
+	for k, v := range g.medals {
+		out[k] = v
+	}
+	return out
+}
+
+// Award grava a conquista; devolve false se já existia.
+func (g *Game) Award(id string) (bool, error) {
+	if !medalID.MatchString(id) {
+		return false, fmt.Errorf("id de conquista inválido")
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, ok := g.medals[id]; ok {
+		return false, nil
+	}
+	g.medals[id] = time.Now().Unix()
+	b, _ := json.MarshalIndent(g.medals, "", "  ")
+	_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
+	return true, os.WriteFile(g.medalsPath(), b, 0o644)
 }
 
 func (g *Game) findLevel(id string) *Level {
@@ -340,6 +377,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		g.mu.Unlock()
 		go g.probeLoop(ctx, n)
 		go g.packetLoop(ctx, n)
+		go g.historyLoop(ctx, n)
 	}
 	g.mu.Lock()
 	g.status = "running"

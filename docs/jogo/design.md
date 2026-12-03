@@ -292,15 +292,21 @@ sistema** ("Nova porta encontrada: :8080 no node-1").
   como uma janela para dentro da máquina. A ideia é fugir do visual escuro e
   vítreo genérico e deixar o contraste dizer o que é ferramenta e o que é
   representação.
-- **O colega do canto: Marcão, dev sênior.** Um assistente animado no estilo
-  dos ajudantes de desktop da época, com desenho próprio e sem IA. Ele lê o
-  roteiro `mentor:` da fase e reage aos eventos reais da engine. É a voz da
-  representação: quando o anel acende, ele diz que aquilo é um socket em
-  LISTEN; quando a partícula volta vermelha, explica o RST. Visuais trocáveis
-  (Marcão, Bug, Chico e Pol), balão que cresce enquanto ele digita, susto,
-  comemoração, cochilo e voz robótica opcional. Regras: fala pouco de cada
-  coisa (só a primeira porta, as primeiras recusas), nunca dá a solução sem a
-  pessoa pedir (dica custa estrela) e some quando mandado.
+- **O colega do canto: Marcão, dev sênior.** Um barbudo em pixel art,
+  personagem nosso, animado quadro a quadro: acena, aponta, cruza os braços,
+  revira os olhos, dá facepalm, comemora e cochila. Sem IA: lê o roteiro
+  `mentor:` da fase e reage aos eventos reais da engine, incluindo cada comando
+  digitado. **A ironia é um dos humores do jogo**: ele zoa o que a pessoa fez
+  (nunca quem ela é), com palavrão no modo zoeiro e sem no modo família. É a
+  voz da representação (explica o anel, a partícula vermelha, o RST) e o
+  alívio cômico do erro: errar vira piada em vez de frustração. Regras: fala
+  pouco de cada coisa, nunca entrega a solução sem a pessoa pedir (dica custa
+  estrela) e some quando mandado.
+- **Conquistas e coletáveis**: medalhas (algumas secretas, ganhas fazendo
+  besteira) e roupas para o Marcão, ganhas por mérito, no espírito das
+  jaquetas que as certificações dão: Jaqueta Dourada por fechar um ato com
+  três estrelas e traje de astronauta pelo primeiro cluster Kubernetes. Roupa
+  se ganha, não se compra.
 - **Carreira**: as estrelas somadas viram cargo (Estagiário → Júnior → Pleno →
   Sênior → Staff). As três estrelas da fase ficam visíveis e acendem ao vivo.
 - **Papel de parede**: o padrão é um desenho nosso de céu e colina. Uma

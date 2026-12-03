@@ -55,14 +55,24 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
   redimensionáveis.
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
-- **O Marcão**, o colega sênior do canto da tela. Não é IA: fala o roteiro da
-  fase (`mentor:` no YAML) e reage ao que acontece de verdade nas máquinas
-  (primeira porta aberta, conexão recusada, objetivo concluído). O balão cresce
-  enquanto ele digita. Clique nele para pedir dica, perguntar o que é cada
-  coisa do 3D ou trocar de visual (Marcão, Bug, Chico e Pol). Se você travar,
-  ele oferece uma dica; se ninguém mexer, ele cochila. Arraste para mudar de
-  lugar, ou mande ficar quieto e chame de volta pela bandeja. Tem voz
-  robótica opcional.
+- **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
+  (personagem original), animado quadro a quadro. Não é IA. Fala o roteiro da
+  fase (`mentor:` no YAML) e reage ao que acontece de verdade: porta aberta,
+  conexão recusada, objetivo concluído e cada comando que você digita (a
+  engine transforma o `.bash_history` em eventos `cmd`). É irônico de
+  propósito e zoa o que você fez: `sudo` sendo root, typo, `vim`,
+  `chmod 777`, o quinto `ls`, a terceira recusa na mesma porta, dica pedida.
+  São dois humores: **zoeiro** (o padrão, com palavrão) e **família** (a mesma
+  ironia sem palavrão). As falas ficam em `web/src/buddy/zoeira.ts`. O balão
+  cresce enquanto ele digita; clique nele para o menu, arraste para mudar de
+  lugar ou mande ficar quieto. Tem voz robótica opcional.
+- **Conquistas e coletáveis** (ícone 🏆): medalhas de bronze, prata e ouro, e
+  as secretas, que só aparecem depois da besteira. As roupas do Marcão são os
+  coletáveis: moletom do crachá (padrão), preto de plantão (jogar de
+  madrugada), **Jaqueta Dourada** (três estrelas no ato inteiro) e **traje de
+  astronauta** (o primeiro cluster Kubernetes, no Ato 3). Tudo fica guardado em
+  `~/.sre-journey/conquistas.json`. Os sprites saem de `web/tools/sprites.py`
+  (`python3 tools/sprites.py`; com `--png` gera uma folha de prévia).
 - **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
   tarefas (com o cronômetro da estrela de tempo), e as estrelas somadas viram
   um cargo na **carreira**: Estagiário, Júnior I, II, III, Pleno, Sênior, Staff.

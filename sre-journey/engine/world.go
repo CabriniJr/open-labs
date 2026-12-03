@@ -246,3 +246,50 @@ func (g *Game) onPacket(n *node, pending map[string]bool, l string) {
 	}
 	_ = dp
 }
+
+// historyLoop transforma cada comando novo do bash em um evento "cmd". É assim
+// que o mentor sabe que você digitou `sudo` sendo root.
+func (g *Game) historyLoop(ctx context.Context, n *node) {
+	t := time.NewTicker(1200 * time.Millisecond)
+	defer t.Stop()
+	seen := -1
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		out, code, err := g.docker.Run(ctx, n.id, "cat", "/root/.bash_history")
+		if err != nil {
+			continue
+		}
+		if code != 0 { // ainda não existe: histórico vazio, não a mensagem de erro
+			out = ""
+		}
+		lines := newCommands(out, &seen)
+		for _, l := range lines {
+			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: true, Text: l})
+		}
+	}
+}
+
+// newCommands devolve as linhas novas desde a última leitura (no máximo 5 por
+// vez, para não inundar). Na primeira leitura só marca onde está.
+func newCommands(history string, seen *int) []string {
+	var lines []string
+	for _, l := range strings.Split(history, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			lines = append(lines, l)
+		}
+	}
+	if *seen < 0 || len(lines) < *seen {
+		*seen = len(lines)
+		return nil
+	}
+	fresh := lines[*seen:]
+	*seen = len(lines)
+	if len(fresh) > 5 {
+		fresh = fresh[len(fresh)-5:]
+	}
+	return fresh
+}

@@ -44,11 +44,11 @@ conclusao: >
 desbloqueia: 'Fase 2: O primeiro serviço'
 mentor:
   intro:
-    - 'E aí! Eu sou o Marcão, sênior aqui da cooperativa. Vou ficar aqui no canto, palpitando. Clique em mim quando quiser papo.'
+    - 'E aí, novato. Eu sou o Marcão, sênior aqui da cooperativa. Me colocaram pra te acompanhar. Ninguém me perguntou se eu queria.'
     - 'Aquele rack brilhando no 3D é o **node-1**. Não é desenho: é um container Ubuntu rodando na sua máquina agora.'
-    - 'Primeira regra de plataforma: antes de mexer, descubra onde você está. Começa pelo terminal lá embaixo.'
+    - 'Primeira regra de plataforma: antes de sair digitando, descubra onde você está. O terminal é lá embaixo. A parte preta. Isso.'
   objetivos:
-    hostname: 'Isso, `node-1`. Num cluster com 300 máquinas, rodar comando na máquina errada é o clássico de toda sexta-feira.'
+    hostname: '`node-1`. Parabéns, você sabe ler. Num cluster de 300 máquinas, rodar comando na errada é o esporte oficial de sexta-feira.'
     whoami: '`root`. Você pode tudo aqui dentro. Guarda essa sensação, porque mais pra frente a gente vai tirar isso de você. Pelo seu bem.'
     notas: 'O editor gravou o arquivo **dentro** do container, pela API do Docker. Nada foi parar no seu disco.'
     cat: 'Editor e terminal, mesma máquina, mesmo arquivo. Parece bobo, mas é assim que um ConfigMap aparece dentro de um Pod, lá no Ato 5.'

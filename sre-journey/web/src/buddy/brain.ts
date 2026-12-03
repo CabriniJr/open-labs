@@ -5,6 +5,10 @@ import { useEffect, useRef } from 'react';
 import { api, world, type Snapshot } from '../world';
 import { buddy, fill, type Line } from './store';
 import type { Career } from '../game/career';
+import { medals } from '../game/medals';
+import { joke, roastFor } from './zoeira';
+
+const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.humor, vars);
 
 const IDLE_NUDGE_MS = 150_000;   // sem progresso por 2,5 min: oferece dica
 const SLEEP_MS = 300_000;        // ninguém mexe em nada por 5 min: cochila
@@ -21,6 +25,8 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
   const levelKey = useRef('');
   const seen = useRef(new Set<string>());
   const refused = useRef(0);
+  const counts = useRef<Record<string, number>>({});
+  const timeLost = useRef(false);
   const hints = useRef(0);
   const progressAt = useRef(Date.now());
   const nudged = useRef(false);
@@ -34,7 +40,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     const key = `${l.id}:${l.startedAt}`;
     if (key === levelKey.current) return;
     levelKey.current = key;
-    seen.current = new Set(); refused.current = 0; hints.current = l.dicas.length;
+    seen.current = new Set(); refused.current = 0; counts.current = {}; timeLost.current = false; hints.current = l.dicas.length;
     progressAt.current = Date.now(); nudged.current = false;
     if (l.completed) return;
     const intro = l.mentor?.intro?.length ? l.mentor.intro : [`Fase nova: **${l.titulo}**. ${l.briefing}`];
@@ -45,7 +51,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
   useEffect(() => {
     if (!l) return;
     if (l.dicas.length > hints.current) {
-      buddy.say({ text: `Dica: ${l.dicas[l.dicas.length - 1]}`, mood: 'point' }, { interrupt: true });
+      buddy.say([funny('dica')!, { text: `Dica: ${l.dicas[l.dicas.length - 1]}`, mood: 'point' }], { interrupt: true });
     }
     hints.current = l.dicas.length;
   }, [l?.dicas.length]);
@@ -56,8 +62,14 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     if (!l?.completed || done.current === levelKey.current) return;
     done.current = levelKey.current;
     const s = l.stars;
-    const quip = s === 3 ? 'Três estrelas. Vou mostrar pro gestor.' : s === 2 ? 'Duas estrelas. Dá pra buscar a terceira depois.' : 'Fechou! Estrela é estrela.';
-    buddy.say({ text: `Fase concluída! ${quip}`, mood: 'celebrate' }, { interrupt: true });
+    buddy.say(funny(`fim${Math.max(1, Math.min(3, s))}`)!, { interrupt: true });
+    // conquistas da fase
+    const secs = (Date.now() - l.startedAt) / 1000;
+    const byLevel: Record<string, string> = { 'linux-01-ola-maquina': 'primeiro-boot', 'linux-02-primeiro-servico': 'primeiro-servico' };
+    if (byLevel[l.id]) medals.award(byLevel[l.id]);
+    if (l.dicas.length === 0) medals.award('sem-rodinhas');
+    if (s === 3) medals.award('tres-estrelas');
+    if (l.tempoMax && secs < l.tempoMax / 2) medals.award('speedrun');
   }, [l?.completed]);
 
   // promoção
@@ -71,7 +83,18 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       ]);
     }
     rank.current = career.rank;
-  }, [career?.rank]);
+    // quem já tinha jogado antes das conquistas existirem não perde nada
+    const byId: Record<string, string> = { 'linux-01-ola-maquina': 'primeiro-boot', 'linux-02-primeiro-servico': 'primeiro-servico' };
+    career.levels.forEach((x) => { if (x.stars > 0 && byId[x.id]) medals.award(byId[x.id]); if (x.stars === 3) medals.award('tres-estrelas'); });
+    const ato0 = career.levels.filter((x) => x.ato === 0);
+    if (ato0.length && ato0.every((x) => x.stars === 3)) medals.award('jaqueta-dourada');
+  }, [career?.rank, career?.stars]);
+
+  // conquista nova: ele comenta
+  useEffect(() => {
+    medals.listen((m) => buddy.say(funny('conquista', { nome: m.nome })!));
+    if (new Date().getHours() < 5) medals.award('plantao');
+  }, []);
 
   // eventos de verdade
   useEffect(() => world.onEvent((e) => {
@@ -89,8 +112,19 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       buddy.say({ text: says, mood: 'celebrate' }, { interrupt: !buddy.busy });
     } else if (e.kind === 'listen' && once(`listen:${e.node}:${e.port}`)) {
       buddy.say({ text: fill(ev.listen ?? GENERIC.listen, v), mood: 'point' }, { ifIdle: true });
-    } else if (e.kind === 'conn' && !e.ok && refused.current++ < 2) {
-      buddy.say({ text: fill(ev.recusada ?? GENERIC.recusada, v), mood: 'shock' }, { interrupt: true });
+    } else if (e.kind === 'cmd') {
+      if (new Date().getHours() < 5) medals.award('plantao');
+      const key = roastFor(e.text, counts.current);
+      const medalOf: Record<string, string> = { sudo: 'sudo-a-toa', vim: 'prisioneiro-vim', man: 'rtfm', kill9: 'marretada' };
+      if (key) {
+        buddy.say(funny(key)!, { interrupt: true });
+        if (medalOf[key]) medals.award(medalOf[key]);
+      }
+    } else if (e.kind === 'conn' && !e.ok) {
+      const n = ++refused.current;
+      if (n <= 1) buddy.say({ text: fill(ev.recusada ?? GENERIC.recusada, v), mood: 'shock' }, { interrupt: true });
+      else if (n === 3) buddy.say(funny('recusadaDeNovo')!, { interrupt: true });
+      if (n >= 5) medals.award('porta-errada');
     } else if (e.kind === 'conn' && e.ok && once('aceita')) {
       buddy.say({ text: fill(ev.aceita ?? GENERIC.aceita, v), mood: 'point' }, { ifIdle: true });
     } else if (e.kind === 'proc') {
@@ -104,15 +138,18 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     const t = setInterval(() => {
       const lv = snapRef.current.level;
       const now = Date.now();
+      if (lv && lv.tempoMax && !lv.completed && !timeLost.current && now - lv.startedAt > lv.tempoMax * 1000) {
+        timeLost.current = true;
+        buddy.say(funny('tempoEstourou')!, { ifIdle: true });
+      }
       if (lv && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
         && now - progressAt.current > IDLE_NUDGE_MS && lv.dicas.length < lv.dicasTotal) {
         nudged.current = true;
         buddy.say({
-          text: 'Travou? Normal, acontece com todo mundo. Quer uma dica? Custa a estrela "sem dicas".',
-          mood: 'think',
+          ...funny('travou')!,
           actions: [
             { label: 'Quero uma dica', primary: true, run: () => api.hint().catch((e) => buddy.say(String(e.message || e))) },
-            { label: 'Não, tô indo bem', run: () => buddy.say('Boa. Fico aqui torcendo.') },
+            { label: 'Não, tô indo bem', run: () => buddy.say({ text: 'Tá bom. Fico aqui olhando. Sem julgar. Muito.', mood: 'smug' }) },
           ],
         });
       } else if (!buddy.busy && buddy.s.panel === null && now - buddy.s.lastActivity > SLEEP_MS) {

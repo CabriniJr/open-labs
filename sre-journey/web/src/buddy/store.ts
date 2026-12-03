@@ -3,18 +3,20 @@
 // engine, o Workspace e o desktop falem com ele sem prop drilling.
 import { useSyncExternalStore } from 'react';
 
-export type Mood = 'idle' | 'wave' | 'think' | 'celebrate' | 'shock' | 'point' | 'sleep';
+export type Mood = 'idle' | 'wave' | 'think' | 'celebrate' | 'shock' | 'point' | 'sleep' | 'smug' | 'roll' | 'facepalm';
 export type Action = { label: string; run: () => void; primary?: boolean };
 export type Line = { text: string; mood?: Mood; actions?: Action[] };
-export type SkinId = 'marcao' | 'cachorro' | 'macaco' | 'polvo';
-export type Panel = 'menu' | 'skins' | 'perguntas' | null;
+export type OutfitId = 'moletom' | 'plantao' | 'dourada' | 'astronauta';
+export type Humor = 'zoeiro' | 'familia';
+export type Panel = 'menu' | 'roupas' | 'perguntas' | null;
 
 type State = {
   line: Line | null;
   queue: Line[];
   panel: Panel;
   hidden: boolean;
-  skin: SkinId;
+  outfit: OutfitId;
+  humor: Humor;
   voice: boolean;
   mood: Mood;      // humor de fundo, quando não há fala
   seq: number;     // muda a cada fala nova (reinicia a digitação)
@@ -25,14 +27,14 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('sj-buddy') 
 
 class Buddy {
   s: State = {
-    line: null, queue: [], panel: null, hidden: !!saved.hidden, skin: saved.skin || 'marcao', voice: !!saved.voice,
+    line: null, queue: [], panel: null, hidden: !!saved.hidden, outfit: saved.outfit || 'moletom', humor: saved.humor || 'zoeiro', voice: !!saved.voice,
     mood: 'idle', seq: 0, lastActivity: Date.now(),
   };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   private set(p: Partial<State>) {
     this.s = { ...this.s, ...p };
-    localStorage.setItem('sj-buddy', JSON.stringify({ skin: this.s.skin, voice: this.s.voice, hidden: this.s.hidden }));
+    localStorage.setItem('sj-buddy', JSON.stringify({ outfit: this.s.outfit, humor: this.s.humor, voice: this.s.voice, hidden: this.s.hidden }));
     this.subs.forEach((f) => f());
   }
 
@@ -56,7 +58,8 @@ class Buddy {
   }
   dismiss() { this.set({ line: null, queue: [], panel: null }); }
   panel(p: Panel) { this.set({ panel: p, line: null, queue: [] }); }
-  skin(id: SkinId) { this.set({ skin: id }); }
+  outfit(id: OutfitId) { this.set({ outfit: id }); }
+  humor(h: Humor) { this.set({ humor: h }); }
   voice(on: boolean) { if (!on) speechSynthesis?.cancel(); this.set({ voice: on }); }
   hide() { speechSynthesis?.cancel(); this.set({ hidden: true, line: null, queue: [], panel: null }); }
   show() { this.set({ hidden: false }); }

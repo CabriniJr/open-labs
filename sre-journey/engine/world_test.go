@@ -65,3 +65,17 @@ func TestOnPacketReconheceAceitaERecusada(t *testing.T) {
 		t.Fatalf("quero 2 eventos (aceita e recusada), veio %d: %v", len(got), got)
 	}
 }
+
+func TestNewCommands(t *testing.T) {
+	seen := -1
+	if got := newCommands("ls\n", &seen); got != nil {
+		t.Fatalf("primeira leitura só marca: %v", got)
+	}
+	got := newCommands("ls\nsudo ls\n#123\n  pwd \n", &seen)
+	if len(got) != 2 || got[0] != "sudo ls" || got[1] != "pwd" {
+		t.Fatalf("esperava [sudo ls pwd], veio %v", got)
+	}
+	if got := newCommands("ls\nsudo ls\npwd\n", &seen); len(got) != 0 {
+		t.Fatalf("nada novo: %v", got)
+	}
+}
