@@ -1,0 +1,214 @@
+# O viewport do SRE Journey: para onde ele vai
+
+O viewport é o motivo do jogo existir. O terminal é igual ao de qualquer
+curso; o que muda é **ver** o que o comando fez. Este documento junta as
+ideias para evoluí-lo, na ordem do que mais importa: modelos que se parecem
+com a coisa, fiação bonita que se organiza sozinha, informação passando pelos
+fios e níveis de abstração diferentes para o mesmo mundo. A régua é a mesma
+dos labs do OpenLabs (`.claude/skills/openlabs-lab/SKILL.md`): cor só por
+sentido, altura com significado, rótulo que cede, nada se mexe sem motivo.
+
+## Onde estamos
+
+`web/src/apps/Scene3D.ts` desenha à mão, direto do snapshot da engine:
+rack = nó, LED = processo, anel = porta em LISTEN, partícula = conexão vista
+pelo `tcpdump`, cabo curvo até um switch fixo. Funciona e é honesto (tudo vem
+do estado real), mas tem três limites:
+
+1. **Uma vista só.** Tudo é "datacenter físico", até quando a fase é sobre
+   processo ou sobre o handshake.
+2. **Layout fixo.** Os racks entram em fila e os cabos são curvas soltas; com
+   5+ máquinas, vira espaguete.
+3. **A partícula não diz o que é.** Um SYN, uma resposta HTTP de 2 MB e um RST
+   são a mesma bolinha com cores diferentes.
+
+## 1. Um modelo de cena, várias vistas
+
+A mudança estrutural que destrava o resto, e o mesmo princípio dos labs:
+**modelo primeiro, desenho derivado**.
+
+```
+snapshot + eventos ──► cenaDe(estado, lente) ──► Grafo ──► layout ──► desenho
+                       (puro, testável)          nós, portas,   (worker)   (3D ou SVG)
+                                                 arestas, fluxos
+```
+
+- `cenaDe` é uma função pura em `web/src/cena/`: recebe o estado observado e
+  a lente, devolve um grafo com ids estáveis (nome do nó, `pid`, `ip:porta`).
+  Sem `Math.random`; posição inicial semeada pelo hash do id.
+- O teste interroga o grafo, não o pixel: "com `python3 -m http.server 8080`
+  rodando, a lente Processos tem um soquete 8080 ligado ao pid do python".
+- Cada lente é um renderizador desse grafo. Trocar de lente **anima a
+  passagem**: o mesmo id vira outra forma no mesmo lugar e desliza até a nova
+  posição (o rack encolhe até virar o card do host; o LED do processo sai do
+  rack e vira o chip na árvore de processos). A pessoa entende que é a mesma
+  coisa vista de outro jeito, que é a lição inteira.
+
+## 2. As lentes (níveis de abstração)
+
+Barra de botões no viewport, no estilo XP (`Físico | Rede | Processos |
+Tempo`), atalho 1–4, e a lente padrão vem da fase (`viewport: rede` no YAML).
+A legenda e o "O que eu tô vendo no 3D?" do Marcão mudam com a lente.
+
+| Lente | O que é cada coisa | A altura significa | Ensina |
+|---|---|---|---|
+| **Físico** (a de hoje, melhorada) | servidor 1U/2U, switch, patch panel, cabos em bandeja | o rack de verdade | "é uma máquina, ligada num fio" |
+| **Rede** | host como card com interfaces (`eth0 10.77.0.11`), bridge como barramento, gateway, soquetes nas bordas | camada: L2 embaixo, L3 no meio, L4 (portas) em cima | IP, porta, bridge, rota, NAT (Ato 1) |
+| **Processos** (dentro de um nó) | árvore de processos `pid 1 → bash → python3`, soquete como tomada no processo dono, arquivos abertos, cgroup como caixa d'água de RAM | hierarquia pai → filho | processo + porta, por que matar o bash mata o filho, limite de memória |
+| **Tempo** | diagrama de sequência: uma raia por ponta, cada pacote uma seta | o tempo vira profundidade (como nos filmes do OpenLabs) | handshake, RST, timeout vs refused |
+
+E as que chegam com os atos:
+
+- **Container (Ato 2)**: a caixa translúcida do namespace em volta do
+  processo; "descer" mostra mount/pid/net como camadas de vidro.
+- **Kubernetes (Atos 3–5)**: a altura vira abstração. Deployment em cima,
+  ReplicaSet, Pod, container, nó no chão. Service como um funil com as
+  Endpoints. O reconcile aparece como o controlador "olhando" e corrigindo.
+- **GitOps (Ato 6)**: repositório → Argo → cluster, com o drift como uma peça
+  fora do lugar que volta sozinha.
+- **Observabilidade (Ato 7)**: o mesmo request vira um span, e os spans se
+  empilham num trace ao lado (conversa direto com o handbook de OTel).
+
+**Descer de nível**: clicar num rack na lente Físico mergulha a câmera para
+dentro dele e abre a lente Processos daquele nó, com LOD (de longe, o rack;
+de perto, a placa; mais perto, os processos). É o "profundidade" do
+`@ovh/motion` aplicado ao vivo.
+
+## 3. Modelos que se parecem com a coisa
+
+Caixa é o último recurso. Um catálogo de peças em `web/src/cena/pecas/`,
+cada uma com versão 3D e versão plana (SVG), e o mesmo ícone nos dois:
+
+- **Servidor**: frente com grade de ventilação, LEDs de status (verde vivo,
+  âmbar com RAM alta, vermelho morto), um LED por processo numa fileira
+  própria, e **patch panel com uma porta RJ45 por soquete em LISTEN**, com o
+  número da porta impresso. Porta acesa = alguém conectado agora.
+- **Switch/bridge**: uma luz por interface `veth`, piscando com o tráfego
+  real daquela interface (bytes de `/proc/net/dev`).
+- **Gateway / sua máquina**: um monitor com o navegador do jogo, que já existe
+  e ganha a mesma linguagem.
+- **Processo**: chip com o ícone do programa (bash, python, nginx, binário
+  Go, curl), pid em mono, e o soquete como uma tomada saindo do chip.
+- **Disco/arquivo**: cilindro; arquivo semeado como folha dobrada.
+- **cgroup**: recipiente que enche com a RAM usada, com a marca do limite.
+
+**Ícones**: catálogo `ICONES_SRE` (traço 24×24, como `ICONES_K8S` e
+`ICONES_OTEL`). Um papel tem o mesmo ícone em todas as lentes, nos balões da
+bandeja e nas falas do Marcão.
+
+**Visual vetorial**: nada de textura realista. Faces chapadas em 2–3 tons
+por peça, contorno escuro (arestas grossas com `LineMaterial`, não o
+`EdgesGeometry` de 1 px de hoje), texto nítido (SDF), brilho só no que está
+vivo. Fica com cara de ilustração técnica, combina com o pixel art do Marcão e
+com o XP em volta, e é barato de desenhar. As lentes Rede e Tempo podem ser
+**SVG puro**: nítidas em qualquer zoom e baratas.
+
+**Cor só por sentido**, com os tons do OpenLabs: `container` para nó e
+namespace, `processor` para processo, `conduit` para fio e rede, `controller`
+para plano de controle, `live` para tráfego acontecendo, `high` para erro e
+atenção. Nunca cor por enfeite.
+
+## 4. Fiação que se organiza sozinha
+
+- **Layout por camadas + força**: o papel decide a faixa (gateway → bridge →
+  hosts → processos) e uma relaxação de forças acerta a posição dentro dela,
+  minimizando cruzamentos. Roda num Web Worker, é incremental (máquina nova
+  entra animando, as outras abrem espaço) e determinística (mesma fase, mesmo
+  desenho). Arrastar fixa a peça.
+- **Roteamento de cabo**:
+  - *Físico*: cabos ortogonais com cantos arredondados, subindo para uma
+    **bandeja aérea** e descendo no destino, como num datacenter. Cabos que
+    vão para o mesmo lugar se **agrupam num feixe** e só se separam no fim
+    (edge bundling).
+  - *Rede*: barramento da bridge com derivações retas.
+  - *Processos* e *K8s*: curvas suaves de pai para filho.
+- **Rótulo cede**: um rótulo que cobriria outro some até ter espaço
+  (prioridade: aceso, depois peça maior), a mesma regra do `@ovh/stage3d`.
+  Não se aperta o layout para caber texto.
+
+## 5. Informação passando pelos fios
+
+A regra continua: **cada coisa que se mexe é um evento real** que a engine
+viu. O que muda é que a ficha diz o que ela é.
+
+- **Fichas com forma**: SYN é um losango pequeno; SYN-ACK, um losango de
+  volta; dado é um envelope cujo tamanho cresce com o log dos bytes; RST é um
+  X vermelho que bate na porta e volta; FIN fecha em dois traços. Uma
+  requisição HTTP é o **papelzinho** do OpenLabs: clicou, ele abre e mostra a
+  primeira linha (`GET / HTTP/1.1`) e o status da resposta.
+- **Vazão no próprio fio**: o fio ganha tracejado andando (deslocamento de UV
+  no shader); a velocidade e a densidade do tracejado são os bytes/s reais. O
+  fio parado está ocioso; o fio correndo está ocupado. Custa zero partículas.
+- **Fila**: o backlog de `accept` (Recv-Q do `ss`) aparece como fichas
+  empilhando na porta. Servidor lento vira visível antes de virar timeout.
+- **Rajadas**: acima de N pacotes por segundo, as fichas se juntam numa
+  rajada com contador (`×120`), para nunca virar chuva e nunca pesar.
+- **Linha do tempo com replay**: os últimos 60 s de eventos ficam guardados;
+  uma régua embaixo do viewport deixa voltar, pausar e ver em **câmera
+  lenta** (0,1×) o handshake que aconteceu em 2 ms. É a lente Tempo e a
+  Física no mesmo relógio, como as vistas Sequence/Topology/Iso de um filme
+  do OpenLabs. Para aprender, talvez seja a ideia mais forte desta lista.
+- **Rastro de narrativa**: uma tela lateral, opcional, que soma em verbos
+  curtos o que cada peça fez ("node-2 *abre* conexão para 10.77.0.11:8080",
+  "python3 *aceita*", "python3 *responde* 200 · 1,2 kB"), igual ao hero do
+  protobuf.
+
+## 6. O que a engine precisa observar a mais
+
+Já temos `ps`, `ss -lnt`, memória do cgroup e SYN/RST pelo `tcpdump`. Para o
+acima:
+
+| Para | Coletar | Custo |
+|---|---|---|
+| soquete ligado ao processo dono | `ss -ltnp` / `ss -tnp` (pid por soquete) | baixo |
+| árvore de processos | `ps -o pid,ppid,comm,args` | baixo (já quase) |
+| vazão por fio | bytes de `/proc/net/dev` do `veth` no host, a cada segundo | baixo |
+| tipo de pacote e tamanho | `tcpdump` com flags e `length` (todos os flags, não só SYN/RST) | médio, com teto |
+| papelzinho HTTP | primeira linha do payload (`tcpdump -A`, cortada em 120 B) | médio, só porta HTTP |
+| fila de accept | Recv-Q do `ss -lnt` | baixo |
+| rotas e NAT (Ato 1) | `ip route`, `iptables -S`, `conntrack -L` | baixo |
+
+Tudo vira eventos tipados (`pkt`, `bytes`, `sock`), em lote de 100 ms pelo
+mesmo WebSocket, com teto por segundo para caber nos 16 GB e não afogar a UI.
+
+## 7. Desempenho (a régua do OpenLabs, aplicada)
+
+- Fichas e LEDs em `InstancedMesh`: milhares de fichas num draw call.
+- Um tubo por cabo, tracejado no shader; nada de geometria nova por pacote.
+- Desenho sob demanda (já é assim) e pausa fora da tela ou com a janela
+  minimizada.
+- Layout no worker; troca de lente com o layout pronto antes de animar.
+- DPR ≤ 1,5, bloom só nas peças "vivas" (camada seletiva), `dispose()` em tudo.
+- Nada de `filter`/`blur` em CSS no que se mexe; halo é disco translúcido.
+
+## 8. Reaproveitar o OpenLabs, sem acoplar
+
+- **Linguagem, sim**: tons, regras de rótulo, altura com significado, ícones
+  por catálogo, "modelo que se parece com a coisa". Vale copiar as regras para
+  um `docs/jogo/viewport-regras.md` e checar com um script, como o
+  `pnpm catalogo`.
+- **Código, onde cabe**: a lente Tempo e o replay são exatamente o que o
+  `@ovh/motion` faz (fichas, raias, câmera, capítulos). Um adaptador
+  `eventos → Film` deixa o replay ser um filme de verdade, com os mesmos
+  verbos. A lente Físico ao vivo continua no three.js próprio do jogo, porque
+  é estado contínuo, não roteiro.
+- **O caminho de volta**: o que nascer aqui (servidor com patch panel, cabo
+  em bandeja, fichas de TCP) pode virar peça do `@ovh/stage3d` para os
+  handbooks de rede e Kubernetes.
+
+## 9. Ordem sugerida
+
+1. **Modelo de cena + duas lentes (Físico e Rede) com a passagem animada.**
+   Fica pronto quando trocar de lente na fase 2 leva o mesmo rack e a mesma
+   porta 8080 de um desenho ao outro, e o teste do grafo passa.
+2. **Peças vetoriais e ícones**: servidor com patch panel, switch com luz por
+   interface, chip de processo. A caixa de hoje sai.
+3. **Layout automático e cabos em bandeja com feixes**, no worker, testado
+   com 1, 2, 5 e 12 máquinas sem cruzamento evitável.
+4. **Fichas com forma, vazão no fio e o papelzinho HTTP** (precisa dos novos
+   coletores da engine).
+5. **Linha do tempo com replay e câmera lenta**, junto com a lente Tempo.
+6. **Lente Processos com o mergulho para dentro do rack.**
+7. As lentes dos atos seguintes, conforme as fases saírem.
+
+Os passos 1 e 2 já mudam a cara do jogo; o 5 é o que mais ensina.

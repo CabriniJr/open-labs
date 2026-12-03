@@ -8,6 +8,7 @@ acontece. O jogo é a camada por cima: fases, objetivos, estrelas e uma
 representação visual que tira o mistério do que as ferramentas fazem.
 
 > Design e metodologia: [`docs/jogo/design.md`](../docs/jogo/design.md).
+> O plano do viewport (lentes, peças, fiação, fluxo): [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 > O protótipo visual que veio antes (shell simulado) está em
 > [`docs/jogo/prototipo.html`](../docs/jogo/prototipo.html).
 
