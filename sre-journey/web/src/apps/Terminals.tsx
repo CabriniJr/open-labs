@@ -3,32 +3,64 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useWorld } from '../world';
+import type { LoggedEv } from './Workspace';
+import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 
-// Uma aba por máquina. Cada aba é um bash de verdade dentro do container,
-// ligado por WebSocket à engine.
-export function Terminals({ nodes, active, onActive }: { nodes: string[]; active: string | null; onActive: (n: string) => void }) {
+// Uma aba por máquina (cada uma, um bash de verdade dentro do container) e a
+// aba Eventos: o que a engine viu acontecer, em lista detalhada.
+export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
   const snap = useWorld();
+  const cur = tab ?? nodes[0];
   return (
-    <div className="terms">
-      <div className="tabs">
+    <div className="xp-tabctl">
+      <div className="xp-tabs" role="tablist">
         {nodes.map((n) => {
           const st = snap.nodes.find((x) => x.name === n);
           const busy = st?.procs.some((p) => p.name !== 'bash');
           return (
-            <button key={n} className={`tab${n === active ? ' on' : ''}`} onClick={() => onActive(n)}>
-              <span className={`dot${st?.up ? (busy ? ' busy' : ' up') : ''}`} />{n}
-              <span className="tab-ip">{st?.ip}</span>
+            <button key={n} role="tab" aria-selected={n === cur} className={`xp-tab${n === cur ? ' on' : ''}`} onClick={() => onTab(n)}>
+              <ITerminal s={14} />{n}<span className={`xp-led${st?.up ? (busy ? ' busy' : ' up') : ''}`} />
             </button>
           );
         })}
-        <span className="tab lock" title="chega no Ato 3">🔒 control-plane</span>
+        <button role="tab" aria-selected={cur === 'eventos'} className={`xp-tab${cur === 'eventos' ? ' on' : ''}`} onClick={() => onTab('eventos')}>
+          <IList s={14} />Eventos{events.length > 0 && <span className="xp-count">{events.length}</span>}
+        </button>
+        <span className="xp-tab lock" title="chega no Ato 3"><ILock s={14} />control-plane</span>
       </div>
-      <div className="term-stack">
-        {nodes.map((n) => <Term key={n} node={n} visible={n === active} />)}
+      <div className="xp-tabpage">
+        {nodes.map((n) => <Term key={n} node={n} visible={n === cur} />)}
+        {cur === 'eventos' && <Events events={events} />}
       </div>
     </div>
   );
 }
+
+function Events({ events }: { events: LoggedEv[] }) {
+  return (
+    <div className="xp-list">
+      <table>
+        <thead><tr><th style={{ width: 70 }}>Hora</th><th style={{ width: 90 }}>Máquina</th><th style={{ width: 90 }}>Tipo</th><th>Descrição</th></tr></thead>
+        <tbody>
+          {events.map((e) => {
+            const bad = (e.kind === 'conn' && !e.ok) || e.kind === 'exit' || e.kind === 'unlisten';
+            return (
+              <tr key={e.id}>
+                <td>{new Date(e.t).toLocaleTimeString('pt-BR')}</td>
+                <td>{e.node ?? '—'}</td>
+                <td><span className="xp-evtype">{bad ? <IError s={14} /> : e.ok ? <ICheck s={14} /> : <IInfo s={14} />}{KIND[e.kind] ?? e.kind}</span></td>
+                <td>{e.text}</td>
+              </tr>
+            );
+          })}
+          {!events.length && <tr><td colSpan={4} className="xp-dim">Nada ainda. Rode algo num terminal.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const KIND: Record<string, string> = { conn: 'conexão', listen: 'porta', unlisten: 'porta', proc: 'processo', exit: 'processo', objective: 'objetivo', level: 'fase', info: 'editor' };
 
 function Term({ node, visible }: { node: string; visible: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -36,9 +68,10 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
 
   useEffect(() => {
     const term = new Terminal({
-      fontFamily: 'JetBrains Mono, Cascadia Mono, Menlo, Consolas, monospace', fontSize: 13, cursorBlink: true,
-      theme: { background: '#070b12', foreground: '#d8e3f0', cursor: '#3ef0c0', selectionBackground: '#2f4a6680',
-        green: '#3ef0c0', brightGreen: '#5ff5c8', blue: '#6aa8ff', brightBlue: '#8cbcff' },
+      // console clássico: fundo preto, texto cinza, cursor em bloco
+      fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', fontSize: 13, cursorBlink: true, cursorStyle: 'block',
+      theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#c0c0c0', cursorAccent: '#000000', selectionBackground: '#c0c0c066',
+        green: '#3fcf3f', brightGreen: '#5fff5f', blue: '#3b78ff', brightBlue: '#6fa0ff' },
       scrollback: 5000, allowProposedApi: false,
     });
     const fit = new FitAddon();
@@ -71,5 +104,5 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
 
   useEffect(() => { if (visible) { api.current?.fit(); api.current?.focus(); } }, [visible]);
 
-  return <div className="term" style={{ display: visible ? 'block' : 'none' }} ref={host} data-node={node} />;
+  return <div className="xp-term" style={{ display: visible ? 'block' : 'none' }} ref={host} data-node={node} />;
 }

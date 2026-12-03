@@ -39,8 +39,13 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   menu iniciar, barra de tarefas e balões na bandeja para o que acontece nas
   máquinas ("🔌 Nova porta encontrada").
 - **Níveis**: a campanha, com estrelas e fases trancadas.
-- **Workspace**: editor à esquerda; à direita, o mapa 3D em cima e os
-  terminais embaixo. As divisórias e as janelas são redimensionáveis.
+- **Workspace**: um programa de janela clássica, com menus, barra de
+  ferramentas, painel de tarefas azul (missão, objetivos com caixas de
+  seleção, dicas, máquinas com barra de RAM) e barra de status. No meio, o
+  editor à esquerda; à direita, o viewport 3D em cima (a única parte moderna,
+  com brilho e partículas) e os terminais embaixo, em abas, junto da aba
+  **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
+  redimensionáveis.
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 
 ## O que é real

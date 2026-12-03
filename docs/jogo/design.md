@@ -283,6 +283,15 @@ sistema** ("Nova porta encontrada: :8080 no node-1").
   começo dos anos 2000, com barra de título azul em degradê, botão verde de
   iniciar, colina verde de papel de parede e balões amarelos. Os desenhos são
   nossos: sem logo, nome ou papel de parede de nenhum produto real.
+- **Os programas também são clássicos.** O Workspace é um software de janela
+  da época: menus com letra sublinhada, barra de ferramentas com ícones,
+  painel de tarefas azul à esquerda, abas com a linha laranja, lista detalhada
+  de eventos e barra de status com painéis afundados. O console é preto e o
+  editor é branco, com realce simples. **Só o viewport 3D é moderno**: o
+  datacenter com brilho, partículas e LEDs fica dentro de uma moldura afundada,
+  como uma janela para dentro da máquina. A ideia é fugir do visual escuro e
+  vítreo genérico e deixar o contraste dizer o que é ferramenta e o que é
+  representação.
 - **Tema Moderno**: o mesmo desktop, escuro e plano, para quem quer foco.
 - No celular, as janelas viram cartões empilhados e a barra de tarefas troca
   entre eles.
