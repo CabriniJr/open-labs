@@ -75,3 +75,29 @@ mentor:
       resposta:
         - 'Abre um socket na porta, fica esperando e, a cada conexão, devolve o arquivo da pasta atual.'
         - 'Nginx, seu app em Go e um Pod fazem exatamente isso, com mais cuidado. Por baixo é sempre processo + porta.'
+    - pergunta: 'Achei uma pasta estranha em /srv. O que é?'
+      resposta:
+        - '`/srv` é onde, por convenção, ficam os dados que a máquina serve. Na prática, é onde todo mundo larga coisa.'
+        - 'Fuça. Com `ls -la /srv` você vê inclusive o que começa com ponto.'
+coletaveis:
+  - id: headset
+    no: node-2
+    caminho: /srv/.war-room/headset.txt
+    conteudo: |
+      HEADSET DO WAR ROOM
+      Usado na call do incidente de 14/03, que durou 6 horas.
+      A causa raiz era uma porta errada. Sempre é.
+      Agora ele é seu. Use com responsabilidade (e com o microfone mutado).
+  - id: pinguim
+    no: node-1
+    caminho: /var/log/.pinguim
+    conteudo: |2
+         .--.
+        |o_o |
+        |:_/ |
+       //   \ \
+      (|     | )
+      /'\_   _/`\
+      \___)=(___/
+
+      Quem lê log por diversão merece uma caneca. Esta é preta e amarela.

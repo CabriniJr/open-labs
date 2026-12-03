@@ -198,3 +198,6 @@
 .xp-rank span { color: #4a5a80; font-size: 10.5px; }
 .xp-objs li.done { animation: xp-flash 1.2s ease; }
 @keyframes xp-flash { 0% { background: #fff27a; } 100% { background: transparent; } }
+.xp-tree-h { display: flex; align-items: center; }
+.xp-tree-opt { margin-left: auto; display: flex; align-items: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer; }
+.xp-tree-opt input { margin: 0; width: 11px; height: 11px; }

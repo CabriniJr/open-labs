@@ -73,3 +73,11 @@
 .bd-anger.a1 i { background: #f2d13d; } .bd-anger.a2 i { background: #f08a3c; } .bd-anger.a3 i { background: #e0262a; }
 .bd-anger.a3 { color: #fff; animation: bd-hop .25s steps(2) infinite; }
 .bd-anger b { position: relative; z-index: 1; font-weight: normal; }
+
+/* acessórios coletáveis no painel de roupas */
+.bd-slot { margin: 8px 0 2px; font-weight: bold; color: #0b3a9e; font-size: 11px; border-bottom: 1px solid #e4dfae; }
+.bd-items { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.bd-items .bd-skin { padding: 2px 1px; }
+.bd-items .bd-skin small { font-size: 9px; }
+.bd-items .ip { margin: 2px 0; background: #dfe9f7; border-radius: 3px; }
+.bd-skin.locked .ip canvas { filter: brightness(0) opacity(.3); }

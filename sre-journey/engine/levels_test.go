@@ -40,3 +40,19 @@ func mustSub(t *testing.T) fs.FS {
 	}
 	return sub
 }
+
+func TestColetavelSemeiaArquivo(t *testing.T) {
+	l := &Level{ID: "x", Nos: []LevelNode{{Nome: "n1"}},
+		Objetivos:  []Objective{{ID: "o", Check: Check{Tipo: "porta", No: "n1"}}},
+		Coletaveis: []Coletavel{{ID: "caneca-tux", No: "n1", Caminho: ".cofre/.caneca", Conteudo: "oi"}}}
+	if err := l.validate(); err != nil {
+		t.Fatal(err)
+	}
+	if l.Arquivos["n1"][".cofre/.caneca"] != "oi" {
+		t.Fatalf("arquivo não semeado: %v", l.Arquivos)
+	}
+	l.Coletaveis[0].No = "fantasma"
+	if err := l.validate(); err == nil {
+		t.Fatal("coletável em nó inexistente passou")
+	}
+}

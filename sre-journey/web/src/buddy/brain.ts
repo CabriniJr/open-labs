@@ -199,6 +199,9 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (n >= 5) medals.award('porta-errada');
     } else if (e.kind === 'conn' && e.ok && once('aceita')) {
       buddy.say({ text: fill(ev.aceita ?? GENERIC.aceita, v), mood: 'point' }, { ifIdle: true });
+    } else if (e.kind === 'coletavel') {
+      const it = medals.found(e.text);
+      if (it) buddy.say(funny('achou', { item: it.nome })!, { interrupt: true });
     } else if (e.kind === 'proc') {
       const name = /processo (\S+)/.exec(e.text)?.[1] ?? '';
       if (!BORING.test(name) && once('proc')) buddy.say({ text: fill(ev.processo ?? GENERIC.processo, v), mood: 'point' }, { ifIdle: true });

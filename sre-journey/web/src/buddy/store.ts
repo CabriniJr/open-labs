@@ -10,6 +10,8 @@ export type Line = { text: string; mood?: Mood; actions?: Action[] };
 export type OutfitId = 'moletom' | 'plantao' | 'dourada' | 'astronauta';
 export type Humor = 'zoeiro' | 'familia';
 export type Panel = 'menu' | 'roupas' | 'perguntas' | null;
+export type CanecaId = 'padrao' | 'esquecida' | 'campeao' | 'manual' | 'pinguim';
+export type ChapeuId = 'nenhum' | 'headset' | 'gorro' | 'bone' | 'coroa';
 
 type State = {
   line: Line | null;
@@ -17,6 +19,8 @@ type State = {
   panel: Panel;
   hidden: boolean;
   outfit: OutfitId;
+  caneca: CanecaId;
+  chapeu: ChapeuId;
   humor: Humor;
   voice: boolean;
   mood: Mood;      // humor de fundo, quando não há fala
@@ -31,7 +35,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('sj-buddy') 
 
 class Buddy {
   s: State = {
-    line: null, queue: [], panel: null, hidden: !!saved.hidden, outfit: saved.outfit || 'moletom', humor: saved.humor || 'zoeiro', voice: !!saved.voice,
+    line: null, queue: [], panel: null, hidden: !!saved.hidden, outfit: saved.outfit || 'moletom', caneca: saved.caneca || 'padrao', chapeu: saved.chapeu || 'nenhum', humor: saved.humor || 'zoeiro', voice: !!saved.voice,
     mood: 'idle', seq: 0, lastActivity: Date.now(), anger: 0, scene: saved.hidden ? null : 'enter', away: false,
   };
   private afterExit: (() => void) | null = null;
@@ -39,7 +43,7 @@ class Buddy {
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   private set(p: Partial<State>) {
     this.s = { ...this.s, ...p };
-    localStorage.setItem('sj-buddy', JSON.stringify({ outfit: this.s.outfit, humor: this.s.humor, voice: this.s.voice, hidden: this.s.hidden }));
+    localStorage.setItem('sj-buddy', JSON.stringify({ outfit: this.s.outfit, caneca: this.s.caneca, chapeu: this.s.chapeu, humor: this.s.humor, voice: this.s.voice, hidden: this.s.hidden }));
     this.subs.forEach((f) => f());
   }
 
@@ -64,6 +68,8 @@ class Buddy {
   dismiss() { this.set({ line: null, queue: [], panel: null }); }
   panel(p: Panel) { this.set({ panel: p, line: null, queue: [] }); }
   outfit(id: OutfitId) { this.set({ outfit: id }); }
+  caneca(id: CanecaId) { this.set({ caneca: id }); }
+  chapeu(id: ChapeuId) { this.set({ chapeu: id }); }
   humor(h: Humor) { this.set({ humor: h }); }
   voice(on: boolean) { if (!on) speechSynthesis?.cancel(); this.set({ voice: on }); }
   /** Sai com animação (entra no container) e depois some. */

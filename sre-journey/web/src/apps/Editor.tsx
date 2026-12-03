@@ -61,6 +61,9 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
   const [dir, setDir] = useState('/root');
   const [addr, setAddr] = useState('/root');
   const [entries, setEntries] = useState<Entry[]>([]);
+  // como o Explorer da época: ocultos só aparecem se você pedir (no terminal,
+  // `ls -a`). É parte do jogo achar o que está escondido.
+  const [hidden, setHidden] = useState(false);
   const [file, setFile] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const host = useRef<HTMLDivElement>(null);
@@ -139,10 +142,12 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
       </div>
       <div className="xp-ed-main">
         <div className="xp-tree">
-          <div className="xp-tree-h">Pastas e arquivos</div>
+          <div className="xp-tree-h">Pastas e arquivos
+            <label className="xp-tree-opt" title="Arquivos que começam com ponto"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> ocultos</label>
+          </div>
           <div className="xp-tree-list">
             {parent && <div className="xp-te" onClick={() => setDir(parent)}><IFolderUp /> ..</div>}
-            {entries.map((e) => (
+            {entries.filter((e) => hidden || !e.name.startsWith('.')).map((e) => (
               <div key={e.name} className={`xp-te${file === join(e.name) ? ' on' : ''}${e.name.startsWith('.') ? ' hidden' : ''}`}
                 onClick={() => (e.dir ? setDir(join(e.name)) : openFile(join(e.name)))} title={join(e.name)}>
                 {e.dir ? <IFolder /> : codeExt.test(e.name) ? <IFileCode /> : <IFile />} <span>{e.name}</span>

@@ -120,6 +120,17 @@ export const ZOEIRA: Record<string, Pool> = {
   roupa: { mood: 'wave',
     zoeiro: ['Que tal? Agora sim eu pareço alguém que ganha bem.'],
     familia: ['Que tal? Roupa nova, mesmo sênior.'] },
+  achou: { mood: 'shock',
+    zoeiro: ['Puta merda, você achou a {item}? Fuçou com `ls -a`, né. É assim que se acha merda escondida em produção também.',
+      'Achou a {item}. Arquivo com ponto na frente não é segredo, é só preguiça de quem escondeu. Pega, é sua.'],
+    familia: ['Olha só, achou a {item}! Arquivo com ponto na frente só some do `ls` comum. O `ls -a` mostra tudo.',
+      'Achou a {item}. Curiosidade é metade do trabalho de plataforma. Pode levar.'] },
+  vestiu: { mood: 'wave',
+    zoeiro: ['Combinou? Não. Mas eu vou usar mesmo assim.', 'Estilo é o que separa o sênior do pleno. Isso e o salário.'],
+    familia: ['Combinou? Talvez. Vou usar mesmo assim.', 'Visual novo, mesmo mau humor.'] },
+  olhando: { mood: 'smug',
+    zoeiro: ['Tá me encarando por quê? O terminal é lá embaixo.', 'Para de passar o mouse em mim, porra. Isso aqui não é botão.'],
+    familia: ['Tá me olhando por quê? O terminal é lá embaixo.', 'Eu não sou um botão, viu? Mas pode clicar.'] },
 };
 
 // erros de digitação clássicos

@@ -13,13 +13,22 @@ representação visual que tira o mistério do que as ferramentas fazem.
 
 ## Rodar
 
-Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+.
+Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+. Para a janela nativa,
+também `libwebkit2gtk-4.1-dev` e `libgtk-3-dev` (no Ubuntu/Debian:
+`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`).
 
 ```bash
 cd sre-journey
-make run          # imagem das máquinas + UI + engine
-# abra http://127.0.0.1:7777
+make play         # imagem das máquinas + UI + engine, numa janela própria
 ```
+
+O jogo roda no seu PC, numa **janela nativa** (WebKitGTK), sem navegador: sem
+barra de endereço e sem abas. Fechar a janela desliga o jogo e remove as
+máquinas. A engine continua escutando só em `127.0.0.1`, porque os terminais e
+o 3D falam com ela por WebSocket.
+
+Sem as bibliotecas da janela, `make run` gera um binário estático (sem CGO) e
+o jogo abre em http://127.0.0.1:7777 no navegador que você já tem.
 
 `Ctrl+C` na engine desliga e remove as máquinas do jogo; `make clean` remove o
 que tiver sobrado (só o que tem o label `sre-journey`). O progresso (estrelas)
@@ -44,6 +53,12 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
 ## Prévia
 
 Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-demo.mp4)
+· O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
+[`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
+
+**Na janela nativa** (WebKitGTK, sem navegador)
+
+![Janela nativa](../docs/jogo/demo/janela-nativa.png)
 
 ![Workspace: painel de tarefas, editor, 3D e terminais, com o Marcão zoando um sudo](../docs/jogo/demo/workspace.png)
 
@@ -59,9 +74,17 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 
 ![Reações do Marcão](../docs/jogo/demo/marcao-reacoes.png)
 
+**Animações novas**: empurrando os óculos, coçando a barba, celular,
+espreguiçando, mão aberta, "presta atenção", contando nos dedos, punho
+sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
+
+![Animações do Marcão](../docs/jogo/demo/marcao-animacoes.png)
+
 **Conquistas e coletáveis**
 
 ![Conquistas](../docs/jogo/demo/conquistas.png)
+
+![Itens do Marcão: canecas e chapéus](../docs/jogo/demo/itens.png)
 
 **A fase 2 em andamento**
 
@@ -92,6 +115,17 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
   ironia sem palavrão). As falas ficam em `web/src/buddy/zoeira.ts`. O balão
   cresce enquanto ele digita; clique nele para o menu, arraste para mudar de
   lugar ou mande ficar quieto. Tem voz robótica opcional.
+- **O Marcão vivo**:
+  - *À toa*, ele tem tiques a cada 5 a 11 s, sem repetir: olha para os lados,
+    empurra os óculos, coça a barba, olha o celular (que vibra), espreguiça,
+    toma um gole de café, confere o relógio. Os olhos seguem o seu mouse.
+  - *Explicando*, a boca acompanha o texto do balão letra por letra (vogal
+    abre, "m/b/p" aperta, espaço fecha) e as mãos gesticulam: palma aberta,
+    indicador para cima, contando um, dois, três nos dedos.
+  - *Bronca*: irritado, ele fala sacudindo o punho; puto, aponta o dedo na
+    sua cara e bate o pé, levantando poeira.
+  - Cutucar três vezes dá susto; cinco, ele perde a paciência. Ficar com o
+    mouse parado em cima dele também rende comentário.
 - **Reações do Marcão**:
   - *Chegada*: um container de carga cai do céu, quica, solta poeira, abre as
     portas e ele sobe lá de dentro acenando. Para ir embora, ele volta para o
@@ -112,7 +146,12 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
   as secretas, que só aparecem depois da besteira. As roupas do Marcão são os
   coletáveis: moletom do crachá (padrão), preto de plantão (jogar de
   madrugada), **Jaqueta Dourada** (três estrelas no ato inteiro) e **traje de
-  astronauta** (o primeiro cluster Kubernetes, no Ato 3). Tudo fica guardado em
+  astronauta** (o primeiro cluster Kubernetes, no Ato 3). Além das roupas, há
+  **itens**: canecas e o que vai na cabeça (headset do war room, gorro do
+  datacenter, boné, coroa de papel). Uns saem de conquistas; outros estão
+  **escondidos em arquivos** nas máquinas das fases (o editor esconde os
+  ocultos, como o Explorer da época). Quem acha com `ls -a` e lê com `cat`
+  leva: a engine confere no histórico de verdade. Tudo fica guardado em
   `~/.sre-journey/conquistas.json`. Os sprites saem de `web/tools/sprites.py`
   (`python3 tools/sprites.py`; com `--png` gera uma folha de prévia).
 - **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
@@ -191,6 +230,21 @@ mentor:                   # o que o Marcão diz (tudo opcional)
     - pergunta: 'Refused ou timeout?'
       resposta: ['...', '...']
 ```
+
+Coletáveis escondidos (o item com cada id fica em `web/src/game/medals.ts`):
+
+```yaml
+coletaveis:
+  - id: headset             # vira a conquista "item-headset"
+    no: node-2
+    caminho: /srv/.war-room/headset.txt
+    conteudo: |
+      HEADSET DO WAR ROOM ...
+```
+
+A engine semeia o arquivo e, quando um comando do histórico daquele nó o lê
+(`cat`, `less`, `head`, `tail`, `vim`…), grava o item e manda o evento
+`coletavel`. Só os ids vão para a UI; o caminho fica no servidor.
 
 O mentor explica o que a pessoa acabou de ver, ligando o comando ao que
 aparece no 3D. Ele não resolve a fase: a solução fica nas `dicas`, que custam

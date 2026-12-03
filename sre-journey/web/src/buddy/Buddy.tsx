@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
-import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type Line, type OutfitId } from './store';
-import { PixelMarcao } from './pixel';
+import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type CanecaId, type ChapeuId, type Line, type OutfitId } from './store';
+import { PixelMarcao, viseme, type Look } from './pixel';
 import { joke } from './zoeira';
-import { MEDALS, OUTFIT_INFO, outfitUnlocked, useMedals } from '../game/medals';
+import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } from '../game/medals';
+import { ItemPreview } from '../apps/Conquistas';
 import './buddy.css';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
@@ -46,10 +47,34 @@ export function Buddy() {
   const [n, setN] = useState(0);
   const hover = useRef(false);
   const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
+  const charRef = useRef<HTMLDivElement>(null);
+  const [gaze, setGaze] = useState<'left' | 'right' | null>(null);
+  const stare = useRef<{ t: number; said: number }>({ t: 0, said: 0 });
+
+  // os olhos seguem o mouse quando ele está por perto
+  useEffect(() => {
+    let last = 0;
+    const onMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - last < 120) return;
+      last = now;
+      const r = charRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 3;
+      const dx = e.clientX - cx, d = Math.hypot(dx, e.clientY - cy);
+      setGaze(d > 520 || Math.abs(dx) < 40 ? null : dx < 0 ? 'left' : 'right');
+    };
+    addEventListener('pointermove', onMove);
+    return () => removeEventListener('pointermove', onMove);
+  }, []);
 
   const segs = useMemo(() => parse(st.line?.text ?? ''), [st.line]);
-  const total = segs.reduce((a, g) => a + g.s.length, 0);
+  const plain = useMemo(() => segs.map((g) => g.s).join(''), [segs]);
+  const total = plain.length;
   const typing = !!st.line && n < total;
+  // lip sync: a boca acompanha a letra que está saindo (amostrada a ~80 ms,
+  // senão vira borrão)
+  const mouthOf = typing ? viseme(plain[Math.floor(n / 6) * 6]) : undefined;
 
   // digitação: o balão cresce conforme ele fala
   useEffect(() => {
@@ -104,11 +129,25 @@ export function Buddy() {
     if (st.mood === 'sleep') { buddy.poke(); buddy.say(joke('acordar', st.humor)!); return; }
     const now = Date.now();
     pokes.current = [...pokes.current.filter((t) => now - t < 3000), now];
-    if (pokes.current.length >= 5) { pokes.current = []; buddy.say(joke('cutucar', st.humor)!, { interrupt: true }); return; }
+    if (pokes.current.length >= 5) { pokes.current = []; buddy.annoy(6); buddy.say(joke('cutucar', st.humor)!, { interrupt: true }); return; }
+    if (pokes.current.length >= 3) { buddy.flash(pokes.current.length === 3 ? 'shock' : 'roll', 500); return; }
     if (st.panel || st.line) buddy.dismiss(); else buddy.panel('menu');
   };
 
   const lvl = angerLevel(st.anger);
+  const look: Look = {
+    caneca: ITEMS.some((i) => i.id === st.caneca && itemUnlocked(i, md.got)) ? st.caneca : 'padrao',
+    chapeu: ITEMS.some((i) => i.id === st.chapeu && itemUnlocked(i, md.got)) ? st.chapeu : 'nenhum',
+  };
+  // ficou parado com o mouse em cima dele: comenta (no máximo a cada 2 min)
+  const onEnterChar = () => { stare.current.t = Date.now(); };
+  const onHoverChar = () => {
+    const s0 = stare.current;
+    if (s0.t && Date.now() - s0.t > 2500 && Date.now() - s0.said > 120_000 && !st.line && !st.panel) {
+      s0.said = Date.now(); s0.t = 0;
+      buddy.say(joke('olhando', st.humor)!, { ifIdle: true });
+    }
+  };
   const pose = dragging ? 'dangle' : st.line?.mood ?? (st.mood !== 'idle' ? st.mood : ANGER_MOOD[lvl]);
   const top = innerHeight - pos.b - 140;
   const below = top < 300;
@@ -196,15 +235,36 @@ export function Buddy() {
                   );
                 })}
               </div>
+              {(['caneca', 'chapeu'] as const).map((slot) => (
+                <div key={slot}>
+                  <div className="bd-slot">{slot === 'caneca' ? 'Caneca' : 'Na cabeça'}</div>
+                  <div className="bd-items">
+                    {ITEMS.filter((i) => i.slot === slot).map((it) => {
+                      const ok = itemUnlocked(it, md.got);
+                      const on = (slot === 'caneca' ? look.caneca : look.chapeu) === it.id;
+                      const medal = MEDALS.find((m) => m.id === it.medal);
+                      return (
+                        <button key={it.id} className={`bd-skin${on ? ' on' : ''}${ok ? '' : ' locked'}`} disabled={!ok}
+                          title={ok ? it.desc : it.onde ? `Trancado: ${it.onde}` : `Trancado: ${medal?.desc}`}
+                          onClick={() => { if (slot === 'caneca') buddy.caneca(it.id as CanecaId); else buddy.chapeu(it.id as ChapeuId); buddy.say(joke('vestiu', st.humor)!); }}>
+                          <ItemPreview it={it} size={34} />
+                          <small>{ok ? it.nome : it.onde ? '🔒 escondido' : `🔒 ${medal?.nome ?? ''}`}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </>
           )}
         </div>
       )}
 
-      <div className={`bd-char st-${pose}`}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+      <div ref={charRef} className={`bd-char st-${pose}`}
+        onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(); }} onPointerUp={onUp}
+        onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
         title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
-        <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene}
+        <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
           onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
           outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
         {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}

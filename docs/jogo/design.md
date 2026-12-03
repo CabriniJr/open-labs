@@ -312,7 +312,19 @@ sistema** ("Nova porta encontrada: :8080 no node-1").
   besteira) e roupas para o Marcão, ganhas por mérito, no espírito das
   jaquetas que as certificações dão: Jaqueta Dourada por fechar um ato com
   três estrelas e traje de astronauta pelo primeiro cluster Kubernetes. Roupa
-  se ganha, não se compra.
+  se ganha, não se compra. Além das roupas, **itens** (canecas, headset,
+  gorro, boné, coroa): uns por conquista, outros **escondidos em arquivos**
+  nas máquinas das fases. Achar um item é exercício de verdade (`ls -a`,
+  `ls -la /srv`, `cat`), e a engine confere pelo histórico, não por clique.
+- **O Marcão é personagem, não enfeite.** Ele precisa parecer vivo mesmo
+  calado: tiques de quem está à toa (óculos, barba, celular, espreguiçar,
+  café), olhos que seguem o mouse, lip sync pelo texto que está saindo no
+  balão e gestos de quem explica (palma aberta, indicador, contando nos
+  dedos). A raiva tem corpo: punho sacudindo, dedo na cara, pé batendo.
+- **Roda no PC, não no navegador.** O jogo abre numa janela nativa
+  (WebKitGTK no Linux) com `make play`. A UI continua sendo web por dentro,
+  servida pela engine em `127.0.0.1`, mas o jogador não vê navegador, barra de
+  endereço nem abas. Sem as bibliotecas da janela, cai no navegador.
 - **Carreira**: as estrelas somadas viram cargo (Estagiário → Júnior → Pleno →
   Sênior → Staff). As três estrelas da fase ficam visíveis e acendem ao vivo.
 - **Papel de parede**: o padrão é um desenho nosso de céu e colina. Uma

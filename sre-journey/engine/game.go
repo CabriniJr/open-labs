@@ -43,6 +43,26 @@ type Level struct {
 	Conclusao   string                       `yaml:"conclusao" json:"conclusao"`
 	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
 	Mentor      Mentor                       `yaml:"mentor" json:"mentor"`
+	Coletaveis  []Coletavel                  `yaml:"coletaveis" json:"-"`
+}
+
+// Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
+// nome, uma pasta que ninguém abre). Quem acha com `ls -a` e lê com cat, less,
+// head ou tail leva o item: a engine confere no histórico de verdade e guarda
+// em conquistas.json como "item-<id>". O cliente sabe que item é cada id.
+type Coletavel struct {
+	ID       string `yaml:"id"`
+	No       string `yaml:"no"`
+	Caminho  string `yaml:"caminho"`
+	Conteudo string `yaml:"conteudo"`
+	re       *regexp.Regexp
+}
+
+var coletavelID = regexp.MustCompile(`^[a-z0-9-]{1,34}$`)
+
+// leitura: o comando lê o arquivo pelo nome (com ou sem caminho na frente).
+func readsFile(name string) *regexp.Regexp {
+	return regexp.MustCompile(`^\s*(sudo\s+)?(cat|less|more|head|tail|bat|nl|tac|vi|vim|nano)\b.*(^|[\s/'"])` + regexp.QuoteMeta(name) + `($|[\s'"|;>&])`)
 }
 
 // Mentor é o roteiro do colega sênior que fica no canto da tela: o que ele diz
@@ -170,6 +190,20 @@ func (l *Level) validate() error {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
 		}
 	}
+	for i := range l.Coletaveis {
+		c := &l.Coletaveis[i]
+		if !coletavelID.MatchString(c.ID) || !names[c.No] || c.Caminho == "" {
+			return fmt.Errorf("coletável %q: precisa de id [a-z0-9-], nó existente e caminho", c.ID)
+		}
+		if l.Arquivos == nil {
+			l.Arquivos = map[string]map[string]string{}
+		}
+		if l.Arquivos[c.No] == nil {
+			l.Arquivos[c.No] = map[string]string{}
+		}
+		l.Arquivos[c.No][c.Caminho] = c.Conteudo
+		c.re = readsFile(path.Base(c.Caminho))
+	}
 	ids := map[string]bool{}
 	for _, o := range l.Objetivos {
 		ids[o.ID] = true
@@ -261,6 +295,24 @@ func (g *Game) Award(id string) (bool, error) {
 	b, _ := json.MarshalIndent(g.medals, "", "  ")
 	_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
 	return true, os.WriteFile(g.medalsPath(), b, 0o644)
+}
+
+// collect confere se o comando leu um coletável da fase atual naquele nó.
+func (g *Game) collect(node, cmd string) {
+	g.mu.Lock()
+	l := g.level
+	g.mu.Unlock()
+	if l == nil {
+		return
+	}
+	for _, c := range l.Coletaveis {
+		if c.No != node || !c.re.MatchString(cmd) {
+			continue
+		}
+		if novo, err := g.Award("item-" + c.ID); err == nil && novo {
+			g.emit(Event{Kind: "coletavel", Node: node, OK: true, Text: c.ID})
+		}
+	}
 }
 
 func (g *Game) findLevel(id string) *Level {
@@ -636,6 +688,8 @@ type LevelState struct {
 	Completed  bool       `json:"completed"`
 	Stars      int        `json:"stars"`
 	StartedAt  int64      `json:"startedAt"`
+	// só os ids: onde cada um está escondido é o jogo
+	Coletaveis []string `json:"coletaveis"`
 }
 
 type Snapshot struct {
@@ -655,6 +709,9 @@ func (g *Game) Snapshot() Snapshot {
 	if g.level != nil {
 		ls := &LevelState{Level: g.level, Dicas: append([]string{}, g.level.Dicas[:g.hints]...), DicasTotal: len(g.level.Dicas),
 			Completed: g.completed, Stars: g.stars}
+		for _, c := range g.level.Coletaveis {
+			ls.Coletaveis = append(ls.Coletaveis, c.ID)
+		}
 		if !g.started.IsZero() {
 			ls.StartedAt = g.started.UnixMilli()
 		}

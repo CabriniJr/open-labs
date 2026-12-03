@@ -10,6 +10,7 @@ export type LevelState = {
   id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; briefing: string;
   nos: { nome: string; ip: string }[]; objetivos: Objective[]; dicas: string[]; dicasTotal: number;
   completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string; mentor: Mentor;
+  coletaveis: string[] | null;
 };
 export type Snapshot = {
   type: 'state'; status: 'idle' | 'starting' | 'running' | 'error'; error?: string;

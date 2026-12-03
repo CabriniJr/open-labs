@@ -79,3 +79,21 @@ func TestNewCommands(t *testing.T) {
 		t.Fatalf("nada novo: %v", got)
 	}
 }
+
+func TestReadsFile(t *testing.T) {
+	re := readsFile(".caneca-do-tux")
+	for cmd, want := range map[string]bool{
+		"cat .caneca-do-tux":                true,
+		"cat /root/.cofre/.caneca-do-tux":   true,
+		"less ~/.cofre/.caneca-do-tux":      true,
+		"sudo head -n3 .caneca-do-tux | wc": true,
+		"ls -a":                             false,
+		"cat .caneca-do-tux2":               false,
+		"rm .caneca-do-tux":                 false,
+		"echo cat .caneca-do-tux":           false,
+	} {
+		if got := re.MatchString(cmd); got != want {
+			t.Errorf("%q: %v, queria %v", cmd, got, want)
+		}
+	}
+}
