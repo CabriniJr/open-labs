@@ -6,17 +6,28 @@ import { PixelMarcao, viseme, type Look } from './pixel';
 import { joke } from './zoeira';
 import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } from '../game/medals';
 import { ItemPreview } from '../apps/Conquistas';
+import { lente } from '../cena/lente';
+import type { Lente } from '../cena/modelo';
 import './buddy.css';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
 // sempre sabe explicar o que está na tela.
-const EXPLICA_3D: (string | Line)[] = [
-  { text: 'Cada **rack** é uma máquina: um container de verdade, com IP próprio na rede `sj-net`.', mood: 'point' },
-  'Os **LEDs** no rack são processos. Eu leio o `ps` de cada máquina a cada segundo; processo novo, LED novo.',
-  'O **anel** em volta do rack é uma porta em LISTEN, que eu tiro do `ss`. Sem anel, ninguém atende.',
-  'As **partículas** são conexões TCP que o `tcpdump` viu passar. Verde: alguém atendeu. Vermelha e voltando: recusada.',
-  'O **switch** é a bridge da rede, e o **monitor** no canto é você: o seu navegador entrando pelo gateway.',
-];
+const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
+  fisico: [
+    { text: 'Esta é a lente **Físico**. Cada **rack** é uma máquina: um container de verdade, com IP próprio na rede `sj-net`.', mood: 'point' },
+    'Os **LEDs** no rack são processos. Eu leio o `ps` de cada máquina a cada segundo; processo novo, LED novo.',
+    'No **patch panel** fica um conector por porta em LISTEN, que eu tiro do `ss`. Sem conector, ninguém atende.',
+    'Os cabos sobem pra **bandeja** e descem juntos no **switch**, que é a bridge da rede. As **bolinhas** são conexões que o `tcpdump` viu: verde atendeu, vermelha voltou recusada.',
+    'Aperta **2** pra ver a mesma coisa na lente Rede. Mesmas máquinas, outro jeito de olhar.',
+  ],
+  rede: [
+    { text: 'Lente **Rede**: aqui a altura é a camada. Embaixo, **L2**, a bridge: o barramento onde todo mundo se enxerga.', mood: 'point' },
+    'No meio, **L3**: um card por máquina, com o IP da `eth0`. É o endereço que você usa no `curl`.',
+    'Em cima, **L4**: as portas TCP. Cada soquete mostra **quem** está ouvindo, tirado do `ss -p`. Porta sem dono não existe.',
+    'Uma conexão desce do card, anda pelo barramento e sobe até a porta. Se não tem soquete lá em cima, volta vermelha: é o **connection refused**.',
+    'Aperta **1** pra voltar pro datacenter. O rack vira card e o card vira rack: é a mesma máquina.',
+  ],
+};
 
 type Seg = { k: 't' | 'b' | 'c'; s: string };
 function parse(text: string): Seg[] {
@@ -191,7 +202,7 @@ export function Buddy() {
               <div className="bd-text">O que você quer fazer?</div>
               <div className="bd-opts">
                 {l && opt('Me dá uma dica', () => api.hint().catch((e) => buddy.say(String(e.message || e))), 'custa a estrela "sem dicas"', !hintOk)}
-                {opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D))}
+                {opt('O que eu tô vendo no 3D?', () => buddy.say(EXPLICA_3D[lente.get()]), `lente ${lente.get() === 'rede' ? 'Rede' : 'Físico'}`)}
                 {perguntas.length > 0 && opt('Tenho uma pergunta…', () => buddy.panel('perguntas'))}
                 {l && opt('Repete a missão', () => buddy.say([{ text: `**${l.titulo}**: ${l.briefing}`, mood: 'point' }, ...(l.mentor?.intro ?? []).slice(1)]))}
                 {!l && opt('Por onde eu começo?', () => { shell.open('niveis'); buddy.say({ text: 'Abre os **Níveis** e escolhe a primeira fase. As máquinas sobem de verdade, na sua máquina.', mood: 'point' }); })}

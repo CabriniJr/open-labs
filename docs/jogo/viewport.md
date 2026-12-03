@@ -8,7 +8,20 @@ fios e níveis de abstração diferentes para o mesmo mundo. A régua é a mesma
 dos labs do OpenLabs (`.claude/skills/openlabs-lab/SKILL.md`): cor só por
 sentido, altura com significado, rótulo que cede, nada se mexe sem motivo.
 
-## Onde estamos
+## Estado
+
+**Feito (passo 1 e parte do 2):** modelo de cena puro (`web/src/cena/modelo.ts`),
+layout por lente (`layout.ts`, com testes em `modelo.test.ts`), lentes
+**Físico** e **Rede** com a passagem animada, peças vetoriais com contorno
+grosso, catálogo `ICONES_SRE`, cabos em bandeja com feixe no Físico,
+barramento e camadas L2/L3/L4 na Rede, porta ligada ao processo dono
+(`ss -ltnp` na engine) e `viewport:` no YAML da fase. Teclas 1 e 2 trocam a
+lente; o Marcão explica a lente atual.
+
+Prévia: `docs/jogo/demo/viewport-lentes.mp4`, `viewport-fisico.png`,
+`viewport-rede.png`.
+
+## Onde estávamos
 
 `web/src/apps/Scene3D.ts` desenha à mão, direto do snapshot da engine:
 rack = nó, LED = processo, anel = porta em LISTEN, partícula = conexão vista
@@ -198,7 +211,7 @@ mesmo WebSocket, com teto por segundo para caber nos 16 GB e não afogar a UI.
 
 ## 9. Ordem sugerida
 
-1. **Modelo de cena + duas lentes (Físico e Rede) com a passagem animada.**
+1. ✅ **Modelo de cena + duas lentes (Físico e Rede) com a passagem animada.**
    Fica pronto quando trocar de lente na fase 2 leva o mesmo rack e a mesma
    porta 8080 de um desenho ao outro, e o teste do grafo passa.
 2. **Peças vetoriais e ícones**: servidor com patch panel, switch com luz por

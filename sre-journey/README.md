@@ -57,6 +57,12 @@ Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-de
 · O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
 [`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
 
+**Lentes do viewport**: a mesma fase no Físico e na Rede
+([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
+
+![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
+![Lente Rede](../docs/jogo/demo/viewport-rede.png)
+
 **Na janela nativa** (WebKitGTK, sem navegador)
 
 ![Janela nativa](../docs/jogo/demo/janela-nativa.png)
@@ -104,6 +110,14 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   com brilho e partículas) e os terminais embaixo, em abas, junto da aba
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
   redimensionáveis.
+- **Viewport com lentes** (barra no canto, teclas 1 e 2): o mesmo mundo em
+  dois níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
+  outra. **Físico**: racks com LED por processo e patch panel com um conector
+  por porta em LISTEN, cabos subindo para a bandeja e descendo juntos no
+  switch. **Rede**: a altura é a camada (L2 a bridge, L3 um card por IP, L4 as
+  portas com o processo dono, tirado do `ss -p`). Cada fase escolhe a lente
+  com que abre (`viewport:` no YAML). Plano completo em
+  [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 - **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
   (personagem original), animado quadro a quadro. Não é IA. Fala o roteiro da
@@ -219,6 +233,7 @@ objetivos:
     check: { tipo: porta, no: node-1, porta: 8080 }
 dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
+viewport: rede            # lente com que a fase abre: fisico (padrão) ou rede
 conclusao: '...'
 desbloqueia: '...'
 mentor:                   # o que o Marcão diz (tudo opcional)

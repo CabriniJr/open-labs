@@ -16,8 +16,16 @@ import (
 
 type Proc struct {
 	PID  int    `json:"pid"`
+	PPID int    `json:"ppid"`
 	Name string `json:"name"`
 	Args string `json:"args"`
+}
+
+// Socket é uma porta em LISTEN e o processo dono dela.
+type Socket struct {
+	Port int    `json:"port"`
+	PID  int    `json:"pid,omitempty"`
+	Proc string `json:"proc,omitempty"`
 }
 
 type NodeState struct {
@@ -26,8 +34,10 @@ type NodeState struct {
 	Up     bool   `json:"up"`
 	Procs  []Proc `json:"procs"`
 	Listen []int  `json:"listen"`
-	MemMB  int    `json:"memMB"`    // uso real, lido do cgroup do container
-	MemMax int    `json:"memMaxMB"` // limite da fase
+	// quem está ouvindo em cada porta (do ss -p): o viewport liga a porta ao processo
+	Sockets []Socket `json:"sockets"`
+	MemMB   int      `json:"memMB"`    // uso real, lido do cgroup do container
+	MemMax  int      `json:"memMaxMB"` // limite da fase
 }
 
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
@@ -74,6 +84,7 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 	up := g.docker.Running(c, n.id)
 	var procs []Proc
 	var listen []int
+	var sockets []Socket
 	mem := 0
 	if up {
 		// cgroup v2 ou v1: o que existir. O uso inclui o cache de páginas.
@@ -83,17 +94,18 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 		if err == nil {
 			procs = parsePs(out)
 		}
-		out, _, err = g.docker.Run(c, n.id, "ss", "-Hltn")
+		out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
 		if err == nil {
 			listen = parseSs(out)
+			sockets = parseSockets(out)
 		}
 	}
 	n.mu.Lock()
 	old := n.st
-	n.st.Up, n.st.Procs, n.st.Listen, n.st.MemMB = up, procs, listen, mem
+	n.st.Up, n.st.Procs, n.st.Listen, n.st.Sockets, n.st.MemMB = up, procs, listen, sockets, mem
 	n.mu.Unlock()
 
-	changed := old.MemMB/4 != mem/4 || old.Up != up || len(old.Procs) != len(procs) || fmt.Sprint(old.Listen) != fmt.Sprint(listen)
+	changed := old.MemMB/4 != mem/4 || old.Up != up || len(old.Procs) != len(procs) || fmt.Sprint(old.Listen) != fmt.Sprint(listen) || fmt.Sprint(old.Sockets) != fmt.Sprint(sockets)
 	// diferenças viram eventos
 	was := map[int]bool{}
 	for _, p := range old.Listen {
@@ -151,7 +163,7 @@ func parsePs(out string) []Proc {
 		if ppid == 0 && probeComms[comm] {
 			continue // as sondas da engine
 		}
-		ps = append(ps, Proc{PID: pid, Name: comm, Args: args})
+		ps = append(ps, Proc{PID: pid, PPID: ppid, Name: comm, Args: args})
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].PID < ps[j].PID })
 	return ps
@@ -164,6 +176,34 @@ func parseMem(out string) int {
 		}
 	}
 	return 0
+}
+
+var ssUser = regexp.MustCompile(`users:\(\("([^"]+)",pid=(\d+)`)
+
+// parseSockets lê `ss -Hltnp`: porta e o primeiro processo dono.
+func parseSockets(out string) []Socket {
+	var socks []Socket
+	seen := map[int]bool{}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 4 || strings.HasPrefix(f[3], "127.0.0.11:") {
+			continue
+		}
+		i := strings.LastIndex(f[3], ":")
+		p, err := strconv.Atoi(f[3][i+1:])
+		if err != nil || seen[p] {
+			continue
+		}
+		seen[p] = true
+		s := Socket{Port: p}
+		if m := ssUser.FindStringSubmatch(l); m != nil {
+			s.Proc = m[1]
+			s.PID, _ = strconv.Atoi(m[2])
+		}
+		socks = append(socks, s)
+	}
+	sort.Slice(socks, func(a, b int) bool { return socks[a].Port < socks[b].Port })
+	return socks
 }
 
 func parseSs(out string) []int {

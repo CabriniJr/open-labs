@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.12",
@@ -32,6 +33,7 @@
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "5.9",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^3.2.7"
   }
 }

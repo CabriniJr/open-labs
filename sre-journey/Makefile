@@ -29,7 +29,7 @@ engine:
 
 test:
 	cd engine && go vet ./... && go test ./...
-	cd web && npm run typecheck
+	cd web && npm run typecheck && npm test
 
 ## remove as máquinas e a rede do jogo (só o que tem o label sre-journey)
 clean: engine

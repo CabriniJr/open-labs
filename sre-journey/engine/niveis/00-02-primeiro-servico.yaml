@@ -40,6 +40,7 @@ dicas:
   - 'No terminal do node-1: `cd ~/site && python3 -m http.server 8080`. Repare no socket que acende na máquina.'
   - 'Na aba do node-2: `curl http://node-1:8080/`. Veja a partícula atravessar o cabo.'
   - 'Abra o Navegador (ícone na área de trabalho) e digite http://node-1:8080.'
+viewport: rede
 tempo_max: 600
 conclusao: >
   Um processo ouvindo numa porta, um endereço para encontrá-lo e um pacote que

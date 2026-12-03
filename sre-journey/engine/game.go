@@ -44,6 +44,8 @@ type Level struct {
 	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
 	Mentor      Mentor                       `yaml:"mentor" json:"mentor"`
 	Coletaveis  []Coletavel                  `yaml:"coletaveis" json:"-"`
+	// lente com que o viewport abre a fase: fisico (padrão) ou rede
+	Viewport string `yaml:"viewport" json:"viewport"`
 }
 
 // Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
@@ -189,6 +191,11 @@ func (l *Level) validate() error {
 		if !names[c.No] {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
 		}
+	}
+	switch l.Viewport {
+	case "", "fisico", "rede":
+	default:
+		return fmt.Errorf("viewport %q: use fisico ou rede", l.Viewport)
 	}
 	for i := range l.Coletaveis {
 		c := &l.Coletaveis[i]
