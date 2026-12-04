@@ -496,3 +496,18 @@
 .dq-notas li { padding: 3px 8px; border-left: 3px solid transparent; border-radius: 0 4px 4px 0; opacity: .6; transition: opacity .2s, background .2s; }
 .dq-notas li .dq-n { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: var(--c); color: #fff; font-size: 10px; }
 .dq-notas li.foco { opacity: 1; border-left-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
+
+/* navegador: a tela inicial é o portal do OpenLabs */
+.ol-home { max-width: 720px; margin: 0 auto; padding: 18px 22px; font-size: 13px; }
+.ol-topo { padding: 18px 20px; border-radius: 10px; background: linear-gradient(120deg, #14213d, #1f4e79 60%, #2a9d8f); color: #fff; margin-bottom: 14px; }
+.ol-logo { font: 26px/1 var(--ui); letter-spacing: .5px; }
+.ol-logo b { color: #ffd166; }
+.ol-topo p { margin: 6px 0 0; opacity: .85; }
+.ol-card { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.ol-card h3 { margin: 0 0 6px; font-size: 13px; }
+.ol-card a { display: block; padding: 3px 0; color: #1d4f9a; cursor: pointer; }
+.ol-card a:hover { text-decoration: underline; }
+.ol-maquinas a { font-family: var(--mono, monospace); }
+.ol-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ol-grade .ol-card { margin-bottom: 0; }
+.ol-dica { margin-top: 14px; }

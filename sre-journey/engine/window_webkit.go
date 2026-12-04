@@ -27,6 +27,10 @@ static int sj_soltar_60(void *janela) {
 	webkit_feature_list_unref(l);
 	return achou;
 }
+
+// Abre maximizada: a mesma tela de 1366x820 cortava num notebook de 768 de
+// altura e ficava pequena num monitor grande.
+static void sj_maximizar(void *janela) { gtk_window_maximize(GTK_WINDOW(janela)); }
 */
 import "C"
 
@@ -44,4 +48,12 @@ func soltarQuadros(janela unsafe.Pointer) {
 	if C.sj_soltar_60(janela) == 0 {
 		log.Println("janela: não achei a opção de 60 qps do WebKit; fica como está")
 	}
+}
+
+// maximizar abre a janela ocupando a tela (SJ_JANELA=normal mantém 1366x820).
+func maximizar(janela unsafe.Pointer) {
+	if os.Getenv("SJ_JANELA") == "normal" || janela == nil {
+		return
+	}
+	C.sj_maximizar(janela)
 }

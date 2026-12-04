@@ -30,6 +30,7 @@ func openWindow(url string, debug bool) {
 	w.SetTitle("SRE Journey")
 	w.SetSize(1366, 820, webview.HintNone)
 	w.SetSize(960, 600, webview.HintMin)
+	maximizar(w.Window())
 	soltarQuadros(w.Window())
 	w.Navigate(url)
 	w.Run()

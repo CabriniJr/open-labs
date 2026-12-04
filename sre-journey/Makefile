@@ -8,7 +8,7 @@ run: image web engine
 
 ## a imagem real das máquinas (Ubuntu + ferramentas de rede e processo)
 image:
-	docker build -t $(IMAGE) images/node
+	docker build -t $(IMAGE) engine/maquina
 
 ## a UI (Vite) compilada para dentro da engine (go:embed)
 web:

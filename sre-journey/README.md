@@ -12,7 +12,60 @@ representação visual que tira o mistério do que as ferramentas fazem.
 > O protótipo visual que veio antes (shell simulado) está em
 > [`docs/jogo/prototipo.html`](../docs/jogo/prototipo.html).
 
-## Rodar
+## Baixar e jogar
+
+Não precisa clonar nem compilar. Você precisa de **Linux (x86-64)** e
+**Docker** rodando. O jogo sobe as máquinas das fases como containers.
+
+**1. Baixe o jogo** da release
+[**SRE Journey (última versão da main)**](https://github.com/CabriniJr/open-labs/releases/tag/sre-journey):
+
+| arquivo | o que é |
+|---|---|
+| `sre-journey-desktop-linux-amd64` | **recomendado**: abre numa janela própria. Precisa da WebKitGTK (passo 2) |
+| `sre-journey-linux-amd64` | sem dependência nenhuma: abre no seu navegador, em http://127.0.0.1:7777 |
+
+Pelo terminal:
+
+```bash
+curl -LO https://github.com/CabriniJr/open-labs/releases/download/sre-journey/sre-journey-desktop-linux-amd64
+chmod +x sre-journey-desktop-linux-amd64
+```
+
+**2. Só para a versão em janela, instale a WebKitGTK** (uma vez):
+
+```bash
+sudo apt install libwebkit2gtk-4.1-0     # Ubuntu / Debian
+sudo dnf install webkit2gtk4.1           # Fedora
+```
+
+**3. Garanta que o seu usuário fala com o Docker** (uma vez; depois saia e
+entre de novo na sessão):
+
+```bash
+sudo usermod -aG docker $USER
+docker ps                                # tem que responder sem sudo
+```
+
+**4. Jogue:**
+
+```bash
+./sre-journey-desktop-linux-amd64        # ou ./sre-journey-linux-amd64
+```
+
+Na primeira fase o jogo **monta a imagem das máquinas** (um Ubuntu com as
+ferramentas), uma vez só: leva uns 2 minutos e precisa de internet. As fases de
+cluster baixam o k3s na primeira vez que aparecem.
+
+- **Seu progresso** fica em `~/.sre-journey/` e passa de uma versão para a
+  outra: para atualizar, baixe o binário novo por cima.
+- **Fechar o jogo** desliga e remove as máquinas. Se sobrar alguma, rode
+  `docker rm -f $(docker ps -aq --filter label=sre-journey)`.
+- **Conferir o download:** a release tem o `SHA256SUMS`
+  (`sha256sum -c SHA256SUMS --ignore-missing`).
+- A release é refeita a cada mudança no jogo que entra na `main`.
+
+## Rodar a partir do código
 
 Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+. Para a janela nativa,
 também `libwebkit2gtk-4.1-dev` e `libgtk-3-dev` (no Ubuntu/Debian:
@@ -253,7 +306,7 @@ sre-journey/
 │   └── src/
 │       ├── desktop/ #   o desktop, janelas, menu iniciar, bandeja e balões
 │       └── apps/    #   Workspace (editor | mapa 3D / terminais), Navegador, Níveis
-└── images/node/     # a imagem das máquinas
+└── engine/maquina/  # a imagem das máquinas (embutida: a engine constrói se faltar)
 ```
 
 A UI nunca inventa estado. Ela recebe da engine um retrato do mundo (nós,

@@ -1,5 +1,6 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Window, type Geom } from './Window';
+import { reencaixar } from './encaixe';
 import { api, useOnline, useWorld, world } from '../world';
 // o Workspace traz three.js, o editor e o xterm: carrega só quando abre
 const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default: m.Workspace })));
@@ -51,22 +52,25 @@ const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?:
 
 type Win = { app: AppId; geom: Geom; z: number; min: boolean; max: boolean; arg?: string };
 
-function defaultGeom(app: AppId): Geom {
-  const W = innerWidth, H = innerHeight - 34;
+function defaultGeom(app: AppId, tela = { w: innerWidth, h: innerHeight }): Geom {
+  const W = tela.w, H = tela.h - 34;
+  // tela grande: as janelas crescem junto (até 1,6× o tamanho pensado para 1366×768)
+  const k = Math.min(1.6, Math.max(1, Math.min(W / 1366, H / 734)));
+  const M = (n: number) => Math.round(n * k);
   switch (app) {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
-    case 'livro': { const w = Math.min(980, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
-    case 'faculdade': { const w = Math.min(1180, W - 120), h = Math.min(740, H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
-    case 'colas': { const w = Math.min(440, W - 40), h = Math.min(640, H - 20); return { x: Math.max(110, W - w - 20), y: 10, w, h }; }
-    case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
-    case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
-    case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
-    case 'grana': { const w = Math.min(560, W - 40), h = Math.min(680, H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
-    case 'kit': { const w = Math.min(720, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
-    case 'nuvem': { const w = Math.min(820, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
-    case 'tims': { const w = Math.min(820, W - 140), h = Math.min(560, H - 40); return { x: Math.max(110, W - w - 30), y: 20, w, h }; }
-    case 'empresa': { const w = Math.min(1000, W - 120), h = Math.min(860, H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
-    case 'concluida': { const w = Math.min(460, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 230), w, h: 420 }; }
+    case 'livro': { const w = Math.min(M(980), W - 140), h = Math.min(M(700), H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'faculdade': { const w = Math.min(M(1180), W - 120), h = Math.min(M(740), H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
+    case 'colas': { const w = Math.min(M(440), W - 40), h = Math.min(M(640), H - 20); return { x: Math.max(110, W - w - 20), y: 10, w, h }; }
+    case 'niveis': { const w = Math.min(M(720), W - 40), h = Math.min(M(560), H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
+    case 'navegador': { const w = Math.min(M(960), W - 140), h = Math.min(M(640), H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
+    case 'conquistas': { const w = Math.min(M(820), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
+    case 'grana': { const w = Math.min(M(560), W - 40), h = Math.min(M(680), H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
+    case 'kit': { const w = Math.min(M(720), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
+    case 'nuvem': { const w = Math.min(M(820), W - 140), h = Math.min(M(700), H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'tims': { const w = Math.min(M(820), W - 140), h = Math.min(M(560), H - 40); return { x: Math.max(110, W - w - 30), y: 20, w, h }; }
+    case 'empresa': { const w = Math.min(M(1000), W - 120), h = Math.min(M(860), H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
+    case 'concluida': { const w = Math.min(M(460), W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 230), w, h: 420 }; }
   }
 }
 
@@ -130,6 +134,28 @@ export function Desktop() {
   const close = useCallback((app: AppId) => {
     setWins((ws) => { const n = { ...ws }; delete n[app]; return n; });
     setFocus((f) => (f === app ? null : f));
+  }, []);
+  // a tela mudou de tamanho: reencaixa as janelas abertas
+  const tela = useRef({ w: innerWidth, h: innerHeight });
+  useEffect(() => {
+    let t = 0;
+    const onResize = () => {
+      clearTimeout(t);
+      t = window.setTimeout(() => {
+        const antes = tela.current, agora = { w: innerWidth, h: innerHeight };
+        if (antes.w === agora.w && antes.h === agora.h) return;
+        tela.current = agora;
+        setWins((ws) => {
+          const n: typeof ws = {};
+          for (const [k, w] of Object.entries(ws) as [AppId, Win][]) {
+            n[k] = { ...w, geom: reencaixar(w.geom, defaultGeom(k, antes), defaultGeom(k, agora), agora.w, agora.h) };
+          }
+          return n;
+        });
+      }, 120);
+    };
+    addEventListener('resize', onResize);
+    return () => { removeEventListener('resize', onResize); clearTimeout(t); };
   }, []);
   const patch = (app: AppId, p: Partial<Win>) => setWins((ws) => (ws[app] ? { ...ws, [app]: { ...ws[app]!, ...p } } : ws));
 

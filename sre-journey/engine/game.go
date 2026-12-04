@@ -745,7 +745,15 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		return fmt.Errorf("não consegui falar com o Docker: %w", err)
 	}
 	if !ok {
-		return fmt.Errorf("a imagem %s não existe ainda: rode `make image`", g.image)
+		// primeira vez (jogo baixado pronto): constrói a imagem embutida no binário
+		g.emit(Event{Kind: "info", Text: "montando a imagem das máquinas (só da primeira vez, leva uns minutos)"})
+		cb, cancelB := context.WithTimeout(ctx, 20*time.Minute)
+		err := g.docker.ImageBuild(cb, g.image, nil)
+		cancelB()
+		if err != nil {
+			return fmt.Errorf("não consegui montar a imagem %s: %w", g.image, err)
+		}
+		g.emit(Event{Kind: "info", Text: "imagem das máquinas pronta"})
 	}
 	if err := g.docker.RemoveLabeled(c); err != nil {
 		return err
