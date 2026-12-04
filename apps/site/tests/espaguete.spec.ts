@@ -427,6 +427,10 @@ const SEM_PALCO: ReadonlySet<string> = new Set([
   // A fila (11/11/2026): filme do `@ovh/motion` com as duas estruturas e
   // simulação React (vagas em HTML, lotação em SVG). Nenhum fio do `depth-ui`.
   "labs/fifo/",
+  // O controle de congestionamento (handbook de redes, 03/12/2026): filme do
+  // `@ovh/motion` com planta plana e isométrica e simulação React com o gráfico
+  // cwnd × RTT em SVG livre. Três peças fixas e duas ligações, sem `depth-ui`.
+  "labs/congestion-window/",
 ]);
 
 test("todo lab publicado COM palco tem teto de cruzamentos medido", () => {
