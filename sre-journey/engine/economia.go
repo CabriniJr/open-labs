@@ -160,6 +160,8 @@ type Eco struct {
 	Avaliacao      *Avaliacao      `json:"avaliacao,omitempty"`
 	Capacidades    map[string]bool `json:"capacidades,omitempty"` // o que você já sabe pôr em prod
 	Contas         bool            `json:"contas,omitempty"`      // acabou o tutorial: contas fixas todo mês
+	// certificações (certificacao.go): id → dia em que passou na prova
+	Certificados map[string]float64 `json:"certificados,omitempty"`
 }
 
 func NovaEco() *Eco {
@@ -563,6 +565,7 @@ func finalRuim(d int, e *Eco) *Fim {
 func (e *Eco) Recomecar() *Eco {
 	n := NovaEco()
 	n.Partidas = e.Partidas + 1
+	n.Certificados = e.Certificados // certificação é conhecimento: sobrevive ao Recomeçar
 	return n
 }
 

@@ -68,6 +68,11 @@ func (g *Game) aprendeu() {
 			}
 		}
 	}
+	for id := range g.eco.Certificados {
+		if c := certificacaoPorID(id); c != nil {
+			g.eco.aprenderCert(c)
+		}
+	}
 }
 
 // salvarEco: chamar com g.mu travado.
@@ -97,7 +102,7 @@ func (g *Game) gastarTempo(node, cmd string) {
 	a := custoDe(cmd)
 	g.mu.Lock()
 	// a POC em par é aula: não gasta horas
-	if g.level == nil || g.level.emPar() || g.status != "running" || g.completed || g.eco.Fim != nil || g.eco.Entrevista != nil {
+	if g.level == nil || g.level.emPar() || g.level.Certificacao != "" || g.status != "running" || g.completed || g.eco.Fim != nil || g.eco.Entrevista != nil {
 		g.mu.Unlock()
 		return
 	}
@@ -124,7 +129,7 @@ func (g *Game) relogio() {
 	for range t.C {
 		olhando := g.hub.n() > 0
 		g.mu.Lock()
-		emFase := g.level != nil && !g.level.emPar() && g.status == "running" && !g.completed
+		emFase := g.level != nil && !g.level.emPar() && g.level.Certificacao == "" && g.status == "running" && !g.completed
 		// na Faculdade o tempo não corre: estudar não tem limite nem custa horas
 		corre := olhando && g.estudando == "" && g.eco.Fim == nil && g.eco.Entrevista == nil && (emFase || g.eco.TemProd())
 		mudou := corre != g.eco.Correndo

@@ -369,7 +369,7 @@ func TestTutorialTemSeisFases(t *testing.T) {
 			if l.Pedido == nil {
 				t.Errorf("%s é desafio e não tem pedido (quem pede e por quê)", l.ID)
 			}
-			if projetoPorID(l.Projeto) == nil {
+			if projetoPorID(l.Projeto) == nil && l.Certificacao == "" { // certificação é fora do tycoon
 				t.Errorf("%s é desafio e o projeto %q não existe em projetos.yaml", l.ID, l.Projeto)
 			}
 		}

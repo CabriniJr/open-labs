@@ -16,6 +16,26 @@ export function LevelDone() {
     <button className="xpbtn primary" autoFocus onClick={() => { shell.close('concluida'); shell.open('faculdade', prox.id); }}>Próxima fase: {prox.titulo} ▶</button>
   );
   const en = eco?.ultima?.fase === l.id ? eco.ultima : undefined;
+  if (l.certificacao) return (
+    <div className="done">
+      <div className="done-row">
+        <div className="done-ico">{l.prova ? '🎓' : l.modo === 'par' ? '🧑‍🏫' : '🧩'}</div>
+        <div>
+          {l.prova
+            ? (l.stars === 3 ? <p><b>Aprovado.</b> Certificação conquistada: o diploma está no app Certificações.</p> : <p><b>Prova concluída fora do tempo.</b> A certificação pede o tempo da prova; dá para refazer.</p>)
+            : <p><b>{l.titulo}</b> {l.modo === 'par' ? 'feita.' : 'concluída.'}</p>}
+          {!l.prova && l.modo !== 'par' && <div className="done-stars">{'★'.repeat(l.stars)}<span>{'★'.repeat(3 - l.stars)}</span></div>}
+          <p>{l.conclusao}</p>
+          <p className="dim">Certificação é estudo: não paga e não gasta horas do emprego.</p>
+        </div>
+      </div>
+      <div className="done-actions">
+        <button className="xpbtn" onClick={() => { shell.close('concluida'); shell.open('certificacoes'); }}>Certificações</button>
+        <button className="xpbtn" autoFocus={!prox} onClick={() => shell.close('concluida')}>OK</button>
+        {seguir}
+      </div>
+    </div>
+  );
   if (l.modo === 'par') return (
     <div className="done">
       <div className="done-row">

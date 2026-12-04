@@ -64,6 +64,10 @@ type Level struct {
 	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
 	// par: a POC guiada pelo Marcão (par.go); vazio: desafio normal
 	Modo string `yaml:"modo" json:"modo,omitempty"`
+	// certificação (certificacao.go): a trilha fora do tycoon a que a fase
+	// pertence; prova: a última, sem dica, sem cola e no tempo
+	Certificacao string `yaml:"certificacao" json:"certificacao,omitempty"`
+	Prova        bool   `yaml:"prova" json:"prova,omitempty"`
 	// a fase como trabalho: quanto paga e em quantos dias (padrão: pelo ato e
 	// pelo tempo das três estrelas) e, se tiver, o produto que vai para prod
 	Entrega struct {
@@ -282,6 +286,9 @@ func LoadLevels(fsys fs.FS) ([]*Level, error) {
 		}
 		return out[i].Ordem < out[j].Ordem
 	})
+	if err := validarCertificacoes(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -583,6 +590,9 @@ type LevelInfo struct {
 	Viewport string `json:"viewport,omitempty"`
 	Cluster  bool   `json:"cluster,omitempty"`
 	Modo     string `json:"modo,omitempty"`
+	Certificacao string `json:"certificacao,omitempty"`
+	Prova        bool   `json:"prova,omitempty"`
+	TempoMax     int    `json:"tempoMax,omitempty"`
 }
 
 // TRAVA_*: por que uma fase ainda não abriu.
@@ -613,8 +623,21 @@ func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool,
 	}
 	prevTut := true
 	prevProj := map[string]bool{}
+	prevCert := map[string]bool{}
 	for i, l := range levels {
 		feita := progress[l.ID] > 0
+		if l.Certificacao != "" { // fora do tycoon: só o tutorial e a fase anterior da trilha
+			antesCert, ok := prevCert[l.Certificacao]
+			switch {
+			case tudo || feita:
+			case !tutorialFeito:
+				trava[i] = TravaTutorial
+			case ok && !antesCert:
+				trava[i] = TravaAnterior
+			}
+			prevCert[l.Certificacao] = feita
+			continue
+		}
 		antes, ok := prevProj[l.Projeto]
 		if !ok {
 			antes = true
@@ -673,7 +696,7 @@ func (g *Game) Levels() []LevelInfo {
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
 			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
-			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo}
+			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -884,6 +907,9 @@ func (g *Game) Hint() (string, error) {
 	if g.level == nil {
 		return "", fmt.Errorf("nenhuma fase em andamento")
 	}
+	if g.level.Prova {
+		return "", fmt.Errorf("é prova: sem dica, só você e o caderno")
+	}
 	if g.hints >= len(g.level.Dicas) {
 		return "", fmt.Errorf("acabaram as dicas")
 	}
@@ -952,7 +978,16 @@ func (g *Game) judge(ctx context.Context) {
 		if !l.emPar() && (l.TempoMax == 0 || time.Since(g.started) <= time.Duration(l.TempoMax)*time.Second) {
 			g.stars++
 		}
-		if g.eco != nil && !l.emPar() {
+		var certificou *Certificacao
+		if g.eco != nil && l.Prova && g.stars == 3 {
+			certificou = g.eco.Certificar(l.Certificacao)
+		}
+		if certificou != nil {
+			defer g.emit(Event{Kind: "certificado", OK: true, Text: fmt.Sprintf("Certificado: %s (%s), +%d de aura", certificou.Titulo, certificou.Sigla, certificou.Aura)})
+		} else if l.Prova {
+			defer g.emit(Event{Kind: "info", Text: "Prova concluída fora do tempo: a certificação pede o tempo da prova. Pode refazer."})
+		}
+		if g.eco != nil && !l.emPar() && l.Certificacao == "" { // certificação não é trabalho: não paga
 			en := g.pagarEntrega(l, g.stars)
 			defer g.emit(Event{Kind: "grana", OK: true, Text: fmt.Sprintf("Entrega paga: %s (qualidade %.0f%%, prazo %.0f%%)", brl(en.Valor), en.Qualidade*100, en.Prazo*100)})
 		}
@@ -1159,7 +1194,7 @@ func (g *Game) Snapshot() Snapshot {
 		s.Eco = g.ecoJSON()
 	}
 	if g.level != nil {
-		ls := &LevelState{Level: g.level, Dicas: append([]string{}, g.level.Dicas[:g.hints]...), DicasTotal: len(g.level.Dicas),
+		ls := &LevelState{Level: g.level, Dicas: append([]string{}, g.level.Dicas[:g.hints]...), DicasTotal: dicasDaFase(g.level),
 			Completed: g.completed, Stars: g.stars}
 		for _, c := range g.level.Coletaveis {
 			ls.Coletaveis = append(ls.Coletaveis, c.ID)
@@ -1211,4 +1246,12 @@ func (l *Level) temCluster() bool {
 		}
 	}
 	return false
+}
+
+// dicasDaFase: quantas dicas a fase oferece (a prova não oferece nenhuma).
+func dicasDaFase(l *Level) int {
+	if l.Prova {
+		return 0
+	}
+	return len(l.Dicas)
 }

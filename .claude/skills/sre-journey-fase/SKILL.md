@@ -170,6 +170,31 @@ Projeto com `empresa: <id>` (`engine/projetos.yaml`, empresas em
 O roteiro de eventos (`engine/roteiros/<empresa>.yaml`) cria a dor que a
 próxima fase resolve; o tycoon é moldura, o ensino está nas fases.
 
+### 3.2 Certificações (trilhas fora do tycoon)
+
+Certificação é o **mesmo fluxo de ensino, mais fundo**, desligado do
+emprego (spec: `docs/superpowers/specs/2026-12-04-certificacoes-design.md`).
+A lista mora em `engine/certificacoes.yaml` (`id`, `sigla`, `titulo`,
+`emissor` inventado, `descricao`, `aura`, `habilita`, `fases` em ordem), e
+as fases em `engine/niveis/c-<sigla>-<ordem>-<slug>.yaml` com
+`certificacao: <id>`, `ato: 90` e `ato_titulo: 'Certificação <SIGLA>'`.
+
+- **Aula:** `modo: par` (fala e dica por passo, como a POC). **Desafio:**
+  normal, com relógio, dicas e estrelas. **Prova:** `prova: true`, a última
+  da lista. Na prova a engine recusa dica, o app Colas fecha e o Livro fica
+  fechado. Passa quem conclui sem dica e dentro do `tempo_max` (3
+  estrelas). O certificado é gravado uma vez e sobrevive ao Recomeçar.
+- Sem `projeto` e sem `tutorial`: o que tranca é o tutorial e a fase
+  anterior da trilha. Não paga e não gasta horas do relógio da empresa.
+- A trilha aprofunda o que a campanha só apresentou e cobra resolver como
+  sênior (sem reiniciar, lendo o estado). A prova junta a trilha inteira
+  num caso só, sem nada que a aula e o desafio não tenham ensinado.
+- **Demonstração coerente** (`TestDemoCoerenteComOConceito`): a demo de
+  cada página usa pelo menos um comando que a própria página manda anotar.
+  Nas certificações é obrigatório; na campanha o teste só conta as páginas
+  que ainda não cumprem (`SJ_COERENCIA=1` lista quais são).
+- Jogue a trilha inteira no e2e próprio: `e2e/certificacoes.cjs`.
+
 ## 4. O Marcão (mentor)
 
 Voz: dev sênior brasileiro, sarcástico e carinhoso, frases curtas, nunca

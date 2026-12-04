@@ -48,6 +48,14 @@ export function useBuddyTycoon() {
   const once = (k: string) => (visto.current.has(k) ? false : (visto.current.add(k), true));
 
   useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'certificado') {
+      const t = (e.text ?? '').replace(/^Certificado:\s*/, '');
+      setTimeout(() => chama([
+        { text: `🎓 **${t}**. Passou na prova sem dica e no tempo. Isso ninguém te tira, nem se você recomeçar a carreira.`, mood: 'celebrate' },
+        { text: 'Aura é isso: não é o crachá, é saber abrir o processo por dentro quando todo mundo quer reiniciar.', mood: 'thumbs', actions: [{ label: 'Ver o diploma', primary: true, run: () => abrirApp('certificacoes') }] },
+      ], true), 1200);
+      return;
+    }
     if (e.kind === 'kit') {
       const peca = (e.text ?? '').replace(/^Novo no kit:\s*/, '').replace(/\s*\(.*$/, '');
       setTimeout(() => chama([

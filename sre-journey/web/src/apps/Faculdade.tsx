@@ -140,12 +140,16 @@ export function Faculdade({ fase }: { fase?: string }) {
                 {lv.pedido && <blockquote className="fc-pedido"><b>📨 {lv.pedido.de}</b>{lv.pedido.texto}</blockquote>}
                 <p>{lv.briefing}</p>
                 <ol className="lb-objs">{lv.objetivos?.map((o) => <li key={o}>{o}</li>)}</ol>
-                <p className="lb-dim">{lv.modo === 'par'
+                <p className="lb-dim">{lv.prova
+                  ? '🎓 É a prova da certificação: as máquinas sobem, o relógio conta, o Livro fecha e não tem dica nem cola. Passa quem termina sem dica e dentro do tempo. Leve o seu caderno.'
+                  : lv.certificacao && lv.modo === 'par'
+                  ? 'Aula da certificação, em par: o Marcão pede um passo de cada vez e o Livro continua aberto. Sem relógio. Anote no caderno: a prova não tem dica.'
+                  : lv.modo === 'par'
                   ? 'É POC em par: as máquinas sobem com internet de verdade e o Marcão te guia um passo de cada vez. Sem relógio, sem estrela, e o Livro continua aberto.'
                   : 'Quando você começar: as máquinas sobem, o relógio conta para as estrelas, e o Livro fica trancado até você terminar. A consulta é o seu caderno de papel.'}</p>
               </div>
               <div className="lb-acoes">
-                <button className="xpbtn lb-vai" disabled={subindo} onClick={comecar}>{subindo ? 'Subindo as máquinas…' : lv.modo === 'par' ? 'Começar a POC em par ▶' : 'Começar o desafio ▶'}</button>
+                <button className="xpbtn lb-vai" disabled={subindo} onClick={comecar}>{subindo ? 'Subindo as máquinas…' : lv.prova ? 'Começar a prova 🎓' : lv.certificacao && lv.modo === 'par' ? 'Começar a aula em par ▶' : lv.modo === 'par' ? 'Começar a POC em par ▶' : 'Começar o desafio ▶'}</button>
               </div>
             </>
           )}

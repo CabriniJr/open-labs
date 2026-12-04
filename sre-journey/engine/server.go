@@ -222,6 +222,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"dica": h})
+	case r.URL.Path == "/api/certificacoes":
+		s.certificacoesAPI(w, r)
 	case r.URL.Path == "/api/abrir":
 		abrirNoNavegador(w, r)
 	case r.URL.Path == "/api/empresa" || strings.HasPrefix(r.URL.Path, "/api/empresa/") || r.URL.Path == "/api/tims" || strings.HasPrefix(r.URL.Path, "/api/tims/"):

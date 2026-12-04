@@ -65,6 +65,11 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
         </ul>
       </TaskGroup>
 
+      {l.prova ? (
+        <TaskGroup title="Prova" icon={<IBulb s={18} />} defaultOpen>
+          <p className="xp-note">🎓 É prova: sem dica, sem cola e com o Livro fechado. Passa quem termina dentro de {Math.round(l.tempoMax / 60)} min.</p>
+        </TaskGroup>
+      ) : (
       <TaskGroup title="Dicas" icon={<IBulb s={18} />} defaultOpen={l.dicas.length > 0}>
         {l.dicas.map((d, i) => <p key={i} className="xp-hint"><Md text={d} /></p>)}
         <TaskLink icon={<IBulb />} onClick={onHint} disabled={l.completed || l.dicas.length >= l.dicasTotal}>
@@ -72,6 +77,7 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
         </TaskLink>
         <p className="xp-note">Cada dica custa a estrela "sem dicas".</p>
       </TaskGroup>
+      )}
 
       <TaskGroup title="Máquinas" icon={<IComputer s={18} />}>
         {nodes.map((n) => {
@@ -110,10 +116,10 @@ function PainelPar({ level: l, nodes, selected, onSelect, onRestart }: {
   const faltam = l.objetivos.length - feitos.length - (atual ? 1 : 0);
   return (
     <aside className="xp-taskpane">
-      <TaskGroup title="🤝 POC em par com o Marcão" icon={<IFlag s={20} />} special>
+      <TaskGroup title={l.certificacao ? '🧑‍🏫 Aula em par com o Marcão' : '🤝 POC em par com o Marcão'} icon={<IFlag s={20} />} special>
         <div className="xp-mission">{l.titulo}</div>
         <p className="xp-brief">{l.briefing}</p>
-        <p className="xp-note">Sem relógio, sem estrela: é aula com as máquinas ligadas e internet de verdade. No fim, a POC vai para o seu kit.</p>
+        <p className="xp-note">{l.certificacao ? 'Sem relógio: é a aula da certificação. Anote no caderno, porque a prova não tem dica.' : 'Sem relógio, sem estrela: é aula com as máquinas ligadas e internet de verdade. No fim, a POC vai para o seu kit.'}</p>
       </TaskGroup>
       <TaskGroup title={`Passos (${feitos.length}/${l.objetivos.length})`} icon={<IList s={18} />}>
         <Progress value={(feitos.length / l.objetivos.length) * 100} />
@@ -128,7 +134,7 @@ function PainelPar({ level: l, nodes, selected, onSelect, onRestart }: {
               ? <p className="xp-hint"><Md text={atual.dica} /></p>
               : <TaskLink icon={<IBulb />} onClick={() => setVerDica(atual.id)}>Travei: me dá uma dica</TaskLink>)}
           </div>
-        ) : <p className="xp-note">POC pronta. 🎉</p>}
+        ) : <p className="xp-note">{l.certificacao ? 'Aula feita. 🎉' : 'POC pronta. 🎉'}</p>}
         {faltam > 0 && <p className="xp-note">mais {faltam} passo{faltam > 1 ? 's' : ''} depois deste</p>}
       </TaskGroup>
       <TaskGroup title="Máquinas" icon={<IComputer s={18} />}>
@@ -142,7 +148,7 @@ function PainelPar({ level: l, nodes, selected, onSelect, onRestart }: {
       </TaskGroup>
       <TaskGroup title="Tarefas" icon={<IMap s={18} />}>
         <TaskLink icon={<IGlobe />} onClick={() => shell.open('navegador')}>Abrir o Navegador</TaskLink>
-        <TaskLink icon={<IRefresh />} onClick={onRestart}>Recomeçar a POC</TaskLink>
+        <TaskLink icon={<IRefresh />} onClick={onRestart}>{l.certificacao ? 'Recomeçar a aula' : 'Recomeçar a POC'}</TaskLink>
       </TaskGroup>
     </aside>
   );

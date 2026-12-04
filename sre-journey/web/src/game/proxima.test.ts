@@ -13,6 +13,11 @@ describe('próxima fase', () => {
     const lv = [l('t1', { tutorial: 1, stars: 2 }), l('p1', { projeto: 'coop' })];
     expect(proximaFase(lv, 't1')?.id).toBe('p1');
   });
+  it('certificação não pula para a campanha', () => {
+    const lv = [l('t1', { tutorial: 1 }), l('a', { certificacao: 'c', stars: 1 }), l('p', { certificacao: 'c', prova: true, stars: 3 })];
+    expect(proximaFase(lv, 'p')).toBeNull();
+    expect(proximaFase([l('a', { certificacao: 'c', stars: 1 }), l('d', { certificacao: 'c' })], 'a')?.id).toBe('d');
+  });
   it('nada a fazer: nenhuma', () => {
     expect(proximaFase([l('a', { stars: 1 }), l('b', { stars: 3 })], 'a')).toBeNull();
   });

@@ -15,6 +15,8 @@ export type LevelState = {
   coletaveis: string[] | null;
   viewport?: string;
   modo?: 'par';
+  certificacao?: string;
+  prova?: boolean;
   /** lentes das dimensões do cluster: nome → objetivo que destrava ('' = livre) */
   lentes?: Record<string, string>;
 };
@@ -50,7 +52,11 @@ export function abrirLink(url: string) {
     .then((r) => { if (!r.ok) window.open(url, '_blank', 'noopener'); })
     .catch(() => window.open(url, '_blank', 'noopener'));
 }
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; modo?: 'par' };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; modo?: 'par'; certificacao?: string; prova?: boolean; tempoMax?: number };
+/** Certificações: trilhas fora do tycoon (aula · desafio · prova). */
+export type PassoCert = { id: string; titulo: string; papel: 'aula' | 'desafio' | 'prova'; estrelas: number; aberta: boolean; tempoMax?: number };
+export type CertInfo = { id: string; sigla: string; titulo: string; emissor: string; descricao: string; aura: number; habilita?: string[]; fases: string[]; passos: PassoCert[]; obtida: boolean; dia?: number };
+export type Certificacoes = { certificacoes: CertInfo[]; aura: number };
 /** Uma peça do kit: o que a fase deixa e o que você construiu. */
 export type Componente = { id: string; titulo: string; descricao: string; no: string; caminho: string };
 export type ItemDoKit = Componente & { de: string; quando: string; arquivos: Record<string, string> };
@@ -95,6 +101,7 @@ export function useOnline(): boolean {
 export const api = {
   levels: (): Promise<LevelInfo[]> => fetch('/api/levels').then((r) => r.json()),
   projetos: (): Promise<ProjetoInfo[]> => fetch('/api/projetos').then((r) => r.json()),
+  certificacoes: (): Promise<Certificacoes> => fetch('/api/certificacoes').then((r) => r.json()),
   kit: (): Promise<ItemDoKit[]> => fetch('/api/kit').then((r) => r.json()).then((x) => x ?? []),
   start: async (id: string) => {
     const r = await fetch(`/api/levels/${id}/start`, { method: 'POST' });

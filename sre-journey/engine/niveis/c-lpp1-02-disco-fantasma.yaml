@@ -1,0 +1,128 @@
+id: lpp1-02-disco-fantasma
+ato: 90
+ato_titulo: 'Certificação LPP-1'
+ordem: 2
+certificacao: lpp-1
+pedido:
+  de: Banca da LPP-1
+  texto: 'Caso de treino: o disco do node-1 está enchendo, alguém já apagou o log do pagamentos "pra liberar espaço" e nada mudou. O pagamentos não pode reiniciar: tem gente pagando agora.'
+titulo: 'Disco cheio, e o du não acha'
+briefing: >
+  O serviço pagamentos roda no node-1 e alguém apagou o log dele com ele
+  rodando. O du não acha nada, mas o disco continua ocupado. Ache quem segura o
+  arquivo apagado, meça e devolva o disco sem reiniciar o pagamentos.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    servicos/app.py: |
+      # um serviço de mentira: escreve no log e anota quanto o log ocupa
+      import os, sys, time
+      nome = sys.argv[1]
+      log = open(f"/var/log/{nome}.log", "a")
+      for _ in range(30):
+          log.write("x" * (1024 * 1024))
+      log.flush()
+      while True:
+          log.write(time.strftime("%H:%M:%S ") + f"{nome}: ok\n"); log.flush()
+          with open(f"/run/{nome}.tamanho", "w") as t:
+              t.write(str(os.fstat(log.fileno()).st_size))
+          with open(f"/run/{nome}.batida", "w") as b:
+              b.write("ok\n")
+          time.sleep(1)
+preparo:
+  node-1:
+    - 'mkdir -p /opt/servicos && cp /root/servicos/app.py /opt/servicos/app.py'
+    - 'setsid python3 /opt/servicos/app.py pagamentos > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 3; rm -f /var/log/pagamentos.log'
+objetivos:
+  - id: achou
+    texto: Ache o processo que segura o log apagado
+    check: { tipo: historico, no: node-1, regex: 'find\s+/proc\S*.*deleted|ls\s+-l\S*\s+/proc/\S+/fd' }
+  - id: mediu
+    texto: Meça quanto disco o arquivo apagado ainda ocupa
+    check: { tipo: historico, no: node-1, regex: 'stat\s+(.*\s)?-L', depois: achou }
+  - id: esvaziou
+    texto: Devolva o disco esvaziando o log pelo fd
+    check: { tipo: arquivo, no: node-1, caminho: /run/pagamentos.tamanho, regex: '^\d{1,5}\s*$', depois: achou }
+  - id: vivo
+    texto: O pagamentos continua rodando (sem reiniciar)
+    check: { tipo: processo, no: node-1, regex: 'app\.py pagamentos', depois: esvaziou }
+dicas:
+  - 'O du soma nomes. O arquivo não tem mais nome: procure nos fd de todos os processos.'
+  - 'Os links de fd de arquivo apagado terminam em (deleted). O find tem -lname.'
+  - "find /proc/[0-9]*/fd -lname '*(deleted)' 2>/dev/null mostra /proc/<PID>/fd/<n>. Depois: stat -L -c '%s bytes' nesse caminho."
+  - 'Esvazie pelo próprio fd: : > /proc/<PID>/fd/<n>'
+tempo_max: 480
+conclusao: >
+  Disco devolvido sem derrubar ninguém: o arquivo apagado continuava aberto,
+  e o fd foi o caminho até ele. Na prova vem isso de novo, junto com um
+  serviço que parece travado.
+desbloqueia: 'Prova da LPP-1'
+mentor:
+  intro:
+    - 'Caso de treino da banca. Esse vale estrela, tem relógio e tem dica, mas dica custa estrela.'
+    - 'Lembra da aula: o du conta nomes, o df conta disco. O que tem disco e não tem nome?'
+  objetivos:
+    achou: 'Achou o PID. Repara que o caminho já diz quem é (o número) e qual fd (o último número).'
+    mediu: 'Uns 30 MB que nenhum ls mostra. Num servidor de verdade isso é giga, e o disco enche de madrugada.'
+    esvaziou: 'Caiu para quase nada. As linhas novas do log continuam entrando, e agora no começo do arquivo.'
+    vivo: 'E o pagamentos nem piscou. Isso é plantão bem feito: o problema sumiu e ninguém foi reiniciado.'
+  perguntas:
+    - pergunta: 'E se eu só reiniciasse o pagamentos?'
+      resposta:
+        - 'Resolvia o disco (o processo fecha o fd e o kernel libera), mas derrubava quem estava pagando naquele segundo.'
+        - 'E você perdia a chance de entender: na próxima madrugada acontecia de novo.'
+  armadilhas:
+    - cmd: '^(pkill|killall)\s|^kill\s+(-9\s+|-KILL\s+|-TERM\s+|-15\s+)?\d+\s*$'
+      fala: ['Matar o pagamentos devolve o disco, mas derruba quem está pagando agora. O pedido é sem reiniciar.', 'Esvazia pelo fd: `: > /proc/<PID>/fd/<n>`.']
+    - cmd: '^:?\s*>\s*/var/log/pagamentos\.log|^truncate\s.*/var/log/pagamentos\.log'
+      fala: ['Isso cria um arquivo NOVO com o mesmo nome. O pagamentos continua escrevendo no antigo, o (deleted).', 'O caminho até o antigo é o fd: `/proc/<PID>/fd/<n>`.']
+    - cmd: '^du\s'
+      boa: true
+      fala: ['Isso, confirma com o du: ele não acha os 30 MB. Ele soma nomes, e o arquivo que ocupa o disco não tem mais nome.']
+manual:
+  - titulo: 'Revisão: o disco que não tem nome'
+    anotar:
+      - "`find /proc/[0-9]*/fd -lname '*(deleted)'` acha o PID e o fd"
+      - "`stat -L -c '%s bytes' /proc/<pid>/fd/<n>` mede"
+      - '`: > /proc/<pid>/fd/<n>` esvazia sem reiniciar'
+    texto: |
+      O mesmo da aula, agora num serviço que não é seu: ache nos fd de **todos** os processos o link que termina em `(deleted)`, meça pelo fd e esvazie pelo fd.
+
+      O que **não** resolve: recriar o arquivo pelo nome (o serviço continua escrevendo no antigo) e matar o serviço (resolve o disco e derruba os pagamentos).
+    snippets:
+      - cmd: "find /proc/[0-9]*/fd -lname '*(deleted)' 2>/dev/null"
+        no: node-1
+        saida: '/proc/7/fd/3'
+        nota: 'o caminho já é a resposta: PID 7, fd 3'
+      - cmd: "stat -L -c '%s bytes' /proc/7/fd/3"
+        no: node-1
+        saida: '5242880 bytes'
+        nota: 'quanto ainda ocupa, mesmo sem nome'
+  - titulo: Em produção
+    anotar:
+      - '`df` cheio e `du` pequeno: arquivo apagado ainda aberto'
+      - 'logrotate com copytruncate (ou o serviço reabrindo o log) evita o caso'
+    texto: |
+      O caso real quase sempre é o **logrotate mal configurado** ou alguém apagando log na mão. A correção de longo prazo é rodar o logrotate com `copytruncate`, ou mandar um sinal para o serviço reabrir o log (muitos reabrem com SIGHUP ou SIGUSR1).
+
+      Em container, o mesmo vale para o log dentro da imagem: o certo é escrever na saída padrão e deixar o runtime cuidar.
+    demo:
+      - cmd: 'df -h / | tail -1; du -sh /var/log'
+        no: notebook
+        saida: |
+          overlay         287G  271G   16G  95% /
+          352K	/var/log
+        nota: 'df 95%, du 352K: a conta não fecha. É o sintoma'
+      - cmd: "find /proc/[0-9]*/fd -lname '*(deleted)' 2>/dev/null"
+        no: notebook
+        saida: '/proc/10/fd/3'
+        nota: 'e o find mostra o PID que segura. Daqui é medir e esvaziar'
+cola:
+  - { cmd: "find /proc/[0-9]*/fd -lname '*(deleted)' 2>/dev/null", faz: 'quem segura arquivo apagado' }
+  - { cmd: "stat -L -c '%s bytes' /proc/<pid>/fd/<n>", faz: 'quanto ocupa' }
+  - { cmd: ': > /proc/<pid>/fd/<n>', faz: 'esvazia sem reiniciar' }
+  - { cmd: 'df -h / ; du -sh /var/log', faz: 'o sintoma: df cheio, du pequeno' }
+  - { cmd: 'ps -o pid,stat,cmd -p <pid>', faz: 'quem é o processo e o estado dele' }
+  - { cmd: 'pgrep -f <nome>', faz: 'o PID pelo nome' }

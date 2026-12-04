@@ -212,3 +212,10 @@ O passo a passo está na skill `.claude/skills/sre-journey-fase/SKILL.md`: o
 desenho do ato, a anatomia do YAML, as verificações, a voz do Marcão, as
 armadilhas, o que anotar, a cola, os testes e o e2e. O e2e que joga a campanha
 pela UI é `sre-journey/e2e/campanha.cjs`.
+
+
+## Certificações (fora do tycoon)
+
+| sigla | trilha | aula · desafio · prova |
+|---|---|---|
+| LPP-1 | Linux de Plantão: processos por dentro | `/proc` (status, fd, `(deleted)`, STOP/CONT) · Disco cheio, e o du não acha · prova: serviço congelado + log apagado, sem reiniciar |

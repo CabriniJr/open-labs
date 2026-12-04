@@ -27,6 +27,9 @@ export function ColasApp() {
   };
   const naFase = !!snap.level && snap.status === 'running';
   const comCola = levels.filter((l) => l.temCola);
+  if (naFase && snap.level?.prova && !snap.level.completed) return (
+    <div className="cl-app"><header className="cl-saldo"><b>🎓 Prova em andamento</b><small>Na prova não tem cola: só você e o seu caderno. As colas voltam quando a prova acabar.</small></header></div>
+  );
   return (
     <div className="cl-app">
       <header className="cl-saldo">

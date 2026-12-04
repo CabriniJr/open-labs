@@ -1,0 +1,116 @@
+id: lpp1-03-prova
+ato: 90
+ato_titulo: 'Certificação LPP-1'
+ordem: 3
+certificacao: lpp-1
+prova: true
+pedido:
+  de: Banca da LPP-1
+  texto: 'Prova da LPP-1. O node-1 tem dois problemas: o estoque parou de responder e o disco está enchendo. Resolva os dois sem reiniciar nenhum serviço. Sem dica, sem cola, Livro fechado. Só você e o seu caderno.'
+titulo: 'Prova da LPP-1'
+briefing: >
+  Dois serviços no node-1. O estoque está de pé mas não faz nada. O
+  relatorios segura um log que alguém apagou. Ponha o estoque para rodar de
+  novo e devolva o disco, sem reiniciar nenhum dos dois. Passa quem termina
+  dentro do tempo.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    servicos/app.py: |
+      # um serviço de mentira: escreve no log e anota quanto o log ocupa
+      import os, sys, time
+      nome = sys.argv[1]
+      log = open(f"/var/log/{nome}.log", "a")
+      for _ in range(30):
+          log.write("x" * (1024 * 1024))
+      log.flush()
+      while True:
+          log.write(time.strftime("%H:%M:%S ") + f"{nome}: ok\n"); log.flush()
+          with open(f"/run/{nome}.tamanho", "w") as t:
+              t.write(str(os.fstat(log.fileno()).st_size))
+          with open(f"/run/{nome}.batida", "w") as b:
+              b.write("ok\n")
+          time.sleep(1)
+preparo:
+  node-1:
+    - 'mkdir -p /opt/servicos && cp /root/servicos/app.py /opt/servicos/app.py'
+    - 'setsid python3 /opt/servicos/app.py relatorios > /dev/null 2>&1 < /dev/null &'
+    - 'setsid python3 /opt/servicos/app.py estoque > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 3; rm -f /var/log/relatorios.log; kill -STOP $(pgrep -f "^python3 /opt/servicos/app.py estoque"); sleep 1; rm -f /run/estoque.batida'
+objetivos:
+  - id: acordou
+    texto: O estoque voltou a trabalhar
+    check: { tipo: arquivo, no: node-1, caminho: /run/estoque.batida, regex: 'ok' }
+  - id: estoque-vivo
+    texto: O estoque é o mesmo processo (sem reiniciar)
+    check: { tipo: processo, no: node-1, regex: 'app\.py estoque', depois: acordou }
+  - id: disco
+    texto: O disco que o relatorios segurava voltou
+    check: { tipo: arquivo, no: node-1, caminho: /run/relatorios.tamanho, regex: '^\d{1,5}\s*$' }
+  - id: relatorios-vivo
+    texto: O relatorios continua rodando (sem reiniciar)
+    check: { tipo: processo, no: node-1, regex: 'app\.py relatorios', depois: disco }
+dicas:
+  - 'Na prova não tem dica.'
+tempo_max: 600
+conclusao: >
+  Você leu os dois processos por dentro e resolveu sem reiniciar nada: um
+  estava congelado (T) e o outro segurava um arquivo sem nome. É isso que a
+  LPP-1 certifica.
+desbloqueia: 'Certificado LPP-1'
+mentor:
+  intro:
+    - 'Prova. Eu fico quieto: não dou dica, e as armadilhas aqui só avisam.'
+    - 'Respira, lê o pedido de novo e começa olhando o estado de cada serviço.'
+  objetivos:
+    acordou: 'Estoque de pé. Era só um processo parado esperando um CONT.'
+    estoque-vivo: 'Mesmo PID de antes: ninguém reiniciou.'
+    disco: 'Disco devolvido pelo fd.'
+    relatorios-vivo: 'E o relatorios nem percebeu.'
+  armadilhas:
+    - cmd: '^(pkill|killall)\s|^kill\s+(-9\s+|-KILL\s+|-TERM\s+|-15\s+)?\d+\s*$'
+      fala: ['Matar não é resolver: o pedido é sem reiniciar. Olha o State antes.']
+    - cmd: '^:?\s*>\s*/var/log/relatorios\.log'
+      fala: ['Esse arquivo é novo. O relatorios escreve no antigo, o (deleted).']
+manual:
+  - titulo: O que a prova cobra
+    anotar:
+      - 'serviço que não responde: `ps -o pid,stat,cmd -p <pid>` ou `grep State /proc/<pid>/status` (T = parado, acorda com `kill -CONT`)'
+      - 'disco que o du não acha: find nos fd, stat -L, esvazia pelo fd'
+    texto: |
+      A prova junta a trilha inteira: **ler o estado** de um processo e **ler os arquivos que ele segura**, e resolver sem reiniciar.
+
+      Na prova o Livro fecha e não tem dica nem cola: estude pelas páginas da aula e do desafio, e leve o que você anotou no caderno.
+    snippets:
+      - cmd: 'ps -o pid,stat,cmd -p 18'
+        no: node-1
+        saida: |
+          PID STAT CMD
+           18 T    sleep 600
+        nota: 'a coluna STAT mostra o T: o processo está parado'
+      - cmd: 'grep State /proc/18/status'
+        no: node-1
+        saida: 'State:	T (stopped)'
+        nota: 'o mesmo pelo /proc'
+  - titulo: Em produção
+    anotar:
+      - 'ler antes de reiniciar: `ps -o pid,stat,cmd -C python3` mostra o STAT de todos'
+      - 'reiniciar apaga a causa e derruba quem estava sendo atendido'
+    texto: |
+      O plantão de verdade raramente tem um problema só. A disciplina é a mesma da prova: **olhar o estado, olhar o que o processo segura, mudar uma coisa e conferir**.
+    demo:
+      - cmd: 'ps -o pid,stat,cmd -C python3'
+        no: notebook
+        saida: |
+          PID STAT CMD
+           10 Ss   python3 /opt/servicos/app.py relatorios
+           22 Ts   python3 /opt/servicos/app.py estoque
+        nota: 'dois serviços, e o STAT já entrega um deles: o estoque está em T'
+cola:
+  - { cmd: 'ps -o pid,stat,cmd -C python3', faz: 'os serviços e o estado de cada um' }
+  - { cmd: 'kill -CONT <pid>', faz: 'acorda um processo parado (T)' }
+  - { cmd: "find /proc/[0-9]*/fd -lname '*(deleted)'", faz: 'quem segura arquivo apagado' }
+  - { cmd: ': > /proc/<pid>/fd/<n>', faz: 'esvazia sem reiniciar' }
+  - { cmd: "stat -L -c '%s bytes' /proc/<pid>/fd/<n>", faz: 'confere que esvaziou' }
+  - { cmd: 'grep State /proc/<pid>/status', faz: 'o estado pelo /proc' }

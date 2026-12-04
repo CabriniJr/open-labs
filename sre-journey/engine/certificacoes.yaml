@@ -1,0 +1,10 @@
+# Certificações: trilhas fora do tycoon (certificacao.go). O emissor é
+# inventado; a última fase da lista é a prova (prova: true).
+- id: lpp-1
+  sigla: LPP-1
+  titulo: 'Linux de Plantão: processos por dentro'
+  emissor: Instituto Pinguim de Plantão
+  descricao: 'Ler um processo pelo /proc: estado, arquivos abertos e o disco que ninguém acha. Resolver o incidente sem reiniciar o serviço.'
+  aura: 150
+  habilita: [proc-a-fundo]
+  fases: [lpp1-01-aula, lpp1-02-disco-fantasma, lpp1-03-prova]

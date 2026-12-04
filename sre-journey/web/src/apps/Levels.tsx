@@ -51,7 +51,7 @@ export function Levels() {
   const eco = useEco();
   const empregado = !!eco && eco.cargo > 0;
   const tutorial = levels.filter((l) => (l.tutorial ?? 0) > 0).sort((a, b) => (a.tutorial ?? 0) - (b.tutorial ?? 0));
-  const desafios = levels.filter((l) => !l.tutorial);
+  const desafios = levels.filter((l) => !l.tutorial && !l.certificacao); // certificação mora no app 🎓
   const tutorialFeito = tutorial.every((l) => l.stars > 0);
   const proxima = [...tutorial, ...desafios].find((l) => l.unlocked && !l.stars && !l.current)?.id;
 
