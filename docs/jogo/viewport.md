@@ -371,3 +371,32 @@ mesmo WebSocket, com teto por segundo para caber nos 16 GB e não afogar a UI.
 7. As lentes dos atos seguintes, conforme as fases saírem.
 
 Os passos 1 e 2 já mudam a cara do jogo; o 5 é o que mais ensina.
+
+
+## A resposta do kubectl (consultas)
+
+Dentro do cluster, o viewport responde ao que você pergunta para a API. Cada
+`kubectl` digitado passa por `dimensoes/consulta.ts` (puro, testado em
+`consulta.test.ts`), que vira uma consulta: verbo, tipos, nome, `-n`, `-A`, `-l`.
+
+- **Lista** (`get pods`, `get deploy,svc`, `get all`, `-l app=x`): um painel
+  por cima do namespace; cada objeto chega voando do centro (zoom in, com
+  atraso em cascata) e se encaixa na grade. Ao vivo: Pod novo entra voando,
+  Pod que quebra fica vermelho. `-A` agrupa por namespace.
+- **Família** (`describe deployment web`, `get svc loja`, `logs deploy/web`,
+  `scale`, `rollout`): a câmera mergulha no objeto e em tudo que é dele (por
+  `ownerReferences`, em qualquer profundidade) mais o que se liga por rótulo
+  (Service ↔ Pods); o resto apaga. Se o objeto está em outro namespace, o
+  viewport vai até lá.
+- Esc ou ✕ fecha; sair do cluster limpa.
+- Sem cluster não existe a lente Kubernetes do datacenter (fica 🔒).
+- Com um namespace aberto, os outros viram ícones numa **doca** à esquerda.
+- **Grade ou carrossel**: no nível do cluster, os namespaces podem ficar num
+  tambor (como um talão de números): a frente é onde o kubectl aponta; roda ou
+  ↑↓ gira, clique na frente entra. Fixar o namespace no kubectl gira o tambor
+  até ele e mergulha.
+- Na primeira vez de cada jeito (lista, família, `-A`) o Marcão explica.
+
+**Falta:** vários clusters (contextos) ao mesmo tempo. A engine sobe um k3s
+por fase; quando houver mais de um, cada contexto vira uma entrada no nível
+de cima, antes do cluster.

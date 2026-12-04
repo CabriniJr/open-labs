@@ -9,8 +9,12 @@
 // que sai de quem agiu (scheduler, controller-manager) e chega em quem mudou.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KubeEvent, KubeObj, KubeState } from '../world';
-import { CARD, VISTA, cameraPara, deLonge, duracaoDoVoo, mundoDe, subidaDoVoo, vooEntre, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Saude, type Tile } from './modelo';
+import { CARD, VISTA, cameraPara, encaixar, deLonge, duracaoDoVoo, mundoDe, subidaDoVoo, vooEntre, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Tile } from './modelo';
 import { ICONES_K8S, ICONE_DO_TIPO, type IconeK8s } from './icones';
+import { SAUDE_ICONE, SAUDE_NOME, curto, linhaDe } from './texto';
+import { respostaDe } from './consulta';
+import { Carrossel, ConsultaFaixa, ConsultaLista, DocaNamespaces, consultaAtual, useConsulta } from './Consulta';
+export { curto } from './texto';
 
 
 function Glifo({ nome, x = 0, y = 0, s = 18 }: { nome: IconeK8s; x?: number; y?: number; s?: number }) {
@@ -23,49 +27,18 @@ function Glifo({ nome, x = 0, y = 0, s = 18 }: { nome: IconeK8s; x?: number; y?:
   );
 }
 
-const SAUDE_ICONE: Record<Saude, string> = {
-  healthy: 'M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z',
-  progressing: 'M12 4.5a7.5 7.5 0 1 1-7.5 7.5',
-  degraded: 'M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z M12.5 8l-2 4 3 1.5-1.5 4',
-  missing: 'M9.3 9.2a2.8 2.8 0 1 1 3.8 2.6c-.7.3-1.1.8-1.1 1.6v.6 M12 17.2v.3',
-  old: 'M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z M12 8.5v3.8l2.6 1.6',
-  terminating: 'M7.5 7.5l9 9 M16.5 7.5l-9 9',
-  done: 'M6 12.5l4 4 8-9',
-};
-const SAUDE_NOME: Record<Saude, string> = {
-  healthy: 'Healthy', progressing: 'Progressing', degraded: 'Degraded', missing: 'Missing', old: 'histórico', terminating: 'Terminating', done: 'Completed',
-};
-
-/** nome comprido perde o meio, não o fim (o sufixo do Pod é o que distingue) */
-export function curto(s: string, n: number) {
-  if (s.length <= n) return s;
-  const fim = Math.ceil((n - 1) / 2), ini = n - 1 - fim;
-  return s.slice(0, ini) + '…' + s.slice(-fim);
-}
-
-function linhaDe(o: KubeObj): string {
-  switch (o.kind) {
-    case 'Pod': return `${o.status}${o.restarts ? ` · ↻${o.restarts}` : ''}${o.ip ? ` · ${o.ip}` : ''}`;
-    case 'Deployment': return `${o.ready}/${o.desired} prontas`;
-    case 'ReplicaSet': return o.desired === 0 ? `rev ${o.revision ?? '?'} · 0 réplicas` : `rev ${o.revision ?? '?'} · ${o.ready}/${o.desired}`;
-    case 'Service': return `${o.status} · ${o.ip ?? ''}${o.ports?.length ? ':' + o.ports.join(',') : ''}`;
-    case 'Namespace': return o.status || 'Active';
-  }
-  return o.status;
-}
-
 function caminhoDe(a: Cartao, b: Cartao) {
   const x1 = a.x + CARD.w, y1 = a.y + CARD.h / 2, x2 = b.x, y2 = b.y + CARD.h / 2;
   const m = (x1 + x2) / 2;
   return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`;
 }
 
-const CartaoK8s = memo(function CartaoK8s({ c, sel, flash, onPick }: { c: Cartao; sel: boolean; flash: number; onPick?: (o: KubeObj) => void }) {
+const CartaoK8s = memo(function CartaoK8s({ c, sel, flash, fora, onPick }: { c: Cartao; sel: boolean; flash: number; fora?: boolean; onPick?: (o: KubeObj) => void }) {
   const o = c.obj;
   const icone = ICONE_DO_TIPO[o.kind] ?? 'pod';
   const pips = o.kind === 'Deployment' || o.kind === 'ReplicaSet' ? Math.min(8, o.desired) : 0;
   return (
-    <g className={`k8s-card s-${c.saude}${sel ? ' sel' : ''}`} transform={`translate(${c.x} ${c.y})`} data-kind={o.kind}
+    <g className={`k8s-card s-${c.saude}${sel ? ' sel' : ''}${fora ? ' fora' : ''}`} transform={`translate(${c.x} ${c.y})`} data-kind={o.kind}
       onClick={(e) => { e.stopPropagation(); onPick?.(o); }}>
       <g className="corpo">
         <rect className="halo" x={-5} y={-5} width={CARD.w + 10} height={CARD.h + 10} rx={14} />
@@ -90,7 +63,7 @@ const CartaoK8s = memo(function CartaoK8s({ c, sel, flash, onPick }: { c: Cartao
   );
 });
 
-const ArvoreSVG = memo(function ArvoreSVG({ a, sel, flashes, onPick }: { a: Arvore; sel: string | null; flashes: Map<string, number>; onPick?: (o: KubeObj) => void }) {
+const ArvoreSVG = memo(function ArvoreSVG({ a, sel, flashes, destaque, onPick }: { a: Arvore; sel: string | null; flashes: Map<string, number>; destaque?: Set<string> | null; onPick?: (o: KubeObj) => void }) {
   const porId = useMemo(() => new Map(a.cartoes.map((c) => [c.id, c])), [a]);
   return (
     <g className="arvore">
@@ -100,13 +73,13 @@ const ArvoreSVG = memo(function ArvoreSVG({ a, sel, flashes, onPick }: { a: Arvo
         const d = caminhoDe(de, para);
         const viva = para.saude === 'progressing';
         return (
-          <g key={e.id} className={`aresta ${e.tipo}${viva ? ' viva' : ''} s-${para.saude}`}>
+          <g key={e.id} className={`aresta ${e.tipo}${viva ? ' viva' : ''} s-${para.saude}${destaque && !(destaque.has(de.obj.uid) && destaque.has(para.obj.uid)) ? ' fora' : ''}`}>
             <path className="leito" d={d} />
             <path className="trilho" d={d} />
           </g>
         );
       })}
-      {a.cartoes.map((c) => <CartaoK8s key={c.id} c={c} sel={sel === c.id} flash={flashes.get(c.obj.kind + '/' + c.obj.name) ?? 0} onPick={onPick} />)}
+      {a.cartoes.map((c) => <CartaoK8s key={c.id} c={c} sel={sel === c.id} flash={flashes.get(c.obj.kind + '/' + c.obj.name) ?? 0} fora={!!destaque && !destaque.has(c.obj.uid)} onPick={onPick} />)}
     </g>
   );
 });
@@ -116,8 +89,8 @@ function contagemTexto(c: Record<string, number>) {
   return [p(c.Deployment, 'deploy', 'deploys'), p(c.Pod, 'pod', 'pods'), p(c.Service, 'svc', 'svcs')].filter(Boolean).join(' · ') || 'vazio';
 }
 
-const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, pulso, onPick, onEntrar }: {
-  t: Tile; foco: boolean; sel: string | null; flashes: Map<string, number>; pulso: number; onPick: (o: KubeObj) => void; onEntrar: (ns: string) => void;
+const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, pulso, destaque, onPick, onEntrar }: {
+  t: Tile; foco: boolean; sel: string | null; flashes: Map<string, number>; pulso: number; destaque?: Set<string> | null; onPick: (o: KubeObj) => void; onEntrar: (ns: string) => void;
 }) {
   // de longe a árvore vira miniatura: um ponto por Pod, na cor da saúde, diz mais
   const pods = t.arvore.cartoes.filter((c) => c.obj.kind === 'Pod').slice(0, Math.max(1, Math.floor((t.w - 40) / 15)));
@@ -135,7 +108,7 @@ const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, pulso, onPick, on
         <g className="saude" transform={`translate(${t.x + t.w - 24} ${t.y + 9}) scale(0.58)`}><path d={SAUDE_ICONE[t.saude]} /></g>
       </g>
       <g className="tile-interior" transform={`translate(${t.interior.x} ${t.interior.y}) scale(${t.k})`}>
-        <ArvoreSVG a={t.arvore} sel={foco ? sel : null} flashes={flashes} onPick={foco ? onPick : undefined} />
+        <ArvoreSVG a={t.arvore} sel={foco ? sel : null} flashes={flashes} destaque={foco ? destaque : null} onPick={foco ? onPick : undefined} />
       </g>
     </g>
   );
@@ -172,7 +145,8 @@ function fichaDe(e: KubeEvent, m: Mundo): { de: string; para: [number, number] }
   return null;
 }
 
-export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dimensao; onEntrar: (ns: string) => void }) {
+export function ClusterView({ kube, dim, onEntrar, carrossel = false }: { kube: KubeState; dim: Dimensao; onEntrar: (ns: string) => void; carrossel?: boolean }) {
+  const consulta = useConsulta();
   const svg = useRef<SVGSVGElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const mundo = useMemo(() => mundoDe(kube.objetos), [kube.objetos]);
@@ -182,6 +156,23 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   const [flashes, setFlashes] = useState(new Map<string, number>());
   const [eventos, setEventos] = useState<KubeEvent[]>([]);
   const [pulsos, setPulsos] = useState(new Map<string, number>());   // o namespace onde a API mexeu acende
+  // a última consulta do kubectl: lista vira painel, um recurso vira família
+  const resposta = useMemo(() => (consulta ? respostaDe(consulta, kube.objetos, kube.namespace) : null), [consulta, kube.objetos, kube.namespace]);
+  const familia = resposta?.modo === 'familia' ? resposta : null;
+  const famNoFoco = !!familia && dim.nivel === 'namespace' && dim.ns === familia.ns;
+  // a família está em outro namespace: o viewport vai até lá
+  useEffect(() => { if (familia && !famNoFoco) onEntrar(familia.ns); }, [familia?.raiz.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const famRect = useMemo((): Retangulo | null => {
+    if (!famNoFoco) return null;
+    const t = mundo.tiles.find((x) => x.ns === familia!.ns);
+    const cs = t?.arvore.cartoes.filter((c) => familia!.uids.has(c.obj.uid)) ?? [];
+    if (!t || !cs.length) return null;
+    const x0 = Math.min(...cs.map((c) => c.x)), y0 = Math.min(...cs.map((c) => c.y));
+    const x1 = Math.max(...cs.map((c) => c.x + CARD.w)), y1 = Math.max(...cs.map((c) => c.y + CARD.h));
+    const m = 30;
+    return { x: t.interior.x + (x0 - m) * t.k, y: t.interior.y + (y0 - m) * t.k, w: (x1 - x0 + 2 * m) * t.k, h: (y1 - y0 + 2 * m) * t.k };
+  }, [famNoFoco, familia, mundo]);
+  const famChave = famRect ? `${familia!.raiz.uid}:${familia!.uids.size}` : '';
   const cam = useRef<Retangulo>(cameraPara(mundo, dim, aspecto));
   const ajuste = useRef({ z: 1, dx: 0, dy: 0 });
   const vistos = useRef<Set<string> | null>(null);
@@ -208,16 +199,21 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   // Se a API mudar no meio do voo, ela sai de onde está, sem solavanco.
   const voo = useRef<{ de: Retangulo; para: Retangulo; t0: number; dur: number } | null>(null);
   const raf = useRef(0);
-  const chaveAntes = useRef(chave);
+  const chaveAntes = useRef(chave + '|');
   const [chegada, setChegada] = useState<{ k: number; chave: string } | null>(null);
   // entre um namespace e outro a câmera sobe: no caminho, o mapa acende e inclina
   const [voando, setVoando] = useState(false);
   const fimDoVoo = useRef(0);
   useEffect(() => {
-    const para = cameraPara(mundo, dim, aspecto);
-    const trocou = chaveAntes.current !== chave;
-    const doDatacenter = trocou && chaveAntes.current === 'datacenter';
-    chaveAntes.current = chave;
+    // dentro do namespace a doca mora na esquerda: a câmera abre espaço para ela
+    const folga = (r: Retangulo) => (dim.nivel === 'namespace' ? encaixar({ x: r.x - r.w * 0.09, y: r.y, w: r.w * 1.09, h: r.h }, aspecto) : r);
+    const para = folga(famRect ? encaixar(famRect, aspecto) : cameraPara(mundo, dim, aspecto));
+    const alvo = chave + '|' + famChave;
+    const trocouDim = !chaveAntes.current.startsWith(chave + '|');
+    const trocou = chaveAntes.current !== alvo;
+    const doDatacenter = trocou && chaveAntes.current.startsWith('datacenter');
+    chaveAntes.current = alvo;
+    if (trocou && famChave) ajuste.current = { z: 1, dx: 0, dy: 0 };
     // a API mudou objetos no meio do voo (o tráfego faz isso o tempo todo): só
     // corrige o destino; recomeçar o voo zeraria a velocidade e a câmera se arrastaria
     const emVoo = voo.current && performance.now() < voo.current.t0 + voo.current.dur;
@@ -226,7 +222,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
     const de = doDatacenter ? deLonge(para) : cam.current;
     const dur = quieto ? 0 : doDatacenter ? 1700 : trocou ? duracaoDoVoo(de, para) : 450;
     voo.current = { de, para, t0: performance.now() + (doDatacenter ? 350 : 0), dur };
-    if (trocou && dim.nivel !== 'datacenter') setChegada({ k: performance.now(), chave });
+    if (trocouDim && dim.nivel !== 'datacenter') setChegada({ k: performance.now(), chave });
     if (trocou && dur && subidaDoVoo(de, para) > 0) {
       setVoando(true);
       clearTimeout(fimDoVoo.current);
@@ -241,7 +237,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
       raf.current = t < 1 ? requestAnimationFrame(passo) : 0;
     };
     raf.current = requestAnimationFrame(passo);
-  }, [chave, mundo, aspecto]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chave, mundo, aspecto, famChave]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!chegada) return; const t = setTimeout(() => setChegada(null), 2600); return () => clearTimeout(t); }, [chegada]);
   useEffect(() => () => { cancelAnimationFrame(raf.current); clearTimeout(fimDoVoo.current); }, []);
 
@@ -296,7 +292,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   const cs = chips(mundo);
   const noNs = dim.nivel === 'namespace';
   return (
-    <div className={`k8s-vista nivel-${dim.nivel}${voando ? ' voando' : ''}`} ref={caixa}>
+    <div className={`k8s-vista nivel-${dim.nivel}${voando ? ' voando' : ''}${carrossel ? ' modo-carrossel' : ''}${famNoFoco ? ' com-familia' : ''}`} ref={caixa}>
       <svg ref={svg} className="k8s-svg" preserveAspectRatio="xMidYMid meet" onWheel={onWheel}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (arrasto.current = null)} onPointerLeave={() => (arrasto.current = null)}
         onClick={() => setSel(null)} role="img" aria-label={noNs ? `Namespace ${dim.ns}: objetos e donos` : `Cluster ${kube.cluster}: namespaces`}>
@@ -318,7 +314,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
         </g>
         {mundo.ySistema >= 0 && <text className="banda banda-sistema" x={0} y={mundo.ySistema - 7}>sistema e default</text>}
         {mundo.tiles.map((t) => (
-          <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} pulso={pulsos.get(t.ns) ?? 0} onPick={setSel} onEntrar={onEntrar} />
+          <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} pulso={pulsos.get(t.ns) ?? 0} destaque={famNoFoco ? familia!.uids : null} onPick={setSel} onEntrar={onEntrar} />
         ))}
         <g className="k8s-nos">
           {mundo.nos.map((n) => (
@@ -350,6 +346,16 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
           </div>
         );
       })()}
+      {carrossel && dim.nivel !== 'datacenter' && (
+        <Carrossel tiles={mundo.tiles} foco={dim.nivel === 'namespace' ? dim.ns : kube.namespace || null} saindo={dim.nivel === 'namespace'} onEntrar={onEntrar} />
+      )}
+      {dim.nivel === 'namespace' && <DocaNamespaces tiles={mundo.tiles} foco={dim.ns} onEntrar={onEntrar} />}
+      {consulta && resposta?.modo === 'lista' && dim.nivel !== 'datacenter' && (
+        <ConsultaLista c={consulta} r={resposta} todos={kube.objetos} onPick={setSel} onFechar={() => consultaAtual.set(null)} />
+      )}
+      {consulta && resposta && resposta.modo !== 'lista' && dim.nivel !== 'datacenter' && (
+        <ConsultaFaixa c={consulta} r={resposta} onFechar={() => consultaAtual.set(null)} />
+      )}
       <div key={eventos[0] ? `${eventos[0].t}${eventos[0].reason}${eventos[0].name}` : 'nada'} className="k8s-letreiro" aria-live="polite">
         {eventos.map((e) => (
           <div key={`${e.t}${e.reason}${e.name}`} className={e.type === 'Warning' ? 'quente' : ''}>

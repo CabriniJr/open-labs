@@ -10,7 +10,18 @@ import { dimensao, useDimensao } from '../dimensoes/dimensao';
 import { comandoPara, dimensaoDaApi, type Dimensao } from '../dimensoes/modelo';
 import { ICONES_K8S, type IconeK8s } from '../dimensoes/icones';
 import '../dimensoes/dimensoes.css';
+import { consultaDe } from '../dimensoes/consulta';
+import { consultaAtual, useConsulta } from '../dimensoes/Consulta';
 import { useEco } from '../game/useEco';
+import { buddy } from '../buddy/store';
+
+// a primeira vez de cada jeito de responder, o Marcão explica o que apareceu
+const EXPLICA_CONSULTA: Record<'lista' | 'familia' | 'todos', { text: string; mood?: 'point' | 'smug' | 'thumbs' }[]> = {
+  lista: [{ text: 'Viu os cartões chegando? É a **resposta da API** pro seu `get`, desenhada. A mesma tabela do terminal, só que cada linha vira um objeto vivo.', mood: 'point' }, { text: 'Muda alguma coisa no cluster e olha aqui: Pod que nasce entra voando, Pod que quebra fica vermelho. Esc fecha.' }],
+  familia: [{ text: 'Pediu um recurso pelo nome: a câmera mergulhou nele e **na família inteira**. Dono à esquerda, filhos à direita, o resto apagado.', mood: 'point' }, { text: 'É assim que se investiga em produção: começa no Deployment e desce até o Pod que tá doente. Argo CD mostra igualzinho.', mood: 'smug' }],
+  todos: [{ text: '`-A` é o cluster inteiro, todos os namespaces. Repara quanta coisa o próprio Kubernetes roda no `kube-system` pra você nem lembrar que existe.', mood: 'point' }],
+};
+const jaExplicou = (k: string) => { const id = 'sj-explicou-' + k; if (localStorage.getItem(id)) return true; localStorage.setItem(id, '1'); return false; };
 
 function Ic({ n }: { n: IconeK8s }) {
   const g = ICONES_K8S[n] as { paths: readonly string[]; fill?: readonly string[] };
@@ -35,9 +46,9 @@ const LEGENDA: Record<Lente, string> = {
 
 // preferências do viewport, guardadas entre sessões
 type Qualidade = 'auto' | 'alta' | 'leve';
-type Prefs = { pixel: boolean; plano: boolean; girar: boolean; rotulos: boolean; brilho: boolean; qualidade: Qualidade };
+type Prefs = { pixel: boolean; plano: boolean; girar: boolean; rotulos: boolean; brilho: boolean; qualidade: Qualidade; carrossel: boolean };
 const PREFS = 'sj-vp2';
-const PADRAO: Prefs = { pixel: false, plano: false, girar: false, rotulos: true, brilho: true, qualidade: 'auto' };
+const PADRAO: Prefs = { pixel: false, plano: false, girar: false, rotulos: true, brilho: true, qualidade: 'auto', carrossel: false };
 const lerPrefs = (): Prefs => {
   try { return { ...PADRAO, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }; } catch { return PADRAO; }
 };
@@ -90,7 +101,17 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
     vp.current = s;
     s.setLente(lente.get());
     s.onLeve = (on) => setLeveAuto(on);
-    const off = world.onEvent((e) => s.onEvent(e));
+    const off = world.onEvent((e) => {
+      s.onEvent(e);
+      // o kubectl que olha recurso vira consulta: o viewport responde desenhando
+      if (e.kind === 'cmd') {
+        const c = consultaDe(e.text);
+        if (!c) return;
+        consultaAtual.set(c);
+        const k = c.todos ? 'todos' : c.nome ? 'familia' : 'lista';
+        if (!jaExplicou(k)) setTimeout(() => buddy.say(EXPLICA_CONSULTA[k], { ifIdle: true }), 1400);
+      }
+    });
     return () => { off(); s.dispose(); };
   }, []);
   // cada fase abre na lente que ensina melhor (viewport: no YAML)
@@ -124,9 +145,10 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   useEffect(() => { vp.current?.setSelected(selected); }, [selected]);
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (naK8s && e.key === 'Escape' && consultaAtual.get()) { consultaAtual.set(null); return; }
     if (naK8s) { if (e.key === 'Escape' || e.key === 'Backspace') dimensao.ir(dim.nivel === 'namespace' ? { nivel: 'cluster' } : { nivel: 'datacenter' }); return; }
     const x = LENTES.find((y) => y.tecla === e.key);
-    if (x) lente.set(x.id);
+    if (x && (x.id !== 'k8s' || kube)) lente.set(x.id);
     else if (e.key === 'p') mudar({ pixel: !prefs.pixel });
     else if (e.key === 'v') mudar({ plano: !prefs.plano });
     else if (e.key === 'r') mudar({ girar: !prefs.girar });
@@ -136,12 +158,16 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   };
 
   const pronto = kube?.fase === 'pronto' && kube.up;
+  const consulta = useConsulta();
+  // sem cluster não existe a lente Kubernetes; saiu do cluster, a consulta some
+  useEffect(() => { if (!kube && l === 'k8s') lente.set('fisico'); }, [!!kube, l]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!naK8s) consultaAtual.set(null); }, [naK8s]);
   return (
     <div className={`scene3d${prefs.pixel ? ' retro' : ''}`} tabIndex={0} onKeyDown={onKey}>
       <div className="scene-host" ref={host} />
       {kube && (
         <div className={`dim-k8s${naK8s ? ' on' : ''}`} aria-hidden={!naK8s}>
-          <ClusterView kube={kube} dim={dim} onEntrar={(ns) => dimensao.ir({ nivel: 'namespace', ns })} />
+          <ClusterView kube={kube} dim={dim} carrossel={prefs.carrossel} onEntrar={(ns) => dimensao.ir({ nivel: 'namespace', ns })} />
           {dim.nivel === 'namespace' && livre('planos') && (
             <div className={`dim-planos${naPlanos ? ' on' : ''}`} aria-hidden={!naPlanos}>
               <PlanosView kube={kube} ns={dim.ns} ativo={naK8s && naPlanos} />
@@ -175,14 +201,21 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
           })}
         </div>
       )}
+      {naK8s && (
+        <div className="dim-arranjo" role="group" aria-label="Arranjo dos namespaces">
+          <button className={!prefs.carrossel ? 'on' : ''} aria-pressed={!prefs.carrossel} title="Namespaces em grade, cada um com a árvore em miniatura" onClick={() => mudar({ carrossel: false })}>▦ Grade</button>
+          <button className={prefs.carrossel ? 'on' : ''} aria-pressed={prefs.carrossel} title="Namespaces num carrossel, como um talão de números" onClick={() => mudar({ carrossel: true })}>◎ Carrossel</button>
+        </div>
+      )}
       {kube && dimensao.manual() && <div className="dim-comando">pro kubectl ir junto: <b>{comandoPara(dim)}</b></div>}
       {kube && !pronto && <div className="dim-subindo">{kube.fase === 'erro' ? `cluster com erro: ${kube.erro}` : 'cluster subindo…'}</div>}
       {!naK8s && (
         <div className={`vp-lentes${kube ? ' abaixo' : ''}`} role="tablist" aria-label="Lente do viewport">
           {LENTES.map((x) => (
-            <button key={x.id} role="tab" aria-selected={l === x.id} className={l === x.id ? 'on' : ''} title={`Lente ${x.nome} (tecla ${x.tecla})`}
+            <button key={x.id} role="tab" aria-selected={l === x.id} className={l === x.id ? 'on' : ''} disabled={x.id === 'k8s' && !kube}
+              title={x.id === 'k8s' && !kube ? 'Sem cluster: a lente Kubernetes aparece quando a fase tem um cluster' : `Lente ${x.nome} (tecla ${x.tecla})`}
               onClick={() => lente.set(x.id)}>
-              <u>{x.tecla}</u> {x.nome}
+              <u>{x.tecla}</u> {x.nome}{x.id === 'k8s' && !kube && ' 🔒'}
             </button>
           ))}
         </div>
@@ -201,7 +234,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
             onClick={() => mudar({ qualidade: QUAL_PROX[prefs.qualidade] })}>{QUAL_NOME[prefs.qualidade]}{leveAuto && ' ↓'}</button>
         </div>
       )}
-      <div className="vp-legend">{naK8s ? (naPlanos ? LEGENDA_PLANOS : LEGENDA_K8S) : LEGENDA[l]}</div>
+      <div className="vp-legend">{naK8s && consulta ? `resposta do kubectl na tela   ·   Esc fecha   ·   ${LEGENDA_K8S}` : naK8s ? (naPlanos ? LEGENDA_PLANOS : LEGENDA_K8S) : LEGENDA[l]}</div>
     </div>
   );
 }

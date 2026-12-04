@@ -21,14 +21,14 @@ const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
     'Os servidores ficam empilhados no **rack**, seis por rack. Os **LEDs** na frente são processos: eu leio o `ps` a cada segundo.',
     'O **RJ45** na frente é uma porta em LISTEN, tirada do `ss`. Sem conector, ninguém atende.',
     'No topo do rack fica o **switch** (top-of-rack): é a bridge da rede. Os cabos descem pela lateral; de outro rack, passam pela **bandeja**. As **bolinhas** são conexões que o `tcpdump` viu: verde atendeu, vermelha voltou recusada.',
-    'Aperta **2** pra lente Rede, **3** pra lente Kubernetes. Mesmas máquinas, outro jeito de olhar.',
+    'Aperta **2** pra lente Rede. A **3**, Kubernetes, abre quando a fase tem um cluster: sem cluster não tem o que o kubectl ver.',
   ],
   rede: [
     { text: 'Lente **Rede**: aqui a altura é a camada. Embaixo, **L2**, a bridge: o barramento onde todo mundo se enxerga.', mood: 'point' },
     'No meio, **L3**: um card por máquina, com o IP da `eth0`. É o endereço que você usa no `curl`.',
     'Em cima, **L4**: as portas TCP. Cada soquete mostra **quem** está ouvindo, tirado do `ss -p`. Porta sem dono não existe.',
     'Uma conexão desce do card, anda pelo barramento e sobe até a porta. Se não tem soquete lá em cima, volta vermelha: é o **connection refused**.',
-    'Aperta **1** pra voltar pro datacenter, **3** pra ver como o Kubernetes enxerga. O servidor vira card e o card vira Node: é a mesma máquina.',
+    'Aperta **1** pra voltar pro datacenter. Com cluster, a **3** mostra como o Kubernetes enxerga: o servidor vira card e o card vira Node.',
   ],
   k8s: [
     { text: 'Lente **Kubernetes**: é o jeito que o `kubectl` vai te mostrar o mundo. Cada máquina vira um **Node**, a base onde as coisas rodam.', mood: 'point' },
