@@ -8,6 +8,7 @@ import { api, type LevelInfo, type Pagina } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { buddy } from '../buddy/store';
 import { PaginaConteudo, inline } from './Livro';
+import { Demonstracao } from './demo/Demonstracao';
 
 /** O que o Marcão diz numa página: a fala escrita na fase, ou os termos em negrito. */
 export function falaDaPagina(p: Pagina, primeira: boolean): string {
@@ -28,6 +29,9 @@ export function Faculdade({ fase }: { fase?: string }) {
   const [pag, setPag] = useState(0);
   const [subindo, setSubindo] = useState(false);
   const [anotei, setAnotei] = useState<Set<string>>(new Set());
+  const [dir, setDir] = useState<'frente' | 'tras'>('frente');
+  const [demo, setDemo] = useState(false);
+  const irPara = (k: number) => { setDir(k >= pag ? 'frente' : 'tras'); setPag(k); };
   const cobrou = useRef(false);
   const comecou = useRef(false);
 
@@ -56,7 +60,7 @@ export function Faculdade({ fase }: { fase?: string }) {
       cobrou.current = true;
       buddy.say([{ text: 'Ei. Anotou? Não vi nenhum ✓ no quadro. No desafio não tem Livro, é você e o seu caderno. Mas a escolha é sua.', mood: 'shock' }], { interrupt: true });
     }
-    setPag((x) => Math.min(paginas.length - 1, x + 1));
+    irPara(Math.min(paginas.length - 1, pag + 1));
   };
 
   const comecar = async () => {
@@ -76,7 +80,7 @@ export function Faculdade({ fase }: { fase?: string }) {
     <div className="fc-app" onKeyDown={(e) => {
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLButtonElement) return;
       if (e.key === 'ArrowRight') proxima();
-      if (e.key === 'ArrowLeft') setPag((x) => Math.max(0, x - 1));
+      if (e.key === 'ArrowLeft') irPara(Math.max(0, pag - 1));
     }} tabIndex={0}>
       <header className="fc-topo">
         <span className="fc-selo">🎓 Hora da faculdade</span>
@@ -84,15 +88,20 @@ export function Faculdade({ fase }: { fase?: string }) {
         <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>
         <ol className="fc-passos">
           {paginas.map((x, i) => (
-            <li key={i} className={`${i === pag ? 'on' : ''}${i < pag ? ' feito' : ''}`} onClick={() => setPag(i)} title={x === 'desafio' ? 'O desafio' : x.titulo}>
+            <li key={i} className={`${i === pag ? 'on' : ''}${i < pag ? ' feito' : ''}`} onClick={() => irPara(i)} title={x === 'desafio' ? 'O desafio' : x.titulo}>
               {x === 'desafio' ? '🏁' : i + 1}
             </li>
           ))}
         </ol>
       </header>
-      <div className="fc-corpo">
-        <article className="lb-pagina fc-pagina" key={pag}>
+      <div className="fc-corpo fc-livro">
+        <article className={`lb-pagina fc-pagina vira-${dir}`} key={pag}>
           {p && p !== 'desafio' && <PaginaConteudo cap={lv} p={p} podeColar={false} />}
+          {p && p !== 'desafio' && !!p.snippets?.length && (
+            <button className="fc-demo" onClick={() => setDemo(true)} title="O Marcão compartilha a tela e faz na frente de você">
+              <span className="fc-demo-ico">▶</span><span><b>Ver o Marcão fazer</b><small>demonstração prática · {p.snippets.length} comando{p.snippets.length > 1 ? 's' : ''}</small></span>
+            </button>
+          )}
           {p === 'desafio' && (
             <>
               <header><small>Capítulo {lv.ordem} · {lv.titulo}</small><h2>O desafio</h2></header>
@@ -107,7 +116,8 @@ export function Faculdade({ fase }: { fase?: string }) {
             </>
           )}
           <footer className="lb-rodape">
-            <button className="xpbtn" disabled={pag === 0} onClick={() => setPag((x) => x - 1)}>◀ Anterior</button>
+            <button className="xpbtn" disabled={pag === 0} onClick={() => irPara(pag - 1)}>◀ Anterior</button>
+            <span className="fc-folha">página {pag + 1} de {paginas.length}</span>
             <button className="xpbtn" disabled={pag >= paginas.length - 1} onClick={proxima}>Próxima ▶</button>
           </footer>
         </article>
@@ -130,6 +140,12 @@ export function Faculdade({ fase }: { fase?: string }) {
           <p className="fc-cad-pe">✍️ Escrever à mão fixa melhor do que copiar e colar. É a única consulta durante o desafio.</p>
         </aside>
       </div>
+      {demo && p && p !== 'desafio' && (
+        <Demonstracao pagina={p} titulo={`${lv.titulo} · ${p.titulo}`} onFim={() => {
+          setDemo(false);
+          buddy.say([{ text: 'Viu? Não tem mágica: é digitar e olhar a saída. Agora anota no caderno do jeito que você entendeu.', mood: 'thumbs' }], { interrupt: true });
+        }} />
+      )}
     </div>
   );
 }

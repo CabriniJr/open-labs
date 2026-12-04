@@ -18,6 +18,23 @@ a fase nunca pede algo que o capítulo não mostrou.
   botão da barra vira "Livro 🔒". A consulta é o caderno de papel. Terminada a
   fase, o Livro abre de novo, com os capítulos de todas as fases destrancadas.
 
+### O livro aberto e a demonstração
+
+A Faculdade se desenha como um livro aberto: capa de couro, lombada no meio,
+a página do capítulo à esquerda e o caderno à direita. Trocar de página vira a
+folha em 3D (para frente ou para trás).
+
+Página com snippets ganha **▶ Ver o Marcão fazer**: abre uma call (estilo
+Teams) em que ele compartilha a tela. Ela demora um pouco a conectar e então
+mostra o notebook dele, com um terminal (abas por máquina) e um viewport
+simples. O mouse dele vai até o terminal, ele digita cada comando da página, a
+saída de verdade aparece e o viewport reage: tabela do kubectl ou `ps` vira
+cartões, servidor de pé acende a porta na máquina, `curl` manda um pacote
+(vermelho se recusado), `>`/`touch` cria arquivo. A legenda é a fala dele (a
+`nota` do snippet). O roteiro sai de `web/src/apps/demo/roteiro.ts` (puro,
+testado): é o mesmo caminho que os testes jogam, encenado. A câmera do Marcão
+na área de trabalho acompanha (digitando, apontando, joinha no fim).
+
 ## Página
 
 - Texto curto em parágrafos e listas, com `**negrito**` e `` `código` ``.
@@ -33,7 +50,7 @@ a fase nunca pede algo que o capítulo não mostrou.
 |---|---|
 | conteúdo | `manual:` no YAML de cada fase (`engine/niveis/*.yaml`) |
 | tipos e validação | `Pagina` e `Snippet` em `engine/game.go`; `TestTodaFaseTemCapitulo` exige capítulo com ≥ 2 páginas e snippet apontando para máquina que a fase tem |
-| a janela | `web/src/apps/Livro.tsx`; a aula em `web/src/apps/Faculdade.tsx` |
+| a janela | `web/src/apps/Livro.tsx`; a aula em `web/src/apps/Faculdade.tsx`; a demonstração em `web/src/apps/demo/` |
 | colar no terminal | evento `sj-digitar` (`Livro.tsx` → `Terminals.tsx`) |
 
 ## Escrevendo um capítulo

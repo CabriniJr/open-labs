@@ -268,7 +268,7 @@
 .cl-trancada { margin: 0; color: #8a8270; }
 
 /* ---------- Faculdade: a aula antes do desafio ---------- */
-.fc-app { height: 100%; display: flex; flex-direction: column; background: #f4efe1; outline: none; }
+.fc-app { position: relative; height: 100%; display: flex; flex-direction: column; background: #f4efe1; outline: none; }
 .fc-topo { display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: linear-gradient(#2b3f86, #1d2c63); color: #fff; font: 12px Tahoma, sans-serif; }
 .fc-selo { background: #f0b429; color: #3a2a00; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
 .fc-topo b { font-size: 14px; }
@@ -364,3 +364,35 @@
 .lv-card .lv-t { padding-right: 48px; }
 .lv-b { flex: none; max-height: calc(2 * 1.35em); }
 .lv-pe { margin-top: auto; }
+
+/* ---------- Faculdade como livro aberto: capa, lombada, duas folhas ---------- */
+.fc-livro { position: relative; gap: 0; padding: 12px 16px 16px; perspective: 1800px;
+  background: radial-gradient(ellipse at 50% 0%, #7a4a2a, #4a2a16 70%), #4a2a16; }
+.fc-livro::before { content: ''; position: absolute; inset: 6px 8px 8px; border-radius: 8px; pointer-events: none;
+  background: repeating-linear-gradient(45deg, #0000 0 6px, #ffffff06 6px 7px); box-shadow: inset 0 0 0 2px #c9a35a55, inset 0 0 30px #0008; }
+.fc-livro .fc-pagina { position: relative; z-index: 1; margin: 0; border: 0; border-radius: 6px 0 0 6px; transform-origin: right center; backface-visibility: hidden;
+  background: linear-gradient(90deg, #fffdf5 0 88%, #efe7cc 97%, #d9cfae), #fffdf5;
+  box-shadow: -3px 3px 0 #e6dcbc, -6px 6px 0 #d4c79f, -8px 10px 18px #0007; animation: none; }
+.fc-livro .fc-caderno { position: relative; z-index: 1; border: 0; border-radius: 0 6px 6px 0;
+  box-shadow: 3px 3px 0 #e6dcbc, 6px 6px 0 #d4c79f, 8px 10px 18px #0007, inset 14px 0 18px -10px #0004; }
+/* a lombada no meio */
+.fc-livro .fc-caderno::before { content: ''; position: absolute; left: -7px; top: -4px; bottom: -4px; width: 14px; z-index: 2; border-radius: 6px;
+  background: linear-gradient(90deg, #2f1a0c, #6b4024 45%, #2f1a0c); box-shadow: 0 0 8px #0009; }
+.fc-pagina.vira-frente { animation: fc-vira-frente .55s cubic-bezier(.3, .7, .3, 1); }
+.fc-pagina.vira-tras { animation: fc-vira-tras .55s cubic-bezier(.3, .7, .3, 1); }
+@keyframes fc-vira-frente { 0% { transform: rotateY(-85deg); filter: brightness(.7); } 60% { filter: brightness(1.04); } }
+@keyframes fc-vira-tras { 0% { transform: rotateY(60deg) translateX(-20px); opacity: .2; filter: brightness(.7); } }
+.fc-livro .fc-pagina::after { content: ''; position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; pointer-events: none;
+  background: linear-gradient(135deg, #0000 50%, #e4d9b5 50%, #fffdf5 70%); box-shadow: -2px -2px 3px #0001; border-radius: 0 0 0 4px; }
+.fc-folha { color: #9a8e6a; font: italic 12px Georgia, serif; }
+.fc-demo { display: flex; align-items: center; gap: 10px; align-self: flex-start; margin: 4px 0 14px; padding: 8px 14px 8px 8px; border: 1px solid #5b5fc7; border-radius: 8px;
+  background: linear-gradient(#f3f3ff, #e3e4fb); color: #2b2d6e; font: 12px Tahoma, sans-serif; text-align: left; cursor: pointer; box-shadow: 0 2px 0 #b8baf0; transition: transform .12s, box-shadow .12s; }
+.fc-demo:hover { transform: translateY(-1px); box-shadow: 0 4px 10px #5b5fc744; }
+.fc-demo b { display: block; font-size: 13px; }
+.fc-demo small { color: #6b6d9e; }
+.fc-demo-ico { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #5b5fc7; color: #fff; font-size: 12px; }
+.fc-demo-ico::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #5b5fc7; animation: fc-chama 2.4s ease-out infinite; }
+@keyframes fc-chama { 0%, 60% { transform: scale(1); opacity: 0; } 70% { opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fc-pagina.vira-frente, .fc-pagina.vira-tras, .fc-demo-ico::after { animation: none; } }
+.fc-livro .fc-pagina:has(.fc-demo) > header { padding-right: 240px; }
+.fc-livro .fc-demo { position: absolute; top: 20px; right: 24px; margin: 0; }
