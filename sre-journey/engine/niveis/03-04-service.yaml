@@ -1,0 +1,181 @@
+id: k8s-04-service
+ato: 3
+ato_titulo: Kubernetes
+ordem: 3
+titulo: Service
+briefing: >
+  Os Pods do web mudam de nome e de IP toda vez que morrem. Quem quer falar
+  com eles precisa de um endereço que não muda: um Service. Aplique o web
+  pelo manifesto, dê um Service a ele, veja quais Pods ele encontrou e traga
+  o tráfego até a sua estação com port-forward.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+arquivos:
+  estacao:
+    web.yaml: |
+      # O web da fase anterior, escrito como manifesto. "kubectl apply -f web.yaml"
+      # cria o que não existe e atualiza o que mudou: é o jeito de todo dia.
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: web
+        namespace: loja
+      spec:
+        replicas: 2
+        selector:
+          matchLabels: { app: web }      # o ReplicaSet cuida dos Pods com este rótulo
+        template:
+          metadata:
+            labels: { app: web }         # todo Pod nasce com ele
+          spec:
+            containers:
+              - name: web
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -m, http.server, "80"]
+                ports: [{ containerPort: 80 }]
+objetivos:
+  - id: aplica
+    texto: Aplique o web.yaml (namespace loja e o Deployment web)
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, replicas: 2 }
+  - id: fixa
+    texto: Fixe o kubectl no namespace loja (contexto sj)
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: rotulo
+    texto: Liste os Pods mostrando os rótulos
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(pods?|po)\b.*(--show-labels|-l\s|--selector|-L\s)' }
+  - id: svc
+    texto: Crie o Service web na porta 80
+    check: { tipo: kube, recurso: service/web, namespace: loja }
+  - id: endpoints
+    texto: Veja quais Pods o Service encontrou (os endpoints)
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+(get\s+(\S+,)*(endpoints|ep|endpointslices?)\b|describe\s+(svc|service)s?\b)' }
+  - id: forward
+    texto: Traga o Service para a porta 8080 da estação com port-forward
+    check: { tipo: porta, no: estacao, porta: 8080 }
+  - id: curl
+    texto: Peça a página pelo túnel (curl localhost:8080)
+    check: { tipo: historico, no: estacao, regex: '^\s*curl\s+.*(localhost|127\.0\.0\.1):8080' }
+dicas:
+  - '`kubectl config use-context sj`, `kubectl apply -f web.yaml` e `kubectl config set-context --current --namespace=loja`.'
+  - '`kubectl get pods --show-labels` mostra o `app=web` em cada Pod.'
+  - '`kubectl expose deployment web --port 80` cria o Service com o mesmo seletor. `kubectl get endpoints web` lista os Pods.'
+  - '`kubectl port-forward svc/web 8080:80 &` e depois `curl localhost:8080`.'
+tempo_max: 600
+desbloqueia: 'Fase 4: Sua primeira stack'
+conclusao: >
+  O Service não conhece Pod nenhum pelo nome: ele procura pelo rótulo e
+  entrega para quem estiver pronto. Pod morre, Pod nasce, o endereço do
+  Service fica. Endpoint vazio é o primeiro lugar para olhar quando "o
+  Service não responde". Agora dá para montar uma stack inteira.
+mentor:
+  intro:
+    - 'Fase passada você viu: Pod morre e volta com **outro IP**. Então como alguém fala com ele?'
+    - 'Com um **Service**: um nome e um IP fixos na frente dos Pods. Hoje você cria um e manda tráfego por ele.'
+    - 'E dessa vez o web vem num arquivo, o `web.yaml`. Abre no editor antes de aplicar: é a mesma coisa que o `create deployment`, escrita.'
+  objetivos:
+    aplica: 'O `apply` leu o arquivo e criou o que faltava. Roda de novo e ele diz `unchanged`: aplicar é idempotente.'
+    fixa: 'Na loja. O viewport também.'
+    rotulo: 'O `app=web` em cada Pod: é por esse rótulo que tudo se acha aqui dentro. O ReplicaSet usa, o Service vai usar.'
+    svc: 'Service criado. A linha tracejada no viewport é o seletor dele achando os Pods pelo rótulo.'
+    endpoints: 'Dois IPs: os dois Pods prontos. Mata um Pod e roda de novo: o IP troca sozinho. Ninguém precisou avisar o Service.'
+    forward: 'Túnel aberto: a 8080 da estação vai até o Service, dentro do cluster. Repara no anel na estação.'
+    curl: 'A listagem de arquivos do `http.server`, vinda de um Pod lá dentro. Você nem sabe qual Pod respondeu, e não precisa saber.'
+  armadilhas:
+    - saida: 'error: the path "web.yaml" does not exist|no such file or directory.*web\.yaml'
+      fala: ['O arquivo está na sua pasta pessoal da estação. `ls` confirma; `cd ~` se você saiu dela.']
+    - saida: 'services? "web" already exists'
+      fala: ['O Service já existe. Pra ver o que ele achou: `kubectl get endpoints web`.']
+    - saida: 'unable to listen on port 8080|address already in use'
+      fala: ['Já tem um port-forward ouvindo na 8080 (provavelmente o seu, em segundo plano). `jobs` mostra.']
+    - cmd: '^\s*kubectl\s+port-forward\s+\S+\s+8080:80\s*$'
+      fala: ['Sem o `&`, o port-forward segura o terminal enquanto o túnel estiver aberto. Pra testar daqui, ou `&`, ou abre outro terminal.']
+    - saida: 'Failed to connect to localhost port 8080'
+      fala: ['Ninguém na 8080 da estação: o túnel caiu ou não subiu. O port-forward precisa continuar rodando enquanto você usa.']
+    - cmd: '^\s*curl\s+.*10\.4[23]\.'
+      fala: ['IP de Pod e de Service só existem **dentro** do cluster. A estação está fora: por isso o port-forward.']
+  perguntas:
+    - pergunta: 'Como o Service sabe quais Pods são dele?'
+      resposta:
+        - 'Pelo seletor: `app=web`. Ele procura todo Pod pronto com esse rótulo, a todo momento, e mantém a lista nos **endpoints**.'
+        - 'Se o rótulo do Pod e o seletor do Service não baterem, os endpoints ficam vazios e o Service não entrega para ninguém. É o erro mais comum.'
+    - pergunta: 'O que o port-forward faz de verdade?'
+      resposta:
+        - 'O kubectl abre a 8080 na estação e manda cada conexão pela API do Kubernetes até um Pod do Service.'
+        - 'É ferramenta de depuração, não de produção. Para expor de verdade existem Service do tipo LoadBalancer e Ingress, assunto do Ato 4.'
+manual:
+  - titulo: Service, um endereço fixo para Pods que mudam
+    texto: |
+      Pods nascem e morrem, e cada um ganha um IP novo. Quem quer falar com o seu programa não pode correr atrás disso.
+
+      Um **Service** dá um nome e um IP fixos e entrega o tráfego para os Pods que têm um certo **rótulo** (label). O `kubectl expose` cria o Service já com o rótulo do Deployment.
+
+      Dentro do cluster, o nome do Service vira endereço pelo DNS: outro Pod pode chamar `http://web/` (ou `http://web.loja` de outro namespace).
+    snippets:
+      - cmd: kubectl expose deployment web --port 80
+        no: estacao
+        saida: service/web exposed
+      - cmd: kubectl get service,endpoints web
+        no: estacao
+        saida: |
+          NAME          TYPE        CLUSTER-IP     PORT(S)
+          service/web   ClusterIP   10.43.112.7    80/TCP
+          NAME            ENDPOINTS
+          endpoints/web   10.42.0.9:80,10.42.0.10:80,10.42.0.11:80
+        nota: 'os **endpoints** são os Pods que o Service encontrou. Vazio quer dizer que o rótulo não bate com nenhum Pod pronto'
+  - titulo: Rótulos e seletores
+    texto: |
+      No Kubernetes, os objetos se acham por **rótulos** (labels): pares `chave=valor` presos em qualquer objeto. Ninguém guarda "o Pod tal": guarda "os Pods com `app=web`".
+
+      - O template do Deployment põe `app: web` em todo Pod que nasce.
+      - O **seletor** do ReplicaSet (`matchLabels`) diz quais Pods ele conta.
+      - O seletor do Service diz para quais Pods ele entrega tráfego.
+
+      `kubectl get pods --show-labels` mostra os rótulos; `-l app=web` filtra por eles.
+    snippets:
+      - cmd: kubectl get pods --show-labels
+        no: estacao
+        saida: |
+          NAME                   READY   STATUS    LABELS
+          web-7c9d6b5f4-2xkqp    1/1     Running   app=web,pod-template-hash=7c9d6b5f4
+          web-7c9d6b5f4-h8m2t    1/1     Running   app=web,pod-template-hash=7c9d6b5f4
+      - cmd: kubectl apply -f web.yaml
+        no: estacao
+        saida: |
+          namespace/loja unchanged
+          deployment.apps/web unchanged
+        nota: 'aplicar de novo não faz nada se o arquivo não mudou: o `apply` compara o desejado com o que existe'
+  - titulo: De fora para dentro (port-forward)
+    texto: |
+      O IP do Service (`10.43.x.x`) e os dos Pods (`10.42.x.x`) só existem **dentro** do cluster. A sua estação está fora: não alcança nenhum deles.
+
+      Para testar, o `kubectl port-forward` abre um túnel: uma porta na sua máquina que leva até o Service, pela API do Kubernetes.
+
+      - `kubectl port-forward svc/web 8080:80` → a 8080 da estação vai para a 80 do Service.
+      - O túnel vive enquanto o comando roda: use `&` para continuar usando o terminal, e `kill %1` para fechar.
+    snippets:
+      - cmd: kubectl port-forward svc/web 8080:80 &
+        no: estacao
+        saida: |
+          Forwarding from 127.0.0.1:8080 -> 80
+      - cmd: curl -s localhost:8080 | head -3
+        no: estacao
+        saida: |
+          <!DOCTYPE HTML>
+          <html lang="en">
+          <head>
+        nota: 'é a listagem de diretório do `python3 -m http.server`, servida por um dos Pods'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl apply -f arq.yaml', faz: 'cria ou atualiza pelo manifesto' }
+  - { cmd: 'kubectl get pods --show-labels', faz: 'os rótulos de cada Pod' }
+  - { cmd: '-l app=web', faz: 'filtra pelo rótulo' }
+  - { cmd: 'kubectl expose deployment nome --port 80', faz: 'cria o Service com o seletor certo' }
+  - { cmd: 'kubectl get endpoints nome', faz: 'os Pods que o Service achou' }
+  - { cmd: 'kubectl port-forward svc/nome 8080:80 &', faz: 'túnel da sua máquina até o Service' }
+  - { cmd: 'http://svc.ns', faz: 'o nome do Service, de outro namespace' }

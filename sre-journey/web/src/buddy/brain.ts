@@ -7,6 +7,7 @@ import { angerLevel, buddy, fill, type Line } from './store';
 import type { Career } from '../game/career';
 import { medals } from '../game/medals';
 import { joke, roastFor } from './zoeira';
+import { armadilhaPara, textoDoTerminal, type Gatilho } from './armadilhas';
 
 const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.humor, vars);
 
@@ -207,6 +208,39 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (!BORING.test(name) && once('proc')) buddy.say({ text: fill(ev.processo ?? GENERIC.processo, v), mood: 'point' }, { ifIdle: true });
     }
   }), []);
+
+  // armadilhas: o erro previsível do conceito, com a dica na hora. Cada uma
+  // fala no máximo duas vezes por fase, e nunca duas dicas em menos de 12 s.
+  const armadas = useRef<{ vezes: Map<string, number>; ultima: number; nivel: string }>({ vezes: new Map(), ultima: 0, nivel: '' });
+  useEffect(() => {
+    const cauda = new Map<string, string>();
+    const avaliar = (g: Gatilho) => {
+      const lv = snapRef.current.level;
+      if (!lv || lv.completed) return;
+      const st = armadas.current;
+      if (st.nivel !== lv.id) { st.nivel = lv.id; st.vezes = new Map(); st.ultima = 0; }
+      const a = armadilhaPara(g, lv.mentor?.armadilhas ?? []);
+      if (!a) return;
+      const k = a.fala[0];
+      const n = st.vezes.get(k) ?? 0;
+      if (n >= 2 || Date.now() - st.ultima < 12_000) return;
+      st.vezes.set(k, n + 1); st.ultima = Date.now();
+      errors.current++;
+      hurt(5);
+      buddy.say(n === 0 ? a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'point' as const } : t)) : [{ text: `De novo: ${a.fala[0].charAt(0).toLowerCase()}${a.fala[0].slice(1)}`, mood: 'shock' as const }], { interrupt: true });
+    };
+    const offCmd = world.onEvent((e) => { if (e.kind === 'cmd') avaliar({ tipo: 'cmd', texto: e.text }); });
+    const saida = (ev: Event) => {
+      const { node, texto } = (ev as CustomEvent<{ node: string; texto: string }>).detail;
+      // junta os pedaços: um erro pode chegar quebrado em duas mensagens
+      const buf = ((cauda.get(node) ?? '') + textoDoTerminal(texto)).slice(-600);
+      const linhas = buf.split('\n');
+      cauda.set(node, linhas.pop() ?? '');
+      for (const l of linhas) if (l.trim()) avaliar({ tipo: 'saida', texto: l });
+    };
+    window.addEventListener('sj-saida', saida);
+    return () => { offCmd(); window.removeEventListener('sj-saida', saida); };
+  }, []);
 
   // travou? cochilou?
   useEffect(() => {

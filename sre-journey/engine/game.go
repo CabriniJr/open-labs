@@ -61,6 +61,8 @@ type Level struct {
 	Habilita []string `yaml:"habilita" json:"habilita,omitempty"`
 	// o capítulo do Livro: abre antes da fase e fica no Livro para sempre
 	Manual []Pagina `yaml:"manual" json:"manual,omitempty"`
+	// a cola da fase: comprada com estrelas depois de concluir (colas.go)
+	Cola []ItemCola `yaml:"cola" json:"-"`
 }
 
 // Pagina é uma página do Livro: o conceito, o porquê e os comandos de exemplo.
@@ -107,6 +109,17 @@ type Mentor struct {
 	// trocados pelos valores do evento.
 	Eventos   map[string]string `yaml:"eventos" json:"eventos"`
 	Perguntas []Pergunta        `yaml:"perguntas" json:"perguntas"`
+	// os erros comuns desta fase e a dica certa para cada um: o Marcão fala na
+	// hora em que o comando (cmd) ou a saída do terminal (saida) bate
+	Armadilhas []Armadilha `yaml:"armadilhas" json:"armadilhas,omitempty"`
+}
+
+// Armadilha é um erro previsível do conceito da fase. A dica aponta o caminho
+// sem dar a resposta inteira.
+type Armadilha struct {
+	Cmd   string   `yaml:"cmd" json:"cmd,omitempty"`     // regex no comando digitado
+	Saida string   `yaml:"saida" json:"saida,omitempty"` // regex no que o terminal mostrou
+	Fala  []string `yaml:"fala" json:"fala"`
 }
 
 type Pergunta struct {
@@ -180,6 +193,9 @@ type Check struct {
 	Erro bool   `yaml:"erro"` // true: só conta resposta 5xx
 	// só começa a valer depois deste objetivo (quebrar → consertar)
 	Depois string `yaml:"depois"`
+	// processo: algum processo da máquina com a linha de comando batendo na
+	// regex; com ausente, nenhum (subiu → matou)
+	Ausente bool `yaml:"ausente"`
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -232,6 +248,10 @@ func (l *Level) validate() error {
 				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
 			}
 		case "porta", "navegador":
+		case "processo":
+			if _, err := regexp.Compile(c.Regex); err != nil || c.Regex == "" {
+				return fmt.Errorf("objetivo %s: processo precisa de regex válida", o.ID)
+			}
 		case "kube", "contexto", "trafego":
 			if !temK3s {
 				return fmt.Errorf("objetivo %s: %s pede uma máquina tipo: k3s", o.ID, c.Tipo)
@@ -250,6 +270,16 @@ func (l *Level) validate() error {
 		}
 		if !names[c.No] {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
+		}
+	}
+	for i, a := range l.Mentor.Armadilhas {
+		if (a.Cmd == "" && a.Saida == "") || len(a.Fala) == 0 {
+			return fmt.Errorf("armadilha %d: precisa de cmd ou saida, e de fala", i+1)
+		}
+		for _, r := range []string{a.Cmd, a.Saida} {
+			if _, err := regexp.Compile(r); err != nil {
+				return fmt.Errorf("armadilha %d: regex: %w", i+1, err)
+			}
 		}
 	}
 	if p := l.Produto; p != nil && (p.Nome == "" || p.Demanda <= 0 || p.ReceitaMil <= 0 || p.Crescimento < 0 || (p.Mercado != 0 && p.Mercado < p.Demanda)) {
@@ -314,6 +344,8 @@ type Game struct {
 	image     string
 	levels    []*Level
 	progPath  string
+	raiz      string // ~/.sre-journey: onde moram os usuários (usuarios.go)
+	usuario   string // o save em uso; "" = o save solto de antes dos usuários
 	unlockAll bool
 	memMaxMB  int // teto de RAM para todas as máquinas do jogo
 	hub       *Hub
@@ -334,6 +366,7 @@ type Game struct {
 	cancel    context.CancelFunc
 	progress  map[string]int
 	medals    map[string]int64 // conquistas: id → quando (unix)
+	colas     map[string]int64 // colas compradas: fase → quando (unix)
 	kube      *kube            // só nas fases com um nó k3s
 	eco       *Eco             // a grana, o cargo e prod (economia.json)
 	banco     []Questao        // perguntas das entrevistas
@@ -341,7 +374,7 @@ type Game struct {
 
 func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
 	g := &Game{docker: d, image: image, levels: levels, progPath: progPath, unlockAll: unlockAll, memMaxMB: memMaxMB,
-		status: "idle", progress: map[string]int{}}
+		status: "idle", progress: map[string]int{}, raiz: filepath.Dir(progPath)}
 	g.hub = NewHub(g)
 	if b, err := os.ReadFile(progPath); err == nil {
 		_ = json.Unmarshal(b, &g.progress)
@@ -351,6 +384,7 @@ func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAl
 		_ = json.Unmarshal(b, &g.medals)
 	}
 	g.carregarEco()
+	g.carregarColas()
 	g.aprendeu()
 	g.banco = carregarBanco()
 	go g.relogio()
@@ -426,7 +460,8 @@ type LevelInfo struct {
 	Unlocked  bool   `json:"unlocked"`
 	Current   bool   `json:"current"`
 	// o capítulo do Livro: só das fases destrancadas (o Livro cresce com você)
-	Manual []Pagina `json:"manual,omitempty"`
+	Manual  []Pagina `json:"manual,omitempty"`
+	TemCola bool     `json:"temCola,omitempty"`
 }
 
 func (g *Game) Levels() []LevelInfo {
@@ -441,6 +476,7 @@ func (g *Game) Levels() []LevelInfo {
 		if li.Unlocked {
 			li.Manual = l.Manual
 		}
+		li.TemCola = len(l.Cola) > 0
 		out = append(out, li)
 		prevDone = s > 0
 	}
@@ -737,6 +773,15 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		return g.visited[fmt.Sprintf("%s:%d", c.No, c.Porta)]
+	case "processo":
+		n := g.node(c.No)
+		if n == nil {
+			return false
+		}
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		// máquina fora do ar não tem processo nenhum, mas isso não é "você matou"
+		return n.st.Up && temProcesso(n.st.Procs, c.Regex) != c.Ausente
 	case "historico":
 		n := g.node(c.No)
 		if n == nil {
@@ -887,4 +932,15 @@ func (g *Game) Snapshot() Snapshot {
 		}
 	}
 	return s
+}
+
+// temProcesso: algum processo com a linha de comando (ou o nome) batendo na regex.
+func temProcesso(ps []Proc, re string) bool {
+	r := regexp.MustCompile(re)
+	for _, p := range ps {
+		if r.MatchString(p.Args) || r.MatchString(p.Name) {
+			return true
+		}
+	}
+	return false
 }

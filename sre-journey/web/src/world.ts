@@ -6,7 +6,8 @@ export type Socket = { port: number; pid?: number; proc?: string };
 export type NodeState = { name: string; ip: string; up: boolean; procs: Proc[]; listen: number[]; sockets?: Socket[] | null; memMB: number; memMaxMB: number };
 export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number };
 export type Objective = { id: string; texto: string; done: boolean };
-export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null };
+export type Armadilha = { cmd?: string; saida?: string; fala: string[] };
+export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null; armadilhas?: Armadilha[] };
 export type LevelState = {
   id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; briefing: string;
   nos: { nome: string; ip: string }[]; objetivos: Objective[]; dicas: string[]; dicasTotal: number;
@@ -40,7 +41,9 @@ export type Snapshot = {
 };
 export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
 export type Pagina = { titulo: string; texto: string; snippets?: Snippet[] };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[] };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean };
+export type ItemCola = { cmd: string; faz: string };
+export type Colas = { pontos: number; gastos: number; preco: number; tem: Record<string, ItemCola[]>; aVenda: string[] };
 
 const EMPTY: Snapshot = { type: 'state', status: 'idle', level: null, nodes: [], gateway: '', memMaxMB: 0 };
 
@@ -80,6 +83,12 @@ export const api = {
   start: async (id: string) => {
     const r = await fetch(`/api/levels/${id}/start`, { method: 'POST' });
     if (!r.ok) throw new Error(await r.text());
+  },
+  colas: (): Promise<Colas> => fetch('/api/colas').then((r) => r.json()),
+  comprarCola: async (id: string): Promise<Colas> => {
+    const r = await fetch(`/api/colas/${id}`, { method: 'POST' });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
   },
   hint: async (): Promise<string> => {
     const r = await fetch('/api/hint', { method: 'POST' });

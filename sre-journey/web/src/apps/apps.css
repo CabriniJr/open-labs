@@ -247,3 +247,22 @@
 .lb-vazio { color: #7a705a; font: 15px Georgia, serif; }
 @media (prefers-reduced-motion: reduce) { .lb-pagina { animation: none; } }
 .lb-pagina > * { flex-shrink: 0; }
+
+/* ---------- Colas: cartões de bolso, legíveis ao lado do terminal ---------- */
+.cl-app { height: 100%; display: flex; flex-direction: column; background: #fffdf2; font: 12px Tahoma, sans-serif; }
+.cl-saldo { padding: 8px 12px; background: linear-gradient(#fff6c8, #ffe98a); border-bottom: 1px solid #d8c060; }
+.cl-saldo b { font-size: 18px; color: #7a5200; margin-right: 4px; }
+.cl-saldo small { display: block; color: #6b5a2a; margin-top: 2px; }
+.cl-erro { margin: 6px 12px 0; color: #a00; }
+.cl-lista { flex: 1; overflow: auto; padding: 8px 10px 14px; }
+.cl-cola { margin: 0 0 10px; padding: 8px 10px; border: 1px dashed #c8b98a; border-radius: 4px; background: #fff; }
+.cl-cola.tem { border-style: solid; border-color: #9a8a50; background: repeating-linear-gradient(#fff 0 19px, #eef3ff 19px 20px); box-shadow: 2px 2px 0 #e9dfb8; }
+.cl-cola h3 { margin: 0 0 6px; font: bold 13px Tahoma, sans-serif; color: #2a3a7a; }
+.cl-ato { font: 10px Tahoma, sans-serif; color: #fff; background: #5a6fb5; border-radius: 2px; padding: 0 4px; margin-right: 6px; vertical-align: 1px; }
+.cl-cola dl { margin: 0; }
+.cl-linha { display: grid; grid-template-columns: minmax(0, 1fr); padding: 2px 0; }
+.cl-linha dt { display: flex; align-items: center; gap: 4px; }
+.cl-linha code { font: 12px 'Lucida Console', Consolas, monospace; color: #6b2a00; word-break: break-all; }
+.cl-linha dd { margin: 0 0 2px 10px; color: #4a4232; }
+.cl-colar { border: 1px solid #bbb; background: #f4f4f4; border-radius: 2px; font-size: 11px; line-height: 14px; padding: 0 4px; cursor: pointer; }
+.cl-trancada { margin: 0; color: #8a8270; }

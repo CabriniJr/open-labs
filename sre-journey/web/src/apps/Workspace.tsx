@@ -32,6 +32,8 @@ export function Workspace() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   const l = snap.level;
+  // fase nova, máquinas novas: começa pelo primeiro terminal
+  useEffect(() => { setTab(null); setNode(null); }, [l?.id]);
   const running = snap.status === 'running';
   const active = node && snap.nodes.some((n) => n.name === node) ? node : snap.nodes[0]?.name ?? null;
   const selectNode = (n: string) => { setNode(n); setTab(n); };

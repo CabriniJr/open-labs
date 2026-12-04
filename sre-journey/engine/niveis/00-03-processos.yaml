@@ -1,0 +1,128 @@
+id: linux-processos
+ato: 0
+ato_titulo: Linux
+ordem: 3
+titulo: Processos
+briefing: >
+  Um programa parado no disco não faz nada. Quando roda, vira um processo:
+  ganha um número (o PID), memória, e fica na lista do sistema até terminar ou
+  ser morto. Veja quem está rodando, ponha um processo em segundo plano, ache
+  ele e mande ele parar.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: lista
+    texto: Liste todos os processos da máquina
+    check: { tipo: historico, no: node-1, regex: '^\s*(ps\s+(aux|-ef|-e\b|ax)|top\b|htop\b)' }
+  - id: fundo
+    texto: Deixe um sleep longo rodando em segundo plano
+    check: { tipo: processo, no: node-1, regex: '^sleep\s+\d{2,}' }
+  - id: jobs
+    texto: Veja os seus processos em segundo plano com jobs
+    check: { tipo: historico, no: node-1, regex: '^\s*jobs\b' }
+  - id: mata
+    texto: Mate o sleep com kill
+    check: { tipo: processo, no: node-1, regex: '^sleep\s+\d{2,}', ausente: true, depois: fundo }
+dicas:
+  - '`ps aux` lista todos os processos, com o PID na segunda coluna.'
+  - '`sleep 300 &`: o `&` manda para o segundo plano e devolve o terminal.'
+  - '`jobs` lista os do seu terminal, numerados: `[1]`, `[2]`...'
+  - '`kill %1` mata o job 1; `kill 1234` mata pelo PID que o `ps` mostrou.'
+tempo_max: 300
+conclusao: >
+  Processo é programa rodando: tem PID, pai, memória, e recebe sinais. O
+  `kill` não "mata", ele manda um sinal (o TERM, por padrão) e o processo
+  decide como sair. Um servidor é só um processo que não termina: é o que
+  você vai escrever daqui a pouco.
+desbloqueia: 'Fase 4: Endereço e nome'
+mentor:
+  intro:
+    - 'Lembra das luzinhas no rack? Cada uma é um **processo**. Hoje você vai criar uma e apagar ela. Com as próprias mãos.'
+    - 'Começa vendo quem já está rodando. Spoiler: quase nada. Máquina de container é enxuta.'
+  objetivos:
+    lista: 'Pouca coisa: o `sleep infinity` que segura a máquina ligada, o seu `bash` e o próprio `ps`. Cada um com o seu PID.'
+    fundo: 'LED novo no rack! O `&` mandou o sleep pro fundo e o terminal voltou pra você.'
+    jobs: 'O `jobs` só enxerga o que **este** terminal criou. O `ps` enxerga a máquina inteira. Guarda essa diferença.'
+    mata: 'LED apagado. O `kill` mandou o sinal TERM e o sleep saiu educadamente. Processo bom é processo que sabe morrer.'
+  eventos:
+    processo: 'Olha o LED novo no {no}: isso é o processo que você acabou de criar.'
+  armadilhas:
+    - cmd: '^\s*sleep\s+\d+\s*$'
+      fala: ['Sem o `&` no fim, o sleep segura o terminal até acabar. **Ctrl+C** interrompe.', 'Roda de novo com `&` no final pra ele ir pro segundo plano.']
+    - cmd: '^\s*kill\s+-9\b'
+      fala: ['`kill -9` é marreta: o processo morre sem chance de arrumar nada (fechar arquivo, terminar resposta).', 'Funciona, mas tenta o `kill` sem número antes. Em produção a diferença é dado corrompido.']
+    - saida: 'No such process'
+      fala: ['Esse PID não existe (ou o processo já acabou). Confere com `ps aux` de novo: o PID muda toda vez que um processo nasce.']
+    - saida: 'kill: %\d+: no such job'
+      fala: ['O `%1` é o número do **job** deste terminal. Se o sleep foi criado em outro terminal, o `jobs` daqui não vê: usa o PID.']
+  perguntas:
+    - pergunta: 'O que é o PID 1?'
+      resposta:
+        - 'É o primeiro processo da máquina, o pai de todos. Num Linux comum é o systemd; aqui no container é o `sleep infinity` (via um init pequeno).'
+        - 'Se o PID 1 morre, a máquina (o container) morre junto. No Kubernetes, o seu app costuma ser o PID 1 do container.'
+    - pergunta: 'Qual a diferença entre TERM e KILL?'
+      resposta:
+        - 'TERM (15) é um pedido: "termina, por favor". O processo pode arrumar a casa antes de sair. KILL (9) é o kernel arrancando o processo, sem conversa.'
+        - 'O Kubernetes faz igual: manda TERM, espera 30 segundos e, se o Pod não saiu, manda KILL.'
+manual:
+  - titulo: Programa e processo
+    texto: |
+      Um **programa** é um arquivo parado no disco (`/usr/bin/sleep`, por exemplo). Quando você roda, o kernel cria um **processo**: o programa em execução, com memória própria e um número único, o **PID**.
+
+      Todo processo tem um **pai** (quem criou ele). Quando você digita um comando, o pai é o seu `bash`. A lista completa é uma árvore que começa no PID 1.
+
+      O `ps` mostra a lista:
+
+      - `ps` sozinho → só os processos deste terminal
+      - `ps aux` → todos da máquina, com dono, CPU, memória e o comando
+    snippets:
+      - cmd: ps aux
+        saida: |
+          USER  PID %CPU %MEM    VSZ   RSS TTY   STAT START TIME COMMAND
+          root    1  0.0  0.0   1036     4 ?     Ss   19:51 0:00 /sbin/docker-init -- sleep infinity
+          root    7  0.0  0.0   2788  1532 ?     S    19:51 0:00 sleep infinity
+          root   12  0.0  0.1   4588  3856 pts/0 Ss   19:52 0:00 bash
+          root   31  0.0  0.1   7064  3020 pts/0 R+   19:53 0:00 ps aux
+        nota: 'o PID é a segunda coluna; RSS é a memória que ele usa de verdade (em KB). O próprio `ps` aparece na lista'
+  - titulo: Primeiro e segundo plano
+    texto: |
+      Quando você roda um comando, ele fica em **primeiro plano**: o terminal espera ele acabar. Para comando rápido (`ls`), nem dá para perceber. Para um que demora (`sleep 300`, um servidor), o terminal fica preso.
+
+      - **Ctrl+C** interrompe o que está em primeiro plano.
+      - Um `&` no fim manda o comando para o **segundo plano**: ele roda e o terminal volta na hora.
+      - `jobs` lista os processos em segundo plano **deste terminal**, numerados (`[1]`, `[2]`).
+      - `fg` traz o último de volta para o primeiro plano.
+    snippets:
+      - cmd: sleep 300 &
+        saida: '[1] 48'
+        nota: '`[1]` é o número do job; `48` é o PID'
+      - cmd: jobs
+        saida: '[1]+  Running                 sleep 300 &'
+  - titulo: Sinais (como se pede para um processo parar)
+    texto: |
+      O `kill` não mata nada sozinho: ele **manda um sinal**. O processo recebe e decide o que fazer.
+
+      - `kill PID` manda o **TERM** (15): "termina, por favor". O processo pode fechar arquivos e terminar o que estava fazendo antes de sair.
+      - `kill %1` faz o mesmo usando o número do job, em vez do PID.
+      - `kill -9 PID` manda o **KILL**: o kernel arranca o processo, sem chance de arrumar nada. É o último recurso.
+      - Ctrl+C manda o **INT** (2) para o processo em primeiro plano.
+
+      O Kubernetes desliga containers do mesmo jeito: TERM, espera um pouco, e KILL se não saiu.
+    snippets:
+      - cmd: kill %1
+        saida: '[1]+  Terminated              sleep 300'
+      - cmd: ps aux | grep sleep
+        saida: |
+          root   7  0.0  0.0  2788 1532 ?     S  19:51 0:00 sleep infinity
+          root  52  0.0  0.0  3956 2048 pts/0 S+ 19:58 0:00 grep sleep
+        nota: 'o `|` (pipe) passa a saída do `ps` para o `grep`, que filtra as linhas. O sleep 300 sumiu; o `sleep infinity` é o que segura a máquina e fica'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'ps aux', faz: 'todos os processos, com PID, memória e comando' }
+  - { cmd: 'ps aux | grep nome', faz: 'filtra a lista' }
+  - { cmd: 'cmd &', faz: 'roda em segundo plano' }
+  - { cmd: 'jobs', faz: 'os de segundo plano deste terminal' }
+  - { cmd: 'fg', faz: 'traz o último para o primeiro plano' }
+  - { cmd: 'Ctrl+C', faz: 'interrompe o que está em primeiro plano (INT)' }
+  - { cmd: 'kill PID / kill %1', faz: 'pede para terminar (TERM)' }
+  - { cmd: 'kill -9 PID', faz: 'arranca à força (KILL): último recurso' }

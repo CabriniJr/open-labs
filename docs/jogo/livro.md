@@ -37,4 +37,60 @@ a fase nunca pede algo que o capítulo não mostrou.
 2. A saída de exemplo é a de verdade (rode na imagem do jogo antes).
 3. A nota diz **o que olhar** na saída, não repete o comando.
 4. Se a fase pede um código, o capítulo explica cada peça dele, inclusive os erros
-   que o esqueleto vai dar (ex.: o `"fmt" imported and not used` da fase 2).
+   que o esqueleto vai dar (ex.: o `"fmt" imported and not used` da fase 5).
+
+## A campanha: um conceito por fase
+
+Cada fase ensina **um** conceito, e a seguinte usa o que a anterior ensinou.
+Nenhuma pede o que o Livro ainda não explicou.
+
+| # | fase | conceito | a prática |
+|---|---|---|---|
+| 0.1 | Olá, máquina | prompt, comando, `--help` | `hostname`, `whoami`, `pwd` |
+| 0.2 | Arquivos e pastas | a árvore, caminho absoluto e relativo, ocultos | `ls -a`, `cat /etc/os-release`, `mkdir`, editor + `cat` |
+| 0.3 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
+| 0.4 | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
+| 0.5 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
+| 0.6 | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
+| 3.1 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
+| 3.2 | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
+| 3.3 | Service | rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
+| 3.4 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
+| 3.5 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+
+As contas fixas do tycoon só chegam depois de quatro fases pagas (`FasesTutorial`):
+o básico de Linux é estudo, não emprego.
+
+## Armadilhas: a dica na hora do erro
+
+Cada fase lista em `mentor.armadilhas` os erros previsíveis do seu conceito. O
+gatilho é uma regex no **comando** (`cmd`) ou na **saída do terminal** (`saida`),
+e a fala aponta o caminho sem dar a resposta inteira:
+
+```yaml
+armadilhas:
+  - saida: 'imported and not used'
+    fala: ['Go não compila com import sobrando…', 'Termina os TODOs e roda de novo.']
+  - cmd: '^\s*kubectl\s+delete\s+(pods?|po)\b'
+    fala: ['Apagar o Pod não conserta: o ReplicaSet cria outro igual…']
+```
+
+- O terminal emite cada pedaço de saída como o evento `sj-saida`; o cérebro do
+  Marcão (`buddy/brain.ts`) junta as linhas e confere as armadilhas da fase e as
+  genéricas (`buddy/armadilhas.ts`: `command not found`, `No such file`,
+  `Permission denied`, `address already in use`, kubectl sem contexto).
+- Cada armadilha fala no máximo duas vezes por fase, com pelo menos 12 s entre
+  dicas; a segunda vez é a versão curta ("De novo: …").
+
+## Colas
+
+A cola é o resumo de bolso da fase: um comando por linha, com o que ele faz
+(`cola:` no YAML; `TestTodaFaseTemCola` exige ≥ 3 linhas).
+
+- Cada estrela ganha vale um **ponto de estudo**. A cola de uma fase concluída
+  custa **2★** (`PrecoCola` em `engine/colas.go`) e fica sua para sempre
+  (`~/.sre-journey/colas.json`).
+- O app **Colas** (📋, área de trabalho e menu Iniciar) é estreito para ficar ao
+  lado do terminal. Comando completo ganha o botão ⧉, que cola no terminal sem Enter.
+- O diálogo de fase concluída avisa que a cola daquela fase está à venda.
+- API: `GET /api/colas` (saldo, as que você tem, as à venda) e `POST /api/colas/<fase>`.

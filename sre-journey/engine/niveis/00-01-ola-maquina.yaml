@@ -5,9 +5,9 @@ ordem: 1
 titulo: Olá, máquina
 briefing: >
   A cooperativa de entregas acabou de ganhar um datacenter vazio, e você é a
-  primeira pessoa de plataforma. Antes de tudo, conheça a sua primeira máquina:
-  quem ela é, quem é você nela, e como o editor e o terminal enxergam os mesmos
-  arquivos.
+  primeira pessoa de plataforma. Antes de mexer em qualquer coisa, descubra
+  onde você está: qual máquina, qual usuário, qual pasta. E aprenda a pedir
+  ajuda a um comando.
 nos:
   - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
 arquivos:
@@ -17,31 +17,28 @@ arquivos:
 
       Esta é uma máquina Ubuntu de verdade, rodando num container na sua máquina.
       Tudo o que você digitar no terminal roda de fato.
-
-      O editor à esquerda grava arquivos DENTRO desta máquina.
-      Experimente: crie /root/notas.txt no editor e depois rode `cat notas.txt`.
 objetivos:
   - id: hostname
-    texto: Descubra o nome da máquina (hostname)
-    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat /etc/hostname|uname -n)\b' }
+    texto: Descubra o nome da máquina
+    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat /etc/hostname|uname -n)\s*$' }
   - id: whoami
     texto: Descubra com qual usuário você está logado
     check: { tipo: historico, no: node-1, regex: '^\s*(whoami|id)\b' }
-  - id: notas
-    texto: No editor, crie /root/notas.txt com o seu nome
-    check: { tipo: arquivo, no: node-1, caminho: notas.txt, regex: '\S' }
-  - id: cat
-    texto: Leia o notas.txt pelo terminal
-    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\S*/)?notas\.txt' }
+  - id: pwd
+    texto: Descubra em qual pasta você está
+    check: { tipo: historico, no: node-1, regex: '^\s*pwd\b' }
+  - id: ajuda
+    texto: Peça ajuda a um comando com --help
+    check: { tipo: historico, no: node-1, regex: '^\s*\S+.*\s--help\b' }
 dicas:
-  - '`hostname` mostra o nome da máquina; `whoami` mostra o seu usuário.'
-  - 'No editor, use o botão "Novo" da barra de ferramentas e dê o nome notas.txt. Ctrl+S grava.'
-  - 'Volte ao terminal e rode `cat notas.txt`. O arquivo que o editor gravou está ali, na mesma máquina.'
-tempo_max: 300
+  - 'O capítulo do Livro tem os três comandos: `hostname`, `whoami` e `pwd`. Repare que o prompt já entrega as respostas.'
+  - 'Quase todo comando aceita `--help`: `ls --help`, `hostname --help`. Ele mostra as opções e sai.'
+tempo_max: 240
 conclusao: >
-  Editor e terminal mexem na mesma máquina, e você é o root dela. Repare que o
-  root pode tudo, o que vai ser um problema mais adiante.
-desbloqueia: 'Fase 2: O primeiro serviço'
+  Máquina, usuário, pasta: as três perguntas antes de qualquer comando. E
+  quando não souber o que um comando faz, `--help`. Repare que você é o root:
+  pode tudo aqui, o que vai ser um problema mais adiante.
+desbloqueia: 'Fase 2: Arquivos e pastas'
 mentor:
   intro:
     - 'E aí, novato. Eu sou o Marcão, sênior aqui da cooperativa. Me colocaram pra te acompanhar. Ninguém me perguntou se eu queria.'
@@ -50,10 +47,17 @@ mentor:
   objetivos:
     hostname: '`node-1`. Parabéns, você sabe ler. Num cluster de 300 máquinas, rodar comando na errada é o esporte oficial de sexta-feira.'
     whoami: '`root`. Você pode tudo aqui dentro. Guarda essa sensação, porque mais pra frente a gente vai tirar isso de você. Pelo seu bem.'
-    notas: 'O editor gravou o arquivo **dentro** do container, pela API do Docker. Nada foi parar no seu disco.'
-    cat: 'Editor e terminal, mesma máquina, mesmo arquivo. Parece bobo, mas é assim que um ConfigMap aparece dentro de um Pod, lá no Ato 5.'
+    pwd: '`/root`: a casa do root. O `~` no prompt é apelido dela. Agora você sabe onde está, quem é e em que máquina.'
+    ajuda: 'Isso. Ninguém decora flag. Sênior é quem sabe onde procurar: `--help` primeiro, `man` quando precisar do livro inteiro.'
   eventos:
     processo: 'Viu o LED novo no rack do {no}? Cada luzinha é um processo rodando de verdade. Eu leio isso do `ps` a cada segundo.'
+  armadilhas:
+    - cmd: '^\s*hostname\s+-\S'
+      fala: ['Cuidado com flag no `hostname`: algumas **mudam** o nome da máquina em vez de mostrar.', 'Pra só ver, é `hostname` puro.']
+    - cmd: '^\s*(cd|ls)\s*$'
+      fala: ['Boa, explorando. Mas o objetivo aqui é saber **onde** você está: tem um comando que imprime a pasta atual.']
+    - saida: 'invalid option|unrecognized option'
+      fala: ['Opção que o comando não conhece. O `--help` dele lista as que existem.']
   perguntas:
     - pergunta: 'O que é esse container? É uma máquina mesmo?'
       resposta:
@@ -63,26 +67,10 @@ mentor:
       resposta:
         - 'Porque incidente de verdade começa com "em qual máquina eu estou?". Já vi gente reiniciar o banco de produção achando que era o de teste.'
         - 'Por isso o prompt mostra `aluno@node-1`. Olha sempre pra ele antes de apertar Enter.'
-    - pergunta: 'Tem alguma coisa escondida nessa máquina?'
+    - pergunta: 'Qual a diferença entre --help e man?'
       resposta:
-        - 'Arquivo que começa com ponto não aparece no `ls`. Não é segredo nenhum, é só convenção pra não poluir a tela.'
-        - 'O `ls -a` mostra tudo. Fuçar é metade do trabalho de plataforma. A outra metade é não apagar o que achou.'
-coletaveis:
-  - id: esquecida
-    no: node-1
-    caminho: .caneca-esquecida
-    conteudo: |2
-         ( (
-          ) )
-        ........
-        |      |]
-        \      /
-         `----'
-
-      Caneca esquecida no rack desde 2019. O dono pediu demissão.
-      Ninguém teve coragem de lavar. Agora ela é sua.
-      (o Marcão já está com ela na mão: clique nele e vá em "Trocar de roupa…")
-
+        - '`--help` é o resumo que o próprio programa imprime. `man` é o manual completo, com exemplos e detalhes.'
+        - 'Nesta máquina enxuta o `man` nem veio instalado. No dia a dia, `--help` resolve 90% das vezes.'
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: Onde você está
@@ -106,35 +94,37 @@ manual:
       - cmd: pwd
         saida: /root
         nota: '"print working directory": em qual pasta você está agora'
-  - titulo: Arquivos (no Linux, quase tudo é arquivo)
+  - titulo: Como um comando é montado
     texto: |
-      Pastas e arquivos formam uma árvore que começa em `/`. Configuração, logs, até informações do hardware: tudo aparece como arquivo em algum lugar dessa árvore.
+      Todo comando tem o mesmo formato: **o programa**, depois as **opções** (que mudam o jeito dele trabalhar) e os **argumentos** (sobre o que ele trabalha).
 
-      Os comandos do dia a dia:
+      - `ls` → só o programa
+      - `ls -l` → com uma opção curta (`-l`, de "long": detalhes)
+      - `ls -l /etc` → com uma opção e um argumento (a pasta `/etc`)
+      - `ls --all` → opção longa: mesma coisa que `-a`, escrita por extenso
 
-      - `ls` lista o que tem na pasta. `ls -a` mostra também os **ocultos**, que são os que começam com ponto (`.bashrc`, por exemplo). Não é segredo, é só convenção para não poluir a tela.
-      - `cat arquivo` despeja o conteúdo do arquivo na tela.
-      - `echo "texto" > arquivo` escreve num arquivo, apagando o que tinha. `>>` acrescenta no fim.
-      - `cd pasta` entra numa pasta; `cd` sozinho volta para a sua.
+      Ninguém decora opção. Quase todo programa explica a si mesmo com `--help`: mostra o formato, as opções e sai. Leia a primeira linha (o "Usage") e procure a opção que você quer.
+
+      O shell também ajuda: **Tab** completa nomes de comandos e de arquivos, e **seta para cima** traz os comandos anteriores.
     snippets:
-      - cmd: ls
-        saida: LEIA-ME.md
-      - cmd: ls -a
-        saida: '.  ..  .bashrc  .profile  LEIA-ME.md'
-        nota: '`.` é a pasta atual, `..` é a pasta de cima; o resto com ponto é oculto'
-      - cmd: cat LEIA-ME.md
+      - cmd: ls -l /etc/hostname
+        saida: '-rw-r--r-- 1 root root 7 Dec  3 19:51 /etc/hostname'
+        nota: 'o `-l` mostra permissões, dono, tamanho e data. O argumento diz de qual arquivo'
+      - cmd: ls --help
         saida: |
-          # Bem-vindo ao node-1
-          Esta é uma máquina Ubuntu de verdade...
-      - cmd: echo "teste" > rascunho.txt && cat rascunho.txt
-        saida: teste
-        nota: '`&&` roda o segundo comando só se o primeiro deu certo'
-  - titulo: Editor e terminal são a mesma máquina
-    texto: |
-      O **editor** à esquerda do Workspace não grava nada no seu computador: ele abre e salva arquivos **dentro** da máquina, igual ao terminal. São duas portas para o mesmo lugar.
-
-      - **Novo** (na barra de ferramentas) cria um arquivo na pasta aberta.
-      - **Ctrl+S** grava.
-      - O painel **Pastas e arquivos** mostra a mesma árvore que o `ls` mostra.
-
-      Crie um arquivo no editor e leia pelo terminal, ou o contrário. Isso parece bobo agora, mas é exatamente como um arquivo de configuração aparece dentro de um container no Kubernetes, mais adiante.
+          Usage: ls [OPTION]... [FILE]...
+          List information about the FILEs (the current directory by default).
+            -a, --all                  do not ignore entries starting with .
+            -l                         use a long listing format
+          ...
+        nota: '"Usage" é o formato; entre colchetes, o que é opcional. Cada opção tem a forma curta e a longa'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'hostname', faz: 'nome da máquina' }
+  - { cmd: 'whoami', faz: 'com qual usuário você está' }
+  - { cmd: 'id', faz: 'usuário, com os grupos' }
+  - { cmd: 'pwd', faz: 'em qual pasta você está' }
+  - { cmd: 'cmd --help', faz: 'o resumo das opções de qualquer comando' }
+  - { cmd: 'Tab', faz: 'completa comando e nome de arquivo' }
+  - { cmd: '↑ (seta para cima)', faz: 'traz os comandos anteriores' }
+  - { cmd: '# no prompt', faz: 'você é root; $ é usuário comum' }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type CanecaId, type ChapeuId, type Line, type OutfitId } from './store';
@@ -10,6 +10,8 @@ import { lente } from '../cena/lente';
 import { LENTES, type Lente } from '../cena/modelo';
 import { dimensao } from '../dimensoes/dimensao';
 import './buddy.css';
+import { useMusica } from '../som/estado';
+import { bipeChamada } from '../som/som';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
 // sempre sabe explicar o que está na tela.
@@ -140,6 +142,14 @@ export function Buddy() {
 
   useEffect(() => { localStorage.setItem('sj-buddy-pos', JSON.stringify(pos)); }, [pos]);
 
+  const musica = useMusica();
+  // o relógio da chamada: conta desde que ele entrou na tela
+  const [inicio] = useState(() => Date.now());
+  const [, tique] = useState(0);
+  useEffect(() => { const id = setInterval(() => tique((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const seg = Math.floor((Date.now() - inicio) / 1000);
+  const duracao = `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+
   if (st.hidden || st.away) return null;
 
   const onDown = (e: React.PointerEvent) => {
@@ -185,6 +195,9 @@ export function Buddy() {
     }
   };
   const pose = dragging ? 'dangle' : st.line?.mood ?? (st.mood !== 'idle' ? st.mood : ANGER_MOOD[lvl]);
+  // o Spotify da máquina tocando e ele sem nada para fazer: põe o fone e curte
+  const vibe = musica.fonte === 'maquina' && !dragging && !st.line && !st.panel && !st.scene && (pose === 'idle' || pose === 'annoyed');
+  if (vibe && look.chapeu === 'nenhum') look.chapeu = 'headset';
   const top = innerHeight - pos.b - 140;
   const below = top < 300;
   const left = pos.r > innerWidth - 360;
@@ -199,7 +212,7 @@ export function Buddy() {
   );
 
   return (
-    <div className={`bd${below ? ' below' : ''}${left ? ' left' : ''}`} style={{ right: pos.r, bottom: pos.b }}>
+    <div className={`bd chamada${below ? ' below' : ''}${left ? ' left' : ''}`} style={{ right: pos.r, bottom: pos.b }}>
       {open && (
         <div className="bd-bubble" key={st.panel ?? st.seq} onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
           onClick={() => { if (typing) setN(total); }}>
@@ -300,17 +313,29 @@ export function Buddy() {
         </div>
       )}
 
-      <div ref={charRef} className={`bd-char st-${pose}`}
-        onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(); }} onPointerUp={onUp}
-        onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
-        title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
-        <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
-          onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
-          outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
-        {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}
-        {pose === 'shock' && <span className="bd-fx bang">!</span>}
-        {pose === 'think' && <span className="bd-fx dots">...</span>}
-        {pose === 'celebrate' && <span className="bd-fx stars">✦ ✧ ✦</span>}
+      <div className="bd-call">
+        <div className="bd-call-bar"><i className="rec" /><b>Marcão</b><span>{duracao}</span></div>
+        <div className="bd-video">
+            <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
+              onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(); }} onPointerUp={onUp}
+              onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
+              title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
+              <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
+                onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
+                outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
+              {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}
+              {pose === 'shock' && <span className="bd-fx bang">!</span>}
+              {pose === 'think' && <span className="bd-fx dots">...</span>}
+              {pose === 'celebrate' && <span className="bd-fx stars">✦ ✧ ✦</span>}
+              {vibe && <span className="bd-fx notas"><i>♪</i><i>♫</i><i>♪</i></span>}
+            </div>
+          <div className="bd-mesa" />
+          <div className="bd-note" title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você" />
+        </div>
+        <div className="bd-call-ctl">
+          <button className={st.voice ? '' : 'off'} title={st.voice ? 'voz do Marcão ligada' : 'voz do Marcão desligada (só o balão)'} onClick={() => buddy.voice(!st.voice)}>{st.voice ? '🔊' : '🔇'}</button>
+          <button className="desliga" title="desligar a chamada" onClick={() => { bipeChamada(false); buddy.hide(); }}>☎</button>
+        </div>
       </div>
     </div>
   );
@@ -321,8 +346,8 @@ export function BuddyTray() {
   const st = useBuddy();
   if (!st.hidden) return null;
   return (
-    <button className="bd-tray" title="Chamar o Marcão"
-      onClick={() => { buddy.show(); buddy.say({ text: 'Voltei. Sentiu falta, né? Claro que sentiu.', mood: 'smug' }); }}>
+    <button className="bd-tray" title="Ligar para o Marcão (videochamada)"
+      onClick={() => { bipeChamada(true); buddy.show(); buddy.say({ text: 'Atendi. Sentiu falta, né? Claro que sentiu.', mood: 'smug' }); }}>
       <PixelMarcao mood="idle" talking={false} outfit={st.outfit} scale={0.5} still />
     </button>
   );

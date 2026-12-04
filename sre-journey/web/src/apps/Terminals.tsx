@@ -10,7 +10,8 @@ import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 // aba Eventos: o que a engine viu acontecer, em lista detalhada.
 export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
   const snap = useWorld();
-  const cur = tab ?? nodes[0];
+  // aba de uma máquina que não existe mais (fase anterior): volta para a primeira
+  const cur = tab && (tab === 'eventos' || nodes.includes(tab)) ? tab : nodes[0];
   // snippet do Livro para a máquina dele: troca para a aba certa antes de colar
   useEffect(() => {
     const f = (e: Event) => { const no = (e as CustomEvent<{ no?: string }>).detail.no; if (no && nodes.includes(no) && no !== cur) onTab(no); };
@@ -93,7 +94,14 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws/term?node=${encodeURIComponent(node)}&cols=${term.cols}&rows=${term.rows}`);
       ws.binaryType = 'arraybuffer';
-      ws.onmessage = (m) => term.write(typeof m.data === 'string' ? m.data : new Uint8Array(m.data));
+      const dec = new TextDecoder();
+      ws.onmessage = (m) => {
+        const dado = typeof m.data === 'string' ? m.data : new Uint8Array(m.data);
+        term.write(dado);
+        // o Marcão lê o que você leu: os erros de verdade aparecem na saída
+        const texto = typeof dado === 'string' ? dado : dec.decode(dado, { stream: true });
+        window.dispatchEvent(new CustomEvent('sj-saida', { detail: { node, texto } }));
+      };
       ws.onclose = () => { if (!closed) term.write('\r\n\x1b[2m[sessão encerrada: Enter para abrir outra]\x1b[0m\r\n'); ws = null; };
     };
     term.onData((d) => {

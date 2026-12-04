@@ -74,6 +74,8 @@ class Buddy {
   voice(on: boolean) { if (!on) speechSynthesis?.cancel(); this.set({ voice: on }); }
   /** Sai com animação (entra no container) e depois some. */
   hide(then?: () => void) { speechSynthesis?.cancel(); this.afterExit = then ?? (() => this.set({ hidden: true })); this.set({ line: null, queue: [], panel: null, scene: 'exit' }); }
+  /** Sem cena: ele simplesmente não está (recusou a chamada três vezes). */
+  fora() { this.set({ hidden: true, scene: null, line: null, queue: [], panel: null }); }
   show() { this.set({ hidden: false, away: false, scene: 'enter' }); }
   sceneDone() {
     const s = this.s.scene;

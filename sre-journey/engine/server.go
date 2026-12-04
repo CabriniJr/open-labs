@@ -147,6 +147,52 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]bool{"nova": isNew})
+	case r.URL.Path == "/api/usuarios" && r.Method == "GET":
+		writeJSON(w, map[string]any{"usuarios": s.g.Usuarios(), "avatares": AVATARES})
+	case r.URL.Path == "/api/usuarios" && r.Method == "POST":
+		var q struct{ Nome, Avatar string }
+		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q) != nil {
+			http.Error(w, "json inválido", http.StatusBadRequest)
+			return
+		}
+		p, err := s.g.CriarUsuario(q.Nome, q.Avatar)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, p)
+	case strings.HasPrefix(r.URL.Path, "/api/usuarios/") && strings.HasSuffix(r.URL.Path, "/entrar") && r.Method == "POST":
+		if err := s.g.Entrar(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/usuarios/"), "/entrar")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/player" && r.Method == "GET":
+		writeJSON(w, TocandoAgora(r.Context()))
+	case r.URL.Path == "/api/player/seek" && r.Method == "POST":
+		seg, err := strconv.ParseInt(r.URL.Query().Get("s"), 10, 64)
+		if err == nil {
+			err = PularPara(r.Context(), seg)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case strings.HasPrefix(r.URL.Path, "/api/player/") && r.Method == "POST":
+		if err := ControlarPlayer(r.Context(), strings.TrimPrefix(r.URL.Path, "/api/player/")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/colas" && r.Method == "GET":
+		writeJSON(w, s.g.ColasDoJogador())
+	case strings.HasPrefix(r.URL.Path, "/api/colas/") && r.Method == "POST":
+		if err := s.g.ComprarCola(strings.TrimPrefix(r.URL.Path, "/api/colas/")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, s.g.ColasDoJogador())
 	case r.URL.Path == "/api/hint" && r.Method == "POST":
 		h, err := s.g.Hint()
 		if err != nil {

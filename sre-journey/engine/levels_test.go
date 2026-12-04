@@ -2,6 +2,8 @@ package main
 
 import (
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -91,4 +93,106 @@ func temNo(l *Level, nome string) bool {
 		}
 	}
 	return false
+}
+
+func TestProcessoSubiuEMorreu(t *testing.T) {
+	ps := []Proc{{PID: 1, Name: "bash", Args: "bash"}, {PID: 9, Name: "sleep", Args: "sleep 300"}}
+	if !temProcesso(ps, `^sleep\b`) {
+		t.Fatal("o sleep está rodando")
+	}
+	if temProcesso(ps[:1], `^sleep\b`) {
+		t.Fatal("sem o sleep, não pode achar")
+	}
+}
+
+func TestArmadilhaPrecisaDeGatilhoEFala(t *testing.T) {
+	y := `id: x
+nos: [{ nome: a, ip: 10.77.0.11 }]
+objetivos: [{ id: o, texto: t, check: { tipo: historico, no: a, regex: x } }]
+mentor:
+  armadilhas:
+    - { fala: [oi] }
+`
+	if _, err := LoadLevels(fstest.MapFS{"x.yaml": {Data: []byte(y)}}); err == nil {
+		t.Fatal("armadilha sem cmd nem saida tinha que falhar")
+	}
+}
+
+func TestTodaFaseTemCola(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if len(l.Cola) < 3 {
+			t.Errorf("%s: a cola precisa de pelo menos 3 linhas", l.ID)
+		}
+		for _, c := range l.Cola {
+			if c.Cmd == "" || c.Faz == "" {
+				t.Errorf("%s: linha da cola sem cmd ou faz", l.ID)
+			}
+		}
+	}
+}
+
+func TestColaSoComPontosEFaseFeita(t *testing.T) {
+	dir := t.TempDir()
+	l := &Level{ID: "a", Cola: []ItemCola{{Cmd: "ls", Faz: "lista"}}}
+	l2 := &Level{ID: "b", Cola: []ItemCola{{Cmd: "pwd", Faz: "onde"}}}
+	g := &Game{levels: []*Level{l, l2}, progress: map[string]int{}, progPath: filepath.Join(dir, "progresso.json")}
+	g.carregarColas()
+	if g.ComprarCola("a") == nil {
+		t.Fatal("fase não concluída: não pode comprar")
+	}
+	g.progress["a"] = 3
+	if err := g.ComprarCola("a"); err != nil {
+		t.Fatal(err)
+	}
+	if g.ComprarCola("a") == nil {
+		t.Fatal("comprou duas vezes")
+	}
+	g.progress["b"] = 0
+	c := g.ColasDoJogador()
+	if c.Pontos != 3 || c.Gastos != 2 || len(c.Tem["a"]) != 1 || len(c.AVenda) != 0 {
+		t.Fatalf("saldo errado: %+v", c)
+	}
+	g.progress["b"] = 1 // 4 pontos, 2 gastos: dá
+	if err := g.ComprarCola("b"); err != nil {
+		t.Fatal(err)
+	}
+	g2 := &Game{levels: g.levels, progress: g.progress, progPath: g.progPath}
+	g2.carregarColas()
+	if len(g2.ColasDoJogador().Tem) != 2 {
+		t.Fatal("não gravou em colas.json")
+	}
+}
+
+func TestUsuariosSaoSaves(t *testing.T) {
+	raiz := t.TempDir()
+	// o save solto de antes dos usuários
+	_ = os.WriteFile(filepath.Join(raiz, "progresso.json"), []byte(`{"a":3,"b":1}`), 0o644)
+	g := &Game{levels: []*Level{{ID: "a"}, {ID: "b"}}, progress: map[string]int{}, raiz: raiz, progPath: filepath.Join(raiz, "progresso.json"), hub: &Hub{dirty: make(chan struct{}, 1)}}
+	us := g.Usuarios()
+	if len(us) != 1 || us[0].ID != "jogador" || us[0].Estrelas != 4 || us[0].Fases != 2 {
+		t.Fatalf("migração: %+v", us)
+	}
+	p, err := g.CriarUsuario("  João da Silva ", "🐧")
+	if err != nil || p.ID != "joao-da-silva" {
+		t.Fatalf("criar: %+v %v", p, err)
+	}
+	if _, err := g.CriarUsuario("joão da silva", "🐧"); err == nil {
+		t.Fatal("nome repetido tinha que falhar")
+	}
+	if err := g.Entrar("joao-da-silva"); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.progress) != 0 || g.usuario != "joao-da-silva" {
+		t.Fatal("o save novo começa vazio")
+	}
+	if err := g.Entrar("jogador"); err != nil || g.progress["a"] != 3 {
+		t.Fatalf("voltar ao Jogador: %v %v", err, g.progress)
+	}
+	if g.Entrar("../etc") == nil {
+		t.Fatal("id com barra tinha que falhar")
+	}
 }

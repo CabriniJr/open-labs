@@ -1,7 +1,7 @@
 id: k8s-02-sua-primeira-stack
 ato: 3
 ato_titulo: Kubernetes
-ordem: 2
+ordem: 4
 titulo: Sua primeira stack
 briefing: >
   A loja da cooperativa tem três peças: o site (loja), a API e o estoque.
@@ -47,7 +47,7 @@ entrega: { valor: 2600 }
 produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80, slo: 0.995 }
 # quem viu o pedido atravessar a stack sabe montar observabilidade em prod
 habilita: [observabilidade]
-desbloqueia: ''
+desbloqueia: 'Fase 5: Quando uma peça cai'
 conclusao: >
   Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa
   pelo Service da loja, desce para a API, para o estoque, e volta. Quando o
@@ -413,3 +413,12 @@ manual:
           NAME      ENDPOINTS   AGE
           estoque   <none>      6m
         nota: 'o Service existe, mas não tem para onde mandar o tráfego'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl apply -f pasta/', faz: 'aplica todos os manifestos da pasta' }
+  - { cmd: 'kubectl get all', faz: 'Deployments, Pods e Services de uma vez' }
+  - { cmd: 'kubectl logs deploy/nome -f', faz: 'acompanha o log de um Pod do Deployment' }
+  - { cmd: 'kubectl set env deployment/nome VAR=x', faz: 'muda variável (gera rollout)' }
+  - { cmd: 'kubectl rollout status deployment/nome', faz: 'espera a troca terminar' }
+  - { cmd: 'kubectl scale ... --replicas=0', faz: 'desliga sem apagar' }
+  - { cmd: 'readinessProbe', faz: 'sem passar, o Pod não recebe tráfego' }

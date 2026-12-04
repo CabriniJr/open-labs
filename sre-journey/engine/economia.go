@@ -21,7 +21,7 @@ const (
 	CaixaInicial    = 250.0  // o que sobrou na conta
 	CustoTutorial   = 5.0    // por dia, morando com a família: miojo e o wi-fi do vizinho
 	CustoDeVida     = 15.0   // por dia, depois que as contas chegam: mercado, ônibus
-	FasesTutorial   = 2      // entregou duas fases: acabou a moleza, chegam as contas fixas
+	FasesTutorial   = 4      // entregou quatro fases (o básico do Linux): acabou a moleza, chegam as contas fixas
 	LimiteCheque    = -2000. // abaixo disso: bad ending
 	JurosCheque     = 0.01   // ao dia, sobre o saldo negativo
 	DiasPorMes      = 30

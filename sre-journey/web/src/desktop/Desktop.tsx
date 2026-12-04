@@ -5,6 +5,13 @@ import { api, useOnline, useWorld, world } from '../world';
 const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default: m.Workspace })));
 import { Levels } from '../apps/Levels';
 import { Livro } from '../apps/Livro';
+import { ColasApp } from '../apps/Colas';
+import { Chamada } from './Chamada';
+import { bipeChamada } from '../som/som';
+import './boot.css';
+import '../som/som.css';
+import { PlayerBandeja, useVigiaMusica } from '../som/Player';
+import { plim } from '../som/som';
 import { Browser } from '../apps/Browser';
 import { LevelDone } from '../apps/LevelDone';
 import { Conquistas, MedalToast } from '../apps/Conquistas';
@@ -19,12 +26,13 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'livro' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'livro' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
   livro: { title: 'Livro do SRE', icon: '📖', short: 'Livro' },
+  colas: { title: 'Colas — o resumo de bolso', icon: '📋', short: 'Colas' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
   conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
   grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
@@ -39,6 +47,7 @@ function defaultGeom(app: AppId): Geom {
   switch (app) {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
     case 'livro': { const w = Math.min(980, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'colas': { const w = Math.min(440, W - 40), h = Math.min(640, H - 20); return { x: Math.max(110, W - w - 20), y: 10, w, h }; }
     case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
@@ -68,6 +77,30 @@ export function Desktop() {
   const eco = useEco();
   useBuddyBrain(snap, career);
   useBuddyTycoon();
+  useVigiaMusica();
+  // a intro: até ela acabar, o desktop fica embaixo, sem o Marcão; depois monta
+  // o desktop monta depois do login: ícones entrando um a um, e o Marcão liga
+  const [montando, setMontando] = useState(true);
+  const [chamada, setChamada] = useState<'tocando' | 'atendida' | 'recusada' | 'desistiu'>('recusada');
+  const [tentativa, setTentativa] = useState(0);
+  useEffect(() => {
+    [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => setTimeout(() => plim((i % 4) * 2), 200 + i * 150));
+    const a = setTimeout(() => setMontando(false), 2600);
+    const b = setTimeout(() => setChamada('tocando'), 3200);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
+  const atender = () => { bipeChamada(true); if (buddy.s.hidden) buddy.show(); setChamada('atendida'); };
+  const recusar = () => {
+    bipeChamada(false);
+    if (tentativa >= 2) {
+      setChamada('desistiu');
+      buddy.fora();
+      balloon('💬 Marcão', 'Beleza, fica aí sozinho. Quando precisar, me liga pela bandeja (o ícone dele lá embaixo).');
+      return;
+    }
+    setChamada('recusada');
+    setTimeout(() => { setTentativa((t) => t + 1); setChamada('tocando'); }, 25_000);
+  };
 
   const open = useCallback((app: AppId, arg?: string) => {
     setWins((ws) => {
@@ -158,11 +191,12 @@ export function Desktop() {
 
   return (
     <ShellCtx.Provider value={shell}>
-      <div className="desk" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.menu, .start')) setMenu(false); }}>
+      <div className={`desk${montando ? ' montando' : ''}`} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.menu, .start')) setMenu(false); }}>
         <div className="icons">
           <DeskIcon ico="🧊" label="SRE Journey" onOpen={() => open('workspace')} />
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
           <DeskIcon ico="📖" label="Livro" onOpen={() => open('livro')} />
+          <DeskIcon ico="📋" label="Colas" onOpen={() => open('colas')} />
           <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
           <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
           <DeskIcon ico="💰" label="Grana" onOpen={() => open('grana')} />
@@ -185,6 +219,7 @@ export function Desktop() {
               {app === 'workspace' && <Suspense fallback={<div className="ws-loading">carregando o workspace…</div>}><Workspace /></Suspense>}
               {app === 'niveis' && <Levels />}
               {app === 'livro' && <Livro inicial={w.arg} />}
+              {app === 'colas' && <ColasApp />}
               {app === 'navegador' && <Browser initial={w.arg} />}
               {app === 'conquistas' && <Conquistas />}
               {app === 'grana' && <Grana />}
@@ -195,7 +230,8 @@ export function Desktop() {
         })}
       </div>
 
-      <Buddy />
+      {(chamada === 'atendida' || chamada === 'desistiu') && <Buddy />}
+      {chamada === 'tocando' && <Chamada tentativa={tentativa} onAtender={atender} onRecusar={recusar} />}
       <MedalToast />
       <GameOver />
 
@@ -215,6 +251,7 @@ export function Desktop() {
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
               <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
               <MenuItem ico="📖" label="Livro do SRE" sub="o que você já aprendeu" onClick={() => open('livro')} />
+              <MenuItem ico="📋" label="Colas" sub="os comandos de bolso, comprados com estrelas" onClick={() => open('colas')} />
               <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
               <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
               <MenuItem ico="💰" label="Carreira & Grana" sub="saldo, entrevistas, extrato" onClick={() => open('grana')} />
@@ -234,7 +271,7 @@ export function Desktop() {
         </div>
       )}
 
-      <div className="task">
+      <div className={`task${montando ? ' montando' : ''}`}>
         <button className="start" onClick={() => setMenu((m) => !m)}><span className="cube" />iniciar</button>
         <div className="tasks">
           {order.filter((a) => wins[a]).map((app) => {
@@ -249,6 +286,7 @@ export function Desktop() {
           })}
         </div>
         <div className="tray">
+          <PlayerBandeja />
           <BuddyTray />
           {eco && (
             <button className={`carteira${eco.caixa < 0 ? ' neg' : ''}`} onClick={() => open('grana')} title={`dia de 8 h de trabalho: cada comando gasta horas${eco.correndo ? "" : " · relógio parado"}`}>

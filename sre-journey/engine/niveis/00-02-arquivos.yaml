@@ -1,0 +1,153 @@
+id: linux-arquivos
+ato: 0
+ato_titulo: Linux
+ordem: 2
+titulo: Arquivos e pastas
+briefing: >
+  No Linux quase tudo é arquivo: configuração, log, até informação do
+  hardware. Ande pela árvore de pastas, ache o que está escondido, leia um
+  arquivo do sistema e crie a sua primeira pasta de trabalho, com um arquivo
+  escrito no editor e lido pelo terminal.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    LEIA-ME.md: |
+      # node-1
+
+      Repare: o editor à esquerda mostra a mesma pasta que o `ls`.
+objetivos:
+  - id: ocultos
+    texto: Liste também os arquivos ocultos da sua pasta
+    check: { tipo: historico, no: node-1, regex: '^\s*ls\s+(-\S*a\S*|--all)' }
+  - id: absoluto
+    texto: Leia /etc/os-release pelo caminho absoluto
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+/etc/os-release' }
+  - id: pasta
+    texto: Crie a pasta projetos na sua pasta pessoal
+    check: { tipo: historico, no: node-1, regex: '^\s*mkdir\s+(-p\s+)?(~/|/root/|\./)?projetos\b' }
+  - id: notas
+    texto: No editor, crie projetos/notas.txt com o seu nome
+    check: { tipo: arquivo, no: node-1, caminho: projetos/notas.txt, regex: '\S' }
+  - id: cat
+    texto: Entre na pasta projetos e leia o notas.txt pelo terminal
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\./)?notas\.txt' }
+dicas:
+  - '`ls -a` mostra tudo, inclusive o que começa com ponto.'
+  - '`cat /etc/os-release`: o caminho começa com `/`, então vale de qualquer pasta.'
+  - '`mkdir projetos`. Depois, no editor, abra a pasta projetos, use **Novo** e dê o nome notas.txt. Ctrl+S grava.'
+  - '`cd projetos` e `cat notas.txt`: o caminho relativo parte de onde você está.'
+tempo_max: 360
+conclusao: >
+  Caminho absoluto começa em `/` e vale de qualquer lugar; relativo parte de
+  onde você está. Oculto é só convenção do ponto. E editor e terminal são duas
+  portas para a mesma máquina, do mesmo jeito que um arquivo de configuração
+  aparece dentro de um container, mais adiante.
+desbloqueia: 'Fase 3: Processos'
+mentor:
+  intro:
+    - 'Arquivos. Parece chato, eu sei. Mas no Linux é tudo arquivo, então quem não anda na árvore não acha nada.'
+    - 'Começa pelo que está escondido na sua pasta. Tem coisa aí que você não está vendo.'
+  objetivos:
+    ocultos: 'Achou os de ponto: `.bashrc`, `.profile`... e mais alguma coisa, aposto. Lê o que te pareceu estranho.'
+    absoluto: 'Ubuntu 24.04. O `/etc` é onde mora a configuração do sistema. Caminho absoluto: funciona de qualquer pasta.'
+    pasta: 'Pasta criada. Ninguém trabalha solto no `/root`: cada coisa no seu lugar.'
+    notas: 'O editor gravou **dentro** da máquina, pela API do Docker. Nada foi parar no seu disco.'
+    cat: 'Caminho relativo: você entrou na pasta e chamou pelo nome curto. Editor e terminal, mesma máquina, mesmo arquivo.'
+  armadilhas:
+    - saida: "cannot create directory .*File exists"
+      fala: ['A pasta já existe. Não tem problema nenhum: `mkdir -p` nem reclama quando ela já está lá.']
+    - saida: 'notas\.txt: No such file or directory'
+      fala: ['Repara onde você está (`pwd`). O notas.txt mora em `projetos`: entra nela com `cd` ou passa o caminho.']
+    - cmd: '^\s*cd\s+/projetos'
+      fala: ['Com `/` na frente, o caminho começa na raiz do disco, e lá não tem `projetos`. Tira a barra: aí parte de onde você está.']
+    - cmd: '^\s*cat\s+etc/os-release'
+      fala: ['Sem a `/` na frente, o shell procura `etc` dentro da pasta atual. O `/etc` de verdade começa na raiz.']
+  perguntas:
+    - pergunta: 'Tem alguma coisa escondida nessa máquina?'
+      resposta:
+        - 'Arquivo que começa com ponto não aparece no `ls`. Não é segredo nenhum, é só convenção pra não poluir a tela.'
+        - 'O `ls -a` mostra tudo. Fuçar é metade do trabalho de plataforma. A outra metade é não apagar o que achou.'
+    - pergunta: 'O que mora em cada pasta do /?'
+      resposta:
+        - '`/etc` configuração, `/var/log` logs, `/home` (e `/root`) as pastas dos usuários, `/tmp` o que pode sumir, `/proc` informações do kernel.'
+        - 'O `/proc` nem existe no disco: é o kernel respondendo como se fosse arquivo. Tenta `cat /proc/uptime`.'
+coletaveis:
+  - id: esquecida
+    no: node-1
+    caminho: .caneca-esquecida
+    conteudo: |2
+         ( (
+          ) )
+        ........
+        |      |]
+        \      /
+         `----'
+
+      Caneca esquecida no rack desde 2019. O dono pediu demissão.
+      Ninguém teve coragem de lavar. Agora ela é sua.
+      (o Marcão já está com ela na mão: clique nele e vá em "Trocar de roupa…")
+manual:
+  - titulo: A árvore de pastas
+    texto: |
+      Pastas e arquivos formam uma árvore que começa em `/` (a **raiz**). Cada pasta tem um papel:
+
+      - `/etc` → configuração do sistema
+      - `/var/log` → logs
+      - `/root` → a pasta pessoal do root (a sua, aqui); usuários comuns ficam em `/home/nome`
+      - `/tmp` → arquivos temporários
+      - `/proc` → o kernel respondendo como se fosse arquivo (processos, memória, tempo ligado)
+
+      Um **caminho** diz como chegar a um arquivo:
+
+      - **Absoluto**: começa com `/` e vale de qualquer lugar. `/etc/os-release` é sempre o mesmo arquivo.
+      - **Relativo**: parte de onde você está. Na pasta `/root`, `projetos/notas.txt` quer dizer `/root/projetos/notas.txt`.
+      - Atalhos: `~` é a sua pasta pessoal, `.` é a pasta atual, `..` é a pasta de cima.
+    snippets:
+      - cmd: cat /etc/os-release
+        saida: |
+          PRETTY_NAME="Ubuntu 24.04.1 LTS"
+          NAME="Ubuntu"
+          VERSION_ID="24.04"
+          ...
+        nota: 'caminho absoluto: funciona não importa em qual pasta você esteja'
+      - cmd: cd /var/log && pwd && cd ~ && pwd
+        saida: |
+          /var/log
+          /root
+        nota: '`cd` muda de pasta; `~` sempre volta para a sua'
+  - titulo: Ver, criar e ler
+    texto: |
+      Os comandos do dia a dia:
+
+      - `ls` lista o que tem na pasta. `ls -a` mostra também os **ocultos**: os que começam com ponto, como `.bashrc`. Não é segredo, é só convenção para não poluir a tela.
+      - `mkdir pasta` cria uma pasta. `mkdir -p a/b/c` cria o caminho inteiro e não reclama se já existe.
+      - `cat arquivo` despeja o conteúdo na tela. Para arquivo grande, `less` (sai com `q`), `head` (o começo) e `tail` (o fim).
+      - `echo "texto" > arquivo` escreve num arquivo, apagando o que tinha; `>>` acrescenta no fim.
+    snippets:
+      - cmd: ls -a
+        saida: '.  ..  .bashrc  .profile  LEIA-ME.md'
+        nota: '`.` é a pasta atual, `..` é a de cima; o resto com ponto é oculto. Leia o que estiver estranho'
+      - cmd: mkdir -p rascunhos && echo "oi" > rascunhos/teste.txt && cat rascunhos/teste.txt
+        saida: oi
+        nota: '`&&` roda o próximo comando só se o anterior deu certo'
+  - titulo: Editor e terminal são a mesma máquina
+    texto: |
+      O **editor** à esquerda do Workspace não grava nada no seu computador: ele abre e salva arquivos **dentro** da máquina, igual ao terminal. São duas portas para o mesmo lugar.
+
+      - O painel **Pastas e arquivos** mostra a mesma árvore que o `ls`. Clique numa pasta para entrar.
+      - **Novo** (na barra de ferramentas) cria um arquivo na pasta aberta.
+      - **Ctrl+S** grava.
+
+      Crie no editor, leia pelo terminal. Parece bobo agora, mas é exatamente assim que um arquivo de configuração aparece dentro de um container no Kubernetes.
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'ls -a', faz: 'lista tudo, até o que começa com ponto' }
+  - { cmd: 'ls -l', faz: 'detalhes: permissões, dono, tamanho, data' }
+  - { cmd: 'cd pasta / cd .. / cd ~', faz: 'entra, sobe um nível, volta para casa' }
+  - { cmd: 'mkdir -p a/b/c', faz: 'cria o caminho inteiro, sem reclamar se existe' }
+  - { cmd: 'cat arq', faz: 'despeja o arquivo na tela' }
+  - { cmd: 'less arq', faz: 'lê com rolagem (q sai)' }
+  - { cmd: 'head -n 5 / tail -n 5', faz: 'começo / fim do arquivo' }
+  - { cmd: 'echo "x" > arq / >> arq', faz: 'escreve apagando / acrescenta no fim' }
+  - { cmd: '/caminho vs caminho', faz: 'absoluto (da raiz) vs relativo (de onde você está)' }
