@@ -2,6 +2,7 @@ id: linux-texto
 ato: 0
 ato_titulo: Linux
 ordem: 3
+projeto: plantao-coop
 pedido:
   de: Marcão
   texto: 'Bem-vindo ao primeiro dia. Já tem incidente: o checkout deu erro a manhã toda. O log está aí, 240 linhas. Quero número, não achismo: quantos erros e de quem.'

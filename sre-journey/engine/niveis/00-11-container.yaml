@@ -2,6 +2,7 @@ id: linux-container
 ato: 0
 ato_titulo: Linux
 ordem: 11
+projeto: plantao-coop
 pedido:
   de: Marcão
   texto: 'Antes de te dar mais cluster, uma conversa séria: o node-1 nunca foi uma máquina. Quero que você prove isso pra mim, com arquivo do kernel.'

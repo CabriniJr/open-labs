@@ -84,6 +84,26 @@ vira **desafio do trabalho**: cada um tem um `pedido` (quem pede e por quê, na
 voz de quem pede), aparece nos Níveis como um pedido a aceitar e abre em ordem
 de ato. Os ids nunca mudam (são a chave do save).
 
+**Projetos.** Depois do tutorial a linha de aprendizado continua, só que em
+**projetos com cases reais** (`engine/projetos.yaml`): cada um tem área, case
+e o cargo que o abre. Todo desafio aponta para um (`projeto:`), e dentro dele
+as fases abrem em ordem; projetos diferentes andam em paralelo. A aula de
+cada desafio é o PDI com o Marcão. Na promoção ele apresenta o projeto que
+abriu.
+
+| projeto | área | cargo | estado |
+|---|---|---|---|
+| Plantão da cooperativa | operação | Estagiário | 8 fases (Linux 0.3–0.12) |
+| A loja vai pro cluster | plataforma | Estagiário | 6 fases (Kubernetes 1.2, 1.4–1.8) |
+| O deploy de sexta | engenharia de release | Júnior I | roteiro: Git, semver, CI, imagem imutável, rollout/rollback, canary |
+| O cofre | segurança | Júnior II | roteiro: subir um Vault, unseal, KV, políticas, token curto, injeção no Pod, rotação |
+| Do zero ao deploy em 10 minutos | DevEx | Júnior III | roteiro: template, dev em um comando, golden path, catálogo, métricas de entrega |
+| Git manda no cluster | plataforma | Pleno I | roteiro: cluster próprio, Argo CD, drift, ambientes |
+| Enxergar prod | observabilidade | Pleno II | roteiro: RED, logs, traces, SLO e burn rate |
+| Um operador nosso | SRE | Sênior | roteiro: CRD, reconcile, status, plantão e postmortem |
+
+Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
+
 | # | T | fase | conceito | a prática |
 |---|---|---|---|---|
 | 0.1 | 1 | Olá, máquina | prompt, comando, `--help` | `hostname`, `whoami`, `pwd` |

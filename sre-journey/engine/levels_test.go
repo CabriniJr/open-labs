@@ -333,19 +333,19 @@ func TestFaseFeitaContinuaAberta(t *testing.T) {
 // O tutorial anda em ordem; desafio só depois do tutorial e do emprego.
 func TestTutorialDepoisEntrevistaDepoisDesafios(t *testing.T) {
 	lv := []*Level{{ID: "t1", Tutorial: 1}, {ID: "d1"}, {ID: "t2", Tutorial: 2}, {ID: "d2"}}
-	tr := destravas(lv, map[string]int{}, false, false)
+	tr := destravas(lv, map[string]int{}, 0, false)
 	if tr[0] != "" || tr[2] != TravaAnterior || tr[1] != TravaTutorial {
 		t.Fatalf("começo: %v", tr)
 	}
-	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, false, false)
+	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, 0, false)
 	if tr[1] != TravaEntrevista || tr[3] != TravaEntrevista {
 		t.Fatalf("tutorial feito, desempregado: %v", tr)
 	}
-	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, true, false)
+	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, 1, false)
 	if tr[1] != "" || tr[3] != TravaAnterior {
 		t.Fatalf("empregado: %v", tr)
 	}
-	if tr = destravas(lv, map[string]int{}, false, true); tr[3] != "" {
+	if tr = destravas(lv, map[string]int{}, 0, true); tr[3] != "" {
 		t.Fatalf("tudo liberado: %v", tr)
 	}
 }
@@ -363,13 +363,45 @@ func TestTutorialTemSeisFases(t *testing.T) {
 				t.Errorf("tutorial %d repetido: %s e %s", l.Tutorial, o, l.ID)
 			}
 			vistos[l.Tutorial] = l.ID
-		} else if l.Pedido == nil {
-			t.Errorf("%s é desafio e não tem pedido (quem pede e por quê)", l.ID)
+		} else {
+			if l.Pedido == nil {
+				t.Errorf("%s é desafio e não tem pedido (quem pede e por quê)", l.ID)
+			}
+			if projetoPorID(l.Projeto) == nil {
+				t.Errorf("%s é desafio e o projeto %q não existe em projetos.yaml", l.ID, l.Projeto)
+			}
 		}
 	}
 	for i := 1; i <= 6; i++ {
 		if vistos[i] == "" {
 			t.Errorf("falta a fase %d do tutorial", i)
+		}
+	}
+}
+
+// Projeto de cargo acima tranca; cada projeto anda sozinho, em ordem.
+func TestProjetosPorCargo(t *testing.T) {
+	lv := []*Level{{ID: "a1", Projeto: "plantao-coop"}, {ID: "r1", Projeto: "deploy-de-sexta"}, {ID: "a2", Projeto: "plantao-coop"}, {ID: "k1", Projeto: "loja-no-cluster"}}
+	tr := destravas(lv, map[string]int{}, 1, false)
+	if tr[0] != "" || tr[1] != TravaCargo || tr[2] != TravaAnterior || tr[3] != "" {
+		t.Fatalf("estagiário: %v", tr)
+	}
+	tr = destravas(lv, map[string]int{"a1": 2}, cargoDoNome("Júnior I"), false)
+	if tr[1] != "" || tr[2] != "" {
+		t.Fatalf("júnior I: %v", tr)
+	}
+}
+
+func TestCatalogoDeProjetos(t *testing.T) {
+	if len(Projetos) == 0 {
+		t.Fatal("sem projetos")
+	}
+	if _, err := lerProjetos([]byte("- {id: x, titulo: X, case: c, area: release, nivel: Rei}")); err == nil {
+		t.Error("nivel que não é cargo deveria falhar")
+	}
+	for _, id := range []string{"deploy-de-sexta", "o-cofre", "dez-minutos"} {
+		if projetoPorID(id) == nil {
+			t.Errorf("falta o projeto %s (release, segurança, devex)", id)
 		}
 	}
 }

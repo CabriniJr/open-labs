@@ -48,8 +48,10 @@ type Level struct {
 	Desbloqueia string              `yaml:"desbloqueia" json:"desbloqueia"`
 	// posição no tutorial (1..6; 0 = desafio do trabalho, que só abre depois
 	// do tutorial e da entrevista de Estagiário) e quem pede o desafio
-	Tutorial   int         `yaml:"tutorial" json:"tutorial,omitempty"`
-	Pedido     *Pedido     `yaml:"pedido" json:"pedido,omitempty"`
+	Tutorial int     `yaml:"tutorial" json:"tutorial,omitempty"`
+	Pedido   *Pedido `yaml:"pedido" json:"pedido,omitempty"`
+	// o projeto (projetos.yaml) do desafio: o case real e o cargo mínimo
+	Projeto    string      `yaml:"projeto" json:"projeto,omitempty"`
 	Mentor     Mentor      `yaml:"mentor" json:"mentor"`
 	Coletaveis []Coletavel `yaml:"coletaveis" json:"-"`
 	// lente com que o viewport abre a fase: fisico (padrão) ou rede
@@ -516,7 +518,8 @@ type LevelInfo struct {
 	Objetivos []string `json:"objetivos,omitempty"`
 	Tutorial  int      `json:"tutorial,omitempty"`
 	Pedido    *Pedido  `json:"pedido,omitempty"`
-	// por que está trancada, quando está: tutorial | entrevista | anterior
+	Projeto   string   `json:"projeto,omitempty"`
+	// por que está trancada, quando está: tutorial | entrevista | cargo | anterior
 	Trava string `json:"trava,omitempty"`
 }
 
@@ -524,13 +527,14 @@ type LevelInfo struct {
 const (
 	TravaTutorial   = "tutorial"   // o desafio espera o tutorial acabar
 	TravaEntrevista = "entrevista" // tutorial feito, falta passar na entrevista de Estagiário
-	TravaAnterior   = "anterior"   // a fase anterior (do tutorial ou dos desafios) não foi feita
+	TravaCargo      = "cargo"      // o projeto é de um cargo acima do seu
+	TravaAnterior   = "anterior"   // a fase anterior (do tutorial ou do projeto) não foi feita
 )
 
-// destravas: quem está aberto. O tutorial anda em ordem; os desafios do
-// trabalho só depois do tutorial e de estar empregado, também em ordem.
-// Fase já feita nunca tranca (fase nova no meio não tira nada de ninguém).
-func destravas(levels []*Level, progress map[string]int, empregado, tudo bool) []string {
+// destravas: quem está aberto. O tutorial anda em ordem; os desafios só
+// depois do tutorial e de estar empregado, cada projeto a partir do cargo
+// dele e, dentro do projeto, em ordem. Fase já feita nunca tranca.
+func destravas(levels []*Level, progress map[string]int, cargo int, tudo bool) []string {
 	trava := make([]string, len(levels))
 	tutorialFeito := true
 	for _, l := range levels {
@@ -538,24 +542,31 @@ func destravas(levels []*Level, progress map[string]int, empregado, tudo bool) [
 			tutorialFeito = false
 		}
 	}
-	prevTut, prevDes := true, true
+	prevTut := true
+	prevProj := map[string]bool{}
 	for i, l := range levels {
 		feita := progress[l.ID] > 0
+		antes, ok := prevProj[l.Projeto]
+		if !ok {
+			antes = true
+		}
 		switch {
 		case tudo || feita:
 		case l.Tutorial > 0 && !prevTut:
 			trava[i] = TravaAnterior
 		case l.Tutorial == 0 && !tutorialFeito:
 			trava[i] = TravaTutorial
-		case l.Tutorial == 0 && !empregado:
+		case l.Tutorial == 0 && cargo < 1:
 			trava[i] = TravaEntrevista
-		case l.Tutorial == 0 && !prevDes:
+		case l.Tutorial == 0 && cargo < nivelDoProjeto(l.Projeto):
+			trava[i] = TravaCargo
+		case l.Tutorial == 0 && !antes:
 			trava[i] = TravaAnterior
 		}
 		if l.Tutorial > 0 {
 			prevTut = feita
 		} else {
-			prevDes = feita
+			prevProj[l.Projeto] = feita
 		}
 	}
 	return trava
@@ -581,12 +592,16 @@ func (g *Game) Levels() []LevelInfo {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var out []LevelInfo
-	travas := destravas(g.levels, g.progress, g.eco == nil || g.eco.Cargo > 0, g.unlockAll)
+	cargo := 1
+	if g.eco != nil {
+		cargo = g.eco.Cargo
+	}
+	travas := destravas(g.levels, g.progress, cargo, g.unlockAll)
 	for i, l := range g.levels {
 		s := g.progress[l.ID]
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
-			Tutorial: l.Tutorial, Pedido: l.Pedido}
+			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing

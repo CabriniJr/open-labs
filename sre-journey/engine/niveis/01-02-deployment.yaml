@@ -2,6 +2,7 @@ id: k8s-03-deployment
 ato: 1
 ato_titulo: Kubernetes
 ordem: 2
+projeto: loja-no-cluster
 pedido:
   de: Marcão
   texto: 'A loja caiu porque um processo morreu e ninguém viu. No cluster isso não pode acontecer: três cópias, e quero ver uma morrer e voltar sozinha.'

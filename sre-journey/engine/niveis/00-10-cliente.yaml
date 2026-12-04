@@ -2,6 +2,7 @@ id: linux-cliente
 ato: 0
 ato_titulo: Linux
 ordem: 10
+projeto: plantao-coop
 pedido:
   de: Cliente da cooperativa
   texto: 'Oi, a página de vocês só abre no computador de vocês? Aqui de fora não aparece nada.'

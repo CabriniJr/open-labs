@@ -2,6 +2,7 @@ id: linux-permissoes
 ato: 0
 ato_titulo: Linux
 ordem: 4
+projeto: plantao-coop
 pedido:
   de: Segurança da cooperativa
   texto: 'Auditoria: o deploy roda como root e o arquivo de senhas está aberto para qualquer um ler. Até sexta, por favor, antes que vire notícia.'

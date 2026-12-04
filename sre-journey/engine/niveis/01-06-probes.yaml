@@ -2,6 +2,7 @@ id: k8s-08-probes
 ato: 1
 ato_titulo: Kubernetes
 ordem: 6
+projeto: loja-no-cluster
 pedido:
   de: Cliente da cooperativa
   texto: 'A API de pedidos travou de novo e ficou parada a madrugada toda. O processo estava vivo, mas não respondia ninguém. Isso não pode se repetir.'

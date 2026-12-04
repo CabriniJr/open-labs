@@ -25,6 +25,23 @@ function chama(lines: Line[], serio: boolean) {
   buddy.say(lines, { interrupt: serio });
 }
 
+/** promoção abre projeto novo: o Marcão apresenta o case (uma vez por projeto) */
+function anunciarProjetos() {
+  setTimeout(() => {
+    fetch('/api/projetos').then((r) => r.json()).then((ps: { id: string; titulo: string; case: string; nivel: string; aberto: boolean; nivelIdx: number }[]) => {
+      const vistos: string[] = JSON.parse(localStorage.getItem('sj-projetos-vistos') ?? '[]');
+      const novos = ps.filter((p) => p.aberto && p.nivelIdx > 1 && !vistos.includes(p.id));
+      if (!novos.length) return;
+      localStorage.setItem('sj-projetos-vistos', JSON.stringify([...vistos, ...novos.map((p) => p.id)]));
+      const p = novos[0];
+      chama([
+        { text: `Cargo novo, projeto novo: **${p.titulo}**. ${p.case.split(/(?<=[.!?])\s/)[0]}`, mood: 'point' },
+        { text: 'Mesmo esquema de sempre: chega o pedido, a gente faz o PDI antes, e você aprende fazendo num case de verdade.', mood: 'smug', actions: [{ label: 'Ver o projeto', primary: true, run: () => abrirApp('niveis') }] },
+      ], false);
+    }).catch(() => {});
+  }, 9000);
+}
+
 export function useBuddyTycoon() {
   const visto = useRef(new Set<string>());
   const restava = useRef(8);
@@ -60,6 +77,7 @@ export function useBuddyTycoon() {
         ], true);
       } else if (/^O Marcão defendeu/.test(t)) {
         chama([{ text: 'Defendi no comitê e passou. Parabéns, de verdade. Agora a régua sobe junto.', mood: 'celebrate' }], false);
+        anunciarProjetos();
       } else if (/te contratou/.test(t)) {
         if (/pediu as contas/.test(t)) chama([{ text: 'Vai mesmo, né? Tá certo, salário é salário. Me manda o LinkedIn novo. (Eu vou junto, o jogo precisa de mim.)', mood: 'celebrate' }], true);
         else if (once('contratado')) chama([
@@ -68,7 +86,7 @@ export function useBuddyTycoon() {
           { text: 'E a Faculdade acabou: agora é **PDI**, 1:1 comigo. Mesmo esquema: antes de cada desafio eu te ensino o conceito novo, página por página, você anota no caderno e me vê fazendo na prática.' , mood: 'point' },
           { text: 'O primeiro pedido já está na fila: tem incidente no checkout. Aceita que a gente marca o PDI.', mood: 'smug', actions: [{ label: 'Ver os desafios', primary: true, run: () => abrirApp('niveis') }] },
         ], true);
-        else chama([{ text: 'Contratado! Crachá novo, régua nova. Eu continuo de olho.', mood: 'celebrate' }], true);
+        else { chama([{ text: 'Contratado! Crachá novo, régua nova. Eu continuo de olho.', mood: 'celebrate' }], true); anunciarProjetos(); }
       } else if (/open to work/.test(t)) {
         chama([{ text: 'Vi seu "open to work". Não é pessoal, mas reprovou lá e ficou sem os dois. Freela até a próxima.', mood: 'annoyed' }], true);
       } else if (/demitido/i.test(t)) {

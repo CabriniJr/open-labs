@@ -2,6 +2,7 @@ id: linux-quando-cai
 ato: 0
 ato_titulo: Linux
 ordem: 12
+projeto: plantao-coop
 pedido:
   de: Plantão
   texto: 'Faltou luz e a loja não voltou. O script oficial está lá, o log também. Cliente ligando. Sobe em modo prod.'

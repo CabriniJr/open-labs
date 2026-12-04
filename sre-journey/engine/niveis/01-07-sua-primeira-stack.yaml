@@ -2,6 +2,7 @@ id: k8s-02-sua-primeira-stack
 ato: 1
 ato_titulo: Kubernetes
 ordem: 7
+projeto: loja-no-cluster
 pedido:
   de: Marcão
   texto: 'Hoje é o dia: loja, API e estoque no cluster, um cliente comprando sem parar, e você olhando os pedidos atravessarem. Depois eu derrubo uma peça, só pra ver.'

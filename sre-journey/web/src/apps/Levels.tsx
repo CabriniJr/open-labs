@@ -1,24 +1,20 @@
 import { useEffect, useState } from 'react';
-import { api, useWorld, type LevelInfo } from '../world';
+import { api, useWorld, type LevelInfo, type ProjetoInfo } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { useEco } from '../game/useEco';
 
-// O que vem depois dos atos prontos, como no roteiro da campanha (docs/jogo/design.md §7).
-const ROADMAP = [
-  [2, 'Instalar o Kubernetes', 'k3s por dentro · etcd backup · scheduler · worker entra · DNS · certificado'],
-  [3, 'Apps e microsserviços', 'carga · HPA · rollout · rollback'],
-  [4, 'Plataforma', 'Git · release · Argo CD · drift e self-heal'],
-  [5, 'Observabilidade', 'métricas RED · traces OTel · SLO'],
-  [6, 'Operators em Go', 'CRD · reconcile · status · finalizers'],
-  [7, 'Incidentes', 'plantão às cegas · postmortem'],
-] as const;
-const ICONE_ATO: Record<number, string> = { 0: '🐧', 1: '☸️', 2: '🔧', 3: '📦', 4: '🚀', 5: '📈', 6: '🤖', 7: '🚨' };
+// O ícone e o nome de cada área de projeto.
+const AREA: Record<string, [string, string]> = {
+  operacao: ['🧰', 'operação'], plataforma: ['☸️', 'plataforma'], release: ['🚀', 'engenharia de release'],
+  seguranca: ['🔐', 'segurança'], devex: ['🛠️', 'DevEx'], observabilidade: ['📈', 'observabilidade'], sre: ['🤖', 'SRE'],
+};
 
 /** a primeira frase da missão, para o cartão */
 const frase = (s?: string) => (s ?? '').split(/(?<=[.!?])\s/)[0];
 
 const TRAVA: Record<string, string> = {
   tutorial: 'Abre depois do tutorial: primeiro o básico, depois o trabalho.',
+  cargo: 'Projeto de um cargo acima: chega com a promoção.',
   entrevista: 'Abre quando você for contratado: passe na entrevista de Estagiário.',
   anterior: 'Conclua a fase anterior para abrir.',
 };
@@ -31,7 +27,10 @@ export function Levels() {
   const shell = useShell();
   const completedKey = snap.level ? `${snap.level.id}:${snap.level.completed}` : '';
 
-  useEffect(() => { api.levels().then(setLevels).catch((e) => setErr(String(e))); }, [completedKey]);
+  const [projetos, setProjetos] = useState<ProjetoInfo[]>([]);
+  const cargoKey = (snap.eco as { cargo?: number } | undefined)?.cargo ?? 0;
+  useEffect(() => { api.levels().then(setLevels).catch((e) => setErr(String(e))); }, [completedKey, cargoKey]);
+  useEffect(() => { api.projetos().then(setProjetos).catch(() => {}); }, [cargoKey]);
 
   // Jogar = ir para a Faculdade (no tutorial) ou o PDI (desafio): a aula vem antes, sem relógio; as máquinas
   // só sobem quando você começa o desafio (lá na última página da aula)
@@ -53,9 +52,7 @@ export function Levels() {
   const tutorial = levels.filter((l) => (l.tutorial ?? 0) > 0).sort((a, b) => (a.tutorial ?? 0) - (b.tutorial ?? 0));
   const desafios = levels.filter((l) => !l.tutorial);
   const tutorialFeito = tutorial.every((l) => l.stars > 0);
-  const atos = [...new Set(desafios.map((l) => l.ato))];
   const proxima = [...tutorial, ...desafios].find((l) => l.unlocked && !l.stars && !l.current)?.id;
-  const ultimoAto = Math.max(-1, ...levels.map((l) => l.ato));
 
   const cartao = (l: LevelInfo, n: number | string) => {
     const estado = l.current ? 'current' : !l.unlocked ? 'locked' : l.stars ? 'feita' : l.id === proxima ? 'proxima' : 'aberta';
@@ -114,27 +111,34 @@ export function Levels() {
           </div>
         </section>
       )}
-      {atos.map((a) => {
-        const fs = desafios.filter((l) => l.ato === a);
+      {projetos.length > 0 && <h2 className="lv-projs-tit">Projetos <small>a linha continua em cases reais; cada cargo abre os seus</small></h2>}
+      {projetos.map((pj) => {
+        const fs = desafios.filter((l) => l.projeto === pj.id);
         const feitas = fs.filter((l) => l.stars > 0).length, estrelas = fs.reduce((t, l) => t + l.stars, 0);
+        const [ico, area] = AREA[pj.area] ?? ['◆', pj.area];
+        const espera = !empregado && tutorial.length > 0 ? (pj.nivelIdx > 1 ? 'cargo' : 'entrevista') : !pj.aberto ? 'cargo' : '';
         return (
-          <section key={a} className={`lv-ato${empregado || tutorial.length === 0 ? '' : ' lv-esperando'}`}>
+          <section key={pj.id} className={`lv-ato lv-proj a-${pj.area}${espera ? ' lv-esperando' : ''}${fs.length ? '' : ' lv-embreve'}`}>
             <h3>
-              <span className="lv-ico">{ICONE_ATO[a] ?? '◆'}</span>
-              <span className="lv-h">{tutorial.length ? 'Desafios · ' : ''}Ato {a} · {fs[0]?.atoTitulo}</span>
-              <span className="lv-prog"><b>{feitas}/{fs.length}</b> fases · <b>{estrelas}/{fs.length * 3}</b>★</span>
+              <span className="lv-ico">{ico}</span>
+              <span className="lv-h">{pj.titulo}</span>
+              <span className="lv-area">{area} · {pj.nivel}{espera === 'cargo' ? ' 🔒' : ''}</span>
+              {fs.length > 0 && <span className="lv-prog"><b>{feitas}/{fs.length}</b> fases · <b>{estrelas}/{fs.length * 3}</b>★</span>}
             </h3>
-            <div className="lv-barra"><i style={{ width: `${(feitas / Math.max(1, fs.length)) * 100}%` }} /></div>
-            <div className="lv-grid">{fs.map((l, k) => cartao(l, k + 1))}</div>
+            <p className="lv-case">{pj.case}</p>
+            {fs.length > 0 && <div className="lv-barra"><i style={{ width: `${(feitas / Math.max(1, fs.length)) * 100}%` }} /></div>}
+            {fs.length > 0
+              ? <div className="lv-grid">{fs.map((l, k) => cartao(l, k + 1))}</div>
+              : <ol className="lv-plano">{pj.emBreve?.map((x) => <li key={x}>{x}</li>)}<li className="lv-plano-pe">em produção: as fases chegam numa atualização</li></ol>}
           </section>
         );
       })}
-      <section className="lv-ato">
-        <h3>Em breve</h3>
-        <div className="lv-road">
-          {ROADMAP.filter(([n]) => n > ultimoAto).map(([n, t, d]) => <div key={n} className="lv-r"><b>{ICONE_ATO[n]} Ato {n} · {t}</b><span>{d}</span></div>)}
-        </div>
-      </section>
+      {desafios.filter((l) => !l.projeto).length > 0 && (
+        <section className="lv-ato">
+          <h3><span className="lv-ico">◆</span><span className="lv-h">Outros desafios</span></h3>
+          <div className="lv-grid">{desafios.filter((l) => !l.projeto).map((l, k) => cartao(l, k + 1))}</div>
+        </section>
+      )}
     </div>
   );
 }

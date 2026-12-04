@@ -2,6 +2,7 @@ id: linux-ambiente
 ato: 0
 ato_titulo: Linux
 ordem: 6
+projeto: plantao-coop
 pedido:
   de: Time de produto
   texto: 'A vitrine precisa trocar de nome e de cor sem ninguém mexer no código. E queremos testar a versão vermelha antes de decidir.'

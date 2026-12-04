@@ -418,3 +418,19 @@
 .fc-modo-pdi .fc-livro::before { box-shadow: inset 0 0 0 2px #9fc3e655, inset 0 0 30px #0008; }
 .fc-modo-pdi .fc-livro .fc-caderno::before { background: linear-gradient(90deg, #0c1a2b, #2e5079 45%, #0c1a2b); }
 .fc-modo-pdi .fc-pagina h2 { color: #1f3b5c; }
+
+/* Projetos: o case real, a área e o cargo que abre */
+.lv-projs-tit { margin: 18px 4px 4px; font: bold 16px 'Trebuchet MS', Tahoma, sans-serif; color: #1d3b84; }
+.lv-projs-tit small { margin-left: 8px; font: 11px Tahoma, sans-serif; color: #7a7666; }
+.lv-proj { border-left: 4px solid var(--area, #6b84c9); padding-left: 10px; }
+.lv-proj.a-operacao { --area: #8a6d3b; } .lv-proj.a-plataforma { --area: #326ce5; } .lv-proj.a-release { --area: #e0662f; }
+.lv-proj.a-seguranca { --area: #b0283c; } .lv-proj.a-devex { --area: #2a9d6f; } .lv-proj.a-observabilidade { --area: #7a4fd0; } .lv-proj.a-sre { --area: #444c5c; }
+.lv-area { padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--area) 14%, #fff); color: var(--area); font-size: 11px; font-weight: bold; white-space: nowrap; }
+.lv-case { margin: 2px 0 8px; font: italic 12px/1.45 Georgia, serif; color: #5c5a4c; max-width: 80ch; }
+.lv-esperando.lv-proj h3::after { content: none; }
+.lv-plano { margin: 0; padding: 8px 12px 8px 30px; border: 1px dashed color-mix(in srgb, var(--area) 45%, #ccc); border-radius: 6px; background: #fbfaf5; columns: 2; column-gap: 28px; font-size: 12px; color: #4a4838; }
+.lv-plano li { margin: 2px 0; break-inside: avoid; }
+.lv-plano-pe { list-style: none; margin-left: -16px !important; color: #9a9580; font-style: italic; font-size: 11px; }
+.lv-embreve .lv-h { opacity: .85; }
+.fc-projeto { margin: 0 0 10px; font-size: 13px; color: #5c5a4c; }
+.fc-projeto b { display: block; color: #1f3b5c; font: bold 12px Tahoma, sans-serif; letter-spacing: .02em; text-transform: uppercase; margin-bottom: 2px; }

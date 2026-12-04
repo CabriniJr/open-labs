@@ -6,7 +6,7 @@
 // aberta). Quando você começa o desafio, as máquinas sobem e o Livro fecha:
 // a consulta passa a ser o que você escreveu à mão.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, type LevelInfo, type Pagina } from '../world';
+import { api, type LevelInfo, type Pagina, type ProjetoInfo } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { buddy } from '../buddy/store';
 import { PaginaConteudo, inline } from './Livro';
@@ -30,6 +30,11 @@ export function falaDaPagina(p: Pagina, primeira: boolean, pdi = false): string 
 export function Faculdade({ fase }: { fase?: string }) {
   const shell = useShell();
   const [lv, setLv] = useState<LevelInfo | null>(null);
+  const [projeto, setProjeto] = useState<ProjetoInfo | null>(null);
+  useEffect(() => {
+    if (!lv?.projeto) { setProjeto(null); return; }
+    api.projetos().then((ps) => setProjeto(ps.find((x) => x.id === lv.projeto) ?? null)).catch(() => {});
+  }, [lv?.projeto]);
   const [pag, setPag] = useState(0);
   const [subindo, setSubindo] = useState(false);
   const [anotei, setAnotei] = useState<Set<string>>(new Set());
@@ -98,6 +103,7 @@ export function Faculdade({ fase }: { fase?: string }) {
         <span className="fc-selo">{pdi ? '📈 PDI · 1:1 com o Marcão' : '🎓 Hora da faculdade'}</span>
         <b>{lv.titulo}</b>
         <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>
+        {pdi && projeto && <span className="fc-semrelogio" title={projeto.case}>📁 {projeto.titulo}</span>}
         {pdi && <span className="fc-semrelogio" title="As estrelas dos desafios contam para a promoção pelo PDI">★ conta pra promoção</span>}
         <ol className="fc-passos">
           {paginas.map((x, i) => (
@@ -119,6 +125,7 @@ export function Faculdade({ fase }: { fase?: string }) {
             <>
               <header><small>Capítulo {lv.ordem} · {lv.titulo}</small><h2>O desafio</h2></header>
               <div className="lb-texto">
+                {projeto && <p className="fc-projeto"><b>Projeto · {projeto.titulo}</b> {projeto.case}</p>}
                 {lv.pedido && <blockquote className="fc-pedido"><b>📨 {lv.pedido.de}</b>{lv.pedido.texto}</blockquote>}
                 <p>{lv.briefing}</p>
                 <ol className="lb-objs">{lv.objetivos?.map((o) => <li key={o}>{o}</li>)}</ol>

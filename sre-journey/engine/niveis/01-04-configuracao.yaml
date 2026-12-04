@@ -2,6 +2,7 @@ id: k8s-06-configuracao
 ato: 1
 ato_titulo: Kubernetes
 ordem: 4
+projeto: loja-no-cluster
 pedido:
   de: Time de pagamentos
   texto: 'O token do gateway de pagamento não pode ficar no código nem no Git. A vitrine nova já espera configuração e segredo: falta criar os dois.'

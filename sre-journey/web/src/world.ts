@@ -41,7 +41,9 @@ export type Snapshot = {
 };
 export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
 export type Pagina = { titulo: string; texto: string; snippets?: Snippet[]; marcao?: string; anotar?: string[] };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; trava?: 'tutorial' | 'entrevista' | 'anterior' };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' };
+/** Um projeto da carreira: case real, área e cargo mínimo; os desafios moram nele. */
+export type ProjetoInfo = { id: string; titulo: string; area: string; nivel: string; case: string; emBreve?: string[]; nivelIdx: number; aberto: boolean; fases: number };
 export type ItemCola = { cmd: string; faz: string };
 export type Colas = { pontos: number; gastos: number; preco: number; tem: Record<string, ItemCola[]>; aVenda: string[] };
 
@@ -80,6 +82,7 @@ export function useOnline(): boolean {
 
 export const api = {
   levels: (): Promise<LevelInfo[]> => fetch('/api/levels').then((r) => r.json()),
+  projetos: (): Promise<ProjetoInfo[]> => fetch('/api/projetos').then((r) => r.json()),
   start: async (id: string) => {
     const r = await fetch(`/api/levels/${id}/start`, { method: 'POST' });
     if (!r.ok) throw new Error(await r.text());
