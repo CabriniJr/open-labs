@@ -17,6 +17,7 @@ const TRAVA: Record<string, string> = {
   cargo: 'Projeto de um cargo acima: chega com a promoção.',
   entrevista: 'Abre quando você for contratado: passe na entrevista de Estagiário.',
   anterior: 'Conclua a fase anterior para abrir.',
+  empresa: 'É um projeto de outra empresa: chega quando você trabalhar lá.',
 };
 
 export function Levels() {

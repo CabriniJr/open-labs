@@ -145,8 +145,18 @@ def eyes(kind):
     elif kind == 'roll':                            # revirando os olhos
         rect(g, 15, 12, 16, 12, 'E'); rect(g, 24, 12, 25, 12, 'E')
         rect(g, 14, 10, 17, 10, 'H'); rect(g, 23, 10, 26, 10, 'H')
+    elif kind.startswith('olha_'):                  # seguindo o mouse: 8 direções
+        d = kind[5:]
+        dx = -1 if 'e' in d else 1 if 'd' in d else 0   # e(squerda) / d(ireita)
+        dy = -1 if 'c' in d else 1 if 'b' in d else 0   # c(ima) / b(aixo)
+        rect(g, 15 + dx, 13 + dy, 16 + dx, 13 + dy + (0 if dy else 1), 'E'); rect(g, 24 + dx, 13 + dy, 25 + dx, 13 + dy + (0 if dy else 1), 'E')
+        rect(g, 14, 9 + (1 if dy > 0 else 0) - (1 if dy < 0 else 0), 17, 9 + (1 if dy > 0 else 0) - (1 if dy < 0 else 0), 'H')
+        rect(g, 23, 9 + (1 if dy > 0 else 0) - (1 if dy < 0 else 0), 26, 9 + (1 if dy > 0 else 0) - (1 if dy < 0 else 0), 'H')
     return rows(g)
 
+
+for k in ('olha_c', 'olha_b', 'olha_e', 'olha_d', 'olha_ce', 'olha_cd', 'olha_be', 'olha_bd'):
+    L['eyes_' + k] = eyes(k)
 
 for k in ('open', 'closed', 'wide', 'smug', 'up', 'happy', 'roll'):
     L['eyes_' + k] = eyes(k)

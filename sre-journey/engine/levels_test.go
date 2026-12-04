@@ -209,19 +209,20 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		t.Fatal(err)
 	}
 	casos := map[string][]string{ // fase → comandos do Livro que precisam fechar objetivo
-		"k8s-05-quando-cai":    {"kubectl describe pod -l app=api", "kubectl logs deploy/site", "kubectl get pods"},
-		"k8s-04-service":       {"kubectl get pods --show-labels", "kubectl get service,endpoints web", "curl -s localhost:8080 | head -3"},
-		"k8s-03-deployment":    {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},
-		"linux-processos":      {"ps aux", "jobs"},
-		"linux-rede":           {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
-		"linux-arquivos":       {"cat /etc/os-release"},
-		"linux-01-ola-maquina": {"hostname", "whoami", "pwd", "ls --help"},
-		"linux-texto":          {"wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
-		"linux-permissoes":     {"id", `su deploy -c "cat /root/segredo.env"`},
-		"linux-ambiente":       {"env", "echo $PATH", "which python3"},
-		"linux-recursos":       {"free -m", "ps aux --sort=-%cpu | head -3", "df -h /", "du -sh dados/*"},
-		"linux-container":      {"cat /proc/1/cmdline | tr '\\0' ' '", "lsns", "cat /sys/fs/cgroup/memory.max"},
-		"linux-quando-cai":     {"tail -4 loja/loja.log", "ss -ltnp"},
+		"k8s-05-quando-cai":         {"kubectl describe pod -l app=api", "kubectl logs deploy/site", "kubectl get pods"},
+		"k8s-04-service":            {"kubectl get pods --show-labels", "kubectl get service,endpoints web", "curl -s localhost:8080 | head -3"},
+		"k8s-03-deployment":         {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},
+		"linux-processos":           {"ps aux", "jobs"},
+		"linux-rede":                {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
+		"linux-arquivos":            {"cat /etc/os-release"},
+		"linux-01-ola-maquina":      {"hostname", "whoami", "pwd", "ls --help"},
+		"linux-texto":               {"wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
+		"linux-permissoes":          {"id", `su deploy -c "cat /root/segredo.env"`},
+		"linux-ambiente":            {"env", "echo $PATH", "which python3"},
+		"linux-recursos":            {"free -m", "ps aux --sort=-%cpu | head -3", "df -h /", "du -sh dados/*"},
+		"linux-container":           {"cat /proc/1/cmdline | tr '\\0' ' '", "lsns", "cat /sys/fs/cgroup/memory.max"},
+		"linux-quando-cai":          {"tail -4 loja/loja.log", "ss -ltnp"},
+		"linux-02-primeiro-servico": {"go doc net/http.ListenAndServe", "go doc net/http", "go doc http.ListenAndServe", "ss -ltnp"},
 	}
 	for _, l := range ls {
 		for _, cmd := range casos[l.ID] {
@@ -465,6 +466,112 @@ func TestProjetosReusamPecasQueExistem(t *testing.T) {
 		}
 		for _, x := range p.Pecas {
 			existe[x] = true
+		}
+	}
+}
+
+// TestFaseAlinhadaComASkill: o que a skill sre-journey-fase manda, conferido
+// em toda fase. Cada página ensina o conceito E mostra (snippets que o
+// jogador cola ou a demo na tela do Marcão); toda demonstração tem legenda
+// (nota) e saída; o capítulo fecha ligando o conceito à plataforma; os erros
+// previsíveis têm armadilha; fase com duas máquinas comuns abre na lente Rede.
+func TestFaseAlinhadaComASkill(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		for i, p := range l.Manual {
+			if len(p.Snippets)+len(p.Demo) == 0 {
+				t.Errorf("%s: a página %q não tem demonstração (snippets ou demo)", l.ID, p.Titulo)
+			}
+			for _, s := range append(append([]Snippet{}, p.Snippets...), p.Demo...) {
+				if strings.TrimSpace(s.Nota) == "" {
+					t.Errorf("%s: página %q, %q sem nota (é a legenda do Marcão na demonstração)", l.ID, p.Titulo, s.Cmd)
+				}
+			}
+			for _, s := range p.Demo {
+				if strings.TrimSpace(s.Saida) == "" {
+					t.Errorf("%s: página %q, demo %q sem saída", l.ID, p.Titulo, s.Cmd)
+				}
+			}
+			if i == len(l.Manual)-1 {
+				quer := "Na nuvem"
+				if l.Ato > 0 {
+					quer = "Em produção"
+				}
+				if p.Titulo != quer {
+					t.Errorf("%s: a última página é %q; no ato %d ela se chama %q", l.ID, p.Titulo, l.Ato, quer)
+				}
+			}
+		}
+		if n := len(l.Mentor.Armadilhas); n < 2 {
+			t.Errorf("%s: %d armadilha(s); escreva pelo menos 2 erros previsíveis do conceito", l.ID, n)
+		}
+		comuns := 0
+		for _, n := range l.Nos {
+			if !n.k3s() {
+				comuns++
+			}
+		}
+		if comuns >= 2 && !l.temCluster() && l.Viewport != "rede" {
+			t.Errorf("%s: duas máquinas conversando abrem na lente rede (viewport: rede)", l.ID)
+		}
+	}
+}
+
+// Links da doc oficial só https; figura tem que existir em web/public/figuras.
+func TestLinksEFigurasDoLivro(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		for _, p := range l.Manual {
+			for _, k := range p.Links {
+				if !linkSeguro(k.URL) || k.Titulo == "" {
+					t.Errorf("%s / %s: link inválido %q", l.ID, p.Titulo, k.URL)
+				}
+			}
+			if p.Figura != "" {
+				if _, err := os.Stat("../web/public/figuras/" + p.Figura + ".svg"); err != nil {
+					t.Errorf("%s / %s: figura %s não existe", l.ID, p.Titulo, p.Figura)
+				}
+				if p.Legenda == "" {
+					t.Errorf("%s / %s: figura sem legenda", l.ID, p.Titulo)
+				}
+			}
+		}
+	}
+}
+
+func TestLinkSeguro(t *testing.T) {
+	for s, ok := range map[string]bool{"https://prometheus.io/docs/": true, "http://x.io": false, "file:///etc/passwd": false, "javascript:alert(1)": false, "https://": false, "https://a@b.io": false} {
+		if linkSeguro(s) != ok {
+			t.Errorf("%s: esperava %v", s, ok)
+		}
+	}
+}
+
+// Cada trecho de um destaque tem que estar na linha, na ordem listada.
+func TestDestaquesBatemComALinha(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		for _, p := range l.Manual {
+			for _, d := range p.Destaques {
+				resto := d.Linha
+				for _, pt := range d.Partes {
+					i := strings.Index(resto, pt.Trecho)
+					if pt.Trecho == "" || pt.Nota == "" || i < 0 {
+						t.Errorf("%s / %s: trecho %q fora de ordem ou ausente em %q", l.ID, p.Titulo, pt.Trecho, d.Linha)
+						break
+					}
+					resto = resto[i+len(pt.Trecho):]
+				}
+			}
 		}
 	}
 }

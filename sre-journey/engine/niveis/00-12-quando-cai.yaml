@@ -116,6 +116,9 @@ mentor:
         - 'No Kubernetes, quando o `logs` está vazio, é a vez do `describe` e dos eventos. Você vai ver isso no Ato 1.'
 manual:
   - titulo: O método
+    links:
+      - titulo: "Google SRE Book: Effective Troubleshooting"
+        url: https://sre.google/sre-book/effective-troubleshooting/
     anotar:
       - 'tenta subir → lê o erro → conserta UMA coisa → tenta de novo'
       - 'o erro de verdade costuma estar nas últimas linhas'
@@ -175,6 +178,19 @@ manual:
       As causas são as de hoje: script sem permissão ou rodando com usuário errado, um ConfigMap ou Secret que não virou variável, duas coisas querendo a mesma porta, memória acima do limite (OOMKilled). E o método também: `kubectl logs pod --previous` é o `loja.log` da tentativa que morreu, e você conserta uma coisa por vez.
 
       Você terminou o Linux. Tudo o que vem agora é isso, com mais máquinas.
+    demo:
+      - cmd: 'kubectl get pod quebrado'
+        no: notebook
+        saida: |
+          NAME       READY   STATUS             RESTARTS      AGE
+          quebrado   0/1     CrashLoopBackOff   4 (65s ago)   2m26s
+        nota: 'sobe, morre, o Kubernetes espera e tenta de novo: **CrashLoopBackOff**, e o RESTARTS contando'
+      - cmd: 'kubectl logs quebrado --previous'
+        no: notebook
+        saida: |
+          loja: subindo
+          loja: faltou a variável LOJA_MODO
+        nota: 'o `loja.log` da tentativa que morreu. A última linha diz o porquê, igual hoje'
 cola:
   - { cmd: 'tail -20 arq.log', faz: 'o fim do log, onde está o erro' }
   - { cmd: 'grep -i erro arq.log', faz: 'só as linhas de erro' }

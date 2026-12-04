@@ -5,6 +5,8 @@
   background: linear-gradient(#fff, #ece9d8 85%, #d6d0c0); white-space: nowrap; }
 .xpbtn:hover:not(:disabled) { box-shadow: inset 0 0 0 2px #f8b33088; }
 .xpbtn:disabled { color: #999; border-color: #aaa; cursor: default; }
+.xpbtn.primary { background: linear-gradient(#5fbf4a, #3a9a2c); color: #fff; font-weight: bold; border-color: #2a6e1f; }
+.done-actions { flex-wrap: wrap; }
 
 /* divisórias */
 .split { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; }
@@ -466,3 +468,31 @@
 .lv-pj-chips .f { background: #f4f4f0; border-color: #d4d1c0; color: #55523f; }
 .lv-pj-chips .u { background: #effaf2; border-color: #b9e0c3; color: #2a7a43; }
 .lv-pj-chips .p { background: #eef4ff; border-color: #c8d6f5; color: #2b4f9a; }
+
+/* a demonstração na tela do Marcão, dentro do Livro: lida, não colada */
+.lb-demo { margin-top: 10px; padding: 8px 10px 4px; border: 1px dashed #6264a788; border-radius: 6px; background: #6264a70d; }
+.lb-demo-topo { margin-bottom: 6px; font-weight: 600; color: #4b4d8f; }
+.lb-demo-topo small { margin-left: 6px; font-weight: normal; color: #77778a; }
+
+/* figura e links da doc oficial no Livro */
+.lb-figura { margin: 6px 0 12px; text-align: center; }
+.lb-figura img { max-width: 100%; max-height: 320px; border: 1px solid #c9c2ad; border-radius: 4px; background: #fffdf6; }
+.lb-figura figcaption { font-size: 11px; color: #6b6450; margin-top: 4px; font-style: italic; }
+.lb-links { margin: 14px 0 4px; padding: 4px 10px; border-left: 3px solid #3a7bd5; background: #eef4fd; border-radius: 0 4px 4px 0; font-size: 12px; }
+.lb-links summary { cursor: pointer; color: #1d4f9a; padding: 2px 0; }
+.lb-links[open] summary { margin-bottom: 4px; }
+.lb-links a { display: block; padding: 2px 0; color: #1d4f9a; text-decoration: none; font-size: 12px; cursor: pointer; }
+.lb-links a:hover { text-decoration: underline; }
+.lb-links a small { color: #7a8aa3; margin-left: 4px; }
+
+/* marca-texto: partes circuladas de uma linha de terminal */
+.dq { margin: 10px 0 14px; }
+.dq-linha { background: #1b1e24; color: #d7dae0; padding: 14px 14px 18px; border-radius: 6px; font: 15px/1.9 var(--mono, monospace); white-space: pre-wrap; margin: 0; }
+.dq-parte { position: relative; padding: 1px 2px; border: 2px solid transparent; border-radius: 4px; cursor: help; transition: border-color .2s, background .2s; border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.dq-parte i { position: absolute; top: -9px; right: -7px; font: bold 9px/13px var(--ui); font-style: normal; width: 13px; height: 13px; text-align: center; border-radius: 50%; background: var(--c); color: #fff; opacity: .55; }
+.dq-parte.foco { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 30%, transparent); }
+.dq-parte.foco i { opacity: 1; }
+.dq-notas { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+.dq-notas li { padding: 3px 8px; border-left: 3px solid transparent; border-radius: 0 4px 4px 0; opacity: .6; transition: opacity .2s, background .2s; }
+.dq-notas li .dq-n { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: var(--c); color: #fff; font-size: 10px; }
+.dq-notas li.foco { opacity: 1; border-left-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }

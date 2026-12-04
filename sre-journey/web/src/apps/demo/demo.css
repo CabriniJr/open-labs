@@ -68,6 +68,11 @@
 .dm-cartao.e-ok { border-left-color: #3ef0c0; } .dm-cartao.e-ruim { border-left-color: #ff5c7a; } .dm-cartao.e-meio { border-left-color: #ffc65c; }
 @keyframes dm-cartao { from { opacity: 0; transform: translate(-30px, -20px) scale(.3); filter: blur(4px); } }
 
+/* o cluster: não é uma máquina, é a API (igual ao viewport do jogo) */
+.dm-api { width: 56px; height: 56px; display: grid; place-items: center; font-size: 30px; color: #9fd0ff; border: 1.5px solid #6aa8ff; border-radius: 14px;
+  background: radial-gradient(circle, #16335c, #0b1526); box-shadow: 0 0 20px #4f8cff55; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.dm-cluster b { color: #9fd0ff; }
+
 /* o mouse dele */
 .dm-cursor { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; transition: transform .65s cubic-bezier(.45, .05, .25, 1); }
 .dm-cursor svg { width: 16px; height: 22px; filter: drop-shadow(1px 2px 1px #0008); }

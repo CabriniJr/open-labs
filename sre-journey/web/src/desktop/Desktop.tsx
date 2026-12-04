@@ -8,6 +8,8 @@ import { Livro } from '../apps/Livro';
 import { ColasApp } from '../apps/Colas';
 import { Faculdade } from '../apps/Faculdade';
 import { Kit } from '../apps/Kit';
+import { Tims } from '../apps/Tims';
+import { Empresa } from '../apps/empresa/Empresa';
 import { Chamada } from './Chamada';
 import { diagAuto } from '../diag';
 import { bipeChamada } from '../som/som';
@@ -29,7 +31,7 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'tims' | 'empresa' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
@@ -42,6 +44,8 @@ const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?:
   grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
   nuvem: { title: 'Nuvenzinha — Console', icon: '☁️', short: 'Nuvenzinha' },
   kit: { title: 'Kit — as peças que você construiu', icon: '🧰', short: 'Kit' },
+  tims: { title: 'Tims — chat da firma', icon: '💬', short: 'Tims' },
+  empresa: { title: 'Empresa — a sua plataforma em prod', icon: '🏢', short: 'Empresa' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -60,6 +64,8 @@ function defaultGeom(app: AppId): Geom {
     case 'grana': { const w = Math.min(560, W - 40), h = Math.min(680, H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
     case 'kit': { const w = Math.min(720, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'nuvem': { const w = Math.min(820, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'tims': { const w = Math.min(820, W - 140), h = Math.min(560, H - 40); return { x: Math.max(110, W - w - 30), y: 20, w, h }; }
+    case 'empresa': { const w = Math.min(1000, W - 120), h = Math.min(860, H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
     case 'concluida': { const w = Math.min(460, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 230), w, h: 420 }; }
   }
 }
@@ -148,6 +154,13 @@ export function Desktop() {
     }).catch(() => {});
   }, []);
 
+  // o papel de parede da empresa onde você trabalha (ganho na contratação)
+  const empAtual = (eco as unknown as { plataforma?: { empresa?: string } } | undefined)?.plataforma?.empresa ?? '';
+  useEffect(() => {
+    for (const c of [...document.body.classList]) if (c.startsWith('wall-emp-')) document.body.classList.remove(c);
+    if (empAtual) document.body.classList.add(`wall-emp-${empAtual}`);
+  }, [empAtual]);
+
   // primeira tela: a campanha aberta no desktop
   useEffect(() => { open('niveis'); }, [open]);
 
@@ -182,6 +195,11 @@ export function Desktop() {
 
   // dinheiro e prod avisam mesmo com o Marcão na tela: é o tycoon
   useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'tims' || (e.kind === 'grana' && (e.text ?? '').startsWith('Tims: '))) {
+      plim();
+      balloon('💬 Tims', <>{(e.text ?? '').replace(/^Tims: /, '')} <button className="linkbtn" onClick={() => open('tims')}>Abrir o Tims</button></>);
+      return;
+    }
     if (e.kind === 'grana') {
       const t = e.text ?? '';
       const prod = /^ALERTA|^Cliente reclamou/.test(t);
@@ -216,6 +234,8 @@ export function Desktop() {
           <DeskIcon ico="💰" label="Grana" onOpen={() => open('grana')} />
           <DeskIcon ico="☁️" label="Nuvenzinha" onOpen={() => open('nuvem')} />
           <DeskIcon ico="🧰" label="Kit" onOpen={() => open('kit')} />
+          <DeskIcon ico="💬" label="Tims" onOpen={() => open('tims')} />
+          <DeskIcon ico="🏢" label="Empresa" onOpen={() => open('empresa')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -241,6 +261,8 @@ export function Desktop() {
               {app === 'grana' && <Grana />}
               {app === 'nuvem' && <Nuvem />}
               {app === 'kit' && <Kit />}
+              {app === 'tims' && <Tims />}
+              {app === 'empresa' && <Empresa />}
               {app === 'concluida' && <LevelDone />}
             </Window>
           );
@@ -273,6 +295,8 @@ export function Desktop() {
               <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
               <MenuItem ico="💰" label="Carreira & Grana" sub="saldo, entrevistas, extrato" onClick={() => open('grana')} />
               <MenuItem ico="☁️" label="Nuvenzinha" sub="o que você pôs em prod" onClick={() => open('nuvem')} />
+              <MenuItem ico="💬" label="Tims" sub="o chat da firma: times, alertas, Marcão" onClick={() => open('tims')} />
+              <MenuItem ico="🏢" label="Empresa" sub="a plataforma que você montou" onClick={() => open('empresa')} />
             </div>
             <div className="mc2">
               <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 2" disabled />

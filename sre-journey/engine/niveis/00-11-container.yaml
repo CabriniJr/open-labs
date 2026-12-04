@@ -81,6 +81,11 @@ mentor:
         - 'TERM é 15, então quem morre por TERM sai com 143. Você vai ver esses dois números muito no Kubernetes.'
 manual:
   - titulo: Um container é um processo
+    figura: container-processo
+    legenda: "Um container é um processo comum do kernel, com uma visão isolada (namespaces) e um teto (cgroups)."
+    links:
+      - titulo: "Docker: What is a container?"
+        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/
     anotar:
       - 'container = processo comum + namespaces + cgroups'
       - 'mesmo kernel da máquina (não é máquina virtual)'
@@ -98,6 +103,9 @@ manual:
         saida: '/sbin/docker-init -- sleep infinity'
         nota: 'o `/proc` é o kernel mostrando os processos como arquivos; o `tr` troca os separadores invisíveis por espaço'
   - titulo: Namespaces, a visão isolada
+    links:
+      - titulo: "man7.org: namespaces(7)"
+        url: https://man7.org/linux/man-pages/man7/namespaces.7.html
     anotar:
       - '`lsns` lista: pid, net, uts (nome), mnt (arquivos), ipc, user'
       - 'pid: só vê os próprios processos · net: rede própria · uts: hostname próprio'
@@ -110,6 +118,7 @@ manual:
       - **mnt** → a árvore de arquivos
     snippets:
       - cmd: lsns
+        nota: 'cada linha é um namespace (mnt, uts, pid, net…) e o PID 1 dono de todos é o processo que começou o container'
         no: node-1
         saida: |2
                   NS TYPE   NPROCS PID USER COMMAND
@@ -120,6 +129,9 @@ manual:
           4026532318 cgroup      4   1 root /sbin/docker-init -- sleep infinity
           4026532319 net         4   1 root /sbin/docker-init -- sleep infinity
   - titulo: Cgroups, o teto
+    links:
+      - titulo: "man7.org: cgroups(7)"
+        url: https://man7.org/linux/man-pages/man7/cgroups.7.html
     anotar:
       - 'teto de memória: `cat /sys/fs/cgroup/memory.max` (bytes)'
       - 'bytes → MB: ÷ 1024 ÷ 1024 · `echo $((N/1024/1024))`'
@@ -133,9 +145,11 @@ manual:
       O `$?` guarda só o código do **último** comando. Leia logo depois.
     snippets:
       - cmd: cat /sys/fs/cgroup/memory.max
+        nota: 'o teto em bytes que o cgroup põe no container inteiro'
         no: node-1
         saida: '268435456'
       - cmd: echo $((268435456/1024/1024))
+        nota: '256: os mesmos 256 MB do `memoria_mb` da máquina. Passou disso, o kernel mata'
         no: node-1
         saida: '256'
       - cmd: python3 comilao.py
@@ -160,6 +174,25 @@ manual:
       - Quando o `kubectl describe pod` mostrar **OOMKilled** com **Exit Code 137**, é o comilão: o app passou do limite e o kernel matou. O conserto é dar mais memória ou descobrir quem está vazando.
 
       Você não precisa de uma máquina virtual para entender um Pod. Precisa deste capítulo.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- cat /sys/fs/cgroup/memory.max'
+        no: notebook
+        saida: '268435456'
+        nota: 'num Pod com `limits.memory: 256Mi`: o mesmo arquivo de hoje, o mesmo 268435456'
+      - cmd: 'kubectl get pod comilao'
+        no: notebook
+        saida: |
+          NAME      READY   STATUS      RESTARTS   AGE
+          comilao   0/1     OOMKilled   0          97s
+        nota: 'o comilão de hoje num Pod: STATUS `OOMKilled`'
+      - cmd: 'kubectl describe pod comilao | grep -A3 ''State:'''
+        no: notebook
+        saida: |2
+              State:          Terminated
+                Reason:       OOMKilled
+                Exit Code:    137
+                Started:      Fri, 04 Dec 2026 14:23:53 +0000
+        nota: '`Exit Code: 137` = 128 + 9: o KILL do kernel. Você vai ler isso em produção'
 cola:
   - { cmd: 'cat /proc/1/cmdline | tr ''\0'' '' ''', faz: 'quem é o PID 1' }
   - { cmd: 'lsns', faz: 'os namespaces (isolamentos)' }

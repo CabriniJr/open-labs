@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" font-family="monospace" font-size="12">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker>
+  <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a7bd5"/></marker></defs>
+  <rect width="560" height="240" fill="#fffdf6"/>
+  <g>
+    <rect x="20" y="30" width="130" height="50" rx="6" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="85" y="52" text-anchor="middle" font-weight="bold">fila</text><text x="85" y="68" text-anchor="middle" font-size="11">:8080/metrics</text>
+    <rect x="20" y="100" width="130" height="50" rx="6" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="85" y="122" text-anchor="middle" font-weight="bold">api</text><text x="85" y="138" text-anchor="middle" font-size="11">:8080/metrics</text>
+    <rect x="20" y="170" width="130" height="50" rx="6" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="85" y="192" text-anchor="middle" font-weight="bold">pagamentos</text><text x="85" y="208" text-anchor="middle" font-size="11">:8080/metrics</text>
+  </g>
+  <rect x="230" y="85" width="140" height="70" rx="8" fill="#f6d2c8" stroke="#c0392b" stroke-width="2"/>
+  <text x="300" y="112" text-anchor="middle" font-weight="bold">Prometheus</text><text x="300" y="130" text-anchor="middle" font-size="11">guarda as séries</text><text x="300" y="145" text-anchor="middle" font-size="11">(TSDB em disco)</text>
+  <g stroke="#c0392b" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M230 105 L152 57"/><path d="M230 120 L152 125"/><path d="M230 135 L152 193"/>
+  </g>
+  <text x="190" y="22" text-anchor="middle" fill="#c0392b" font-weight="bold">pull: GET /metrics</text><text x="190" y="36" text-anchor="middle" fill="#c0392b" font-size="11">a cada scrape_interval</text>
+  <rect x="440" y="90" width="100" height="60" rx="8" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2"/>
+  <text x="490" y="117" text-anchor="middle" font-weight="bold">Grafana</text><text x="490" y="134" text-anchor="middle" font-size="11">só desenha</text>
+  <path d="M440 120 L372 120" stroke="#3a7bd5" stroke-width="2" marker-end="url(#b)"/>
+  <text x="406" y="110" text-anchor="middle" fill="#3a7bd5" font-size="11">PromQL</text>
+</svg>

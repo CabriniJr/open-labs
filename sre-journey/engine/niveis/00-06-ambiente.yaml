@@ -85,6 +85,9 @@ mentor:
         - 'Nunca ponha a senha no código ou no git. No ambiente, vinda de um cofre, é o mínimo.'
 manual:
   - titulo: O ambiente de um processo
+    links:
+      - titulo: "man7.org: environ(7)"
+        url: https://man7.org/linux/man-pages/man7/environ.7.html
     anotar:
       - 'ambiente = lista NOME=valor que o processo herda do pai'
       - '`env` lista · `echo $NOME` lê uma · `$` = "o valor de"'
@@ -99,6 +102,7 @@ manual:
       O **PATH** é especial: é a lista de pastas onde o shell procura um comando quando você digita só o nome. É por isso que `ls` funciona e `deploy.sh` não (a pasta atual não está no PATH).
     snippets:
       - cmd: env
+        nota: 'cada linha é `NOME=valor`: é isso que todo programa que você rodar daqui herda'
         no: node-1
         saida: |
           HOSTNAME=node-1
@@ -107,6 +111,7 @@ manual:
           SHLVL=1
           PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       - cmd: echo $PATH
+        nota: 'as pastas, separadas por `:`, onde o shell procura o comando, na ordem'
         no: node-1
         saida: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
       - cmd: which python3
@@ -126,6 +131,7 @@ manual:
       Sem espaço em volta do `=`: `COR = azul` o shell entende como um comando chamado `COR`.
     snippets:
       - cmd: 'export COR=azul; bash -c ''echo o filho vê $COR'''
+        nota: 'o `bash -c` é outro processo e mesmo assim viu `azul`: o `export` passa para os filhos'
         no: node-1
         saida: 'o filho vê azul'
       - cmd: 'X=1 bash -c ''echo só ali $X''; echo "depois: $X"'
@@ -135,6 +141,9 @@ manual:
           depois:
         nota: 'a variável na frente do comando morreu com ele'
   - titulo: Configuração fora do código
+    links:
+      - titulo: "The Twelve-Factor App: Config"
+        url: https://12factor.net/config
     anotar:
       - 'o código lê `os.environ.get("NOME", padrão)`'
       - 'mesmo programa + ambiente diferente = comportamento diferente'
@@ -156,6 +165,17 @@ manual:
       Na nuvem, a regra é **uma imagem, vários ambientes**: o mesmo container roda em teste e em produção, e o que muda é o ambiente (endereço do banco, nível de log, nome da loja). É um dos princípios do "12-factor app".
 
       No Kubernetes você define as variáveis no `env:` do Pod, com valores que vêm de um **ConfigMap** (configuração comum) ou de um **Secret** (senhas e tokens). E o erro mais comum de app que não sobe depois de um deploy? Variável que faltou. Igual ao `faltou a variável LOJA_NOME` de hoje.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- env | grep LOJA'
+        no: notebook
+        saida: |
+          LOJA_MODO=prod
+          LOJA_NOME=Cooperativa
+        nota: 'o mesmo `env | grep` de hoje, num Pod da firma: as variáveis chegaram de um ConfigMap'
+      - cmd: 'kubectl get configmap loja-config -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'prod'
+        nota: '`prod` aqui; no ambiente de teste o mesmo ConfigMap diz `teste`. A imagem é a mesma'
 cola:
   - { cmd: 'env / printenv', faz: 'todas as variáveis do ambiente' }
   - { cmd: 'echo $NOME', faz: 'o valor de uma variável' }

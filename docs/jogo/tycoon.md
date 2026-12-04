@@ -10,6 +10,26 @@ Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](p
 
 ![Entrega paga e produto indo para prod](demo/tycoon-entrega.png)
 
+## A plataforma da empresa (desde a iFomi)
+
+A partir de Júnior I chega uma proposta pelo 💬 **Tims** (o chat da firma).
+Na empresa você não escreve as apps: roda as apps dos times de dev e monta
+a plataforma onde eles vivem. O app 🏢 **Empresa** mostra o escritório em
+pixel art com o calendário andando, o placar de cada time (SLA, toil,
+deploys) e a sala de servidores.
+
+- Cada vaga da sala (`engine/empresas.yaml`) é uma capacidade, como a
+  Observabilidade. Ela só entra em prod depois do desafio dela feito.
+- Peça em prod melhora os placares de quem adotou: SLA visível, menos toil,
+  mais deploys. Um problema num time sem observabilidade vira 🔥 (ninguém
+  sabe o que é); com ela vira 🔔 (o alerta chega ao time e ele age).
+- Peça em prod também quebra: os eventos do roteiro
+  (`engine/roteiros/ifomi.yaml`) têm escolhas no Tims, cada uma com o custo
+  explicado (retenção × disco × cardinalidade).
+- O custo mensal sai do orçamento de plataforma; o que estoura sai do seu
+  bônus. Tudo puro e testado em `engine/plataforma.go` e `engine/roteiro.go`.
+- O Marcão sempre vai junto para a empresa nova, cada vez mais inconformado.
+
 ## O laço
 
 1. **Fase = entrega (freela).** Paga `base × qualidade × prazo`:

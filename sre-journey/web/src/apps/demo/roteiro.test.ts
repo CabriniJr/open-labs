@@ -40,6 +40,27 @@ describe('roteiroDa', () => {
     expect(r).toHaveLength(4);
     expect(r[1].fala).toBe('Olha o STATUS');
     expect(r[0].fala).toContain('kubectl expose');
-    expect(maquinasDo(r)).toEqual(['estacao', 'web']);
+    expect(maquinasDo(r)).toEqual(['estacao', 'web', 'cluster']);   // kubectl fala com a API
+  });
+});
+
+describe('a tela do Marcão (demo:)', () => {
+  it('a demo vem depois dos snippets, marcada como dele, e o kubectl leva o cluster para o mini viewport', () => {
+    const r = roteiroDa({ titulo: 'Na nuvem', texto: '', demo: [
+      { cmd: 'kubectl get pod quebrado', no: 'notebook', saida: 'NAME  READY  STATUS\nquebrado  0/1  CrashLoopBackOff\n', nota: 'o STATUS' },
+    ] });
+    expect(r.map((p) => !!p.dele)).toEqual([false, true, true, false]);
+    expect(r[1].fala).toContain('cluster da firma');
+    expect(r[2]).toMatchObject({ api: true, no: 'notebook', efeito: { tipo: 'cartoes', tipoObj: 'Pod' } });
+    expect(maquinasDo(r)).toEqual(['notebook', 'cluster']);
+  });
+  it('fase com cluster: a estação fica, o cluster-1 vira a API', () => {
+    const r = roteiroDa({ titulo: 'x', texto: '', snippets: [{ cmd: 'kubectl get nodes', no: 'estacao', saida: '' }] }, { cluster: true });
+    expect(maquinasDo(r, true)).toEqual(['estacao', 'cluster']);
+  });
+  it('sem kubectl, sem cluster', () => {
+    const r = roteiroDa({ titulo: 'x', texto: '', demo: [{ cmd: 'cat app.conf', no: 'node-1', saida: 'porta=8080' }] });
+    expect(maquinasDo(r)).toEqual(['node-1']);
+    expect(r[1].fala).toBe('Olha na minha máquina.');
   });
 });

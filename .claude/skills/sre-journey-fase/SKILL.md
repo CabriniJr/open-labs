@@ -12,6 +12,28 @@ fecha). Durante o desafio a única consulta é o caderno de papel do jogador.
 Isso define tudo abaixo: **nenhuma fase pede algo que a aula não ensinou**, e
 a aula diz explicitamente o que vale anotar.
 
+## 0. As cinco coisas que precisam estar alinhadas
+
+Toda fase nova (e toda revisão) confere estas cinco, nesta ordem. O teste
+`TestFaseAlinhadaComASkill` (`engine/levels_test.go`) cobra o que dá para
+cobrar por máquina; o resto é você jogando.
+
+1. **O case.** Tutorial ensina o básico sem emprego; desafio chega como
+   `pedido` de alguém, dentro de um `projeto` (case real, área, cargo). O
+   pedido diz o problema na voz de quem tem o problema, nunca o comando.
+2. **A curva.** Um conceito novo por fase, só usando os anteriores (§1). A
+   fase seguinte reusa; o projeto adiante reusa a peça (`produz`/`usa`).
+3. **A aula (Faculdade no tutorial, PDI depois).** Cada página tem **o
+   conceito e uma demonstração**: snippets (que o jogador cola) e/ou `demo`
+   (a tela do Marcão). Sem página só de texto. O PDI abre pelo pedido
+   (a engine monta: "Chegou pedido de X, e pra ele você precisa de Y").
+4. **O método.** Além de conceitos, ensine **como achar a resposta sozinho**
+   (§5.1): ler a documentação, perguntar para a ferramenta, achar a imagem
+   oficial. Pelo menos uma página de método a cada ato.
+5. **O viewport.** A fase abre na lente que mostra o conceito (§2,
+   `viewport:`), e a demonstração desenha igual: máquinas, pacotes, portas e,
+   quando tem `kubectl`, a API do cluster recebendo o pedido.
+
 Fases moram em `sre-journey/engine/niveis/<ato>-<ordem>-<slug>.yaml`, embutidas
 na engine. O roteiro da campanha (o que cada fase ensina, em ordem) está em
 `docs/jogo/livro.md`; atualize a tabela de lá no mesmo commit.
@@ -70,7 +92,10 @@ dicas: [...]               # 3–4, da mais vaga à quase-resposta; cada uma cus
 tempo_max: 300             # segundos para a 3ª estrela (conta só no desafio)
 conclusao: >               # o conceito em uma frase + onde ele volta mais adiante
 desbloqueia: 'Fase 4: Endereço e nome'
-viewport: rede             # opcional: fisico (padrão) | rede | k8s
+viewport: rede             # fisico (padrão) | rede | k8s — a lente que mostra o conceito:
+                           #   rede quando duas máquinas conversam (obrigatório com 2+ nós comuns),
+                           #   fisico para processo/arquivo/recurso; fases k3s seguem o kubectl
+                           #   (contexto mergulha no cluster, namespace na árvore)
 mentor: { intro, objetivos, eventos, perguntas, armadilhas }   # §4
 coletaveis: [...]          # opcional: easter egg lido com cat (vira item do Marcão)
 produto / habilita / entrega   # opcional: o que vira produto no tycoon
@@ -113,9 +138,37 @@ Regras que já custaram bug:
   `TestOLivroEnsinaOQueAFasePede` (`engine/levels_test.go`).
 - Aceite as variações razoáveis (`ps aux | ps -ef | top`, `-c 3` em qualquer
   posição), mas não aceite o comando errado do conceito.
+- O `api` lê o JSON do apiserver, que escapa `<`, `>` e `&` como `\u003c`,
+  `\u003e`, `\u0026`. Regex de conteúdo com esses caracteres aceita os dois
+  (`(>|\\u003e)` no YAML), senão nunca casa.
 - Objetivo é observável e um verbo: "Mate o sleep com kill", não "Entenda sinais".
 - Cada fase k3s começa do zero (cluster novo): o primeiro objetivo refaz
   contexto/namespace, que o jogador já sabe — rápido, mas presente.
+
+### 3.1 POC em par (`modo: par`) e projetos de empresa
+
+A **primeira vez de uma ferramenta grande** (Prometheus, Gitea, Kafka…) é
+uma fase `modo: par`: o Marcão instala junto com o jogador, com as máquinas
+ligadas e a internet real (as imagens vêm do Docker Hub de verdade). Regras:
+
+- Todo objetivo tem `fala:` (o pedido do Marcão, com o porquê) e `dica:` (o
+  comando, para quem travar). Só o passo atual aparece e só ele é conferido,
+  em ordem. Sem relógio, uma estrela, sem pagamento: a fase produz a POC no
+  kit (`produz:`), e é o **desafio seguinte** (`usa:`) que cobra de verdade.
+- O método vem antes do comando: achar a imagem oficial, escolher e
+  **fixar** a versão pelas tags do registry (API do Hub), ler a doc da
+  imagem (portas, volumes, variáveis). Uma página de método no capítulo.
+- Confira pelo apiserver o que dá: `api` com o proxy de Service
+  (`/api/v1/namespaces/obs/services/prometheus:9090/proxy/api/v1/targets`)
+  enxerga a ferramenta por dentro sem depender de `http`.
+- Configuração de POC (login anônimo, `kubectl create`) é dita como POC; a
+  última página ("Em produção") diz o que muda em prod.
+
+Projeto com `empresa: <id>` (`engine/projetos.yaml`, empresas em
+`engine/empresas.yaml`) só abre trabalhando lá. A vaga da sala de servidores
+(`vagas[].fase`) só libera com o desafio feito: aprender antes de pôr em prod.
+O roteiro de eventos (`engine/roteiros/<empresa>.yaml`) cria a dor que a
+próxima fase resolve; o tycoon é moldura, o ensino está nas fases.
 
 ## 4. O Marcão (mentor)
 
@@ -153,18 +206,43 @@ humilha. Ele **explica o que acabou de acontecer**, não o que fazer a seguir.
     - '`kill -9` = KILL, o kernel arranca: último recurso'
   marcao: '...'                 # opcional: a fala do Marcão nesta página
   texto: |                      # **negrito**, `código`, listas com "- "
-  snippets:
+  snippets:                     # o jogador cola (▶ terminal) e o Marcão faz na demonstração
     - { cmd: 'kill %1', no: node-1, saida: '[1]+  Terminated  sleep 300', nota: 'o que olhar na saída' }
+  demo:                         # opcional: a tela DO MARCÃO, o que não cabe nas máquinas da fase
+    - { cmd: 'kubectl get pod quebrado', no: notebook, saida: '...', nota: 'a legenda dele' }
 ```
+
+**A demonstração.** Toda página tem uma: o botão "▶ Ver o Marcão fazer" abre
+a call (estilo Teams), ele compartilha a tela, o mouse vai até o terminal e
+ele digita os `snippets` e depois os `demo` da página, com a `nota` como
+legenda e o mini viewport reagindo (tabela vira cartões, servidor acende
+porta, `curl` manda pacote, `kubectl` vai até a API do cluster). É o mesmo
+roteiro que os testes jogam (`web/src/apps/demo/roteiro.ts`).
+
+- `snippets` rodam nas máquinas da fase (`no` precisa existir nela).
+- `demo` roda no **notebook do Marcão** (`no: notebook`, conectado ao
+  cluster da firma) ou numa máquina igual à da fase. Use para mostrar o
+  conceito onde ele importa (o Pod, o cluster de produção) antes do jogador
+  chegar lá: é o gancho da campanha. No Livro aparece como "🎥 Na tela do
+  Marcão", sem botão de colar. Nunca é objetivo.
+- **Toda `nota` é obrigatória**: é a fala dele. Diz o que olhar, na voz dele.
+- Saída de `demo` com `kubectl` é de verdade também: suba um k3s de rascunho
+  (`docker run -d --privileged --hostname cluster-1 rancher/k3s:v1.31.4-k3s1
+  server --disable traefik`), importe a imagem do jogo (`docker save
+  sre-journey/node:0.1 | docker exec -i <k3s> ctr images import -`), crie os
+  objetos e capture. Contextos do notebook: `firma-prod` (ns `loja`) e
+  `firma-teste`.
 
 - Ordem do texto: **o conceito → por que importa em produção → o comando**.
 - `saida` é a de verdade: rode na imagem do jogo antes de escrever
   (`docker run --rm --init --memory 256m --memory-swap 256m --hostname node-1
   sre-journey/node:0.1 bash -c '...'`, igual ao nó do jogo: sem swap).
   Saída que começa com espaço (tabela do `free`, do `lsns`) pede `saida: |2`.
-- A última página é **Na nuvem**: onde o conceito aparece em plataforma (Pod,
-  VPC, `limits`, `securityContext`, ConfigMap/Secret, CrashLoopBackOff), com
-  `anotar` próprio.
+- A última página fecha ligando a fase à plataforma, com `anotar` próprio e
+  uma `demo` no cluster da firma: no Ato 0 se chama **Na nuvem** (onde o
+  conceito aparece: Pod, VPC, `limits`, `securityContext`, ConfigMap/Secret,
+  CrashLoopBackOff); do Ato 1 em diante, **Em produção** (o mesmo conceito
+  num cluster de empresa: vários times, histórico, filtros do plantão).
 - `nota` diz **o que olhar** na saída, não repete o comando.
 - `anotar`: 2–4 itens do tamanho de uma linha de caderno; é o que o jogador
   precisa ter na mão para fazer o desafio sem o Livro. Releia os objetivos e
@@ -173,6 +251,30 @@ humilha. Ele **explica o que acabou de acontecer**, não o que fazer a seguir.
   inclusive o erro que o esqueleto dá antes de completar.
 - Sem `marcao`, o Marcão lê o título e o primeiro item de `anotar`; escreva
   `marcao` quando a página tem uma pegadinha que merece ser dita.
+
+### 5.1 Páginas de método
+
+Conceito diz **o que é**; método diz **como você descobre sozinho** o que
+ninguém te ensinou. Um sênior não sabe tudo: sabe procurar. Toda vez que a
+fase usa uma ferramenta grande demais para caber no capítulo (uma linguagem,
+uma API, uma ferramenta open source), escreva uma página de método:
+
+- **Ler a documentação de um pacote**: `go doc net/http.ListenAndServe`
+  (fase 0.9). Ler a assinatura (o que recebe, o que devolve) e o caso comum.
+- **Perguntar para a ferramenta**: `--help`, `man`, `kubectl explain
+  service.spec.ports` (fase 1.3). Não decorar YAML.
+- **Achar e trazer uma ferramenta open source** (quando os projetos subirem
+  Gitea, Jenkins, OpenBao): achar a imagem oficial, ler o README/a doc da
+  imagem (portas, volumes, variáveis), rodar local, e só então configurar.
+  O jogo não tem internet: a "loja" é o registry local da cooperativa, e o
+  método é o mesmo.
+- **Ler o erro antes de chutar**: o método da fase "Quando cai" (ler, mudar
+  uma coisa, repetir).
+
+Página de método tem snippet que o jogador roda, `anotar` com o método (não
+só o comando) e, quando der, um objetivo que pede usar o método antes de
+fazer (`go doc` antes de escrever o servidor). Tudo funciona offline:
+confira na imagem do jogo antes.
 
 ## 6. A cola
 
@@ -197,5 +299,10 @@ de teste com HOME e porta separados, como explica o cabeçalho do script. A fase
 só está pronta quando conclui no e2e e as falas do Marcão impressas no fim
 fazem sentido.
 
-Por fim: tabela da campanha em `docs/jogo/livro.md`, `make desktop` e commit
-(sem o binário `engine/engine`).
+Abra a Faculdade/PDI de cada página nova e assista a demonstração inteira:
+a legenda faz sentido sem o texto do Livro? O mini viewport mostrou o
+conceito (o cluster, o pacote, a porta)?
+
+Por fim: tabela da campanha em `docs/jogo/livro.md`, `make desktop`, copiar
+`bin/sre-journey-desktop` para `~/SRE-Journey` (é o que o atalho abre) e
+commit (sem o binário `engine/engine`).

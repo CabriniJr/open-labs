@@ -45,6 +45,9 @@ arquivos:
       	log.Println("servidor da cooperativa subindo na :8080")
       }
 objetivos:
+  - id: doc
+    texto: Leia a documentação do ListenAndServe com go doc antes de escrever
+    check: { tipo: historico, no: node-1, regex: '^\s*go\s+doc\s+\S*(http|ListenAndServe)' }
   - id: html
     texto: Termine o servidor em /root/site/main.go (os três TODOs)
     check: { tipo: arquivo, no: node-1, caminho: site/main.go, regex: '(?s)HandleFunc\(.*ListenAndServe\(' }
@@ -75,6 +78,7 @@ mentor:
     - 'Hoje você escreve código. Pouco, prometo. O esqueleto está em `site/main.go`, com três buracos marcados TODO.'
     - 'Lê o capítulo do Livro antes: ele explica cada linha. Go é chato com detalhe, e isso é bom.'
   objetivos:
+    doc: 'Isso. Leu a assinatura antes de escrever: recebe o endereço e um handler que pode ser nil, devolve erro. Agora o TODO 3 não é chute.'
     html: 'Código escrito. Lindo. Inútil. Código parado no disco não atende ninguém: falta ele virar um processo. `go run` compila e roda.'
     listen: 'O anel verde acendeu no rack: tem um processo **ouvindo** na 8080. É o seu programa, com PID e tudo.'
     ss: 'LISTEN na 8080, e o processo dono é o seu binário. Quando der "address already in use", é aqui que você vai olhar.'
@@ -83,6 +87,8 @@ mentor:
     listen: 'Opa, {no} abriu a porta :{porta}. O anel no rack é ela.'
     processo: 'LED novo no {no}: o seu servidor virou processo.'
   armadilhas:
+    - saida: 'no buildable Go source files'
+      fala: ['O `go doc` sem o pacote procura na pasta onde você está, e aqui não tem código Go.', 'Diz o pacote inteiro: `go doc net/http.ListenAndServe`. Ou entra na pasta do projeto antes.']
     - saida: 'imported and not used'
       fala: ['Go não compila com import sobrando. O esqueleto importa `fmt` e `log`, e eles só são usados quando você termina os TODOs.', 'Termina os TODOs (ou apaga o import que não for usar) e roda de novo.']
     - saida: 'undefined: '
@@ -110,6 +116,9 @@ mentor:
         - 'Mudou o código? Para o antigo e roda de novo: o processo que está rodando é o binário velho, ele não lê o arquivo de novo.'
 manual:
   - titulo: Um servidor é um processo ouvindo numa porta
+    links:
+      - titulo: "man7.org: ss(8)"
+        url: https://man7.org/linux/man-pages/man8/ss.8.html
     anotar:
       - 'IP leva à máquina, PORTA leva ao programa'
       - 'servidor = processo OUVINDO (listen) numa porta, que não termina'
@@ -129,6 +138,11 @@ manual:
           LISTEN  *:8080               users:(("main",pid=212,fd=3))
         nota: '`*:8080` quer dizer "em todas as interfaces": aceita pedidos vindos da rede, não só da própria máquina. `main` é o nome do binário que o `go run` compilou'
   - titulo: Um servidor em Go
+    links:
+      - titulo: "Go: package net/http"
+        url: https://pkg.go.dev/net/http
+      - titulo: "A Tour of Go"
+        url: https://go.dev/tour/
     anotar:
       - '`http.HandleFunc("/", f)`: o caminho / é atendido por f'
       - '`http.ListenAndServe(":8080", nil)`: ouve e bloqueia'
@@ -148,6 +162,7 @@ manual:
       `go run main.go` compila e roda de uma vez. A primeira vez demora uns segundos (está compilando a biblioteca padrão); as próximas são rápidas.
     snippets:
       - cmd: go version
+        nota: 'o Go está instalado na máquina: dá para compilar e rodar ali mesmo'
         no: node-1
         saida: |
           go version go1.22.2 linux/amd64
@@ -162,7 +177,49 @@ manual:
         saida: |
           2026/12/03 21:10:04 servidor da cooperativa subindo na :8080
         nota: 'com `&` o terminal volta, e você pode testar daqui mesmo com `curl localhost:8080`'
+  - titulo: Ninguém sabe Go inteiro (go doc)
+    links:
+      - titulo: "Go: go doc"
+        url: https://pkg.go.dev/cmd/go#hdr-Show_documentation_for_package_or_symbol
+    anotar:
+      - 'método: não decore, aprenda a achar. `go doc pacote.Nome`'
+      - 'a doc diz: o que recebe, o que devolve, e o caso comum'
+      - '`go doc` roda dentro da pasta do projeto ou com o pacote completo (`net/http`)'
+    marcao: 'Confissão: eu não sei de cabeça metade do que uso. Sei onde procurar. Isso é a habilidade, não a memória.'
+    texto: |
+      Nenhum sênior sabe a linguagem inteira, nem a biblioteca padrão, nem as bibliotecas de terceiros. O que ele sabe é um **método**: achar o pacote certo, abrir a **documentação** e ler a assinatura antes de usar.
+
+      Em Go a doc vem junto com a linguagem, sem internet: `go doc` mostra o pacote, a função e o comentário de quem escreveu. Leia sempre três coisas: **o que ela recebe** (os parâmetros e os tipos), **o que ela devolve** (em Go, quase sempre um `error` junto) e **o caso comum** que o texto explica.
+
+      O mesmo método vale para qualquer biblioteca open source: o pacote tem um nome, a documentação mora ao lado do código (em Go, no pkg.go.dev, que é o `go doc` na web), e o exemplo da doc é por onde começar. Quando o seu código der erro, volte na doc antes de chutar.
+    snippets:
+      - cmd: 'go doc net/http.ListenAndServe'
+        no: node-1
+        saida: |
+          package http // import "net/http"
+
+          func ListenAndServe(addr string, handler Handler) error
+              ListenAndServe listens on the TCP network address addr and then calls
+              Serve with handler to handle requests on incoming connections. Accepted
+              connections are configured to enable TCP keep-alives.
+
+              The handler is typically nil, in which case DefaultServeMux is used.
+
+              ListenAndServe always returns a non-nil error.
+        nota: 'a assinatura responde o TODO 3: recebe o endereço (`":8080"`) e um handler, que **pode ser nil**; e sempre devolve um erro, por isso o `log.Fatal` em volta'
+      - cmd: 'go doc fmt.Fprintf'
+        no: node-1
+        saida: |
+          package fmt // import "fmt"
+
+          func Fprintf(w io.Writer, format string, a ...any) (n int, err error)
+              Fprintf formats according to a format specifier and writes to w. It returns
+              the number of bytes written and any write error encountered.
+        nota: 'o `F` é de "escreve num lugar": o primeiro parâmetro é onde (o `w` da resposta). É por isso que o TODO 1 começa com `w`'
   - titulo: Testando de dentro (curl localhost)
+    links:
+      - titulo: "curl: tutorial"
+        url: https://curl.se/docs/tutorial.html
     anotar:
       - 'teste primeiro de dentro: `curl localhost:8080`'
       - 'Connection refused = ninguém ouvindo nessa porta'
@@ -177,6 +234,7 @@ manual:
       - Mudou o código? O processo que está rodando é o binário antigo: pare (`kill %1`) e rode de novo.
     snippets:
       - cmd: curl localhost:8080
+        nota: 'o HTML veio do seu servidor: alguém ouvindo na 8080 respondeu'
         no: node-1
         saida: '<h1>cooperativa</h1>'
       - cmd: kill %1 && cd ~/site && go run main.go &
@@ -192,8 +250,21 @@ manual:
       Cada **microsserviço** de uma empresa é isto: um processo ouvindo numa porta, empacotado num container. O seu servidor em Go, com uma imagem em volta, já é um serviço que o Kubernetes sabe rodar.
 
       Um detalhe que derruba muita gente: o servidor tem que ouvir em **todas as interfaces** (`:8080`), não só em `localhost:8080`. Ouvindo só no localhost, ele funciona no teste de dentro e fica invisível para o resto da rede, inclusive para o Kubernetes. No YAML do Pod, o `containerPort` é a porta que o processo ouve, a mesma do `ListenAndServe`.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- ss -ltn'
+        no: notebook
+        saida: |
+          State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+          LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*          
+        nota: 'o `ss -ltn` de hoje dentro de um Pod: `0.0.0.0:8080` é ouvir em todas as interfaces, o certo'
+      - cmd: 'kubectl get deploy web -o jsonpath=''{.spec.template.spec.containers[0].ports}'''
+        no: notebook
+        saida: |
+          [{"containerPort":8080,"protocol":"TCP"}]
+        nota: 'no YAML, o `containerPort` é essa mesma 8080: a porta que o processo ouve'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
+  - { cmd: 'go doc net/http.ListenAndServe', faz: 'a doc de uma função, sem internet' }
   - { cmd: 'go run main.go', faz: 'compila e roda (& para o fundo)' }
   - { cmd: 'go build -o app .', faz: 'gera o binário' }
   - { cmd: 'http.HandleFunc("/", f)', faz: 'o caminho / é atendido pela função f' }

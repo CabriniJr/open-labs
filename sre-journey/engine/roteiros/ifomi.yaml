@@ -1,0 +1,37 @@
+# O roteiro da iFomi: eventos que contam a história e criam a dor que a
+# próxima coisa a aprender resolve. dia: dias de jogo desde que você entrou;
+# depois_da_peca: dias depois que a peça entrou em prod (e só com ela).
+# efeito: o que acontece com os placares de um time (sla, toil) por dura_dias
+# (com observabilidade adotada pelo time, metade do tempo: você vê e age), ou
+# com uma peça (saude). escolhas: botões no Tims; cada uma explica a decisão.
+
+- id: pipelines-saturaram
+  dia: 2
+  efeito: { time: pedidos, sla: -3.5, toil: 10, dura_dias: 4 }
+  tims:
+    - { canal: pedidos, de: 'Léo (dev do Pedidos)', texto: 'deploy travado há 40 min e a fila de pedidos explodiu de novo. alguém sabe o que tá acontecendo??' }
+    - { canal: pedidos, de: 'Ana (dev do Pedidos)', texto: 'olhei os logs de 3 pods na mão, nada. vou reiniciar tudo e rezar' }
+    - { dm: Marcão, texto: 'Viu o #pedidos? Ninguém sabe o que houve porque ninguém consegue ver. Antes de comprar qualquer coisa, aprende a enxergar: abre o PDI comigo, a gente sobe um Prometheus e um Grafana juntos, de verdade. Está nos Níveis, no projeto Enxergar a iFomi.' }
+
+- id: disco-do-prometheus
+  depois_da_peca: { peca: observabilidade, dias: 2 }
+  efeito: { peca: observabilidade, saude: 0 }
+  tims:
+    - { canal: alertas, de: 'Grafana', texto: 'painel sem dados: datasource prometheus não responde' }
+    - { canal: pedidos, de: 'Léo (dev do Pedidos)', texto: 'o painel ficou cinza 😬 voltamos a ficar no escuro?' }
+    - { dm: Marcão, texto: 'Clássico: o disco do Prometheus encheu. Toda peça que você põe em prod também quebra, e agora ela é sua. Escolhe o que fazer: cada saída tem um custo diferente.' }
+  escolhas:
+    - id: retencao
+      titulo: 'Diminuir a retenção (15 → 7 dias)'
+      explica: 'Sobe na hora e não custa nada, mas você perde o histórico de mais de uma semana: comparar com o mês passado fica impossível.'
+      resultado: 'Retenção em 7 dias. Voltou. Só não pergunta como estava a Black Friday do ano passado.'
+    - id: disco
+      titulo: 'Mais disco (+R$ 80/mês)'
+      explica: 'Resolve sem perder nada, mas o problema volta quando as métricas crescerem de novo. E custa todo mês.'
+      extra: 80
+      resultado: 'Disco maior, tudo de volta. A conta subiu R$ 80 por mês: o orçamento sentiu.'
+    - id: cardinalidade
+      titulo: 'Cortar a cardinalidade (4 h de trabalho)'
+      explica: 'A causa de verdade: uma métrica com o id do pedido como label cria uma série nova por pedido. Tirar o label resolve de vez, mas custa meio dia seu.'
+      horas: 4
+      resultado: 'O label pedido_id saiu da métrica: de 80 mil séries para 40. O disco respira, e você aprendeu o que é cardinalidade.'

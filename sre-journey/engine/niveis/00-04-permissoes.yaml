@@ -103,9 +103,15 @@ manual:
         saida: 'uid=0(root) gid=0(root) groups=0(root)'
         nota: 'uid 0: você é o root'
       - cmd: useradd -m deploy && id deploy
+        nota: '`uid=1001`: não é 0, então não é root. É esse número que o kernel confere'
         no: node-1
         saida: 'uid=1001(deploy) gid=1001(deploy) groups=1001(deploy)'
   - titulo: Ler, gravar, executar
+    links:
+      - titulo: "GNU Coreutils: chmod"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/chmod-invocation.html
+      - titulo: "GNU Coreutils: File permissions"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/File-permissions.html
     anotar:
       - '`ls -l`: `-rwxr-xr-x` = tipo + dono + grupo + outros'
       - 'r=4 w=2 x=1 → `chmod 600` só dono lê/grava · `755` script'
@@ -125,6 +131,7 @@ manual:
         saida: '-rw-r--r--. 1 root root 152 Dec  4 03:34 deploy.sh'
         nota: 'nenhum `x`: ainda não dá para executar (o ponto no fim é do SELinux, ignore)'
       - cmd: chmod +x deploy.sh && ./deploy.sh
+        nota: 'rodou, mas olha o **feito por root**: funcionar não quer dizer que está certo'
         no: node-1
         saida: 'deploy ok, feito por root às 03:35:10'
       - cmd: chmod 600 segredo.env && ls -l segredo.env
@@ -153,6 +160,20 @@ manual:
       - **Containers** rodam como root por padrão. Se alguém invadir o app, ganha root dentro do container, e uma falha a mais pode levar à máquina inteira. No Kubernetes você pede `runAsNonRoot: true` e `runAsUser: 1001` no `securityContext`.
       - **Secrets** (senhas, tokens) entram no Pod como arquivos, com permissão `0400`: só o dono lê. É o `chmod` que você acabou de fazer.
       - Na **nuvem** (AWS, GCP, Azure), o IAM é a mesma ideia: cada serviço com a permissão mínima de que precisa. O nome é **menor privilégio**.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- id'
+        no: notebook
+        saida: 'uid=0(root) gid=0(root) groups=0(root)'
+        nota: 'o container padrão roda como **root** (`uid=0`): é o deploy como root da auditoria, só que em todo Pod'
+      - cmd: 'kubectl exec seguro -- id'
+        no: notebook
+        saida: 'uid=1001 gid=0(root) groups=0(root)'
+        nota: 'o mesmo programa num Pod com `securityContext`: `uid=1001`, sem poder de root'
+      - cmd: 'kubectl get pod seguro -o jsonpath=''{.spec.securityContext}'''
+        no: notebook
+        saida: |
+          {"runAsNonRoot":true,"runAsUser":1001}
+        nota: 'as duas linhas que trocam root por um usuário comum: `runAsNonRoot` e `runAsUser`'
 cola:
   - { cmd: 'id / whoami', faz: 'quem eu sou (uid 0 = root)' }
   - { cmd: 'useradd -m nome', faz: 'cria usuário com casa' }

@@ -1,0 +1,330 @@
+id: obs-01-poc
+ato: 2
+ato_titulo: iFomi
+ordem: 1
+modo: par
+projeto: obs-ifomi
+pedido:
+  de: Marcão
+  texto: 'O #pedidos pegou fogo e ninguém sabe por quê. Antes de comprar qualquer coisa, a gente aprende a enxergar: senta aqui que eu instalo com você um Prometheus e um Grafana, de verdade, da internet.'
+titulo: Enxergar pela primeira vez (POC em par)
+briefing: >
+  POC em par com o Marcão: as máquinas sobem com internet, e ele pede um
+  passo de cada vez. Você acha as imagens oficiais no Docker Hub, escolhe a
+  versão, sobe o Prometheus apontando para a fila de pedidos, faz a primeira
+  consulta e coloca o Grafana em cima. Sem relógio, sem estrela: no fim a POC
+  vai para o seu kit.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 2048, cpus: 2 }
+arquivos:
+  estacao:
+    obs/fila.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: fila
+        namespace: obs
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: fila } }
+        template:
+          metadata: { labels: { app: fila } }
+          spec:
+            containers:
+              - name: fila
+                image: docker.io/sre-journey/node:0.1
+                imagePullPolicy: Never
+                command: [python3, -c]
+                args:
+                  - |
+                    # A fila de pedidos da iFomi: entra pedido mais rápido do que sai.
+                    # Expõe /metrics no formato do Prometheus (texto, uma linha por métrica).
+                    import time
+                    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+                    t0 = time.time()
+                    class M(BaseHTTPRequestHandler):
+                        def do_GET(self):
+                            if self.path != "/metrics":
+                                self.send_response(404); self.end_headers(); return
+                            fila = int((time.time() - t0) * 2)       # 2 pedidos/s a mais do que sai
+                            corpo = ("# HELP fila_pedidos Pedidos esperando na fila.\n"
+                                     "# TYPE fila_pedidos gauge\n"
+                                     f"fila_pedidos {fila}\n")
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/plain; version=0.0.4")
+                            self.end_headers(); self.wfile.write(corpo.encode())
+                        def log_message(self, *a): pass
+                    ThreadingHTTPServer(("", 8000), M).serve_forever()
+                ports: [{ containerPort: 8000 }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: fila, namespace: obs }
+      spec: { selector: { app: fila }, ports: [{ port: 8000 }] }
+    obs/prometheus.yaml: |
+      # O Prometheus da POC: a config (ConfigMap) e o servidor (Deployment + Service).
+      # Dois buracos para você completar, marcados TODO.
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: prometheus, namespace: obs }
+      data:
+        prometheus.yml: |
+          global:
+            scrape_interval: 5s          # de quanto em quanto tempo ele vai buscar as métricas
+          scrape_configs:
+            - job_name: fila
+              static_configs:
+                - targets: ['TODO']      # TODO 1: o Service da fila e a porta (nome:porta)
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: prometheus, namespace: obs }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: prometheus } }
+        template:
+          metadata: { labels: { app: prometheus } }
+          spec:
+            containers:
+              - name: prometheus
+                image: prom/prometheus:TODO   # TODO 2: a versão que você escolheu no Hub (nunca latest)
+                ports: [{ containerPort: 9090 }]
+                volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+            volumes: [{ name: config, configMap: { name: prometheus } }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: prometheus, namespace: obs }
+      spec: { selector: { app: prometheus }, ports: [{ port: 9090 }] }
+produz:
+  id: poc-observabilidade
+  titulo: A POC de observabilidade
+  descricao: 'O prometheus.yaml que você completou (alvo e versão fixada) e a fila de exemplo. Volta no desafio do alerta.'
+  no: estacao
+  caminho: obs
+objetivos:
+  - id: ns
+    texto: Aponte o kubectl para o cluster, num namespace obs novo
+    fala: 'Primeiro o de sempre, que você já sabe: contexto `sj`, cria o namespace `obs` e fixa nele. Tudo de observabilidade mora lá.'
+    dica: '`kubectl config use-context sj`, `kubectl create namespace obs` e `kubectl config set-context --current --namespace=obs`.'
+    check: { tipo: contexto, contexto: sj, namespace: obs }
+  - id: hub
+    texto: Ache as versões do Prometheus no Docker Hub
+    fala: 'Agora o método. Ninguém decora versão: a gente pergunta pro registry. A imagem oficial é `prom/prometheus`. Pede as tags da série 3.5, que é a LTS, pela API do Docker Hub, e escolhe a mais nova.'
+    dica: '`curl -s ''https://hub.docker.com/v2/repositories/prom/prometheus/tags?name=v3.5&page_size=5'' | python3 -m json.tool | grep name`'
+    check: { tipo: historico, no: estacao, regex: 'curl\s.*hub\.docker\.com/v2/repositories/prom/prometheus' }
+  - id: fila
+    texto: Suba a fila de pedidos (obs/fila.yaml)
+    fala: 'Pra ter o que medir: a fila de pedidos da iFomi, igual à de prod. Aplica o `obs/fila.yaml`. Ela expõe as métricas em `/metrics`.'
+    dica: '`kubectl apply -f obs/fila.yaml`'
+    check: { tipo: kube, recurso: deployment/fila, namespace: obs, replicas: 1 }
+  - id: alvo
+    texto: Complete o alvo no obs/prometheus.yaml (TODO 1) e aplique
+    fala: 'Abre o `obs/prometheus.yaml` no editor. O TODO 1 é pra onde o Prometheus vai buscar as métricas: o nome do Service da fila e a porta dela. Completa e aplica.'
+    dica: 'O Service se chama `fila` e ouve na `8000`: `targets: [''fila:8000'']`. Depois `kubectl apply -f obs/prometheus.yaml`.'
+    check: { tipo: api, caminho: /api/v1/namespaces/obs/configmaps/prometheus, regex: 'fila:8000' }
+  - id: versao
+    texto: Fixe a versão do Prometheus (TODO 2) e veja ele subir
+    fala: 'O TODO 2 é a versão que você achou no Hub. Fixa a versão, nunca `latest`: latest muda sozinho e um dia o seu deploy de segunda é outro programa. Aplica de novo e espera o Pod ficar pronto.'
+    dica: '`image: prom/prometheus:v3.5.5` (ou a mais nova da 3.5 que você viu). `kubectl apply -f obs/prometheus.yaml` e `kubectl get pods -w`.'
+    check: { tipo: kube, recurso: deployment/prometheus, namespace: obs, replicas: 1 }
+  - id: up
+    texto: Confirme que o Prometheus está coletando a fila (alvo up)
+    fala: 'Ele subiu, mas está coletando? Pergunta pra ele. Abre um túnel até o Service com port-forward e pede os alvos na API dele: quero ver `"health":"up"`.'
+    dica: '`kubectl port-forward svc/prometheus 9090:9090 &` e depois `curl -s localhost:9090/api/v1/targets | grep -o health.....`'
+    check: { tipo: api, caminho: '/api/v1/namespaces/obs/services/prometheus:9090/proxy/api/v1/targets', regex: '"health":"up"' }
+  - id: query
+    texto: Faça a primeira consulta PromQL (fila_pedidos)
+    fala: 'Agora a pergunta de verdade: quantos pedidos estão na fila? Isso é PromQL. A consulta mais simples é só o nome da métrica. Pede `fila_pedidos` na API de query.'
+    dica: '`curl -s ''localhost:9090/api/v1/query?query=fila_pedidos''` (com o port-forward ainda rodando).'
+    check: { tipo: historico, no: estacao, regex: 'curl\s.*:9090/api/v1/query\?query=\S*fila_pedidos' }
+  - id: grafana
+    texto: Suba o Grafana (imagem oficial, versão fixada) e um Service para ele
+    fala: 'Número em JSON ninguém lê em reunião. Em cima do Prometheus vai o Grafana. Imagem oficial `grafana/grafana`, versão fixada (a 12.1 serve), e um Service na 3000. Agora sem manifesto pronto: na mão, com kubectl.'
+    dica: '`kubectl create deployment grafana --image=grafana/grafana:12.1.0` e `kubectl expose deployment grafana --port 3000`.'
+    check: { tipo: kube, recurso: deployment/grafana, namespace: obs, replicas: 1 }
+  - id: anonimo
+    texto: Ligue o acesso anônimo da POC por variável de ambiente
+    fala: 'Pra POC, sem tela de login. Como se configura uma imagem? Pela doc dela: o Grafana lê variáveis `GF_*`. Liga `GF_AUTH_ANONYMOUS_ENABLED=true` e `GF_AUTH_ANONYMOUS_ORG_ROLE=Admin`. Isso NUNCA vai pra prod, anota.'
+    dica: '`kubectl set env deployment/grafana GF_AUTH_ANONYMOUS_ENABLED=true GF_AUTH_ANONYMOUS_ORG_ROLE=Admin`'
+    check: { tipo: api, caminho: /apis/apps/v1/namespaces/obs/deployments/grafana, regex: 'GF_AUTH_ANONYMOUS_ENABLED' }
+  - id: datasource
+    texto: Ligue o Grafana no Prometheus pela API (datasource)
+    fala: 'Último passo: o Grafana precisa saber onde está o Prometheus. Dá pra clicar, mas a gente faz pela API, que é o que vira código depois. Port-forward na 3000 e um POST em `/api/datasources` com a URL `http://prometheus:9090`.'
+    dica: '`kubectl port-forward svc/grafana 3000:3000 &` e `curl -s -X POST localhost:3000/api/datasources -H ''Content-Type: application/json'' -d ''{"name":"prometheus","type":"prometheus","url":"http://prometheus:9090","access":"proxy"}''`. Se der 502 ou recusado, o Grafana ainda está subindo: espera uns segundos.'
+    check: { tipo: api, caminho: '/api/v1/namespaces/obs/services/grafana:3000/proxy/api/datasources', regex: '"type":"prometheus"' }
+dicas:
+  - 'Cada passo tem a dica dele no painel da esquerda.'
+tempo_max: 0
+conclusao: >
+  Você instalou duas ferramentas open source do jeito real: achou a imagem
+  oficial, escolheu e fixou a versão, configurou pela doc (manifesto e
+  variáveis) e ligou uma na outra pela API. A POC foi para o kit, e no
+  desafio ela vira alerta.
+desbloqueia: 'Desafio: o alerta da fila'
+mentor:
+  intro:
+    - 'POC em par. Eu peço, você digita, eu olho por cima do ombro. As máquinas têm internet: as imagens vêm do Docker Hub de verdade, então o primeiro download demora um pouco.'
+    - 'O passo atual está no painel da esquerda, com uma dica se travar. Bora: contexto e namespace.'
+  objetivos:
+    ns: 'Namespace próprio pra observabilidade: em prod é igual, ela não se mistura com as apps.'
+    hub: 'Viu? Várias 3.5.x: a LTS recebe correção por muito tempo, e a gente pega o patch mais novo dela. `main` e `rc` são pra quem gosta de emoção.'
+    fila: 'A fila está de pé e falando a língua do Prometheus: texto, uma métrica por linha, em `/metrics`.'
+    alvo: 'Config aplicada. Repara: o Prometheus vai até a app buscar (pull). A app não manda nada pra ninguém.'
+    versao: 'Prometheus de pé, com a versão que você escolheu. Se alguém perguntar "qual versão roda em prod?", a resposta está no Git, não na sorte.'
+    up: '`up`: ele está coletando a fila a cada 5 segundos. Se fosse `down`, o `lastError` do lado dizia o porquê.'
+    query: 'Primeira consulta. Roda de novo daqui a pouco: o número só cresce. Essa fila vai dar problema, e é o seu desafio.'
+    grafana: 'Grafana subindo. Ele demora uns segundos a mais que o Pod: migra o banco dele antes de responder.'
+    anonimo: 'Mudou o ambiente, o Pod nasceu de novo pra ler: igual ao ConfigMap da loja. Configuração é lida no nascimento.'
+    datasource: 'Ligados. O que você fez com curl hoje é o que vira código amanhã: observabilidade como código começa aqui.'
+  perguntas:
+    - pergunta: 'Por que o Prometheus busca, em vez da app mandar?'
+      resposta:
+        - 'É o modelo pull: o Prometheus decide de quanto em quanto tempo coleta, e se a app some ele sabe na hora (o alvo vira down).'
+        - 'Tem o modelo push também (o OpenTelemetry usa muito). A gente vê ele depois.'
+    - pergunta: 'Por que fixar versão se latest é sempre a mais nova?'
+      resposta:
+        - 'Porque "a mais nova" muda sem ninguém pedir. Hoje funciona; amanhã um Pod reinicia, puxa outra versão e o comportamento muda sem nenhum commit.'
+        - 'Versão fixada é reproduzível: o mesmo manifesto sobe o mesmo programa, hoje e daqui a um ano.'
+  armadilhas:
+    - cmd: 'prom/prometheus(:latest)?\s*$|prom/prometheus:(latest|main)\b'
+      fala: ['Sem versão (ou `latest`/`main`) não: cada vez que o Pod reinicia ele pode puxar outra coisa.', 'Fixa a versão que você achou no Hub, tipo `v3.5.5`.']
+    - saida: 'ErrImagePull|ImagePullBackOff'
+      fala: ['O cluster não conseguiu baixar a imagem. Confere o nome e a tag letra por letra: `prom/prometheus:v3.5.5`.', 'Se o nome estiver certo, é a internet: o `kubectl describe pod` mostra o motivo no fim.']
+    - saida: 'Failed to connect to localhost port (9090|3000)'
+      fala: ['Ninguém ouvindo na sua estação: o Prometheus está no cluster, não aqui.', 'Abre o túnel antes: `kubectl port-forward svc/prometheus 9090:9090 &` (o `&` libera o terminal).']
+    - saida: '502 Bad Gateway|error trying to reach service'
+      fala: ['O Grafana ainda está subindo: ele migra o banco antes de responder. Espera uns segundos e tenta de novo.']
+manual:
+  - titulo: Observar é medir de fora
+    figura: pull-prometheus
+    legenda: "O Prometheus vai buscar (pull) o /metrics de cada alvo a cada scrape_interval; o Grafana só pergunta ao Prometheus."
+    links:
+      - titulo: "Prometheus: Overview"
+        url: https://prometheus.io/docs/introduction/overview/
+      - titulo: "Google SRE Book: Monitoring Distributed Systems"
+        url: https://sre.google/sre-book/monitoring-distributed-systems/
+    anotar:
+      - 'métrica = um número com nome, medido de tempos em tempos (uma série)'
+      - 'a app expõe `/metrics` (texto); o Prometheus vai buscar (pull, o scrape)'
+      - 'gauge sobe e desce (fila); counter só sobe (`_total`)'
+    marcao: 'Sem observabilidade você fica igual o #pedidos: reiniciando tudo e rezando. Primeiro o conceito, depois a gente instala.'
+    texto: |
+      **Observar** é responder "o que está acontecendo?" sem entrar em cada máquina. A peça mais simples é a **métrica**: um número com nome (`fila_pedidos`), medido de tempos em tempos. A sequência de medidas é uma **série**.
+
+      A app **expõe** as métricas num endereço, por convenção `/metrics`, em texto: uma linha por métrica. Quem coleta é o **Prometheus**: de tempos em tempos ele vai até cada alvo e busca (**scrape**). É o modelo **pull**: se a app some, o Prometheus percebe na hora.
+
+      Dois tipos que você vai ver sempre: **gauge** sobe e desce (uma fila, a memória) e **counter** só sobe (pedidos atendidos, com nome terminando em `_total`).
+    snippets:
+      - cmd: kubectl -n obs exec deploy/fila -- curl -s localhost:8000/metrics
+        no: estacao
+        saida: |
+          # HELP fila_pedidos Pedidos esperando na fila.
+          # TYPE fila_pedidos gauge
+          fila_pedidos 28
+        nota: 'é isso que o Prometheus lê: o `HELP` explica, o `TYPE` diz que é **gauge**, e a última linha é o valor de agora'
+  - titulo: 'Método: achar a imagem e a versão certa'
+    links:
+      - titulo: "Docker Hub: prom/prometheus"
+        url: https://hub.docker.com/r/prom/prometheus/tags
+      - titulo: "Prometheus: Configuration"
+        url: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+    anotar:
+      - 'imagem oficial: nome no Hub (`prom/prometheus`, `grafana/grafana`)'
+      - 'tags pela API: `hub.docker.com/v2/repositories/<img>/tags?name=v3.5`'
+      - 'fixe a versão (LTS, patch mais novo); nunca `latest`, `main`, `rc`'
+      - 'como configurar: a doc da imagem (portas, volumes, variáveis)'
+    marcao: 'Isto aqui vale pra qualquer ferramenta open source que você for instalar na vida: Gitea, Kafka, Redis. Sempre o mesmo caminho.'
+    texto: |
+      Toda ferramenta open source tem uma **imagem oficial** num registry. O mais comum é o **Docker Hub**; tem também o do Google (`registry.k8s.io`) e o do GitHub (`ghcr.io`). O método é sempre o mesmo:
+
+      - **Ache o nome oficial** (o do projeto, não o de um desconhecido): `prom/prometheus`, `grafana/grafana`.
+      - **Escolha a versão pelas tags.** O registry tem API: você pergunta e ele lista. Fuja de `latest`, `main` e `rc` (mudam ou são instáveis). Prefira a **LTS**, a versão com suporte longo, no **patch** mais novo.
+      - **Leia a doc da imagem** antes de rodar: que porta ela ouve, onde guarda os dados (volume), que **variáveis** ela lê.
+
+      **Fixar a versão** é o que deixa a sua plataforma reproduzível: o mesmo manifesto sobe o mesmo programa, hoje e daqui a um ano.
+    snippets:
+      - cmd: "curl -s 'https://hub.docker.com/v2/repositories/prom/prometheus/tags?name=v3.5&page_size=5' | python3 -m json.tool | grep name"
+        no: estacao
+        saida: |
+          "name": "v3.5.5",
+          "name": "v3.5.4",
+          "name": "v3.5.3",
+          "name": "v3.5.2",
+          "name": "v3.5.1",
+        nota: 'a série 3.5 é a LTS e recebe correções: a mais nova é a `v3.5.5`. É essa que vai no manifesto'
+  - titulo: PromQL em um minuto
+    links:
+      - titulo: "Prometheus: Querying basics"
+        url: https://prometheus.io/docs/prometheus/latest/querying/basics/
+    anotar:
+      - '`port-forward svc/prometheus 9090:9090 &` abre o túnel até ele'
+      - 'a consulta mais simples é o nome da métrica: `fila_pedidos`'
+      - '`/api/v1/targets`: quem ele coleta (`up`/`down`); `/api/v1/query?query=`'
+      - '`rate()` é para counter (`_total`); gauge se lê direto'
+    texto: |
+      O Prometheus guarda as séries e responde perguntas numa linguagem própria, o **PromQL**. A consulta mais simples é o nome da métrica: devolve o valor de agora de cada série com aquele nome.
+
+      Ele está no cluster, então da estação você abre um túnel com **port-forward** e pergunta pela **API HTTP** dele: `/api/v1/targets` mostra quem ele coleta e se está `up`, e `/api/v1/query` responde PromQL. (O Grafana, daqui a pouco, faz exatamente essas chamadas.)
+
+      Um aviso que o próprio Prometheus dá: `rate()` (quanto cresce por segundo) é para **counter**. Usar numa gauge funciona, mas ele avisa que provavelmente está errado.
+    snippets:
+      - cmd: "curl -s 'localhost:9090/api/v1/query?query=fila_pedidos'"
+        no: estacao
+        saida: '{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"fila_pedidos","instance":"fila:8000","job":"fila"},"value":[1796397731.618,"131"]}]}}'
+        nota: 'uma série (com os rótulos `instance` e `job`, que o Prometheus põe) e o valor: **131** pedidos na fila agora'
+      - cmd: "curl -s 'localhost:9090/api/v1/query?query=rate(fila_pedidos%5B1m%5D)'"
+        no: estacao
+        saida: '{"status":"success","data":{"resultType":"vector","result":[{"metric":{"instance":"fila:8000","job":"fila"},"value":[1796397731.620,"1.745"]}]},"infos":["PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"fila_pedidos\" (1:6)"]}'
+        nota: 'respondeu, mas olha o `infos`: ele avisa que `fila_pedidos` não parece **counter**. A ferramenta te ensina, se você ler a saída'
+  - titulo: O Grafana desenha em cima
+    links:
+      - titulo: "Grafana: Prometheus data source"
+        url: https://grafana.com/docs/grafana/latest/datasources/prometheus/
+    anotar:
+      - 'Grafana não guarda métrica: lê de uma fonte (datasource)'
+      - 'imagem se configura pela doc: Grafana lê `GF_*` (`kubectl set env`)'
+      - 'acesso anônimo é só POC; nunca em prod'
+      - 'datasource pela API (`POST /api/datasources`) = o começo do "como código"'
+    texto: |
+      O **Grafana** não guarda nada: ele pergunta para uma fonte de dados (**datasource**) e desenha. Aqui a fonte é o Prometheus, pelo nome do Service: `http://prometheus:9090`.
+
+      Como toda imagem, ele se configura pelo que a doc dela diz. O Grafana lê variáveis `GF_*`: `GF_AUTH_ANONYMOUS_ENABLED=true` tira a tela de login. É ótimo para uma POC na sua máquina e **péssimo em prod** (qualquer um vira admin).
+
+      Dá para criar o datasource clicando, mas a API faz o mesmo com um `POST`. O que é chamada de API pode virar arquivo no Git: é assim que começa a **observabilidade como código**.
+    snippets:
+      - cmd: kubectl set env deployment/grafana GF_AUTH_ANONYMOUS_ENABLED=true GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+        no: estacao
+        saida: deployment.apps/grafana env updated
+        nota: 'mudou o ambiente: o Pod nasce de novo para ler as variáveis'
+      - cmd: "curl -s -X POST localhost:3000/api/datasources -H 'Content-Type: application/json' -d '{\"name\":\"prometheus\",\"type\":\"prometheus\",\"url\":\"http://prometheus:9090\",\"access\":\"proxy\"}'"
+        no: estacao
+        saida: '{"datasource":{"id":1,"uid":"bg69pgih2wg74b","orgId":1,"name":"prometheus","type":"prometheus","access":"proxy","url":"http://prometheus:9090","isDefault":true,"version":1,"readOnly":false},"id":1,"message":"Datasource added","name":"prometheus"}'
+        nota: '`Datasource added` e `isDefault: true`: todo painel novo já pergunta para o Prometheus'
+  - titulo: Em produção
+    anotar:
+      - 'em prod: retenção, disco e alta disponibilidade (não é `kubectl create`)'
+      - 'imagem tem variantes (`-ubuntu`, `-security`): leia antes de escolher'
+    marcao: 'Isso que a gente fez é POC. Em prod tem mais coisa, e o seu primeiro problema vai ser o disco, escreve o que eu tô falando.'
+    texto: |
+      Em produção ninguém sobe Prometheus com `kubectl create`: ele vem por **manifesto versionado** (e, mais adiante, por **Helm chart**), com **retenção** definida (quantos dias guardar), **disco** de verdade e mais de uma réplica.
+
+      E cada imagem oficial tem **variantes** da mesma versão: base Ubuntu, correções de segurança. Escolher a tag é ler a lista, não pegar a primeira.
+    demo:
+      - cmd: "curl -s 'https://hub.docker.com/v2/repositories/grafana/grafana/tags?name=12.1&page_size=4' | python3 -m json.tool | grep name"
+        no: notebook
+        saida: |
+          "name": "12.1.10-security-01-ubuntu",
+          "name": "12.1.10-security-01",
+          "name": "12.1-ubuntu",
+          "name": "12.1",
+        nota: 'a mesma 12.1 em quatro sabores: com correção de segurança, com base Ubuntu. Em prod eu fixo o patch exato, nunca só `12.1`'
+cola:
+  - { cmd: "curl -s 'https://hub.docker.com/v2/repositories/IMG/tags?name=V'", faz: 'as tags de uma imagem no Docker Hub' }
+  - { cmd: 'image: prom/prometheus:v3.5.5', faz: 'versão fixada (nunca latest)' }
+  - { cmd: 'kubectl port-forward svc/prometheus 9090:9090 &', faz: 'túnel até o Prometheus' }
+  - { cmd: 'curl -s localhost:9090/api/v1/targets', faz: 'quem ele coleta (up/down)' }
+  - { cmd: "curl -s 'localhost:9090/api/v1/query?query=METRICA'", faz: 'uma consulta PromQL' }
+  - { cmd: 'kubectl set env deploy/X VAR=valor', faz: 'configura a imagem pela variável' }
+  - { cmd: 'POST /api/datasources', faz: 'liga o Grafana numa fonte (pela API)' }

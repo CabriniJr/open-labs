@@ -78,6 +78,9 @@ coletaveis:
       Agora ele é seu. Use com responsabilidade (e com o microfone mutado).
 manual:
   - titulo: Todo computador tem um endereço (IP)
+    links:
+      - titulo: "man7.org: ip-address(8)"
+        url: https://man7.org/linux/man-pages/man8/ip-address.8.html
     anotar:
       - '`ip a`: linha `inet` da `eth0` = o IP da máquina'
       - '`lo` / 127.0.0.1 = a máquina falando com ela mesma'
@@ -101,6 +104,9 @@ manual:
               inet 10.77.0.11/24 brd 10.77.0.255 scope global eth0
         nota: 'procure a linha `inet` da `eth0`: esse é o IP desta máquina'
   - titulo: Você está aí? (ping)
+    links:
+      - titulo: "man7.org: ping(8)"
+        url: https://man7.org/linux/man-pages/man8/ping.8.html
     anotar:
       - '`ping -c 3 host`: está vivo? quanto demora a volta?'
       - 'sem `-c`, para com Ctrl+C'
@@ -121,6 +127,9 @@ manual:
           2 packets transmitted, 2 received, 0% packet loss
         nota: 'repare que o ping já mostra o IP que o nome virou: `node-2 (10.77.0.12)`'
   - titulo: Nomes viram endereços (DNS)
+    links:
+      - titulo: "MDN: What is a domain name?"
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name
     anotar:
       - 'DNS traduz nome → IP'
       - '`getent hosts nome` pergunta como os programas perguntam'
@@ -149,6 +158,29 @@ manual:
       Na nuvem, as máquinas ficam numa **rede virtual** (a VPC, na AWS e no Google) com IPs privados, iguais aos 10.77.0.x daqui. Ninguém de fora alcança esses IPs sem passar por algo na borda.
 
       No Kubernetes, cada Pod ganha um IP próprio, que muda quando o Pod é recriado. Por isso ninguém usa IP de Pod: usa um **nome**, que o DNS do cluster traduz (o `getent hosts` de hoje, em escala). Quando um serviço não fala com outro, a investigação é a desta fase, em ordem: o nome resolve? O IP responde? A porta está aberta?
+    demo:
+      - cmd: 'kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IP:.status.podIP'
+        no: notebook
+        saida: |
+          NAME                   IP
+          web-5b9cbc9d67-5k477   10.42.0.5
+          web-5b9cbc9d67-bs5t9   10.42.0.14
+          web-5b9cbc9d67-knx7b   10.42.0.4
+          web-5b9cbc9d67-sgc96   10.42.0.13
+        nota: 'cada Pod com o seu IP, da rede privada do cluster (os 10.42.x)'
+      - cmd: 'kubectl delete pod -l app=web --wait=false'
+        no: notebook
+        saida: |
+          pod "web-5b9cbc9d67-5k477" deleted
+          pod "web-5b9cbc9d67-knx7b" deleted
+        nota: 'apago os dois de propósito. O Kubernetes vai criar outros'
+      - cmd: 'kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IP:.status.podIP'
+        no: notebook
+        saida: |
+          NAME                   IP
+          web-5b9cbc9d67-bs5t9   10.42.0.14
+          web-5b9cbc9d67-sgc96   10.42.0.13
+        nota: 'nomes novos e **IPs novos**: quem tinha anotado 10.42.0.5 ficou falando sozinho. Por isso se usa nome, não IP'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'ip a', faz: 'interfaces e IPs (procure inet na eth0)' }

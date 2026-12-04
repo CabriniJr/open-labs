@@ -201,3 +201,8 @@
 .xp-tree-h { display: flex; align-items: center; }
 .xp-tree-opt { margin-left: auto; display: flex; align-items: center; gap: 2px; font-size: 10.5px; color: #555; cursor: pointer; }
 .xp-tree-opt input { margin: 0; width: 11px; height: 11px; }
+
+/* POC em par: o passo atual, com o que o Marcão pediu */
+.xp-passo { margin: 6px 0 2px; padding: 7px 8px; border: 1px solid #7a96df; border-radius: 4px; background: #fffbe6; }
+.xp-passo b { display: block; margin-bottom: 4px; color: #0b2a7a; }
+.xp-passo p { margin: 4px 0; line-height: 1.35; }

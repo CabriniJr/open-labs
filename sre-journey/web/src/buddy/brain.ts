@@ -103,7 +103,8 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     const secs = (Date.now() - l.startedAt) / 1000;
     buddy.calm(0);
     // perfeito demais: ele desconfia, olha o histórico e (de má vontade) absolve
-    if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
+    if (l.modo === 'par') buddy.say(funny('fimPar')!, { interrupt: true });
+    else if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
       buddy.say([funny('suspeitoFim')!, funny('inocente')!], { interrupt: true });
       medals.award('auditado');
     } else buddy.say(funny(`fim${Math.max(1, Math.min(3, s))}`)!, { interrupt: true });
@@ -159,6 +160,12 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (relief) lines.push(relief);
       const ultimo = lv.objetivos.filter((x) => !x.done).length <= 1;
       lines.push({ text: says, mood: ultimo ? 'dance' : Math.random() < 0.5 ? 'thumbs' : 'celebrate' });
+      // pareando: ele já pede o próximo passo
+      if (lv.modo === 'par' && o) {
+        const i = lv.objetivos.findIndex((x) => x.id === o.id);
+        const prox = lv.objetivos.slice(i + 1).find((x) => !x.done);
+        if (prox?.fala) lines.push({ text: `Próximo: ${prox.fala}`, mood: 'point' });
+      }
       // dois objetivos seguidos em segundos, sem nenhum erro: tem coisa aí
       if (fastStreak.current >= 2 && errors.current === 0 && !suspected.current && !lv.objetivos.every((x) => x.done)) {
         suspected.current = true;
@@ -266,14 +273,15 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
         hurt(10);
       }
       // o fluxo demorando: a paciência vai acabando sozinha
-      if (lv && snapRef.current.status === 'running' && !lv.completed && now - progressAt.current > 60_000) hurt(2);
+      // (na POC em par não: baixar imagem da internet demora, e ninguém está sendo avaliado)
+      if (lv && lv.modo !== 'par' && snapRef.current.status === 'running' && !lv.completed && now - progressAt.current > 60_000) hurt(2);
       // tédio: ninguém faz nada
       if (lv && !lv.completed && !buddy.busy && buddy.s.panel === null && buddy.s.mood === 'idle' && !buddy.s.scene
         && now - buddy.s.lastActivity > BORED_MS && now - buddy.s.lastActivity < SLEEP_MS && Math.random() < 0.35) {
         if (Math.random() < 0.3) buddy.say(funny('tedio')!);
         else buddy.flash(Math.random() < 0.5 ? 'yawn' : 'drink', 2200);
       }
-      if (lv && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
+      if (lv && lv.modo !== 'par' && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
         && now - progressAt.current > IDLE_NUDGE_MS && lv.dicas.length < lv.dicasTotal) {
         nudged.current = true;
         buddy.say({

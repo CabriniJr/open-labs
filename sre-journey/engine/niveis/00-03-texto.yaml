@@ -342,6 +342,9 @@ manual:
           10.0.3.19 - - [04/Dec/2026:10:12:02] "GET / HTTP/1.1" 200 3782
         nota: 'quem pediu (IP), quando, o quê, o **status** (200) e o tamanho da resposta em bytes'
   - titulo: Filtrar sem se enganar
+    links:
+      - titulo: "GNU grep manual"
+        url: https://www.gnu.org/software/grep/manual/grep.html
     anotar:
       - 'status vem depois das aspas: `grep ''" 500 '' arq`'
       - '`grep 500` sozinho pega 500 em qualquer lugar (até no tamanho)'
@@ -361,6 +364,9 @@ manual:
         saida: '16'
         nota: 'certo: só o status'
   - titulo: O pipe junta programas
+    links:
+      - titulo: "Bash Reference Manual: Pipelines"
+        url: https://www.gnu.org/software/bash/manual/html_node/Pipelines.html
     anotar:
       - '`a | b`: a saída de a vira a entrada de b'
       - '`cut -d'' '' -f1` pega o 1º campo (separado por espaço)'
@@ -377,6 +383,7 @@ manual:
       E `>` no fim grava o resultado num arquivo, em vez da tela.
     snippets:
       - cmd: grep '" 500 ' logs/acesso.log | wc -l
+        nota: 'a saída de um vira a entrada do outro: o grep filtra, o `wc -l` só conta o que sobrou'
         no: node-1
         saida: '16'
       - cmd: grep '" 500 ' logs/acesso.log | cut -d' ' -f1 | sort | uniq -c | sort -rn | head -3
@@ -394,6 +401,24 @@ manual:
       Em plataforma você vai olhar log o tempo todo, só que de muitas máquinas ao mesmo tempo. O Kubernetes junta a saída de cada container, e o primeiro passo de quase todo incidente é `kubectl logs ... | grep`.
 
       Os sistemas de log centralizado (Loki, Elasticsearch, CloudWatch) existem porque não dá para entrar em 200 máquinas. Mas a consulta que você escreve neles é esta: **filtra** (grep), **corta** um campo (cut), **agrupa e conta** (sort | uniq -c). Quem pensa em pipe aprende qualquer um deles em uma tarde.
+    demo:
+      - cmd: 'kubectl logs api --tail=4'
+        no: notebook
+        saida: |
+          10.42.0.15 "POST /checkout" 200
+          10.42.0.15 "POST /checkout" 200
+          10.42.0.22 "POST /checkout" 200
+          10.42.0.9 "POST /checkout" 200
+        nota: 'o log de um Pod da firma: texto, uma linha por pedido, igual ao `acesso.log`'
+      - cmd: 'kubectl logs api | grep -c '' 500'''
+        no: notebook
+        saida: '28'
+        nota: 'o mesmo pipe de hoje, só que o texto vem do cluster. `-c` conta as linhas que bateram'
+      - cmd: 'kubectl logs api | grep '' 500'' | cut -d'' '' -f1 | sort | uniq -c'
+        no: notebook
+        saida: |2
+               28 10.42.0.22
+        nota: 'filtra, corta, agrupa e conta: um IP só causou todos os 500. Triagem em uma linha'
 cola:
   - { cmd: 'wc -l arq', faz: 'conta as linhas' }
   - { cmd: 'head -5 arq / tail -5 arq', faz: 'começo / fim' }

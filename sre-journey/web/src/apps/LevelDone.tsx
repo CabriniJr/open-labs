@@ -1,4 +1,6 @@
-import { useWorld } from '../world';
+import { useEffect, useState } from 'react';
+import { api, useWorld, type LevelInfo } from '../world';
+import { proximaFase } from '../game/proxima';
 import { useShell } from '../desktop/Desktop';
 import { useEco } from '../game/useEco';
 import { brl } from '../game/eco';
@@ -7,8 +9,31 @@ export function LevelDone() {
   const l = useWorld().level;
   const shell = useShell();
   const eco = useEco();
+  const [prox, setProx] = useState<LevelInfo | null>(null);
+  useEffect(() => { if (l?.completed) api.levels().then((lv) => setProx(proximaFase(lv, l.id))).catch(() => {}); }, [l?.id, l?.completed]);
   if (!l) return null;
+  const seguir = prox && (
+    <button className="xpbtn primary" autoFocus onClick={() => { shell.close('concluida'); shell.open('faculdade', prox.id); }}>Próxima fase: {prox.titulo} ▶</button>
+  );
   const en = eco?.ultima?.fase === l.id ? eco.ultima : undefined;
+  if (l.modo === 'par') return (
+    <div className="done">
+      <div className="done-row">
+        <div className="done-ico">🤝</div>
+        <div>
+          <p><b>POC pronta:</b> {l.titulo}.</p>
+          <p>{l.conclusao}</p>
+          <p className="dim">Foi aula, então sem estrela e sem entrega. O que você montou foi para o 🧰 Kit e volta no próximo desafio.</p>
+          {l.desbloqueia && <p>🔓 Próximo: <i>{l.desbloqueia}</i></p>}
+        </div>
+      </div>
+      <div className="done-actions">
+        <button className="xpbtn" onClick={() => { shell.close('concluida'); shell.open('kit'); }}>Ver o Kit</button>
+        <button className="xpbtn" autoFocus={!prox} onClick={() => shell.close('concluida')}>OK</button>
+        {seguir}
+      </div>
+    </div>
+  );
   return (
     <div className="done">
       <div className="done-row">
@@ -35,7 +60,8 @@ export function LevelDone() {
       </div>
       <div className="done-actions">
         <button className="xpbtn" onClick={() => { shell.close('concluida'); shell.open('niveis'); }}>Níveis</button>
-        <button className="xpbtn" autoFocus onClick={() => shell.close('concluida')}>OK</button>
+        <button className="xpbtn" autoFocus={!prox} onClick={() => shell.close('concluida')}>OK</button>
+        {seguir}
       </div>
     </div>
   );

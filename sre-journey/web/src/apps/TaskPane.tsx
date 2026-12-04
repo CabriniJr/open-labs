@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { LevelState, NodeState } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { Progress, TaskGroup, TaskLink } from './xp/widgets';
@@ -25,6 +26,7 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
     [l.completed && noHints, noHints, 'Sem pedir dicas', noHints ? (l.completed ? 'feito' : 'em jogo') : 'perdida'],
     [l.completed && inTime, inTime, `Em até ${Math.round(l.tempoMax / 60)} min`, l.completed ? (inTime ? 'feito' : 'perdida') : inTime ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'perdida'],
   ];
+  if (l.modo === 'par') return <PainelPar level={l} nodes={nodes} selected={selected} onSelect={onSelect} onRestart={onRestart} />;
   return (
     <aside className="xp-taskpane">
       <TaskGroup title={`Ato ${l.ato} · ${l.atoTitulo}`} icon={<IFlag s={20} />} special>
@@ -91,6 +93,56 @@ export function TaskPane({ level: l, nodes, selected, onSelect, onHint, onRestar
         <TaskLink icon={<IGlobe />} onClick={() => shell.open('navegador')}>Abrir o Navegador</TaskLink>
         <TaskLink icon={<IRefresh />} onClick={onRestart}>Reiniciar a fase</TaskLink>
         <TaskLink icon={<IMap />} onClick={() => shell.open('niveis')}>Voltar aos Níveis</TaskLink>
+      </TaskGroup>
+    </aside>
+  );
+}
+
+/** A POC em par: um passo por vez, com o que o Marcão pediu. Os seguintes
+ *  ficam escondidos (é pareando, não lista de tarefas); sem relógio nem estrela. */
+function PainelPar({ level: l, nodes, selected, onSelect, onRestart }: {
+  level: LevelState; nodes: NodeState[]; selected: string | null; onSelect: (n: string) => void; onRestart: () => void;
+}) {
+  const shell = useShell();
+  const [verDica, setVerDica] = useState<string | null>(null);
+  const feitos = l.objetivos.filter((o) => o.done);
+  const atual = l.objetivos.find((o) => !o.done);
+  const faltam = l.objetivos.length - feitos.length - (atual ? 1 : 0);
+  return (
+    <aside className="xp-taskpane">
+      <TaskGroup title="🤝 POC em par com o Marcão" icon={<IFlag s={20} />} special>
+        <div className="xp-mission">{l.titulo}</div>
+        <p className="xp-brief">{l.briefing}</p>
+        <p className="xp-note">Sem relógio, sem estrela: é aula com as máquinas ligadas e internet de verdade. No fim, a POC vai para o seu kit.</p>
+      </TaskGroup>
+      <TaskGroup title={`Passos (${feitos.length}/${l.objetivos.length})`} icon={<IList s={18} />}>
+        <Progress value={(feitos.length / l.objetivos.length) * 100} />
+        <ul className="xp-objs">
+          {feitos.map((o) => <li key={o.id} className="done"><span className="xp-check" aria-checked role="checkbox" /><span>{o.texto}</span></li>)}
+        </ul>
+        {atual ? (
+          <div className="xp-passo">
+            <b>{atual.texto}</b>
+            {atual.fala && <p>🧔 <Md text={atual.fala} /></p>}
+            {atual.dica && (verDica === atual.id
+              ? <p className="xp-hint"><Md text={atual.dica} /></p>
+              : <TaskLink icon={<IBulb />} onClick={() => setVerDica(atual.id)}>Travei: me dá uma dica</TaskLink>)}
+          </div>
+        ) : <p className="xp-note">POC pronta. 🎉</p>}
+        {faltam > 0 && <p className="xp-note">mais {faltam} passo{faltam > 1 ? 's' : ''} depois deste</p>}
+      </TaskGroup>
+      <TaskGroup title="Máquinas" icon={<IComputer s={18} />}>
+        {nodes.map((n) => (
+          <button key={n.name} className={`xp-node${n.name === selected ? ' sel' : ''}`} onClick={() => onSelect(n.name)}>
+            <div className="xp-node-h"><IComputer /><b>{n.name}</b><span>{n.ip}</span></div>
+            <Progress value={n.memMaxMB ? (n.memMB / n.memMaxMB) * 100 : 0} />
+            <div className="xp-node-m">RAM {n.memMB} de {n.memMaxMB} MB</div>
+          </button>
+        ))}
+      </TaskGroup>
+      <TaskGroup title="Tarefas" icon={<IMap s={18} />}>
+        <TaskLink icon={<IGlobe />} onClick={() => shell.open('navegador')}>Abrir o Navegador</TaskLink>
+        <TaskLink icon={<IRefresh />} onClick={onRestart}>Recomeçar a POC</TaskLink>
       </TaskGroup>
     </aside>
   );

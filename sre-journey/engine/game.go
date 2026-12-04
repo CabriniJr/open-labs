@@ -62,6 +62,8 @@ type Level struct {
 	// lentes das dimensões do cluster que a fase libera: nome → objetivo que
 	// destrava ("" = desde o começo). Ex.: planos: estoque
 	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
+	// par: a POC guiada pelo Marcão (par.go); vazio: desafio normal
+	Modo string `yaml:"modo" json:"modo,omitempty"`
 	// a fase como trabalho: quanto paga e em quantos dias (padrão: pelo ato e
 	// pelo tempo das três estrelas) e, se tiver, o produto que vai para prod
 	Entrega struct {
@@ -86,6 +88,36 @@ type Pagina struct {
 	Marcao string `yaml:"marcao" json:"marcao,omitempty"`
 	// o que vale escrever no caderno de papel: no desafio o Livro fecha
 	Anotar []string `yaml:"anotar" json:"anotar,omitempty"`
+	// a demonstração na tela do Marcão, quando o conceito não cabe nas máquinas
+	// da fase (o cluster da firma, o notebook dele): ele faz, você assiste. Não
+	// cola no terminal. Na Faculdade/PDI vem depois dos snippets da página.
+	Demo []Snippet `yaml:"demo" json:"demo,omitempty"`
+	// a documentação oficial do assunto: o jogo ensina o caminho, a doc é a fonte
+	Links []Link `yaml:"links" json:"links,omitempty"`
+	// um desenho que explica (web/public/figuras/<nome>.svg) e a legenda dele
+	Figura  string `yaml:"figura" json:"figura,omitempty"`
+	Legenda string `yaml:"legenda" json:"legenda,omitempty"`
+	// marca-texto: uma linha de terminal com as partes circuladas, uma por vez
+	Destaques []Destaque `yaml:"destaques" json:"destaques,omitempty"`
+}
+
+// Destaque é uma linha (prompt, comando, saída) com trechos explicados.
+// Os trechos aparecem na linha na ordem em que estão listados.
+type Destaque struct {
+	Linha  string  `yaml:"linha" json:"linha"`
+	Partes []Parte `yaml:"partes" json:"partes"`
+}
+
+// Parte é um pedaço exato da linha e o que ele quer dizer.
+type Parte struct {
+	Trecho string `yaml:"trecho" json:"trecho"`
+	Nota   string `yaml:"nota" json:"nota"`
+}
+
+// Link é uma referência externa (só https), aberta no navegador do sistema.
+type Link struct {
+	Titulo string `yaml:"titulo" json:"titulo"`
+	URL    string `yaml:"url" json:"url"`
 }
 
 // Snippet é um comando de exemplo com a saída que ele costuma dar e o que olhar nela.
@@ -188,6 +220,9 @@ type Objective struct {
 	ID    string `yaml:"id" json:"id"`
 	Texto string `yaml:"texto" json:"texto"`
 	Check Check  `yaml:"check" json:"-"`
+	// modo par: o que o Marcão pede neste passo e a dica se você travar
+	Fala string `yaml:"fala" json:"fala,omitempty"`
+	Dica string `yaml:"dica" json:"dica,omitempty"`
 }
 
 type Check struct {
@@ -253,6 +288,9 @@ func LoadLevels(fsys fs.FS) ([]*Level, error) {
 func (l *Level) validate() error {
 	if l.ID == "" || len(l.Nos) == 0 || len(l.Objetivos) == 0 {
 		return fmt.Errorf("fase precisa de id, nos e objetivos")
+	}
+	if err := validarPar(l); err != nil {
+		return err
 	}
 	if c := l.Produz; c != nil {
 		switch {
@@ -541,6 +579,10 @@ type LevelInfo struct {
 	Usa       []string    `json:"usa,omitempty"`
 	// por que está trancada, quando está: tutorial | entrevista | cargo | anterior
 	Trava string `json:"trava,omitempty"`
+	// a lente da fase e se ela tem cluster: a demonstração desenha igual ao viewport
+	Viewport string `json:"viewport,omitempty"`
+	Cluster  bool   `json:"cluster,omitempty"`
+	Modo     string `json:"modo,omitempty"`
 }
 
 // TRAVA_*: por que uma fase ainda não abriu.
@@ -549,12 +591,19 @@ const (
 	TravaEntrevista = "entrevista" // tutorial feito, falta passar na entrevista de Estagiário
 	TravaCargo      = "cargo"      // o projeto é de um cargo acima do seu
 	TravaAnterior   = "anterior"   // a fase anterior (do tutorial ou do projeto) não foi feita
+	TravaEmpresa    = "empresa"    // projeto de outra empresa: abre quando você trabalhar lá
 )
 
 // destravas: quem está aberto. O tutorial anda em ordem; os desafios só
 // depois do tutorial e de estar empregado, cada projeto a partir do cargo
 // dele e, dentro do projeto, em ordem. Fase já feita nunca tranca.
 func destravas(levels []*Level, progress map[string]int, cargo int, tudo bool) []string {
+	return destravasNa(levels, progress, cargo, tudo, "")
+}
+
+// destravasNa: igual, sabendo em que empresa você trabalha (projeto com
+// empresa: só abre lá).
+func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool, empresa string) []string {
 	trava := make([]string, len(levels))
 	tutorialFeito := true
 	for _, l := range levels {
@@ -580,6 +629,8 @@ func destravas(levels []*Level, progress map[string]int, cargo int, tudo bool) [
 			trava[i] = TravaEntrevista
 		case l.Tutorial == 0 && cargo < nivelDoProjeto(l.Projeto):
 			trava[i] = TravaCargo
+		case l.Tutorial == 0 && empresaDoProjeto(l.Projeto) != "" && empresaDoProjeto(l.Projeto) != empresa:
+			trava[i] = TravaEmpresa
 		case l.Tutorial == 0 && !antes:
 			trava[i] = TravaAnterior
 		}
@@ -616,12 +667,13 @@ func (g *Game) Levels() []LevelInfo {
 	if g.eco != nil {
 		cargo = g.eco.Cargo
 	}
-	travas := destravas(g.levels, g.progress, cargo, g.unlockAll)
+	travas := destravasNa(g.levels, g.progress, cargo, g.unlockAll, g.empresaAtual())
 	for i, l := range g.levels {
 		s := g.progress[l.ID]
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
-			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa}
+			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
+			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -859,7 +911,8 @@ func (g *Game) judge(ctx context.Context) {
 	newly := false
 	for _, o := range l.Objetivos {
 		g.mu.Lock()
-		already := g.done[o.ID] || (o.Check.Depois != "" && !g.done[o.Check.Depois])
+		already := g.done[o.ID] || (o.Check.Depois != "" && !g.done[o.Check.Depois]) ||
+			(l.emPar() && o.ID != proximoPasso(l, g.done)) // no par, um passo de cada vez
 		g.mu.Unlock()
 		if already {
 			continue
@@ -884,13 +937,14 @@ func (g *Game) judge(ctx context.Context) {
 	if all {
 		g.completed = true
 		g.stars = 1
-		if g.hints == 0 {
+		// no par não tem estrela nem entrega: é aula (fica 1 para marcar feita)
+		if !l.emPar() && g.hints == 0 {
 			g.stars++
 		}
-		if l.TempoMax == 0 || time.Since(g.started) <= time.Duration(l.TempoMax)*time.Second {
+		if !l.emPar() && (l.TempoMax == 0 || time.Since(g.started) <= time.Duration(l.TempoMax)*time.Second) {
 			g.stars++
 		}
-		if g.eco != nil {
+		if g.eco != nil && !l.emPar() {
 			en := g.pagarEntrega(l, g.stars)
 			defer g.emit(Event{Kind: "grana", OK: true, Text: fmt.Sprintf("Entrega paga: %s (qualidade %.0f%%, prazo %.0f%%)", brl(en.Valor), en.Qualidade*100, en.Prazo*100)})
 		}
@@ -909,7 +963,11 @@ func (g *Game) judge(ctx context.Context) {
 	}
 	g.mu.Unlock()
 	if all {
-		g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
+		if l.emPar() {
+			g.emit(Event{Kind: "level", OK: true, Text: "POC pronta"})
+		} else {
+			g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
+		}
 	}
 	if capturar != nil {
 		go func(n *node) {
@@ -1057,6 +1115,8 @@ type ObjState struct {
 	ID    string `json:"id"`
 	Texto string `json:"texto"`
 	Done  bool   `json:"done"`
+	Fala  string `json:"fala,omitempty"` // modo par
+	Dica  string `json:"dica,omitempty"`
 }
 
 type LevelState struct {
@@ -1100,7 +1160,7 @@ func (g *Game) Snapshot() Snapshot {
 			ls.StartedAt = g.started.UnixMilli()
 		}
 		for _, o := range g.level.Objetivos {
-			ls.Objetivos = append(ls.Objetivos, ObjState{ID: o.ID, Texto: o.Texto, Done: g.done[o.ID]})
+			ls.Objetivos = append(ls.Objetivos, ObjState{ID: o.ID, Texto: o.Texto, Done: g.done[o.ID], Fala: o.Fala, Dica: o.Dica})
 		}
 		s.Level = ls
 		s.Kube = g.kubeSnapshot()
@@ -1129,6 +1189,16 @@ func temProcesso(ps []Proc, re string) bool {
 	r := regexp.MustCompile(re)
 	for _, p := range ps {
 		if r.MatchString(p.Args) || r.MatchString(p.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// temCluster: a fase sobe um k3s (o viewport e a demonstração desenham o cluster).
+func (l *Level) temCluster() bool {
+	for _, n := range l.Nos {
+		if n.k3s() {
 			return true
 		}
 	}

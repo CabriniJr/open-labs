@@ -127,6 +127,9 @@ mentor:
         - '`kubectl rollout restart deployment vitrine` cria Pods novos, um por vez, e eles leem o valor novo. ConfigMap montado como arquivo atualiza sozinho, mas o app precisa reler.'
 manual:
   - titulo: ConfigMap, a configuração no cluster
+    links:
+      - titulo: "Kubernetes: ConfigMaps"
+        url: https://kubernetes.io/docs/concepts/configuration/configmap/
     anotar:
       - 'ConfigMap = pares chave-valor de configuração, num namespace'
       - '`kubectl create configmap NOME --from-literal=CHAVE=valor`'
@@ -139,14 +142,21 @@ manual:
       Se o manifesto aponta para um ConfigMap que não existe, o container nem é criado: o Pod fica em **CreateContainerConfigError**, e o `describe` diz o que falta.
     snippets:
       - cmd: kubectl get pods
+        nota: '`CreateContainerConfigError`: o Pod pede um ConfigMap ou Secret que não existe'
         no: estacao
         saida: |
           NAME                       READY   STATUS                       RESTARTS   AGE
           vitrine-7d9c5b6f4b-xk2lp   0/1     CreateContainerConfigError   0          20s
       - cmd: kubectl create configmap loja-config --from-literal=LOJA_NOME=Cooperativa --from-literal=LOJA_COR=verde
+        nota: 'cada `--from-literal` vira uma chave do ConfigMap'
         no: estacao
         saida: 'configmap/loja-config created'
   - titulo: Secret, e por que base64 não é segredo
+    links:
+      - titulo: "Kubernetes: Secrets"
+        url: https://kubernetes.io/docs/concepts/configuration/secret/
+      - titulo: "Kubernetes: Good practices for Secrets"
+        url: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
     anotar:
       - '`kubectl create secret generic NOME --from-literal=CHAVE=valor`'
       - 'no Pod: `envFrom: - secretRef: { name: NOME }`'
@@ -158,6 +168,7 @@ manual:
       Pegadinha importante: o valor fica guardado em **base64**, que é só uma forma de escrever bytes como texto. Qualquer um que consiga ler o Secret desfaz com `base64 -d`. Quem protege de verdade é **quem tem permissão de ler Secrets** no cluster (você vê isso mais adiante, com RBAC).
     snippets:
       - cmd: kubectl create secret generic loja-segredo --from-literal=PAGAMENTO_TOKEN=tk_123
+        nota: 'igual ao ConfigMap, mas guardado em base64 e com permissão separada'
         no: estacao
         saida: 'secret/loja-segredo created'
       - cmd: kubectl get secret loja-segredo -o jsonpath='{.data.PAGAMENTO_TOKEN}'; echo
@@ -175,12 +186,14 @@ manual:
       `kubectl rollout restart deployment vitrine` cria Pods novos (um de cada vez, sem derrubar a loja), e eles leem o valor novo. Para conferir, o log do Pod novo:
     snippets:
       - cmd: kubectl rollout restart deployment vitrine
+        nota: 'Pods novos nascem e leem o ambiente outra vez; os velhos saem'
         no: estacao
         saida: 'deployment.apps/vitrine restarted'
       - cmd: kubectl logs deploy/vitrine
+        nota: 'a vitrine nova já leu nome e token: a configuração chegou'
         no: estacao
         saida: 'vitrine: Loja Cooperativa (cor azul), pagamento configurado'
-  - titulo: Na nuvem
+  - titulo: Em produção
     anotar:
       - 'um ConfigMap por ambiente (teste, produção), a mesma imagem'
       - 'segredo de verdade mora num cofre (Vault, Secrets Manager) e vira Secret'
@@ -189,6 +202,19 @@ manual:
       Em plataforma, cada ambiente tem os seus ConfigMaps e Secrets, e a imagem é uma só. Mudou de ambiente, mudou a configuração, não o código.
 
       Os segredos de verdade costumam morar num **cofre** (HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager), e uma ferramenta copia para Secrets do cluster. O motivo é o base64 de hoje: Secret escrito num YAML que vai para o Git é senha publicada.
+    demo:
+      - cmd: 'kubectl get configmap loja-config -n loja-teste -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'teste'
+        nota: 'o mesmo ConfigMap no namespace de teste diz `teste`…'
+      - cmd: 'kubectl get configmap loja-config -n loja -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'prod'
+        nota: '…e em produção diz `prod`. A imagem da vitrine é a mesma nos dois'
+      - cmd: 'kubectl get secret pagamento -o jsonpath=''{.data.token}'' | base64 -d'
+        no: notebook
+        saida: 'tk_live_9f3a71c2'
+        nota: 'quem lê o Secret lê a senha: base64 sai com um comando. Por isso ele não vai para o Git'
 cola:
   - { cmd: 'kubectl create configmap NOME --from-literal=K=v', faz: 'cria configuração' }
   - { cmd: 'kubectl create secret generic NOME --from-literal=K=v', faz: 'cria segredo' }

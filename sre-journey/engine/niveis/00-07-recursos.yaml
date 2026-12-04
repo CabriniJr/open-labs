@@ -79,6 +79,9 @@ mentor:
         - 'Compare sempre com o número de CPUs (`nproc`). Load 8 numa máquina de 8 núcleos está ok.'
 manual:
   - titulo: Memória
+    links:
+      - titulo: "man7.org: free(1)"
+        url: https://man7.org/linux/man-pages/man1/free.1.html
     anotar:
       - '`free -m`: total, usado, livre, buff/cache (MB)'
       - '"available" é o que dá para usar de verdade (cache se libera)'
@@ -98,6 +101,9 @@ manual:
           Swap:           8191        2790        5401
         nota: 'esses números são da sua máquina, não dos 256 MB do node-1'
   - titulo: CPU
+    links:
+      - titulo: "man7.org: top(1)"
+        url: https://man7.org/linux/man-pages/man1/top.1.html
     anotar:
       - '`top`: processos por CPU, ao vivo (q sai)'
       - '`ps aux --sort=-%cpu | head` = foto dos que mais usam'
@@ -118,6 +124,11 @@ manual:
           root   12  0.4  0.0 4336 3428 pts/0 Ss 03:38 0:00 bash
         nota: '99% de CPU: o culpado está em cima'
   - titulo: Disco
+    links:
+      - titulo: "GNU Coreutils: df"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/df-invocation.html
+      - titulo: "GNU Coreutils: du"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/du-invocation.html
     anotar:
       - '`df -h`: tamanho, usado, livre de cada disco'
       - '`du -sh pasta/*`: quanto cada coisa ocupa (desce e soma)'
@@ -156,6 +167,22 @@ manual:
       - **limits**: o teto. Passou do limite de **memória**, o kernel mata o processo (**OOMKilled**). Passou do de **CPU**, ele fica mais lento, mas não morre.
 
       Disco cheio num nó faz o Kubernetes despejar Pods (**DiskPressure**). E na nuvem tudo isso tem preço por hora: uma CPU a 100% à toa, como o minerador de hoje, aparece na fatura.
+    demo:
+      - cmd: 'kubectl get deploy web -o jsonpath=''{.spec.template.spec.containers[0].resources}'''
+        no: notebook
+        saida: |
+          {"limits":{"memory":"256Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}
+        nota: 'o contrato do container: **requests** (64Mi reservados) e **limits** (teto de 256Mi)'
+      - cmd: 'kubectl describe node cluster-1 | grep -A5 ''Allocated resources'''
+        no: notebook
+        saida: |
+          Allocated resources:
+            (Total limits may be over 100 percent, i.e., overcommitted.)
+            Resource           Requests    Limits
+            --------           --------    ------
+            cpu                200m (2%)   0 (0%)
+            memory             198Mi (1%)  682Mi (4%)
+        nota: 'a máquina somando as reservas de todo mundo: é por essa conta que o cluster decide onde cabe mais um Pod'
 cola:
   - { cmd: 'free -m', faz: 'memória em MB (olhe o available)' }
   - { cmd: 'top', faz: 'processos por CPU ao vivo (q sai)' }

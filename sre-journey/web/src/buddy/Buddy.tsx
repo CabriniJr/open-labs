@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type CanecaId, type ChapeuId, type Line, type OutfitId } from './store';
+import { olharPara, type Olhar } from './olhar';
 import { PixelMarcao, viseme, type Look } from './pixel';
 import { joke } from './zoeira';
 import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } from '../game/medals';
@@ -88,32 +89,30 @@ export function Buddy() {
   const hover = useRef(false);
   const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
   const charRef = useRef<HTMLDivElement>(null);
-  const [gaze, setGaze] = useState<'left' | 'right' | 'down' | null>(null);
+  const [gaze, setGaze] = useState<Olhar | null>(null);
   const olhaTerm = useRef(0);       // o jogador digitou no terminal: ele espia
   const [pousou, setPousou] = useState(false);
   const shake = useRef<{ dir: number; flips: number[] }>({ dir: 0, flips: [] });
   const pet = useRef<{ dir: number; x: number; flips: number[]; at: number }>({ dir: 0, x: 0, flips: [], at: 0 });
   const stare = useRef<{ t: number; said: number }>({ t: 0, said: 0 });
 
-  // os olhos seguem o mouse quando ele está por perto
+  // os olhos seguem o mouse pela tela inteira (8 direções)
   useEffect(() => {
     let last = 0;
     const onMove = (e: PointerEvent) => {
       const now = performance.now();
-      if (now - last < 120) return;
+      if (now - last < 90) return;
       last = now;
       const r = charRef.current?.getBoundingClientRect();
       if (!r) return;
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 3;
-      const dx = e.clientX - cx, d = Math.hypot(dx, e.clientY - cy);
       if (now < olhaTerm.current) return;
-      setGaze(d > 520 || Math.abs(dx) < 40 ? null : dx < 0 ? 'left' : 'right');
+      setGaze(olharPara(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 3)));
     };
     // digitando no terminal: ele olha para baixo, para a "sua tela", por um instante
     const onKey = (e: KeyboardEvent) => {
       if (!(e.target as Element)?.closest?.('.xp-term')) return;
       olhaTerm.current = performance.now() + 1400;
-      setGaze('down');
+      setGaze('olha_b');
       clearTimeout(tKey); tKey = window.setTimeout(() => setGaze(null), 1500);
     };
     let tKey = 0;

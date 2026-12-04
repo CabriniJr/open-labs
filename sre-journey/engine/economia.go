@@ -150,6 +150,8 @@ type Eco struct {
 	Correndo   bool               `json:"correndo"` // o relógio está andando agora
 	// carreira (carreira.go)
 	Empresa        string          `json:"empresa,omitempty"`
+	// o tycoon de plataforma (roteiro.go): a empresa, as peças, o Tims
+	Plataforma *EstadoEmpresa `json:"plataforma,omitempty"`
 	Salario        float64         `json:"salario,omitempty"` // o negociado (0: o da tabela)
 	Advertencias   int             `json:"advertencias"`
 	Trilha         string          `json:"trilha,omitempty"`
@@ -176,6 +178,10 @@ func (e *Eco) lanca(texto string, v float64) {
 }
 
 func (e *Eco) TemProd() bool {
+	// trabalhando numa empresa do tycoon de plataforma, o calendário anda
+	if e.empresaAtual() != nil {
+		return true
+	}
 	for _, p := range e.Produtos {
 		for _, n := range p.Maquinas {
 			if n > 0 {
@@ -390,6 +396,10 @@ func (e *Eco) Avancar(dt float64, rng *rand.Rand) []string {
 	var avisos []string
 	antes := int(e.Dia)
 	e.Dia += dt
+	if e.ofertar(false) {
+		avisos = append(avisos, "Tims: proposta nova de emprego na sua DM")
+	}
+	avisos = append(avisos, e.passoDaEmpresa()...)
 	for _, p := range e.Produtos {
 		ligado := p.capacidade() > 0
 		// eventos: o mundo lá fora
@@ -488,6 +498,7 @@ func (e *Eco) virada(d int) []string {
 	} else {
 		e.lanca("Custo de vida (miojo, morando com a família)", -cv)
 	}
+	avisos = append(avisos, e.mesDaPlataforma(d)...)
 	if e.Contas && d%DiasPorMes == 0 {
 		for _, c := range ContasFixas {
 			e.Caixa -= c.Valor

@@ -31,6 +31,19 @@
     Kubernetes. Réplicas, configuração e segredo, memória, saúde, a stack
     inteira com tráfego, e o dia em que uma peça não sobe.
 
+- id: obs-ifomi
+  titulo: Enxergar a iFomi
+  area: observabilidade
+  nivel: Júnior I
+  empresa: ifomi
+  case: >
+    Na iFomi os devs dão apply direto no cluster e ninguém vê prod. As
+    pipelines saturaram e o time do Pedidos reiniciou tudo no escuro. O
+    projeto: instalar Prometheus e Grafana do jeito real, em par com o
+    Marcão, e transformar a POC no primeiro alerta do time.
+  ferramentas: [Prometheus, Grafana]
+  pecas: ['POC de observabilidade']
+
 - id: deploy-de-sexta
   titulo: O deploy de sexta
   area: release
@@ -45,6 +58,7 @@
     - 'Manifesto versionado da loja'
   usa: ['O servidor da cooperativa']
   em_breve:
+    - 'Método: trazer uma ferramenta open source (achar a imagem oficial, ler a doc dela: portas, volumes, variáveis; rodar local)'
     - 'Um Gitea seu, local: o servidor git da cooperativa'
     - 'Git de verdade no lazygit: branch, merge, tag e o que vai para main'
     - 'Versão semântica e changelog que alguém lê'

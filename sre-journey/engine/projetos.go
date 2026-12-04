@@ -26,6 +26,8 @@ type Projeto struct {
 	Ferramentas []string `yaml:"ferramentas" json:"ferramentas,omitempty"`
 	Pecas       []string `yaml:"pecas" json:"pecas,omitempty"`
 	Usa         []string `yaml:"usa" json:"usa,omitempty"`
+	// projeto de uma empresa (empresas.yaml): só abre trabalhando lá
+	Empresa string `yaml:"empresa" json:"empresa,omitempty"`
 }
 
 var areasDeProjeto = map[string]bool{"operacao": true, "plataforma": true, "release": true, "automacao": true, "seguranca": true, "devex": true, "observabilidade": true, "sre": true}
@@ -115,4 +117,12 @@ func (g *Game) ProjetosInfo() []ProjetoInfo {
 		out = append(out, pi)
 	}
 	return out
+}
+
+// empresaDoProjeto: a empresa dona do projeto ("" = qualquer uma).
+func empresaDoProjeto(id string) string {
+	if p := projetoPorID(id); p != nil {
+		return p.Empresa
+	}
+	return ""
 }

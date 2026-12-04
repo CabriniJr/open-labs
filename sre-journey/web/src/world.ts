@@ -5,7 +5,7 @@ export type Proc = { pid: number; ppid?: number; name: string; args: string };
 export type Socket = { port: number; pid?: number; proc?: string };
 export type NodeState = { name: string; ip: string; up: boolean; procs: Proc[]; listen: number[]; sockets?: Socket[] | null; memMB: number; memMaxMB: number };
 export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number };
-export type Objective = { id: string; texto: string; done: boolean };
+export type Objective = { id: string; texto: string; done: boolean; fala?: string; dica?: string };
 export type Armadilha = { cmd?: string; saida?: string; fala: string[]; boa?: boolean };
 export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null; armadilhas?: Armadilha[] };
 export type LevelState = {
@@ -14,6 +14,7 @@ export type LevelState = {
   completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string; mentor: Mentor;
   coletaveis: string[] | null;
   viewport?: string;
+  modo?: 'par';
   /** lentes das dimensões do cluster: nome → objetivo que destrava ('' = livre) */
   lentes?: Record<string, string>;
 };
@@ -40,8 +41,16 @@ export type Snapshot = {
   eco?: unknown;
 };
 export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
-export type Pagina = { titulo: string; texto: string; snippets?: Snippet[]; marcao?: string; anotar?: string[] };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' };
+export type Pagina = { titulo: string; texto: string; snippets?: Snippet[]; marcao?: string; anotar?: string[]; demo?: Snippet[]; links?: { titulo: string; url: string }[]; figura?: string; legenda?: string; destaques?: Destaque[] };
+export type Destaque = { linha: string; partes: { trecho: string; nota: string }[] };
+
+/** Abre um link da doc oficial no navegador do sistema (a janela do jogo é uma webview). */
+export function abrirLink(url: string) {
+  fetch('/api/abrir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+    .then((r) => { if (!r.ok) window.open(url, '_blank', 'noopener'); })
+    .catch(() => window.open(url, '_blank', 'noopener'));
+}
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; modo?: 'par' };
 /** Uma peça do kit: o que a fase deixa e o que você construiu. */
 export type Componente = { id: string; titulo: string; descricao: string; no: string; caminho: string };
 export type ItemDoKit = Componente & { de: string; quando: string; arquivos: Record<string, string> };

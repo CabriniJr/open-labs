@@ -15,15 +15,22 @@ import { Demonstracao } from './demo/Demonstracao';
 /** O que o Marcão diz numa página: a fala escrita na fase, ou os termos em negrito. */
 const ABRE_PDI = '1:1 de PDI. Fecha a porta. O pedido que chegou pede uma coisa que você ainda não sabe, então antes eu te ensino. Caderno na mão, sem relógio. ';
 
-export function falaDaPagina(p: Pagina, primeira: boolean, pdi = false): string {
-  if (p.marcao) return primeira && pdi ? ABRE_PDI + p.marcao : p.marcao;
+/** No PDI a aula abre pelo pedido: quem pediu e o que ele exige. É a história andando. */
+export function aberturaPdi(pedido?: { de: string } | null, titulo?: string): string {
+  if (!pedido) return ABRE_PDI;
+  const quem = pedido.de === 'Marcão' ? 'O pedido é meu' : `Chegou pedido de ${pedido.de}`;
+  return `1:1 de PDI. Fecha a porta. ${quem}, e pra ele você precisa de ${titulo ? `**${titulo}**` : 'uma coisa'}, que ainda não sabe. Então antes eu te ensino. Caderno na mão, sem relógio. `;
+}
+
+export function falaDaPagina(p: Pagina, primeira: boolean, pdi = false, abrePdi = ABRE_PDI): string {
+  if (p.marcao) return primeira && pdi ? abrePdi + p.marcao : p.marcao;
   if (p.anotar?.length) {
-    const abre = !primeira ? '' : pdi ? ABRE_PDI : 'Hora da faculdade. Pega um caderno de verdade e uma caneta: aqui não tem relógio. ';
+    const abre = !primeira ? '' : pdi ? abrePdi : 'Hora da faculdade. Pega um caderno de verdade e uma caneta: aqui não tem relógio. ';
     return `${abre}**${p.titulo}**. Lê a página e anota à mão o que está no quadro à direita${p.anotar.length > 2 ? `, principalmente isto: ${p.anotar[0]}` : ''}. No desafio o Livro fecha e fica só o seu caderno.`;
   }
   const termos = [...new Set([...p.texto.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]))].slice(0, 4);
   const lista = termos.length > 1 ? `${termos.slice(0, -1).map((t) => `**${t}**`).join(', ')} e **${termos.at(-1)}**` : termos[0] ? `**${termos[0]}**` : '';
-  const abre = !primeira ? '' : pdi ? ABRE_PDI : 'Hora da faculdade. Aqui não tem relógio: lê, anota, pergunta. ';
+  const abre = !primeira ? '' : pdi ? abrePdi : 'Hora da faculdade. Aqui não tem relógio: lê, anota, pergunta. ';
   return lista ? `${abre}**${p.titulo}**. O que importa nesta página: ${lista}. Anota com as suas palavras, que no desafio o Livro fecha.` : `${abre}**${p.titulo}**. Lê com calma e olha a saída de exemplo: no desafio ela vai ser a sua.`;
 }
 
@@ -67,7 +74,7 @@ export function Faculdade({ fase }: { fase?: string }) {
   useEffect(() => {
     if (!p) return;
     if (p === 'desafio') buddy.say([{ text: lv?.pedido ? `${lv.pedido.de === 'Marcão' ? 'Esse pedido é meu' : `Pedido de ${lv.pedido.de}`}. Lê com calma, confere se o seu caderno dá conta. Começou, o Livro fecha.` : 'Última coisa antes do desafio: lê o que ele pede e confere se o seu caderno dá conta. Começou, o Livro fecha.', mood: 'point' }], { interrupt: true });
-    else buddy.say([{ text: falaDaPagina(p, pag === 0, pdi), mood: 'point' }], { interrupt: true });
+    else buddy.say([{ text: falaDaPagina(p, pag === 0, pdi, aberturaPdi(lv?.pedido, lv?.titulo)), mood: 'point' }], { interrupt: true });
   }, [p, pag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const marcar = (k: string) => setAnotei((a) => { const n = new Set(a); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -88,7 +95,7 @@ export function Faculdade({ fase }: { fase?: string }) {
     try {
       await api.start(lv.id);
       shell.close('faculdade'); shell.close('livro'); shell.open('workspace');
-      buddy.say([{ text: 'Valendo. O Livro fechou: agora é você, o terminal e o seu caderno. O relógio começou.', mood: 'smug' }], { interrupt: true });
+      buddy.say([{ text: lv.modo === 'par' ? 'Bora, pareando. Eu vou pedindo, você digita, e eu olho por cima do ombro. Sem pressa: aqui não tem relógio.' : 'Valendo. O Livro fechou: agora é você, o terminal e o seu caderno. O relógio começou.', mood: 'smug' }], { interrupt: true });
     } catch (e) { comecou.current = false; setSubindo(false); buddy.say(String((e as Error).message)); }
   };
 
@@ -116,11 +123,15 @@ export function Faculdade({ fase }: { fase?: string }) {
       <div className="fc-corpo fc-livro">
         <article className={`lb-pagina fc-pagina vira-${dir}`} key={pag}>
           {p && p !== 'desafio' && <PaginaConteudo cap={lv} p={p} podeColar={false} />}
-          {p && p !== 'desafio' && !!p.snippets?.length && (
-            <button className="fc-demo" onClick={() => setDemo(true)} title="O Marcão compartilha a tela e faz na frente de você">
-              <span className="fc-demo-ico">▶</span><span><b>Ver o Marcão fazer</b><small>demonstração prática · {p.snippets.length} comando{p.snippets.length > 1 ? 's' : ''}</small></span>
-            </button>
-          )}
+          {p && p !== 'desafio' && !!(p.snippets?.length || p.demo?.length) && (() => {
+            const n = (p.snippets?.length ?? 0) + (p.demo?.length ?? 0);
+            const ondeDemo = p.demo?.some((s) => /^\s*kubectl\b/.test(s.cmd)) ? 'no cluster da firma' : 'na máquina dele';
+            return (
+              <button className="fc-demo" onClick={() => setDemo(true)} title="O Marcão compartilha a tela e faz na frente de você">
+                <span className="fc-demo-ico">▶</span><span><b>Ver o Marcão fazer</b><small>demonstração prática · {n} comando{n > 1 ? 's' : ''}{p.demo?.length ? ` · ${ondeDemo}` : ''}</small></span>
+              </button>
+            );
+          })()}
           {p === 'desafio' && (
             <>
               <header><small>Capítulo {lv.ordem} · {lv.titulo}</small><h2>O desafio</h2></header>
@@ -129,10 +140,12 @@ export function Faculdade({ fase }: { fase?: string }) {
                 {lv.pedido && <blockquote className="fc-pedido"><b>📨 {lv.pedido.de}</b>{lv.pedido.texto}</blockquote>}
                 <p>{lv.briefing}</p>
                 <ol className="lb-objs">{lv.objetivos?.map((o) => <li key={o}>{o}</li>)}</ol>
-                <p className="lb-dim">Quando você começar: as máquinas sobem, o relógio conta para as estrelas, e o Livro fica trancado até você terminar. A consulta é o seu caderno de papel.</p>
+                <p className="lb-dim">{lv.modo === 'par'
+                  ? 'É POC em par: as máquinas sobem com internet de verdade e o Marcão te guia um passo de cada vez. Sem relógio, sem estrela, e o Livro continua aberto.'
+                  : 'Quando você começar: as máquinas sobem, o relógio conta para as estrelas, e o Livro fica trancado até você terminar. A consulta é o seu caderno de papel.'}</p>
               </div>
               <div className="lb-acoes">
-                <button className="xpbtn lb-vai" disabled={subindo} onClick={comecar}>{subindo ? 'Subindo as máquinas…' : 'Começar o desafio ▶'}</button>
+                <button className="xpbtn lb-vai" disabled={subindo} onClick={comecar}>{subindo ? 'Subindo as máquinas…' : lv.modo === 'par' ? 'Começar a POC em par ▶' : 'Começar o desafio ▶'}</button>
               </div>
             </>
           )}
@@ -162,7 +175,7 @@ export function Faculdade({ fase }: { fase?: string }) {
         </aside>
       </div>
       {demo && p && p !== 'desafio' && (
-        <Demonstracao pagina={p} titulo={`${lv.titulo} · ${p.titulo}`} onFim={() => {
+        <Demonstracao pagina={p} cluster={!!lv.cluster} titulo={`${lv.titulo} · ${p.titulo}`} onFim={() => {
           setDemo(false);
           buddy.say([{ text: 'Viu? Não tem mágica: é digitar e olhar a saída. Agora anota no caderno do jeito que você entendeu.', mood: 'thumbs' }], { interrupt: true });
         }} />

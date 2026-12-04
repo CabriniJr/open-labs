@@ -71,6 +71,13 @@ mentor:
     cliente: 'Olha as bolinhas! Cada uma é uma linha de log que a API do Kubernetes devolveu. O pedido **sobe** no Service e **desce** no Pod escolhido.'
     quebra: 'Vermelho subindo a stack: o estoque caiu, a API devolveu 502, a loja também. O cliente só vê "deu erro". Por isso a gente mede cada salto.'
     conserta: 'Voltou. O Deployment recriou o Pod, o Service achou ele pelo rótulo, e o tráfego voltou sozinho.'
+  armadilhas:
+    - saida: 'namespaces "loja" not found'
+      fala: ['A stack mora no namespace `loja`, e ele ainda não existe: quem cria é a base.', 'Aplica o `stack/00-base.yaml` primeiro. De baixo pra cima, lembra?']
+    - cmd: '^\s*kubectl\s+delete\s+(pods?|po)\b'
+      fala: ['Apagar o Pod não derruba nada: o ReplicaSet sobe outro em segundos, e o cliente nem percebe.', 'Derrubar de verdade é mudar o desejado: zero réplicas.']
+    - cmd: '^\s*kubectl\s+delete\s+(deploy|deployments?)(\.apps)?(/|\s+)estoque'
+      fala: ['Calma: isso apaga o estado desejado inteiro, não só os Pods. Para trazer de volta vai ter que aplicar o arquivo de novo.', 'Pra simular a queda, o Deployment fica e as réplicas vão a zero. Se já apagou, `apply` no `stack/estoque.yaml` traz.']
   perguntas:
     - pergunta: 'De onde vêm as bolinhas?'
       resposta:
@@ -316,6 +323,9 @@ arquivos:
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: O manifesto é o estado desejado
+    links:
+      - titulo: "Kubernetes: Declarative Management of Objects"
+        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
     anotar:
       - 'manifesto YAML = o estado desejado'
       - '`kubectl apply -f arquivo` cria ou atualiza (idempotente)'
@@ -334,6 +344,7 @@ manual:
       - `readinessProbe`: como o Kubernetes sabe que o Pod está **pronto** para receber tráfego (aqui, um GET em `/saude`). Pod não pronto não entra no Service.
     snippets:
       - cmd: cat stack/estoque.yaml
+        nota: 'dois objetos no mesmo arquivo, separados por `---`: o Deployment e o Service dele'
         no: estacao
         saida: |
           apiVersion: apps/v1
@@ -368,6 +379,7 @@ manual:
       O `-w` (watch) deixa o comando aberto mostrando cada mudança. **Ctrl+C** sai.
     snippets:
       - cmd: kubectl apply -f stack/estoque.yaml
+        nota: 'uma linha por objeto: `created` na primeira vez, `unchanged` se nada mudou'
         no: estacao
         saida: |
           deployment.apps/estoque created
@@ -381,6 +393,9 @@ manual:
           estoque-656469677d-7dz8t   1/1     Running             0
         nota: '`0/1 Running` é o container de pé mas a readinessProbe ainda não passou; `1/1` é pronto'
   - titulo: Lendo o que acontece (logs e eventos)
+    links:
+      - titulo: "Kubernetes: Debug Running Pods"
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
     anotar:
       - '`kubectl logs deploy/X -f` acompanha o log'
       - 'readinessProbe: sem passar, o Pod não recebe tráfego'
@@ -398,6 +413,7 @@ manual:
           cliente: HTTP Error 502: Bad Gateway
         nota: 'o cliente só escreve quando dá erro. Sem linhas novas = tudo certo'
       - cmd: kubectl get events --sort-by=.lastTimestamp
+        nota: 'o mais novo embaixo; `Warning` é onde começar a olhar'
         no: estacao
         saida: |
           LAST SEEN   TYPE      REASON              OBJECT
@@ -421,6 +437,7 @@ manual:
       Volte para 1 réplica e os pedidos voltam a passar sozinhos. Nada foi "consertado" na mão: você mudou o estado desejado e o Kubernetes correu atrás.
     snippets:
       - cmd: kubectl scale deployment estoque --replicas=0
+        nota: 'zero Pods: o Service continua lá, mas sem ninguém para atender'
         no: estacao
         saida: deployment.apps/estoque scaled
       - cmd: kubectl get endpoints estoque
@@ -429,6 +446,31 @@ manual:
           NAME      ENDPOINTS   AGE
           estoque   <none>      6m
         nota: 'o Service existe, mas não tem para onde mandar o tráfego'
+  - titulo: Em produção
+    anotar:
+      - '`kubectl get deploy,svc`: a stack de um namespace numa olhada'
+      - '`rollout status` espera o deploy terminar (é o que uma esteira usa)'
+    marcao: 'A stack da firma, para comparar com a sua.'
+    texto: |
+      Uma stack de produção é isso que você montou, com mais peças: Deployments e Services, um por serviço, todos no mesmo namespace. A primeira olhada de quem chega no plantão é uma linha: `kubectl get deploy,svc`. READY menor que o desejado é por onde começar.
+
+      E quem sobe versão não fica olhando a tela: o `kubectl rollout status` espera a troca terminar e falha se ela travar. É exatamente o passo que uma esteira de deploy roda, e que você vai automatizar mais adiante.
+    demo:
+      - cmd: 'kubectl get deploy,svc'
+        no: notebook
+        saida: |
+          NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+          deployment.apps/pedidos   0/1     1            0           47s
+          deployment.apps/web       2/2     2            2           2m29s
+
+          NAME              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+          service/pedidos   ClusterIP   10.43.159.87    <none>        8080/TCP   47s
+          service/web       ClusterIP   10.43.131.183   <none>        8080/TCP   2m28s
+        nota: 'a stack numa tela: o `pedidos` com 0/1 já denuncia quem olhar primeiro'
+      - cmd: 'kubectl rollout status deploy/web'
+        no: notebook
+        saida: 'deployment "web" successfully rolled out'
+        nota: 'espera o deploy terminar; numa esteira, se travar, o job falha'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'kubectl apply -f pasta/', faz: 'aplica todos os manifestos da pasta' }

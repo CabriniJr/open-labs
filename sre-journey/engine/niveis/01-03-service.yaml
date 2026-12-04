@@ -137,6 +137,11 @@ manual:
           pod/ola-6d8f9c7b5-x2kqp   1/1     Running   0
         nota: 'o Pod carrega o nome do ReplicaSet, que carrega o do Deployment: dono → filho'
   - titulo: Service, um endereço fixo para Pods que mudam
+    figura: service-seletor
+    legenda: "O Service tem um nome e um IP fixos; ele manda o tráfego para os Pods cujos rótulos batem com o seletor."
+    links:
+      - titulo: "Kubernetes: Service"
+        url: https://kubernetes.io/docs/concepts/services-networking/service/
     anotar:
       - 'Service = nome e IP fixos na frente de Pods que mudam'
       - '`kubectl expose deployment X --port 80`'
@@ -149,6 +154,7 @@ manual:
       Dentro do cluster, o nome do Service vira endereço pelo DNS: outro Pod pode chamar `http://web/` (ou `http://web.loja` de outro namespace).
     snippets:
       - cmd: kubectl expose deployment web --port 80
+        nota: 'o Service copia o seletor do Deployment (`app=web`) e ganha um IP e um nome fixos'
         no: estacao
         saida: service/web exposed
       - cmd: kubectl get service,endpoints web
@@ -160,6 +166,9 @@ manual:
           endpoints/web   10.42.0.9:80,10.42.0.10:80,10.42.0.11:80
         nota: 'os **endpoints** são os Pods que o Service encontrou. Vazio quer dizer que o rótulo não bate com nenhum Pod pronto'
   - titulo: Rótulos e seletores
+    links:
+      - titulo: "Kubernetes: Labels and Selectors"
+        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
     anotar:
       - 'tudo se acha por RÓTULO (app=web)'
       - 'seletor do ReplicaSet e do Service apontam para os rótulos do template'
@@ -174,6 +183,7 @@ manual:
       `kubectl get pods --show-labels` mostra os rótulos; `-l app=web` filtra por eles.
     snippets:
       - cmd: kubectl get pods --show-labels
+        nota: '`app=web` em todos: é por esse rótulo que o Service acha os Pods'
         no: estacao
         saida: |
           NAME                   READY   STATUS    LABELS
@@ -186,6 +196,9 @@ manual:
           deployment.apps/web unchanged
         nota: 'aplicar de novo não faz nada se o arquivo não mudou: o `apply` compara o desejado com o que existe'
   - titulo: De fora para dentro (port-forward)
+    links:
+      - titulo: "Kubernetes: Use Port Forwarding"
+        url: https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/
     anotar:
       - 'IP de Pod (10.42.x) e de Service (10.43.x) só existem dentro do cluster'
       - '`kubectl port-forward svc/X 8080:80 &` abre um túnel até ele'
@@ -199,6 +212,7 @@ manual:
       - O túnel vive enquanto o comando roda: use `&` para continuar usando o terminal, e `kill %1` para fechar.
     snippets:
       - cmd: kubectl port-forward svc/web 8080:80 &
+        nota: 'a 8080 da sua estação vira a 80 do Service; o `&` deixa o terminal livre'
         no: estacao
         saida: |
           Forwarding from 127.0.0.1:8080 -> 80
@@ -209,8 +223,73 @@ manual:
           <html lang="en">
           <head>
         nota: 'é a listagem de diretório do `python3 -m http.server`, servida por um dos Pods'
+  - titulo: Não decore YAML (kubectl explain)
+    links:
+      - titulo: "kubectl explain"
+        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/
+    anotar:
+      - 'método: `kubectl explain recurso.campo` = a doc oficial do campo'
+      - 'desce pelos pontos: `service.spec.ports.targetPort`'
+      - '`--recursive` mostra a árvore inteira de campos'
+    marcao: 'Ninguém decora YAML de Kubernetes. Quem diz que decorou está mentindo ou copiou do Stack Overflow. A gente lê a doc da própria API.'
+    texto: |
+      São centenas de campos em dezenas de tipos de objeto, e eles mudam de versão para versão. O método de quem trabalha com isso não é decorar: é perguntar para a **própria API**, que carrega a documentação de cada campo.
+
+      `kubectl explain` mostra o tipo e a descrição oficial de qualquer campo, descendo pelos pontos como no YAML: `service.spec.selector`, `deployment.spec.template.spec.containers.ports`. Funciona com tudo o que o cluster conhece, inclusive os recursos que ferramentas instalam depois (os CRDs do Argo, por exemplo).
+
+      Escreveu um manifesto e o `apply` reclamou de um campo? `explain` nele antes de mexer.
+    snippets:
+      - cmd: 'kubectl explain service.spec.selector'
+        no: estacao
+        saida: |
+          KIND:       Service
+          VERSION:    v1
+
+          FIELD: selector <map[string]string>
+
+          DESCRIPTION:
+              Route service traffic to pods with label keys and values matching this
+              selector. If empty or not present, the service is assumed to have an
+              external process managing its endpoints, which Kubernetes will not modify.
+        nota: 'o tipo entre `< >` (um mapa de texto para texto, os rótulos) e a frase que explica a página anterior: o tráfego vai para os Pods com esses rótulos'
+      - cmd: 'kubectl explain service.spec.ports.targetPort'
+        no: estacao
+        saida: |
+          KIND:       Service
+          VERSION:    v1
+
+          FIELD: targetPort <IntOrString>
+
+          DESCRIPTION:
+              Number or name of the port to access on the pods targeted by the service.
+              Number must be in the range 1 to 65535. Name must be an IANA_SVC_NAME. If
+              this is a string, it will be looked up as a named port in the target Pod's
+              container ports. If this is not specified, the value of the 'port' field is
+              used (an identity map).
+        nota: 'a diferença entre `port` e `targetPort` sem adivinhar: o target é a porta **no Pod**; sem ele, vale a mesma do `port`'
+  - titulo: Em produção
+    anotar:
+      - 'endpoints = os IPs dos Pods que o Service achou agora'
+      - 'nome completo: `svc.ns.svc.cluster.local`; no mesmo ns, só `svc`'
+    marcao: 'No cluster da firma: o Service visto por dentro.'
+    texto: |
+      Em produção, todo serviço fala com outro pelo **nome do Service**. Por baixo, o Service mantém a lista de **endpoints**: os IPs dos Pods que o seletor achou e que estão prontos. Pod morreu, saiu da lista; Pod novo, entrou.
+
+      Quando "o serviço não responde", olhar os endpoints é o segundo passo depois do STATUS: Service sem endpoint é seletor errado ou nenhum Pod pronto. E de outro namespace o nome é o completo, `web.loja.svc.cluster.local`.
+    demo:
+      - cmd: 'kubectl get endpoints web'
+        no: notebook
+        saida: |
+          NAME   ENDPOINTS                       AGE
+          web    10.42.0.4:8080,10.42.0.5:8080   2m27s
+        nota: 'os IPs:porta dos Pods atrás do Service. Vazio aqui = ninguém para atender'
+      - cmd: 'kubectl exec cliente -- getent hosts web.loja.svc.cluster.local'
+        no: notebook
+        saida: '10.43.131.183   web.loja.svc.cluster.local'
+        nota: 'o nome completo resolve para o IP fixo do Service, não para um Pod'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
+  - { cmd: 'kubectl explain service.spec.ports', faz: 'a doc oficial de um campo (desce pelos pontos)' }
   - { cmd: 'kubectl apply -f arq.yaml', faz: 'cria ou atualiza pelo manifesto' }
   - { cmd: 'kubectl get pods --show-labels', faz: 'os rótulos de cada Pod' }
   - { cmd: '-l app=web', faz: 'filtra pelo rótulo' }

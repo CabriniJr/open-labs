@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Pagina } from '../../world';
 import { buddy } from '../../buddy/store';
 import { balbucioLigado, silabaDoTexto } from '../../som/som';
-import { maquinasDo, roteiroDa, type Efeito } from './roteiro';
+import { CLUSTER, maquinasDo, roteiroDa, type Efeito } from './roteiro';
 import './demo.css';
 
 type Linha = { k: 'cmd' | 'out'; t: string; no?: string };
@@ -20,9 +20,13 @@ type Vp = {
 const VP0: Vp = { portas: {}, arquivos: {}, cartoes: null, pacotes: [] };
 const espera = (ms: number, vivo: { v: boolean }) => new Promise<void>((r, x) => setTimeout(() => (vivo.v ? r() : x(new Error('parou'))), ms));
 
-export function Demonstracao({ pagina, titulo, onFim }: { pagina: Pagina; titulo: string; onFim: () => void }) {
-  const passos = useMemo(() => roteiroDa(pagina), [pagina]);
-  const maqs = useMemo(() => maquinasDo(passos), [passos]);
+/** O prompt de cada máquina: o notebook é o dele, sem root. */
+const prompt = (no?: string) => (no === 'notebook' ? <><b>marcao@notebook</b>:~$ </> : <><b>{no ?? 'node-1'}</b>:~# </>);
+
+export function Demonstracao({ pagina, titulo, onFim, cluster = false }: { pagina: Pagina; titulo: string; onFim: () => void; cluster?: boolean }) {
+  const passos = useMemo(() => roteiroDa(pagina, { cluster }), [pagina, cluster]);
+  const maqs = useMemo(() => maquinasDo(passos, cluster), [passos, cluster]);
+  const terminais = maqs.filter((m) => m !== CLUSTER);
   const [fase, setFase] = useState<'conectando' | 'tela' | 'fim'>('conectando');
   const [leg, setLeg] = useState(''); const [n, setN] = useState(0);
   const [linhas, setLinhas] = useState<Linha[]>([]);
@@ -78,7 +82,9 @@ export function Demonstracao({ pagina, titulo, onFim }: { pagina: Pagina; titulo
       setFase('tela');
       await espera(500, vivo);
       for (const p of passos) {
-        setLeg(p.fala);
+        // fala sem comando entra na hora; com comando, a legenda (o que olhar na
+        // saída) só aparece quando a saída aparece
+        if (!p.cmd) setLeg(p.fala);
         if (p.cmd) {
           setNoAtual(p.no ?? maqs[0]); buddy.mood('typing');
           await espera(500, vivo); mirar('term', true); await espera(650, vivo);
@@ -86,7 +92,14 @@ export function Demonstracao({ pagina, titulo, onFim }: { pagina: Pagina; titulo
           for (let i = passo; i <= p.cmd.length + passo - 1; i += passo) { setDigitando(p.cmd.slice(0, i)); await espera(40, vivo); }
           await espera(280, vivo);
           setDigitando(''); buddy.mood('point');
+          // kubectl: o pedido sai da máquina e vai até a API do cluster, que responde
+          if (p.api) {
+            efeito({ tipo: 'pacote', de: p.no ?? maqs[0], para: CLUSTER, ok: !/error|refused|not found|forbidden/i.test(p.saida ?? '') });
+            mirar(`no:${CLUSTER}`);
+            await espera(700, vivo);
+          }
           setLinhas((l) => [...l, { k: 'cmd', t: p.cmd!, no: p.no }, ...(p.saida ? p.saida.replace(/\n$/, '').split('\n').map((t): Linha => ({ k: 'out', t })) : [])]);
+          setLeg(p.fala);
           efeito(p.efeito);
           if (p.efeito.tipo !== 'nada') {
             await espera(350, vivo);
@@ -124,20 +137,20 @@ export function Demonstracao({ pagina, titulo, onFim }: { pagina: Pagina; titulo
               <div className="dm-barra"><i /><i /><i /><span>marcao@notebook: ~/sre-journey (demo)</span></div>
               <div className="dm-ide">
                 <div className="dm-term" data-alvo="term">
-                  <div className="dm-abas">{maqs.map((m) => <span key={m} className={m === noAtual ? 'on' : ''}>{m}</span>)}</div>
+                  <div className="dm-abas">{terminais.map((m) => <span key={m} className={m === noAtual ? 'on' : ''}>{m}</span>)}</div>
                   <div className="dm-linhas">
                     {linhas.map((l, i) => l.k === 'cmd'
-                      ? <div key={i} className="dm-cmd"><b>{l.no ?? 'node-1'}</b>:~# {l.t}</div>
+                      ? <div key={i} className="dm-cmd">{prompt(l.no)}{l.t}</div>
                       : <div key={i} className="dm-out">{l.t || ' '}</div>)}
-                    <div className="dm-cmd" ref={termFim}><b>{noAtual}</b>:~# {digitando}<span className="dm-caret" /></div>
+                    <div className="dm-cmd" ref={termFim}>{prompt(noAtual)}{digitando}<span className="dm-caret" /></div>
                   </div>
                 </div>
                 <div className="dm-vp" data-alvo="vp">
                   <div className="dm-maqs" style={{ '--n': maqs.length } as CSSProperties}>
                     {maqs.map((m) => (
-                      <div key={m} className="dm-maq" data-alvo={`no:${m}`}>
-                        <div className="dm-srv"><i /><i /><i /></div>
-                        <b>{m}</b>
+                      <div key={m} className={`dm-maq${m === CLUSTER ? ' dm-cluster' : ''}`} data-alvo={`no:${m}`}>
+                        {m === CLUSTER ? <div className="dm-api" title="A API do Kubernetes">☸</div> : <div className="dm-srv"><i /><i /><i /></div>}
+                        <b>{m === CLUSTER ? 'API do cluster' : m === 'notebook' ? 'notebook do Marcão' : m}</b>
                         <div className="dm-portas">{(vp.portas[m] ?? []).map((p) => <span key={p} className="dm-porta">:{p}</span>)}</div>
                         <div className="dm-arqs">{(vp.arquivos[m] ?? []).map((a, i) => <span key={a + i}>📄 {a}</span>)}</div>
                       </div>

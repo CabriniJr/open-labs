@@ -13,7 +13,11 @@ export type Efeito =
   | { tipo: 'arquivo'; no: string; nome: string }                                      // escreveu/criou arquivo
   | { tipo: 'nada' };
 
-export type Passo = { fala: string; cmd?: string; saida?: string; no?: string; efeito: Efeito };
+/** api: o comando fala com a API do cluster (o pedido vai da máquina até ela). dele: veio da tela do Marcão (demo:). */
+export type Passo = { fala: string; cmd?: string; saida?: string; no?: string; efeito: Efeito; api?: boolean; dele?: boolean };
+
+/** O nome do cluster no mini viewport: não é uma máquina, é a API. */
+export const CLUSTER = 'cluster';
 
 const tiraMarcas = (t: string) => t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
@@ -58,25 +62,36 @@ export function efeitoDe(cmd: string, saida = '', no = 'node-1'): Efeito {
   return { tipo: 'nada' };
 }
 
-/** A demonstração de uma página: abertura, um passo por snippet, fecho. */
-export function roteiroDa(p: Pagina): Passo[] {
+const ehKubectl = (cmd: string) => /^\s*kubectl\b/.test(cmd);
+
+/** A demonstração de uma página: abertura, um passo por snippet, depois a tela
+ *  dele (demo:, o que não cabe nas máquinas da fase), fecho. */
+export function roteiroDa(p: Pagina, opts: { cluster?: boolean } = {}): Passo[] {
   const passos: Passo[] = [];
   const abre = p.marcao ? tiraMarcas(p.marcao) : p.anotar?.[0] ? `${p.titulo}. O que importa aqui: ${tiraMarcas(p.anotar[0])}.` : `${p.titulo}. Olha só como é na prática.`;
   passos.push({ fala: `Compartilhei a tela. ${abre}`, efeito: { tipo: 'nada' } });
-  for (const s of p.snippets ?? []) {
-    const no = s.no ?? 'node-1';
+  const passo = (s: NonNullable<Pagina['snippets']>[number], dele: boolean) => {
+    const no = s.no ?? (dele ? 'notebook' : 'node-1');
     const fala = s.nota ? tiraMarcas(s.nota) : `Agora: ${tiraMarcas(s.cmd)}.`;
-    passos.push({ fala: fala.charAt(0).toUpperCase() + fala.slice(1), cmd: s.cmd, saida: s.saida, no, efeito: efeitoDe(s.cmd, s.saida, no) });
+    passos.push({ fala: fala.charAt(0).toUpperCase() + fala.slice(1), cmd: s.cmd, saida: s.saida, no, efeito: efeitoDe(s.cmd, s.saida, no), api: ehKubectl(s.cmd), dele });
+  };
+  for (const s of p.snippets ?? []) passo(s, false);
+  if (p.demo?.length) {
+    const noCluster = p.demo.some((s) => ehKubectl(s.cmd));
+    passos.push({ fala: p.snippets?.length ? (noCluster ? 'Agora deixa eu te mostrar no cluster da firma, que é onde isso importa.' : 'Agora na minha máquina, do jeito que eu faço no dia a dia.') : noCluster ? (opts.cluster ? 'Esse é o cluster da firma, o de produção. Mesmo kubectl que o seu, só que com cliente de verdade do outro lado.' : 'Isso aqui é o cluster da firma, de verdade. Você chega nele logo; hoje só olha.') : 'Olha na minha máquina.', efeito: { tipo: 'nada' }, dele: true });
+    for (const s of p.demo) passo(s, true);
   }
   passos.push({ fala: 'É isso. Sua vez: anota o que você viu, com as suas palavras. No desafio quem digita é você.', efeito: { tipo: 'nada' } });
   return passos;
 }
 
-/** As máquinas que aparecem no mini viewport: as dos snippets, na ordem. */
-export function maquinasDo(passos: Passo[]): string[] {
+/** As máquinas que aparecem no mini viewport: as dos snippets, na ordem, e o
+ *  cluster (a API) quando algum comando fala com ele, igual ao viewport do jogo. */
+export function maquinasDo(passos: Passo[], cluster = false): string[] {
   const out: string[] = [];
   for (const p of passos) {
     for (const n of [p.no, p.efeito.tipo === 'pacote' ? p.efeito.para : undefined]) if (n && !out.includes(n) && !/^\d|\./.test(n)) out.push(n);
   }
-  return out.length ? out.slice(0, 3) : ['node-1'];
+  const maqs = out.length ? out.slice(0, 3) : ['node-1'];
+  return cluster || passos.some((p) => p.api) ? [...maqs.filter((m) => m !== 'cluster-1'), CLUSTER] : maqs;
 }

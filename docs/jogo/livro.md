@@ -41,7 +41,26 @@ simples. O mouse dele vai até o terminal, ele digita cada comando da página, a
 saída de verdade aparece e o viewport reage: tabela do kubectl ou `ps` vira
 cartões, servidor de pé acende a porta na máquina, `curl` manda um pacote
 (vermelho se recusado), `>`/`touch` cria arquivo. A legenda é a fala dele (a
-`nota` do snippet). O roteiro sai de `web/src/apps/demo/roteiro.ts` (puro,
+`nota` do snippet), e aparece junto com a saída, não antes.
+
+**Toda página tem demonstração.** Além dos snippets (que o jogador cola),
+uma página pode ter `demo:`: a **tela do Marcão**, o notebook dele ligado ao
+cluster da firma (contextos `firma-prod`/`firma-teste`). É onde a aula mostra
+o conceito no lugar em que ele importa antes do jogador chegar lá (no Ato 0,
+o Pod e o cluster; no Ato 1, o cluster de produção). No Livro aparece como
+"🎥 Na tela do Marcão", sem botão de colar. Comando com `kubectl` leva a API
+do cluster para o mini viewport: o pedido sai da máquina, chega na API, e a
+resposta vira cartões. A última página de cada capítulo é **Na nuvem** (Ato
+0) ou **Em produção** (Ato 1 em diante), sempre com uma `demo`.
+
+**Método, não só conceito.** Algumas páginas ensinam a achar a resposta
+sozinho: `go doc net/http.ListenAndServe` antes de escrever o servidor (0.9,
+que tem objetivo para isso) e `kubectl explain` em vez de decorar YAML (1.3).
+Os projetos seguem com o método de trazer uma ferramenta open source (achar a
+imagem oficial no registry, ler a doc dela, rodar local).
+
+No PDI, a primeira fala sai do pedido: "Chegou pedido de X, e pra ele você
+precisa de Y". `TestFaseAlinhadaComASkill` cobra tudo isso em toda fase. O roteiro sai de `web/src/apps/demo/roteiro.ts` (puro,
 testado): é o mesmo caminho que os testes jogam, encenado. A câmera do Marcão
 na área de trabalho acompanha (digitando, apontando, joinha no fim).
 
@@ -95,6 +114,7 @@ abriu.
 |---|---|---|---|
 | Plantão da cooperativa | operação | Estagiário | 8 fases (Linux 0.3–0.12) |
 | A loja vai pro cluster | plataforma | Estagiário | 6 fases (Kubernetes 1.2, 1.4–1.8) |
+| Enxergar a iFomi (empresa iFomi) | observabilidade | Júnior I | 2 fases (iFomi 2.1 POC em par, 2.2 alerta) |
 | O deploy de sexta | engenharia de release | Júnior I | roteiro: Git, semver, CI, imagem imutável, rollout/rollback, canary |
 | O cofre | segurança | Júnior II | roteiro: subir um Vault, unseal, KV, políticas, token curto, injeção no Pod, rotação |
 | Do zero ao deploy em 10 minutos | DevEx | Júnior III | roteiro: template, dev em um comando, golden path, catálogo, métricas de entrega |
@@ -114,18 +134,20 @@ Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
 | 0.6 |  | Variáveis de ambiente | ambiente herdado, `export`, PATH, config fora do código | `env`, `echo $PATH`, `export`, `VAR=x cmd` |
 | 0.7 |  | Memória, CPU e disco | os três recursos que acabam | `free -m`, `top`/`ps --sort`, matar o minerador, `df -h`, `du -sh`, `rm` |
 | 0.8 |  | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
-| 0.9 | 4 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
+| 0.9 | 4 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | `go doc` (método: ler a doc), termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
 | 0.10 |  | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
 | 0.11 |  | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |
 | 0.12 |  | Quando o serviço não sobe | o método: ler, consertar uma coisa, repetir | `./iniciar.sh` sem `x`, `LOJA_MODO`, porta ocupada (`ss -ltnp`, `kill`), `curl` |
 | 1.1 | 5 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
 | 1.2 |  | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
-| 1.3 | 6 | Deployment e Service | Deployment em um minuto, rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
+| 1.3 | 6 | Deployment e Service | Deployment em um minuto, rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward`, `kubectl explain` (método) |
 | 1.4 |  | Configuração e segredos | ConfigMap, Secret, base64 não é cifra, env lido no nascimento | CreateContainerConfigError, `create configmap/secret`, `base64 -d`, `rollout restart` |
 | 1.5 |  | Limites de memória | `limits` = memory.max, OOMKilled 137, `requests` = reserva | `describe` (Last State), limite que cabe o trabalho, `requests` |
 | 1.6 |  | Saúde (probes) | Running ≠ funcionando, liveness reinicia, readiness tira do tráfego | travar por `port-forward`, livenessProbe, RESTARTS sobe, readinessProbe |
 | 1.7 |  | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
 | 1.8 |  | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+| 2.1 |  | Enxergar pela primeira vez (POC em par) | métrica, scrape, PromQL, datasource; o método de achar e fixar a imagem | tags pela API do Docker Hub, completar o `prometheus.yaml`, `port-forward`, `/api/v1/targets`, Grafana por `GF_*` e datasource pela API |
+| 2.2 |  | O alerta da fila | regra de alerta, `for`, `evaluation_interval`; deixar a ferramenta conferir | `rule_files`, `promtool check config`, `rollout restart`, `firing` em `/api/v1/alerts` |
 
 As contas fixas do tycoon só chegam quando o tutorial acaba: o básico é
 estudo, não emprego.

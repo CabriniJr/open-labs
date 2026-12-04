@@ -67,6 +67,9 @@ mentor:
         - 'O Kubernetes faz igual: manda TERM, espera 30 segundos e, se o Pod não saiu, manda KILL.'
 manual:
   - titulo: Programa e processo
+    links:
+      - titulo: "man7.org: ps(1)"
+        url: https://man7.org/linux/man-pages/man1/ps.1.html
     anotar:
       - 'programa = arquivo parado; processo = programa rodando, com PID'
       - 'todo processo tem pai; PID 1 é o primeiro'
@@ -90,6 +93,9 @@ manual:
           root   31  0.0  0.1   7064  3020 pts/0 R+   19:53 0:00 ps aux
         nota: 'o PID é a segunda coluna; RSS é a memória que ele usa de verdade (em KB). O próprio `ps` aparece na lista'
   - titulo: Primeiro e segundo plano
+    links:
+      - titulo: "Bash Reference Manual: Job Control"
+        url: https://www.gnu.org/software/bash/manual/html_node/Job-Control-Basics.html
     anotar:
       - '`&` no fim = segundo plano, o terminal volta'
       - '`jobs` lista os deste terminal ([1], [2]); `fg` traz de volta'
@@ -106,8 +112,12 @@ manual:
         saida: '[1] 48'
         nota: '`[1]` é o número do job; `48` é o PID'
       - cmd: jobs
+        nota: '`Running` e o `&` no fim: ele está vivo no fundo, e o terminal ficou livre'
         saida: '[1]+  Running                 sleep 300 &'
   - titulo: Sinais (como se pede para um processo parar)
+    links:
+      - titulo: "man7.org: signal(7)"
+        url: https://man7.org/linux/man-pages/man7/signal.7.html
     anotar:
       - '`kill` manda sinal, não "mata": TERM (15) é o pedido educado'
       - '`kill %1` (job) ou `kill PID`'
@@ -124,6 +134,7 @@ manual:
       O Kubernetes desliga containers do mesmo jeito: TERM, espera um pouco, e KILL se não saiu.
     snippets:
       - cmd: kill %1
+        nota: '`Terminated` = morreu pelo TERM, o pedido educado. `%1` é o número do `jobs`, não o PID'
         saida: '[1]+  Terminated              sleep 300'
       - cmd: ps aux | grep sleep
         saida: |
@@ -139,6 +150,18 @@ manual:
       Um container é, no fundo, **um processo principal**: quando ele termina, o container acaba. Por isso servidor em container roda em primeiro plano, não com `&`: se o processo principal sair, o container morre.
 
       O Kubernetes usa os sinais que você acabou de ver. Em todo deploy, ele manda **TERM** para os Pods velhos, espera um tempo (30 segundos, por padrão) e manda **KILL** se não saíram. App que trata o TERM termina as requisições em andamento e sai limpo; app que ignora perde requisições a cada deploy. É uma das diferenças entre "funciona" e "funciona em produção".
+    demo:
+      - cmd: 'kubectl exec deploy/web -- ps -eo pid,args'
+        no: notebook
+        saida: |2
+              PID COMMAND
+                1 python3 -m http.server 8080
+               25 ps -eo pid,args
+        nota: 'dentro do container, o servidor é o **PID 1**: o processo principal. Se ele sai, o container acaba'
+      - cmd: 'kubectl get deploy web -o jsonpath=''{.spec.template.spec.terminationGracePeriodSeconds}'''
+        no: notebook
+        saida: '30'
+        nota: 'os 30 segundos entre o TERM e o KILL em todo deploy. App que não trata o TERM espera os 30 e morre no KILL'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'ps aux', faz: 'todos os processos, com PID, memória e comando' }

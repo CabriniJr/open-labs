@@ -121,6 +121,11 @@ coletaveis:
       Quem lê log por diversão merece uma caneca. Esta é preta e amarela.
 manual:
   - titulo: O cliente pede, o servidor responde (HTTP)
+    links:
+      - titulo: "MDN: An overview of HTTP"
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview
+      - titulo: "MDN: HTTP response status codes"
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
     anotar:
       - 'HTTP: pedido (GET /) → resposta com STATUS, cabeçalhos e conteúdo'
       - '200 ok · 404 caminho não existe · 5xx o servidor falhou'
@@ -165,6 +170,7 @@ manual:
         saida: "curl: (7) Failed to connect to node-1 port 9090 after 0 ms: Couldn't connect to server"
         nota: 'o "after 0 ms" é a pista: recusa é instantânea. No viewport, a partícula volta vermelha'
       - cmd: curl http://node-3:8080/
+        nota: '`Could not resolve host`: nem chegou a tentar conectar, o nome não existe. É DNS, não porta'
         no: node-2
         saida: 'curl: (6) Could not resolve host: node-3'
   - titulo: O navegador também é um cliente
@@ -175,6 +181,16 @@ manual:
       O **Navegador** da área de trabalho roda no seu computador, fora da rede das máquinas. Para chegar no node-1, o pedido entra pelo **gateway** (`10.77.0.1`), a porta de entrada da rede do jogo.
 
       É o mesmo HTTP do `curl`, só que o navegador desenha o HTML em vez de mostrar o texto. Quando o navegador mostra uma página em branco e você não sabe por quê, o `curl -i` mostra o que veio de verdade.
+    demo:
+      - cmd: 'curl -i localhost:8080'
+        no: node-1
+        saida: |
+          HTTP/1.0 200 OK
+          Server: SimpleHTTP/0.6 Python/3.12.3
+          Date: Fri, 04 Dec 2026 14:25:28 GMT
+          Content-type: text/html; charset=utf-8
+          Content-Length: 267
+        nota: 'é isso que o navegador recebe antes de desenhar: status na primeira linha, cabeçalhos, e o `Content-type: text/html` diz que é página'
   - titulo: Na nuvem
     anotar:
       - 'serviços conversam por HTTP: um é o cliente do outro'
@@ -184,6 +200,15 @@ manual:
       Numa empresa, os serviços conversam por HTTP o tempo todo: a loja pede ao carrinho, que pede ao estoque, que pede ao banco. Cada um é **cliente** do próximo. Quando um quebra, o erro sobe pela cadeia: o estoque dá 500, o carrinho devolve 502, o usuário vê a página de erro.
 
       É por isso que o status importa tanto: é ele que os sistemas de monitoração contam para saber se um serviço está saudável (os seus SLOs vão ser feitos disso). E o Kubernetes também é um cliente: o **health check** pergunta a cada poucos segundos se o seu servidor responde, e tira de circulação quem não responde.
+    demo:
+      - cmd: 'kubectl exec cliente -- curl -s -o /dev/null -w ''%{http_code}\n'' http://web:8080/'
+        no: notebook
+        saida: '200'
+        nota: 'um Pod cliente falando com o serviço `web` pelo nome: só o status, `200`. É assim que um health check pergunta'
+      - cmd: 'kubectl exec cliente -- curl -s -o /dev/null -w ''%{http_code}\n'' http://web:8080/nao-existe'
+        no: notebook
+        saida: '404'
+        nota: '`404`: o servidor respondeu, só não tem essa página. É 4xx, culpa de quem pediu, não 5xx'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'curl http://host:porta/', faz: 'pede a página' }

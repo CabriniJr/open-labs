@@ -2,7 +2,8 @@
 // Cresce com você (só as fases destrancadas aparecem) e cada snippet vai
 // para o terminal com um clique, sem apertar Enter: você lê antes de rodar.
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, useWorld, type LevelInfo, type Pagina, type Snippet } from '../world';
+import { Destaque } from './Destaque';
+import { abrirLink, api, useWorld, type LevelInfo, type Pagina, type Snippet } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { buddy } from '../buddy/store';
 
@@ -24,15 +25,15 @@ export function rico(texto: string): ReactNode[] {
   });
 }
 
-function SnippetBox({ s, podeColar }: { s: Snippet; podeColar: boolean }) {
+function SnippetBox({ s, podeColar, dele = false }: { s: Snippet; podeColar: boolean; dele?: boolean }) {
   const [ok, setOk] = useState(false);
   return (
     <figure className="lb-snip">
       <div className="lb-cmd">
         {s.no && <span className="lb-no">{s.no}</span>}
         <span className="lb-ps">$</span><code>{s.cmd}</code>
-        <button className="lb-colar" disabled={!podeColar} title={podeColar ? 'Cola no terminal, sem apertar Enter: leia e rode você' : 'Abra a fase para colar no terminal'}
-          onClick={() => { digitar(s.cmd, s.no); setOk(true); setTimeout(() => setOk(false), 1400); }}>{ok ? '✓ colado' : '▶ terminal'}</button>
+        {!dele && <button className="lb-colar" disabled={!podeColar} title={podeColar ? 'Cola no terminal, sem apertar Enter: leia e rode você' : 'Abra a fase para colar no terminal'}
+          onClick={() => { digitar(s.cmd, s.no); setOk(true); setTimeout(() => setOk(false), 1400); }}>{ok ? '✓ colado' : '▶ terminal'}</button>}
       </div>
       {s.saida && <pre className="lb-saida">{s.saida.replace(/\n$/, '')}</pre>}
       {s.nota && <figcaption>{rico(s.nota)}</figcaption>}
@@ -45,8 +46,31 @@ export function PaginaConteudo({ cap, p, podeColar }: { cap: LevelInfo; p: Pagin
   return (
     <>
       <header><small>Capítulo {cap.ordem} · {cap.titulo}</small><h2>{p.titulo}</h2></header>
+      {p.figura && (
+        <figure className="lb-figura">
+          <img src={`figuras/${p.figura}.svg`} alt={p.legenda ?? ''} />
+          {p.legenda && <figcaption>{p.legenda}</figcaption>}
+        </figure>
+      )}
       <div className="lb-texto">{rico(p.texto)}</div>
+      {p.destaques?.map((d, i) => <Destaque key={i} d={d} rico={rico} />)}
       {p.snippets?.map((s, i) => <SnippetBox key={i} s={s} podeColar={podeColar} />)}
+      {!!p.demo?.length && (
+        <section className="lb-demo">
+          <div className="lb-demo-topo">🎥 Na tela do Marcão <small>{p.demo.some((s) => /^\s*kubectl\b/.test(s.cmd)) ? 'o cluster da firma: ele faz, você assiste' : 'a máquina dele: ele faz, você assiste'}</small></div>
+          {p.demo.map((s, i) => <SnippetBox key={i} s={s} podeColar={false} dele />)}
+        </section>
+      )}
+      {!!p.links?.length && (
+        <details className="lb-links">
+          <summary>📚 Apêndice: documentação oficial ({p.links.length})</summary>
+          {p.links.map((k) => (
+            <a key={k.url} href={k.url} onClick={(e) => { e.preventDefault(); abrirLink(k.url); }} title={k.url}>
+              {k.titulo} <small>{new URL(k.url).host} ↗</small>
+            </a>
+          ))}
+        </details>
+      )}
     </>
   );
 }
@@ -76,7 +100,7 @@ export function Livro({ inicial }: { inicial?: string }) {
 
   const atos = [...new Set(levels.map((l) => l.ato))];
   // durante o desafio, o Livro fica trancado: só o caderno
-  if (snap.level && !snap.level.completed && snap.status !== 'idle') {
+  if (snap.level && !snap.level.completed && snap.status !== 'idle' && snap.level.modo !== 'par') {
     return (
       <div className="lb-trancado">
         <b>📕</b>

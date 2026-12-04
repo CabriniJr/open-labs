@@ -78,7 +78,7 @@ const EXPLAIN = ['arm_open', 'arm_down', 'arm_index', 'arm_count1', 'arm_count2'
 
 type FrameIn = {
   mood: Mood; talking: boolean; tick: number; blink: boolean; outfit: OutfitId; anger: number;
-  fidget: Fidget | null; ft: number; mouthOf?: string; gaze?: 'left' | 'right' | 'down' | null; hat: boolean;
+  fidget: Fidget | null; ft: number; mouthOf?: string; gaze?: string | null; hat: boolean;
 };
 
 /** Escolhe as camadas do quadro: pose + roupa + tique do relógio. */
@@ -186,7 +186,7 @@ function scene(kind: 'enter' | 'exit', step: number, outfit: OutfitId) {
 export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0, play, onDone, look = {}, mouthOf, gaze, fidgets }: {
   mood: Mood; talking: boolean; outfit: OutfitId; scale?: number; still?: boolean; anger?: number;
   play?: 'enter' | 'exit' | null; onDone?: () => void; look?: Look; mouthOf?: string;
-  gaze?: 'left' | 'right' | 'down' | null; fidgets?: boolean;
+  gaze?: string | null; fidgets?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);

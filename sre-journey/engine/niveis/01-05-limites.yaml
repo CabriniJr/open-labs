@@ -115,6 +115,9 @@ mentor:
         - 'Limite é o que isola o problema dentro do Pod que tem o problema.'
 manual:
   - titulo: limits, o teto
+    links:
+      - titulo: "Kubernetes: Resource Management for Pods"
+        url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     anotar:
       - '`resources.limits.memory` = o memory.max do cgroup (fase 11 do Linux)'
       - 'passou do teto → kernel mata → STATUS OOMKilled, Exit Code 137'
@@ -127,6 +130,7 @@ manual:
       Unidades: `Mi` é mebibyte (1024 × 1024 bytes), `Gi` é gibibyte.
     snippets:
       - cmd: kubectl get pods
+        nota: '`OOMKilled` e RESTARTS subindo: passou do limite, o kernel matou, o Kubernetes tenta de novo'
         no: estacao
         saida: |
           NAME                         READY   STATUS      RESTARTS      AGE
@@ -142,6 +146,7 @@ manual:
       O conserto não é tirar o limite: é dar um teto que caiba o trabalho real (o relatório carrega 100 MB; 192 MiB dá folga).
     snippets:
       - cmd: kubectl describe pod -l app=relatorio | grep -A4 'Last State'
+        nota: '`Reason: OOMKilled` e `Exit Code: 137` na vida anterior: o motivo da morte'
         no: estacao
         saida: |
               Last State:     Terminated
@@ -150,6 +155,9 @@ manual:
                 Started:      Fri, 04 Dec 2026 10:12:41 +0000
                 Finished:     Fri, 04 Dec 2026 10:12:42 +0000
   - titulo: requests, a reserva
+    links:
+      - titulo: "Kubernetes: Assign Memory Resources"
+        url: https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/
     anotar:
       - '`resources.requests.memory` = quanto o scheduler reserva na máquina'
       - 'sem requests: o scheduler empilha Pods até faltar memória'
@@ -163,16 +171,18 @@ manual:
       - `limits.memory: 192Mi` → o pico que aceitamos antes de matar
     snippets:
       - cmd: kubectl apply -f relatorio.yaml
+        nota: '`configured`: o Deployment mudou e vai trocar os Pods pelos com o limite novo'
         no: estacao
         saida: |
           namespace/loja unchanged
           deployment.apps/relatorio configured
       - cmd: kubectl logs deploy/relatorio
+        nota: '`pronto, 100 MB em memória`: o trabalho coube no limite novo'
         no: estacao
         saida: |
           relatorio: carregando os pedidos do mês...
           relatorio: pronto, 100 MB em memória
-  - titulo: Na nuvem
+  - titulo: Em produção
     anotar:
       - 'requests decide quantas máquinas você paga (o scheduler reserva)'
       - 'sem limite, um vazamento derruba os vizinhos da máquina'
@@ -183,6 +193,24 @@ manual:
       **Limits é isolamento**: um Pod com vazamento morre sozinho em vez de levar a máquina inteira (e os Pods dos outros times) junto.
 
       E quando aparecer **OOMKilled** em produção, a pergunta é sempre a mesma: o trabalho cresceu (sobe o limite) ou o programa está vazando (o limite só está avisando)?
+    demo:
+      - cmd: 'kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,RESERVA:.spec.containers[0].resources.requests.memory,TETO:.spec.containers[0].resources.limits.memory'
+        no: notebook
+        saida: |
+          NAME                   RESERVA   TETO
+          web-5b9cbc9d67-5k477   64Mi      256Mi
+          web-5b9cbc9d67-knx7b   64Mi      256Mi
+        nota: 'cada Pod com a reserva e o teto dele'
+      - cmd: 'kubectl describe node cluster-1 | grep -A5 ''Allocated resources'''
+        no: notebook
+        saida: |
+          Allocated resources:
+            (Total limits may be over 100 percent, i.e., overcommitted.)
+            Resource           Requests    Limits
+            --------           --------    ------
+            cpu                200m (2%)   0 (0%)
+            memory             198Mi (1%)  682Mi (4%)
+        nota: 'a soma das reservas na máquina: quando bate perto de 100%, é máquina nova na fatura'
 cola:
   - { cmd: 'resources.limits.memory: 192Mi', faz: 'o teto (passou, o kernel mata)' }
   - { cmd: 'resources.requests.memory: 128Mi', faz: 'a reserva que o scheduler conta' }

@@ -75,6 +75,9 @@ mentor:
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: Onde você está
+    links:
+      - titulo: "GNU Coreutils: pwd"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/pwd-invocation.html
     anotar:
       - 'prompt `aluno@node-1:~#` = usuário @ máquina : pasta, e `#` = root'
       - '`hostname` (máquina), `whoami` (usuário), `pwd` (pasta)'
@@ -82,13 +85,20 @@ manual:
     texto: |
       Isto aqui é uma **máquina Linux de verdade** (um Ubuntu, rodando num container no seu computador). Você conversa com ela pelo **terminal**: digita um comando, aperta Enter, ela responde.
 
-      Quem lê o que você digita é o **shell** (aqui, o `bash`). Antes de cada comando ele mostra o **prompt**, que já responde três perguntas:
-
-      - `aluno@node-1` → o nome da máquina é **node-1**
-      - `~` → você está na sua pasta pessoal (para o root, `/root`)
-      - `#` no fim → você é o **root**, o usuário que pode tudo. Um usuário comum vê `$`.
+      Quem lê o que você digita é o **shell** (aqui, o `bash`). Antes de cada comando ele mostra o **prompt**, que já responde três perguntas: quem é você, em qual máquina e em qual pasta. Passe o mouse em cada parte circulada abaixo.
 
       Em plataforma, a primeira pergunta de qualquer incidente é "em qual máquina eu estou, e com qual usuário?". Rodar o comando certo na máquina errada é como derrubam produção.
+    destaques:
+      - linha: 'aluno@node-1:~# '
+        partes:
+          - trecho: aluno
+            nota: 'o usuário logado (`whoami` confirma)'
+          - trecho: '@node-1'
+            nota: 'a máquina: **node-1** (`hostname` confirma)'
+          - trecho: '~'
+            nota: 'a pasta onde você está: `~` é a sua pasta pessoal (`pwd` mostra o caminho inteiro)'
+          - trecho: '#'
+            nota: 'você é o **root**, pode tudo. Um usuário comum vê `$`'
     snippets:
       - cmd: hostname
         saida: node-1
@@ -100,22 +110,45 @@ manual:
         saida: /root
         nota: '"print working directory": em qual pasta você está agora'
   - titulo: Como um comando é montado
+    links:
+      - titulo: "Bash Reference Manual: Shell Commands"
+        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Commands.html
     anotar:
       - 'formato: programa  -opções  argumentos'
       - '`-l` curta = `--long` longa (às vezes)'
       - '`comando --help` mostra o "Usage" e as opções'
       - 'Tab completa, ↑ traz o comando anterior'
     texto: |
-      Todo comando tem o mesmo formato: **o programa**, depois as **opções** (que mudam o jeito dele trabalhar) e os **argumentos** (sobre o que ele trabalha).
+      Todo comando tem o mesmo formato: **o programa**, depois as **opções** (que mudam o jeito dele trabalhar) e os **argumentos** (sobre o que ele trabalha). `ls` sozinho já funciona; o resto é opcional.
 
-      - `ls` → só o programa
-      - `ls -l` → com uma opção curta (`-l`, de "long": detalhes)
-      - `ls -l /etc` → com uma opção e um argumento (a pasta `/etc`)
-      - `ls --all` → opção longa: mesma coisa que `-a`, escrita por extenso
+      Opção curta tem um traço (`-a`); a longa tem dois e é escrita por extenso (`--all` é a mesma coisa que `-a`).
 
       Ninguém decora opção. Quase todo programa explica a si mesmo com `--help`: mostra o formato, as opções e sai. Leia a primeira linha (o "Usage") e procure a opção que você quer.
 
       O shell também ajuda: **Tab** completa nomes de comandos e de arquivos, e **seta para cima** traz os comandos anteriores.
+    destaques:
+      - linha: 'aluno@node-1:~# ls -l /etc'
+        partes:
+          - trecho: 'aluno@node-1:~#'
+            nota: 'o prompt: não se digita, o shell que mostra'
+          - trecho: ls
+            nota: 'o **programa**: o que vai rodar'
+          - trecho: '-l'
+            nota: 'uma **opção**: muda o jeito (`-l` = "long", com detalhes)'
+          - trecho: /etc
+            nota: 'o **argumento**: sobre o que ele trabalha (a pasta `/etc`)'
+      - linha: '-rw-r--r-- 1 root root 7 Dec  3 19:51 /etc/hostname'
+        partes:
+          - trecho: '-rw-r--r--'
+            nota: 'tipo (`-` arquivo, `d` pasta) e as permissões'
+          - trecho: 'root root'
+            nota: 'o dono e o grupo'
+          - trecho: '7'
+            nota: 'o tamanho em bytes'
+          - trecho: 'Dec  3 19:51'
+            nota: 'a última modificação'
+          - trecho: /etc/hostname
+            nota: 'o nome do arquivo'
     snippets:
       - cmd: ls -l /etc/hostname
         saida: '-rw-r--r-- 1 root root 7 Dec  3 19:51 /etc/hostname'
@@ -136,6 +169,18 @@ manual:
       Quase toda a nuvem roda **Linux**: as máquinas virtuais da AWS, do Google e da Azure, os nós do Kubernetes, os containers. "Nuvem" é, na prática, um monte de máquinas Linux de outra pessoa, alugadas por hora e controladas por API.
 
       E a pergunta desta fase não some, ela cresce. Em plataforma você vai ter dezenas de máquinas, vários clusters e contas de nuvem. O incidente clássico é rodar o comando certo **no lugar errado**: apagar algo em produção achando que era teste. Por isso o hábito de olhar o prompt (máquina, usuário, pasta) vira, mais adiante, olhar o contexto do kubectl e a conta da nuvem antes de cada comando.
+    demo:
+      - cmd: 'kubectl config get-contexts'
+        no: notebook
+        saida: |
+          CURRENT   NAME          CLUSTER   AUTHINFO   NAMESPACE
+                    firma-prod    default   default    loja
+          *         firma-teste   default   default    loja-teste
+        nota: 'olha o que vem lá na frente: dois clusters no mesmo arquivo, e o `*` diz em qual eu estou. É o prompt do mundo Kubernetes'
+      - cmd: 'kubectl config current-context'
+        no: notebook
+        saida: 'firma-teste'
+        nota: '`firma-teste`. Antes de apagar qualquer coisa eu confiro isto, igual você confere o prompt antes de um `rm`'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'hostname', faz: 'nome da máquina' }

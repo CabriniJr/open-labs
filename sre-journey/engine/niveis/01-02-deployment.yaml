@@ -80,6 +80,11 @@ mentor:
         - 'Pra parar tudo de vez, é `kubectl delete deployment web`, ou escalar pra zero.'
 manual:
   - titulo: Deployment, ReplicaSet e Pod
+    links:
+      - titulo: "Kubernetes: Deployments"
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+      - titulo: "Kubernetes: Pods"
+        url: https://kubernetes.io/docs/concepts/workloads/pods/
     anotar:
       - 'Pod = o programa rodando (1+ containers, 1 IP)'
       - 'Deployment → ReplicaSet → Pod (dono → filho; o nome carrega o do pai)'
@@ -113,6 +118,9 @@ manual:
         saida: deployment.apps/ola scaled
         nota: 'só muda o número desejado; o ReplicaSet corre atrás. `kubectl get pods -w` mostra eles nascendo'
   - titulo: Estado desejado e reconciliação
+    links:
+      - titulo: "Kubernetes: Controllers"
+        url: https://kubernetes.io/docs/concepts/architecture/controller/
     anotar:
       - 'você declara o DESEJADO; o controller fecha a diferença com o ATUAL'
       - 'apagou um Pod? o ReplicaSet cria outro, com nome e IP novos'
@@ -129,6 +137,7 @@ manual:
       Por isso matar um Pod não adianta: o controller vê 2 onde deveria ter 3 e cria outro, com nome novo e IP novo. E por isso ninguém fala com um Pod pelo IP dele, assunto da próxima fase.
     snippets:
       - cmd: kubectl delete pod web-6d8f9c7b5-x2kqp
+        nota: 'apagou um Pod; um `get pods` logo depois mostra outro nascendo com nome novo'
         no: estacao
         saida: pod "web-6d8f9c7b5-x2kqp" deleted
       - cmd: kubectl get pods
@@ -139,6 +148,35 @@ manual:
           web-6d8f9c7b5-q9w2d   1/1     Running   0          4m
           web-6d8f9c7b5-tz8nk   1/1     Running   0          3s
         nota: 'o de 3 segundos (AGE) é o substituto. `kubectl get pods -w` mostra a troca ao vivo'
+  - titulo: Em produção
+    anotar:
+      - 'mudou o Pod (imagem, env)? o Deployment cria um ReplicaSet novo'
+      - 'o ReplicaSet velho fica com 0: é por ele que se volta (rollback)'
+    marcao: 'Agora o que acontece num deploy de verdade. Olha os ReplicaSets.'
+    texto: |
+      Em produção, ninguém mexe em Pod: muda o **Deployment** (a imagem, uma variável) e ele faz a troca sozinho. Cada mudança no modelo do Pod gera um **ReplicaSet novo**, que sobe os Pods novos, enquanto o antigo desce para zero.
+
+      O ReplicaSet antigo não é apagado: ele é o histórico. Voltar uma versão (o **rollback**) é o Deployment subir de novo um ReplicaSet que já existe. Você vai usar isso no projeto de release.
+    demo:
+      - cmd: 'kubectl set env deploy/web VERSAO=2'
+        no: notebook
+        saida: 'deployment.apps/web env updated'
+        nota: 'mudei uma variável do Pod: isso é uma versão nova para o Deployment'
+      - cmd: 'kubectl get rs -l app=web'
+        no: notebook
+        saida: |
+          NAME             DESIRED   CURRENT   READY   AGE
+          web-5b9cbc9d67   0         0         0       2m57s
+          web-8f698bd55    2         2         2       15s
+        nota: 'dois ReplicaSets: o velho com 0, o novo com 2. A troca foi aos poucos, sem derrubar'
+      - cmd: 'kubectl rollout history deploy/web'
+        no: notebook
+        saida: |
+          deployment.apps/web 
+          REVISION  CHANGE-CAUSE
+          1         <none>
+          2         <none>
+        nota: 'cada revisão é um ReplicaSet guardado: é para lá que um rollback volta'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'kubectl create deployment nome --image=img -- cmd', faz: 'cria o Deployment' }

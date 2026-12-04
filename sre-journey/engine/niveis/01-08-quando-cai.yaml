@@ -126,6 +126,9 @@ mentor:
         - 'Running não é "funcionando". É só "o processo está vivo".'
 manual:
   - titulo: O STATUS diz o tipo de problema
+    links:
+      - titulo: "Kubernetes: Debug Pods"
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
     anotar:
       - 'primeiro `kubectl get pods`: o STATUS diz a família'
       - 'Pending = sem máquina · ImagePullBackOff = imagem (nem rodou) · CrashLoopBackOff = rodou e morreu'
@@ -142,6 +145,7 @@ manual:
       A coluna **RESTARTS** conta quantas vezes ele já morreu.
     snippets:
       - cmd: kubectl get pods
+        nota: 'o STATUS já diz o tipo: `ImagePullBackOff` é a imagem, `CrashLoopBackOff` é o programa'
         no: estacao
         saida: |
           NAME                    READY   STATUS             RESTARTS      AGE
@@ -170,6 +174,9 @@ manual:
             Normal   BackOff  12s   kubelet  Back-off pulling image "docker.io/sre-journey/node:0.9"
         nota: 'a imagem com tag `0.9` não existe. A que está no nó é a `0.1`'
   - titulo: Logs, o que o programa disse (logs)
+    links:
+      - titulo: "kubectl logs"
+        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/
     anotar:
       - 'programa rodou e morreu → `kubectl logs deploy/X`'
       - '`--previous` = log da execução que morreu'
@@ -203,6 +210,29 @@ manual:
           deployment.apps/site configured
           deployment.apps/api configured
         nota: '`configured` quer dizer que mudou alguma coisa e o cluster já está correndo atrás'
+  - titulo: Em produção
+    anotar:
+      - '`kubectl get events --field-selector type=Warning`: só os problemas'
+      - '`--field-selector=status.phase!=Running`: quem não está rodando'
+    marcao: 'No plantão de verdade, com um cluster cheio, eu filtro antes de ler.'
+    texto: |
+      Num cluster com centenas de Pods, ninguém lê tudo. O plantão **filtra**: só os eventos do tipo `Warning`, só os Pods que não estão rodando. É o grep do Linux, só que pela API.
+
+      Depois o método é o desta fase: o STATUS diz o tipo, o `describe` diz o motivo, os `logs` dizem o que o programa falou, e o conserto vai no arquivo, nunca no Pod.
+    demo:
+      - cmd: 'kubectl get events --field-selector type=Warning | tail -4'
+        no: notebook
+        saida: |
+          LAST SEEN   TYPE      REASON      OBJECT                         MESSAGE
+          2s          Warning   Unhealthy   pod/pedidos-7d968fd7d5-6x2pz   Readiness probe failed: HTTP probe failed with statuscode: 404
+          29s         Warning   BackOff     pod/quebrado                   Back-off restarting failed container c in pod quebrado_loja(3fd26af8-ba6b-47b5-b451-dedda3104486)
+        nota: 'só os avisos: uma readiness falhando e um container em back-off. Dois suspeitos em vez de cem linhas'
+      - cmd: 'kubectl get pods --field-selector=status.phase!=Running'
+        no: notebook
+        saida: |
+          NAME      READY   STATUS      RESTARTS   AGE
+          comilao   0/1     OOMKilled   0          99s
+        nota: 'só quem não está rodando: o comilão, morto por OOM'
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'kubectl get pods', faz: 'o STATUS diz a família do problema' }
