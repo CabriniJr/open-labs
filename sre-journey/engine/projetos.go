@@ -22,9 +22,13 @@ type Projeto struct {
 	Nivel   string   `yaml:"nivel" json:"nivel"`
 	Case    string   `yaml:"case" json:"case"`
 	EmBreve []string `yaml:"em_breve" json:"emBreve,omitempty"`
+	// open source e local; o que deixa no kit; o que reusa dos anteriores
+	Ferramentas []string `yaml:"ferramentas" json:"ferramentas,omitempty"`
+	Pecas       []string `yaml:"pecas" json:"pecas,omitempty"`
+	Usa         []string `yaml:"usa" json:"usa,omitempty"`
 }
 
-var areasDeProjeto = map[string]bool{"operacao": true, "plataforma": true, "release": true, "seguranca": true, "devex": true, "observabilidade": true, "sre": true}
+var areasDeProjeto = map[string]bool{"operacao": true, "plataforma": true, "release": true, "automacao": true, "seguranca": true, "devex": true, "observabilidade": true, "sre": true}
 
 // cargoDoNome: o índice em Cargos (-1 se não existe).
 func cargoDoNome(nome string) int {

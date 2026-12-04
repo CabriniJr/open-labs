@@ -48,6 +48,14 @@ export function useBuddyTycoon() {
   const once = (k: string) => (visto.current.has(k) ? false : (visto.current.add(k), true));
 
   useEffect(() => world.onEvent((e) => {
+    if (e.kind === 'kit') {
+      const peca = (e.text ?? '').replace(/^Novo no kit:\s*/, '').replace(/\s*\(.*$/, '');
+      setTimeout(() => chama([
+        { text: `🧰 **${peca}** foi pro seu kit. Do jeito que você deixou, com os seus erros e acertos.`, mood: 'smug' },
+        { text: 'Quando a cooperativa (ou a próxima empresa) precisar disso de novo, sobe o seu. Você não refaz: você reusa. É assim que se constrói coisa grande.', mood: 'point', actions: [{ label: 'Abrir o kit', primary: true, run: () => abrirApp('kit') }] },
+      ], false), 6500);
+      return;
+    }
     if (e.kind === 'grana') {
       const t = e.text ?? '';
       const serio = SERIO.test(t);

@@ -16,7 +16,8 @@ const URL = process.env.SJ_URL || 'http://127.0.0.1:7778/';
 const USUARIO = process.env.SJ_USUARIO || 'Teste';
 const ex = (node, cmd) => execSync(`docker exec -i sj-${node} bash -c ${JSON.stringify(cmd)}`, { stdio: 'pipe' }).toString();
 // o servidor da fase 5 resolvido (o jogador escreveria no editor)
-const GO = `package main
+const GO = `// escrito pelo jogador (e2e)
+package main
 
 import (
 \t"fmt"

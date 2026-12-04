@@ -36,7 +36,10 @@ jogador contratado, em ordem de arquivo, e chega como um `pedido`. Fase nova
 de conceito novo é desafio (com pedido e projeto), não tutorial. Os projetos
 (`engine/projetos.yaml`) são cases reais com área (release, segurança,
 DevEx…) e o cargo que os abre; um assunto novo de carreira começa como projeto
-com `em_breve`, e as fases entram nele em ordem. `desbloqueia` diz
+com `em_breve`, e as fases entram nele em ordem. Só open source rodando
+local, TUI quando existir (lazygit, k9s). Quando a fase constrói algo que um
+projeto adiante reusa (um repo configurado, um Jenkinsfile), ela `produz` a
+peça; quem vem depois `usa` (docs/jogo/kit.md). `desbloqueia` diz
 `Tutorial N: …` ou `Desafio: …`.
 
 ## 2. A anatomia do YAML (nesta ordem)
@@ -48,6 +51,8 @@ ato_titulo: Linux
 ordem: 3                   # posição no ato (a ordem do arquivo é a ordem dos desafios)
 tutorial: 3                # só nas 6 do tutorial (1..6, em ordem); as outras são desafios
 projeto: plantao-coop      # obrigatório em desafio: o projeto (engine/projetos.yaml) e o case real
+produz: { id, titulo, descricao, no, caminho }   # opcional: o que vai para o kit do jogador (docs/jogo/kit.md)
+usa: [servidor-coop]       # opcional: sobe a versão DO JOGADOR desse componente por cima dos arquivos
 pedido:                    # obrigatório em desafio: quem pede e por quê, na voz de quem pede
   de: Financeiro           # Marcão, cliente, plantão, um time da cooperativa…
   texto: 'A conta de luz subiu e o node-1 está uma carroça. Acha e corta.'

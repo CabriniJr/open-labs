@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -402,6 +403,68 @@ func TestCatalogoDeProjetos(t *testing.T) {
 	for _, id := range []string{"deploy-de-sexta", "o-cofre", "dez-minutos"} {
 		if projetoPorID(id) == nil {
 			t.Errorf("falta o projeto %s (release, segurança, devex)", id)
+		}
+	}
+}
+
+// Quem usa um componente vem depois de quem produz (senão nunca é o seu).
+func TestKitUsaDepoisDeProduzir(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visto := map[string]bool{}
+	for _, l := range ls {
+		for _, id := range l.Usa {
+			if !visto[id] {
+				t.Errorf("%s usa %q, que nenhuma fase anterior produz", l.ID, id)
+			}
+		}
+		if l.Produz != nil {
+			visto[l.Produz.ID] = true
+		}
+	}
+}
+
+// A sua versão do componente entra por cima da que a fase traria.
+func TestArquivosComKit(t *testing.T) {
+	dir := t.TempDir()
+	g := &Game{progPath: dir + "/progresso.json"}
+	l := &Level{ID: "x", Nos: []LevelNode{{Nome: "node-1"}}, Usa: []string{"srv"},
+		Arquivos: map[string]map[string]string{"node-1": {"site/main.go": "da fase", "outro": "fica"}}}
+	if got := g.arquivosDo(l, "node-1")["site/main.go"]; got != "da fase" {
+		t.Fatalf("sem kit: %q", got)
+	}
+	_ = os.MkdirAll(g.kitDir(), 0o755)
+	b, _ := json.Marshal(ItemDoKit{Componente: Componente{ID: "srv", No: "node-9", Caminho: "site"}, Arquivos: map[string]string{"site/main.go": "o seu"}})
+	_ = os.WriteFile(g.kitDir()+"/srv.json", b, 0o644)
+	a := g.arquivosDo(l, "node-1")
+	if a["site/main.go"] != "o seu" || a["outro"] != "fica" {
+		t.Fatalf("com kit: %v", a)
+	}
+}
+
+// A corrente de peças: um projeto só reusa o que uma fase ou um projeto
+// anterior deixou no kit (como montar com blocos que você já construiu).
+func TestProjetosReusamPecasQueExistem(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	existe := map[string]bool{}
+	for _, l := range ls {
+		if l.Produz != nil {
+			existe[l.Produz.Titulo] = true
+		}
+	}
+	for _, p := range Projetos {
+		for _, u := range p.Usa {
+			if !existe[u] {
+				t.Errorf("projeto %s usa %q, que nada antes dele deixa no kit", p.ID, u)
+			}
+		}
+		for _, x := range p.Pecas {
+			existe[x] = true
 		}
 	}
 }

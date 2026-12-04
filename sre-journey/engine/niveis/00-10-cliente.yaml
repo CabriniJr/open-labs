@@ -15,6 +15,7 @@ briefing: >
 nos:
   - { nome: node-1, ip: 10.77.0.11, memoria_mb: 512 }
   - { nome: node-2, ip: 10.77.0.12, memoria_mb: 256 }
+usa: [servidor-coop]   # o seu main.go, se você tem; senão o desta fase
 arquivos:
   node-1:
     site/main.go: |

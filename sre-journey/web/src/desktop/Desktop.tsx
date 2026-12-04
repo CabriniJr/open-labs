@@ -7,6 +7,7 @@ import { Levels } from '../apps/Levels';
 import { Livro } from '../apps/Livro';
 import { ColasApp } from '../apps/Colas';
 import { Faculdade } from '../apps/Faculdade';
+import { Kit } from '../apps/Kit';
 import { Chamada } from './Chamada';
 import { diagAuto } from '../diag';
 import { bipeChamada } from '../som/som';
@@ -28,7 +29,7 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
@@ -40,6 +41,7 @@ const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?:
   conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
   grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
   nuvem: { title: 'Nuvenzinha — Console', icon: '☁️', short: 'Nuvenzinha' },
+  kit: { title: 'Kit — as peças que você construiu', icon: '🧰', short: 'Kit' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -56,6 +58,7 @@ function defaultGeom(app: AppId): Geom {
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'grana': { const w = Math.min(560, W - 40), h = Math.min(680, H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
+    case 'kit': { const w = Math.min(720, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'nuvem': { const w = Math.min(820, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
     case 'concluida': { const w = Math.min(460, W - 20); return { x: (W - w) / 2, y: Math.max(20, H / 2 - 230), w, h: 420 }; }
   }
@@ -212,6 +215,7 @@ export function Desktop() {
           <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
           <DeskIcon ico="💰" label="Grana" onOpen={() => open('grana')} />
           <DeskIcon ico="☁️" label="Nuvenzinha" onOpen={() => open('nuvem')} />
+          <DeskIcon ico="🧰" label="Kit" onOpen={() => open('kit')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -236,6 +240,7 @@ export function Desktop() {
               {app === 'conquistas' && <Conquistas />}
               {app === 'grana' && <Grana />}
               {app === 'nuvem' && <Nuvem />}
+              {app === 'kit' && <Kit />}
               {app === 'concluida' && <LevelDone />}
             </Window>
           );

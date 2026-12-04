@@ -5,7 +5,7 @@ import { useEco } from '../game/useEco';
 
 // O ícone e o nome de cada área de projeto.
 const AREA: Record<string, [string, string]> = {
-  operacao: ['🧰', 'operação'], plataforma: ['☸️', 'plataforma'], release: ['🚀', 'engenharia de release'],
+  operacao: ['🧯', 'operação'], plataforma: ['☸️', 'plataforma'], release: ['🚀', 'engenharia de release'], automacao: ['⚙️', 'automação'],
   seguranca: ['🔐', 'segurança'], devex: ['🛠️', 'DevEx'], observabilidade: ['📈', 'observabilidade'], sre: ['🤖', 'SRE'],
 };
 
@@ -66,6 +66,12 @@ export function Levels() {
         {l.pedido && l.unlocked
           ? <div className="lv-pedido" title={l.pedido.texto}><b>📨 {l.pedido.de}:</b> “{frase(l.pedido.texto)}”</div>
           : <div className="lv-b" title={l.briefing}>{l.unlocked ? frase(l.briefing) : TRAVA[l.trava ?? 'anterior']}</div>}
+        {(l.produz || l.usa?.length) && (
+          <div className="lv-kit">
+            {l.produz && <span title={l.produz.descricao}>🧰 deixa: {l.produz.titulo}</span>}
+            {l.usa?.map((id) => <span key={id} className="usa" title="sobe a peça do seu kit, se você tem">🧩 usa o seu: {levels.find((x) => x.produz?.id === id)?.produz?.titulo ?? id}</span>)}
+          </div>
+        )}
         <div className="lv-pe">
           <div className="lv-stars" aria-label={`${l.stars} de 3 estrelas`}>{'★'.repeat(l.stars)}<span>{'★'.repeat(3 - l.stars)}</span></div>
           <button className={`xpbtn${estado === 'proxima' ? ' primary' : ''}`} disabled={!l.unlocked || busy !== null} onClick={() => play(l.id)}>
@@ -126,6 +132,13 @@ export function Levels() {
               {fs.length > 0 && <span className="lv-prog"><b>{feitas}/{fs.length}</b> fases · <b>{estrelas}/{fs.length * 3}</b>★</span>}
             </h3>
             <p className="lv-case">{pj.case}</p>
+            {(pj.ferramentas?.length || pj.pecas?.length || pj.usa?.length) ? (
+              <div className="lv-pj-chips">
+                {pj.ferramentas?.map((x) => <span key={x} className="f" title="open source, roda local">🔧 {x}</span>)}
+                {pj.usa?.map((x) => <span key={x} className="u" title="reusa uma peça do seu kit">🧩 {x}</span>)}
+                {pj.pecas?.map((x) => <span key={x} className="p" title="vai para o seu kit">🧰 {x}</span>)}
+              </div>
+            ) : null}
             {fs.length > 0 && <div className="lv-barra"><i style={{ width: `${(feitas / Math.max(1, fs.length)) * 100}%` }} /></div>}
             {fs.length > 0
               ? <div className="lv-grid">{fs.map((l, k) => cartao(l, k + 1))}</div>

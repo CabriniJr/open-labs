@@ -132,6 +132,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.term(w, r)
 	case r.URL.Path == "/api/levels" && r.Method == "GET":
 		writeJSON(w, s.g.Levels())
+	case r.URL.Path == "/api/kit" && r.Method == "GET":
+		writeJSON(w, s.g.Kit())
 	case r.URL.Path == "/api/projetos" && r.Method == "GET":
 		writeJSON(w, s.g.ProjetosInfo())
 	case strings.HasPrefix(r.URL.Path, "/api/levels/") && strings.HasSuffix(r.URL.Path, "/start") && r.Method == "POST":

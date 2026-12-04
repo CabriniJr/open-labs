@@ -51,7 +51,10 @@ type Level struct {
 	Tutorial int     `yaml:"tutorial" json:"tutorial,omitempty"`
 	Pedido   *Pedido `yaml:"pedido" json:"pedido,omitempty"`
 	// o projeto (projetos.yaml) do desafio: o case real e o cargo mínimo
-	Projeto    string      `yaml:"projeto" json:"projeto,omitempty"`
+	Projeto string `yaml:"projeto" json:"projeto,omitempty"`
+	// o kit (kit.go): o que a fase deixa com você e o que ela reusa seu
+	Produz     *Componente `yaml:"produz" json:"produz,omitempty"`
+	Usa        []string    `yaml:"usa" json:"usa,omitempty"`
 	Mentor     Mentor      `yaml:"mentor" json:"mentor"`
 	Coletaveis []Coletavel `yaml:"coletaveis" json:"-"`
 	// lente com que o viewport abre a fase: fisico (padrão) ou rede
@@ -250,6 +253,21 @@ func LoadLevels(fsys fs.FS) ([]*Level, error) {
 func (l *Level) validate() error {
 	if l.ID == "" || len(l.Nos) == 0 || len(l.Objetivos) == 0 {
 		return fmt.Errorf("fase precisa de id, nos e objetivos")
+	}
+	if c := l.Produz; c != nil {
+		switch {
+		case !idValido(c.ID) || c.Titulo == "":
+			return fmt.Errorf("produz: id (a-z, 0-9, -) e titulo são obrigatórios")
+		case !l.temNo(c.No):
+			return fmt.Errorf("produz: a máquina %q não existe na fase", c.No)
+		case c.Caminho == "" || path.IsAbs(c.Caminho) || strings.Contains(c.Caminho, ".."):
+			return fmt.Errorf("produz: caminho relativo a /root, sem ..")
+		}
+	}
+	for _, id := range l.Usa {
+		if !idValido(id) {
+			return fmt.Errorf("usa: id %q inválido", id)
+		}
 	}
 	names := map[string]bool{}
 	temK3s := false
@@ -514,11 +532,13 @@ type LevelInfo struct {
 	Manual  []Pagina `json:"manual,omitempty"`
 	TemCola bool     `json:"temCola,omitempty"`
 	// para a Faculdade mostrar o que o desafio vai pedir antes de começar
-	Briefing  string   `json:"briefing,omitempty"`
-	Objetivos []string `json:"objetivos,omitempty"`
-	Tutorial  int      `json:"tutorial,omitempty"`
-	Pedido    *Pedido  `json:"pedido,omitempty"`
-	Projeto   string   `json:"projeto,omitempty"`
+	Briefing  string      `json:"briefing,omitempty"`
+	Objetivos []string    `json:"objetivos,omitempty"`
+	Tutorial  int         `json:"tutorial,omitempty"`
+	Pedido    *Pedido     `json:"pedido,omitempty"`
+	Projeto   string      `json:"projeto,omitempty"`
+	Produz    *Componente `json:"produz,omitempty"`
+	Usa       []string    `json:"usa,omitempty"`
 	// por que está trancada, quando está: tutorial | entrevista | cargo | anterior
 	Trava string `json:"trava,omitempty"`
 }
@@ -601,7 +621,7 @@ func (g *Game) Levels() []LevelInfo {
 		s := g.progress[l.ID]
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
-			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto}
+			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -702,7 +722,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			return fmt.Errorf("subindo %s: %w", ln.Nome, err)
 		}
 		n := &node{spec: spec, id: id, st: NodeState{Name: ln.Nome, IP: ln.IP, MemMax: ln.mem()}}
-		for p, content := range l.Arquivos[ln.Nome] {
+		for p, content := range g.arquivosDo(l, ln.Nome) {
 			full := p
 			if !path.IsAbs(full) {
 				full = path.Join("/root", p)
@@ -883,9 +903,25 @@ func (g *Game) judge(ctx context.Context) {
 		}
 	}
 	stars := g.stars
+	var capturar *node
+	if all && l.Produz != nil {
+		capturar = g.nodes[l.Produz.No]
+	}
 	g.mu.Unlock()
 	if all {
 		g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
+	}
+	if capturar != nil {
+		go func(n *node) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			it, err := g.capturarComponente(ctx, l, n.id)
+			if err != nil {
+				log.Printf("kit: %v", err)
+				return
+			}
+			g.emit(Event{Kind: "kit", OK: true, Node: it.No, Text: fmt.Sprintf("Novo no kit: %s (%d arquivo(s))", it.Titulo, len(it.Arquivos))})
+		}(capturar)
 	}
 	g.changed()
 }

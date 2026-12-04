@@ -434,3 +434,35 @@
 .lv-embreve .lv-h { opacity: .85; }
 .fc-projeto { margin: 0 0 10px; font-size: 13px; color: #5c5a4c; }
 .fc-projeto b { display: block; color: #1f3b5c; font: bold 12px Tahoma, sans-serif; letter-spacing: .02em; text-transform: uppercase; margin-bottom: 2px; }
+
+/* Kit: peças que você construiu e reusa */
+.lv-kit { display: flex; flex-wrap: wrap; gap: 4px; }
+.lv-kit span { padding: 1px 6px; border-radius: 8px; background: #eef4ff; border: 1px solid #c8d6f5; color: #2b4f9a; font-size: 10.5px; white-space: nowrap; }
+.lv-kit span.usa { background: #effaf2; border-color: #b9e0c3; color: #2a7a43; }
+.kit { height: 100%; overflow: auto; background: #ecebe2; font: 12px Tahoma, sans-serif; }
+.kit-cab { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; background: linear-gradient(#5a6b8c, #3f4e6c); color: #fff; }
+.kit-cab b { font-size: 15px; } .kit-cab span { color: #d3dcf0; font-size: 11px; }
+.kit-vazio { margin: 24px; color: #6b6856; font: italic 13px Georgia, serif; }
+.kit-lista { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.kit-peca { display: flex; gap: 12px; padding: 10px; background: #fff; border: 1px solid #c9c5b2; border-radius: 6px; box-shadow: 0 2px 0 #d8d4c0; }
+.kit-bloco { position: relative; flex: none; width: 56px; height: 56px; border-radius: 6px; background: linear-gradient(135deg, #3f6fd8, #2a4fa8); box-shadow: inset 0 -4px 0 #1d3b84, 0 2px 4px #0003; }
+.kit-bloco i { position: absolute; left: -5px; width: 6px; height: 6px; border-radius: 2px; background: #9fb6e8; }
+.kit-bloco i:nth-child(1) { top: 10px; } .kit-bloco i:nth-child(2) { top: 25px; } .kit-bloco i:nth-child(3) { top: 40px; }
+.kit-bloco span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: bold 22px 'Trebuchet MS', sans-serif; }
+.kit-txt { flex: 1; min-width: 0; }
+.kit-txt > b { font-size: 13.5px; color: #1d3b84; }
+.kit-txt p { margin: 3px 0; color: #4a4838; }
+.kit-txt small { color: #8a8672; }
+.kit-usos { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; color: #2a7a43; font-size: 11px; }
+.kit-usos span { padding: 0 6px; border-radius: 8px; background: #effaf2; }
+.kit-arqs { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.kit-arqs button { border: 1px solid #c9c5b2; border-radius: 3px; background: #f7f6ef; font: 11px 'Lucida Console', monospace; padding: 1px 6px; cursor: pointer; }
+.kit-arqs button.on { background: #1d3b84; color: #fff; border-color: #1d3b84; }
+.kit-ver { margin: 6px 0 0; max-height: 260px; overflow: auto; padding: 8px 10px; background: #0d1117; color: #c9d1d9; font: 11.5px/1.45 'JetBrains Mono', Consolas, monospace; border-radius: 4px; }
+.kit-falta { margin: 0 12px 14px; padding: 8px 10px; border: 1px dashed #b8b4a0; border-radius: 6px; display: flex; flex-direction: column; gap: 3px; color: #6b6856; }
+.kit-falta b { color: #4a4838; } .kit-falta small { color: #9a9580; }
+.lv-pj-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px; }
+.lv-pj-chips span { padding: 1px 7px; border-radius: 9px; font-size: 10.5px; border: 1px solid; white-space: nowrap; }
+.lv-pj-chips .f { background: #f4f4f0; border-color: #d4d1c0; color: #55523f; }
+.lv-pj-chips .u { background: #effaf2; border-color: #b9e0c3; color: #2a7a43; }
+.lv-pj-chips .p { background: #eef4ff; border-color: #c8d6f5; color: #2b4f9a; }
