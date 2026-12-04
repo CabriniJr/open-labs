@@ -29,8 +29,12 @@ capacidade, para validar antes de replicar.
    guiada com internet → desafio → peça em prod → placares → a peça
    quebrando → upgrade (só anunciado nesta fatia).
 
+Também entra a primeira fala da piada do Marcão indo junto (§8) e o papel de
+parede da iFomi (§9).
+
 Fica **fora** (fatias seguintes): as outras empresas e as propostas pelo
-cargo, as outras capacidades (registry, CI, cofre, GitOps…), Helm, decisões
+cargo, a progressão cosmética completa e a migração para a UI Linux, o final
+em que você vira o Marcão, as outras capacidades (registry, CI, cofre, GitOps…), Helm, decisões
 de arquitetura da empresa grande, relatório anual completo, migrar os
 produtos da Nuvenzinha.
 
@@ -194,6 +198,44 @@ Prometheus) e criar a regra de alerta (`arquivo` com a regra, e o alerta
 disparando, conferido pela API do Prometheus). Aula no PDI normal, com
 página de método ("ler a doc de uma imagem: portas, volumes, variáveis").
 
+### 8. O Marcão vai junto (a piada do jogo)
+
+O Marcão **sempre** aparece na empresa nova, e fica cada vez mais
+inconformado com isso. É uma piada que corre o jogo inteiro e dá fio à
+narrativa: ele continua sendo o seu gerente e mentor em todas as empresas.
+
+- A fala muda conforme a empresa, em degraus (`engine/empresas.yaml`, campo
+  `marcao_chegada`), e chega por DM no Tims no primeiro dia:
+  1. iFomi: "Cara, você entrou aqui também? Que legal! Mundo pequeno."
+  2. Roxinho Bank: "Pera. De novo? Isso é coincidência demais."
+  3. Mercado Livrinho: "Man, você tá me seguindo. Não é possível."
+  4. IBN: "Eu mudei de cidade. Mudei de cidade, e você tá aqui."
+- Nesta fatia entra só o degrau 1, mais um gancho no balão ("te mandei
+  mensagem no Tims… você não vai acreditar").
+- **O final**: na empresa grande você chega a Staff e **vira o Marcão** de
+  alguém. Um estagiário novo chega, e agora quem faz o PDI é você. É a
+  inversão do tutorial, com as mesmas falas do começo na sua boca. Fica para
+  a fatia final; o desenho é registrado aqui para não se perder.
+
+### 9. Progressão cosmética (fatia própria, depois desta)
+
+Senso de progressão também na área de trabalho, não só no cargo:
+
+- **Coletáveis** (já existem como easter eggs lidos com `cat`) passam a dar
+  também papel de parede, temas de janela e ícones.
+- **Estilizações da área de trabalho** destravadas por empresa e cargo: o
+  desktop de hoje (anos 2000) é o do estagiário; mais adiante você **migra
+  para uma UI Linux** (um desktop no estilo dos ambientes Linux, com
+  terminal-first e barra própria, desenho nosso). A troca de UI é uma
+  conquista visível: o seu computador amadurece junto com você.
+- O app de Conquistas mostra o que falta destravar. Nada de cosmético se
+  compra com dinheiro do jogo nesta primeira versão: vem de conquista e de
+  coletável.
+
+Nesta fatia: nenhuma mudança cosmética. Só o papel de parede da iFomi (um
+desenho do escritório) como recompensa de entrar na empresa, para validar o
+gancho.
+
 ## O que muda no que existe
 
 - A carreira ganha "empresa atual". Na cooperativa, tudo continua como hoje.
@@ -201,7 +243,8 @@ página de método ("ler a doc de uma imagem: portas, volumes, variáveis").
   prod.
 - A Nuvenzinha fica como está para os produtos da cooperativa. Na iFomi,
   prod é o app 🏢 Empresa. A unificação é uma fatia futura.
-- O Marcão: as falas de evento de trabalho passam a ir pelo Tims.
+- O Marcão: as falas de evento de trabalho passam a ir pelo Tims, e ele
+  "chega" na empresa nova junto com você (§8).
 - Skill `sre-journey-fase`: uma seção nova para fase `modo: par` (passos,
   internet, versões fixas, `produz` da POC) e para eventos de roteiro.
 
