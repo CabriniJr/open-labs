@@ -432,6 +432,48 @@ for i, dy in enumerate((0, 2)):                        # lágrimas de rir
     g = blank(); rect(g, 12, 16 + dy, 12, 17 + dy, 'v'); rect(g, 27, 16 + dy, 27, 17 + dy, 'v')
     L['tears%d' % (i + 1)] = rows(g)
 
+
+# ---------- caras de desenho animado (por cima dos óculos) ----------
+g = blank()                                            # olhos saltando das lentes
+for cx in (15.5, 24.5):
+    ellipse(g, cx, 12.5, 3.4, 3.9, 'w')
+    rect(g, int(cx) - 0, 12, int(cx) + 1, 14, 'E')
+    put(g, int(cx) + 1, 12, 'w')
+rect(g, 13, 6, 17, 6, 'H'); rect(g, 23, 6, 27, 6, 'H')   # sobrancelhas lá em cima
+L['eyes_pop'] = rows(g)
+g = blank()                                            # olhos de coração
+for x0 in (13, 22):
+    rect(g, x0 + 1, 11, x0 + 2, 11, 'R'); rect(g, x0 + 4, 11, x0 + 5, 11, 'R')
+    rect(g, x0, 12, x0 + 6, 13, 'R'); rect(g, x0 + 1, 14, x0 + 5, 14, 'R'); rect(g, x0 + 2, 15, x0 + 4, 15, 'R'); put(g, x0 + 3, 16, 'R')
+    put(g, x0 + 1, 12, 'w')
+rect(g, 14, 8, 17, 8, 'H'); rect(g, 23, 8, 26, 8, 'H')
+L['eyes_heart'] = rows(g)
+g = blank()                                            # olhos de estrela
+for cx in (15, 25):
+    rect(g, cx, 10, cx, 16, 'Y'); rect(g, cx - 3, 13, cx + 3, 13, 'Y')
+    rect(g, cx - 1, 11, cx + 1, 15, 'Y'); rect(g, cx - 2, 12, cx + 2, 14, 'Y')
+    put(g, cx, 13, 'y')
+rect(g, 14, 8, 17, 8, 'H'); rect(g, 23, 8, 26, 8, 'H')
+L['eyes_star'] = rows(g)
+g = blank()                                            # queixo no chão
+rect(g, 17, 19, 22, 27, 'M'); rect(g, 16, 20, 23, 26, 'M')
+rect(g, 17, 19, 22, 19, 'T'); rect(g, 17, 24, 22, 26, 't')
+L['mouth_jaw'] = rows(g)
+g = blank()                                            # sorrisão de orelha a orelha
+rect(g, 15, 19, 24, 19, 'M'); rect(g, 15, 20, 24, 21, 'T'); rect(g, 16, 22, 23, 22, 'M')
+put(g, 14, 18, 'M'); put(g, 25, 18, 'M')
+for x in (17, 20, 23): put(g, x, 20, 'g'); put(g, x, 21, 'g')
+L['mouth_grin'] = rows(g)
+g = blank()                                            # boca tremida (nervoso, tonto)
+for i, x in enumerate(range(16, 24)): put(g, x, 20 + (i % 2), 'M')
+L['mouth_wavy'] = rows(g)
+g = blank()                                            # "!" de susto em cima da cabeça
+rect(g, 32, 0, 34, 4, 'Y'); rect(g, 33, 0, 33, 4, 'y'); rect(g, 32, 6, 34, 7, 'Y')
+L['bang'] = rows(g)
+g = blank()                                            # gota de suor de anime
+rect(g, 29, 5, 29, 5, 'v'); rect(g, 28, 6, 30, 7, 'v'); rect(g, 28, 8, 30, 8, 'v'); rect(g, 29, 9, 29, 9, 'v'); put(g, 28, 6, 'w')
+L['drop'] = rows(g)
+
 # ---------- o container de entrada ----------
 def box(open_doors=False, part='all'):
     g = blank()
@@ -469,6 +511,7 @@ PALETTE = {
     'T': '#ffffff', 'r': '#c0392b', 'u': '#0b4fd8', 'v': '#9fd3ff', 'Q': '#ef8a8a',
     'R': '#e0262a', 'g': '#d9d9d9', 'O': '#e07a1f', 'o': '#a8540f', 'k': '#2a1a10',
     'X': '#ffffff', 'x': '#c0392b', 'P': '#2b2f36', 'p': '#555b66',
+    'Y': '#ffd23f', 'y': '#e89a00',
 }
 # coletáveis: a cor da caneca (X corpo, x faixa) e do chapéu (P, p)
 CANECAS = {
@@ -523,6 +566,16 @@ if __name__ == '__main__':
                 ('moletom', b + ['arm_type1'] + face('down', 'flat')),
                 ('moletom', b + ['mug', 'arm_down'] + face('happy', 'smirk') + ['blush']),
                 ('moletom', b + ['mug', 'arm_down'] + face('sad', 'sad')),
+            ]
+        if '--cartoon' in sys.argv:
+            face = lambda e, m: ['head', 'hair', 'beard', 'glasses', 'eyes_' + e, 'mouth_' + m]
+            b = ['body', 'badge']
+            combos = [
+                ('moletom', b + ['arm_up'] + face('pop', 'jaw') + ['bang']),
+                ('moletom', b + ['mug', 'arm_down'] + face('heart', 'smirk') + ['blush']),
+                ('moletom', b + ['arm_up'] + face('star', 'grin')),
+                ('moletom', b + ['mug', 'arm_down'] + face('spiral', 'wavy') + ['drop']),
+                ('moletom', b + ['mug', 'arm_palm'] + face('closed', 'wavy') + ['drop']),
             ]
         if '--novos' in sys.argv:
             base = ['body', 'badge']

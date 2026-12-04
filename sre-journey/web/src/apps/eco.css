@@ -86,6 +86,19 @@
 .nv-kpis dd { margin: 0; font-family: 'Lucida Console', monospace; font-size: 11px; text-align: right; }
 .nv-rep { display: inline-block; width: 70px; height: 7px; background: #e4e4e4; border-radius: 4px; overflow: hidden; vertical-align: middle; }
 .nv-rep i { display: block; height: 100%; transition: width .6s, background .6s; }
+.nv-aura { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.nv-aura b { font-variant-numeric: tabular-nums; }
+.nv-aura.t-ruim .nv-rep i { background: #d33; } .nv-aura.t-meio .nv-rep i { background: #e9a400; } .nv-aura.t-bom .nv-rep i { background: #2a9d3c; }
+.nv-aura.t-lenda .nv-rep i { background: linear-gradient(90deg, #8b5cf6, #ec4899, #f59e0b, #8b5cf6); background-size: 200% 100%; animation: nv-lenda 3s linear infinite; }
+.nv-aura.t-lenda b { color: #8b5cf6; text-shadow: 0 0 6px #c4b5fd; }
+@keyframes nv-lenda { to { background-position: -200% 0; } }
+.nv-aura em { position: absolute; right: -6px; top: -4px; font: bold 13px 'Comic Sans MS', 'Segoe Print', cursive; font-style: normal; white-space: nowrap; pointer-events: none;
+  animation: nv-boia 2.2s ease-out forwards; }
+.nv-aura em.sobe { color: #16a34a; text-shadow: 0 0 6px #86efac, 1px 1px 0 #fff; }
+.nv-aura em.desce { color: #dc2626; text-shadow: 0 0 6px #fca5a5, 1px 1px 0 #fff; animation-name: nv-boia-desce; }
+@keyframes nv-boia { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 100% { transform: translateY(-34px) scale(1); opacity: 0; } }
+@keyframes nv-boia-desce { 0% { transform: scale(1.8) rotate(-6deg); opacity: 0; } 12% { transform: scale(1.2) rotate(3deg); opacity: 1; } 20% { transform: rotate(-2deg); } 100% { transform: translateY(26px) rotate(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nv-aura em, .nv-aura.t-lenda .nv-rep i { animation-duration: .01s; } }
 .nv-dica { margin: 8px 0; padding: 6px 8px; border-radius: 3px; border: 1px solid; }
 .nv-dica.ruim { background: #fbefef; border-color: #dba3a3; color: #7c1515; }
 .nv-dica.aviso { background: #fff7e0; border-color: #e6c66e; color: #6d4c00; }

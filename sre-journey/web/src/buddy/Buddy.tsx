@@ -183,6 +183,20 @@ export function Buddy() {
     return () => clearInterval(id);
   }, []);
 
+  // desenho animado: pose forte chega com squash & stretch
+  const [boing, setBoing] = useState('');
+  const poseFx = dragging ? 'dangle' : st.line?.mood ?? st.mood;
+  const poseAnt = useRef(poseFx);
+  useEffect(() => {
+    if (poseAnt.current === poseFx) return;
+    poseAnt.current = poseFx;
+    const tipo = poseFx === 'shock' ? 'pula' : ['celebrate', 'laugh', 'thumbs', 'dance'].includes(poseFx) ? 'boing' : ['facepalm', 'sad'].includes(poseFx) ? 'murcha' : '';
+    if (!tipo) return;
+    setBoing(tipo);
+    const id = setTimeout(() => setBoing(''), 460);
+    return () => clearTimeout(id);
+  }, [poseFx]);
+
   if (st.hidden || st.away) return null;
 
   const onDown = (e: React.PointerEvent) => {
@@ -376,7 +390,7 @@ export function Buddy() {
       <div className="bd-call">
         <div className="bd-call-bar"><i className="rec" /><b>Marcão</b><span>{duracao}</span></div>
         <div className="bd-video">
-            <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}${pousou ? ' pousou' : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
+            <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}${pousou ? ' pousou' : ''}${boing ? ` fx-${boing}` : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
               onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(e); }} onPointerUp={onUp}
               onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
               title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">

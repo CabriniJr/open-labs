@@ -97,14 +97,14 @@ export type Dica = { tom: 'ruim' | 'aviso' | 'bom'; texto: string };
 /** o conselho de FinOps/SRE para um produto, do mais urgente ao elogio */
 export function dicaDe(p: Produto, catalogo: TipoMaquina[]): Dica {
   const maqs = Object.values(p.maquinas).reduce((a, n) => a + n, 0);
-  if (maqs === 0) return { tom: 'ruim', texto: 'Nada ligado: o produto está fora do ar e a reputação vai derreter. Liga pelo menos uma máquina.' };
-  if (p.erro > 0.02) return { tom: 'ruim', texto: `Perdendo ${Math.round(p.erro * 100)}% dos pedidos: falta capacidade. Cada pedido perdido é dinheiro e reputação.` };
+  if (maqs === 0) return { tom: 'ruim', texto: 'Nada ligado: o produto está fora do ar e a aura vai derreter. Liga pelo menos uma máquina.' };
+  if (p.erro > 0.02) return { tom: 'ruim', texto: `Perdendo ${Math.round(p.erro * 100)}% dos pedidos: falta capacidade. Cada pedido perdido é dinheiro e aura.` };
   const picoCap = p.capacidade / (p.base * 1.65 * (p.eventoAte ? p.eventoX ?? 1 : 1));
   if (picoCap < 1) return { tom: 'aviso', texto: 'Aguenta agora, mas não o pico da noite. Sobe capacidade antes que o pessoal chegue do trabalho.' };
   if (p.utilizacao < 0.3 && maqs > 1) return { tom: 'aviso', texto: `Utilização de ${Math.round(p.utilizacao * 100)}%: você está pagando máquina parada. Right-sizing: desliga uma ou troca por menor.` };
   const media = catalogo.find((t) => t.id === 'media'), pao = catalogo.find((t) => t.id === 'pao');
   if (media && pao && (p.maquinas.pao ?? 0) >= 4) return { tom: 'aviso', texto: `${p.maquinas.pao} micros custam ${brl(p.maquinas.pao * pao.precoDia)}/dia; uma média faz ${media.cap} req/s por ${brl(media.precoDia)}. Máquina maior sai mais barata por pedido.` };
-  if (!p.reservaAte && maqs >= 2 && p.rep > 70) return { tom: 'bom', texto: 'Carga estável e reputação boa: reservar 30 dias corta 35% da base. Spot (xepa) pode cobrir o pico, se aguentar sumir.' };
+  if (!p.reservaAte && maqs >= 2 && p.rep > 70) return { tom: 'bom', texto: 'Carga estável e aura alta: reservar 30 dias corta 35% da base. Spot (xepa) pode cobrir o pico, se aguentar sumir.' };
   return { tom: 'bom', texto: 'No ponto: atende o pico sem pagar demais. É isso que o FinOps chama de unit economics saudável.' };
 }
 

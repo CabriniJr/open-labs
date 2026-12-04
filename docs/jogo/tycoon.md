@@ -48,15 +48,15 @@ Vídeo: [`demo/tycoon.mp4`](demo/tycoon.mp4). Para onde vai: [`plataforma.md`](p
    (veja *Carreira*).
 4. **Prod na Nuvenzinha.** Algumas entregas viram produto (`produto:` na fase):
    a página da cooperativa (Ato 0) e a loja (Ato 3). No console:
-   - **demanda** com pico à noite, crescendo com a reputação até o tamanho do
-     mercado (logística) e encolhendo se a reputação cai;
+   - **demanda** com pico à noite, crescendo com a **aura** (a reputação) até o tamanho do
+     mercado (logística) e encolhendo se a aura cai;
    - **eventos**: influencer, Black Friday, newsletter (×1,8 a ×3 por horas);
    - **máquinas**: micro, média, grande e **spot** (70% mais barata, pode
      sumir a qualquer hora);
    - **reserva** de 30 dias: 35% mais barata, mas paga as reservadas mesmo
      desligadas;
    - **receita** por pedido atendido, **fatura** diária, **pedido perdido**
-     derruba a reputação;
+     derruba a aura;
    - uma dica por produto, da mais urgente ao elogio: fora do ar,
      perdendo pedidos, não aguenta o pico, utilização baixa (right-sizing),
      micros demais (máquina maior sai mais barata por pedido), hora de reservar.
@@ -118,7 +118,7 @@ que resolve, e o jogador escolhe pelo sintoma:
 |---|---|---|
 | deploy com bug | parte dos pedidos voltando 500 | ⏪ rollback |
 | vazamento de memória | a capacidade derrete com as horas | 🔄 reiniciar |
-| gateway de pagamento lento | metade das vendas não fecha, reputação escorre | 🔌 circuit breaker |
+| gateway de pagamento lento | metade das vendas não fecha, aura escorre | 🔌 circuit breaker |
 
 Ação errada não resolve e conta uma hora a mais no MTTR.
 
@@ -178,3 +178,13 @@ Vídeo da carreira (PDI, cliente reclamando, ação errada, observabilidade):
   entrevistas de sistema (desenhar no viewport).
 - O Marcão comentando o extrato.
 - Good ending: a sua própria plataforma, com clientes.
+
+
+## A Aura
+
+A reputação do produto aparece como **✨ aura** (o meme): por dentro é a mesma
+reputação de 0 a 100 da engine, por fora vale ×10 (0 a 1000). Mudança que se
+nota sobe flutuando no console (**+30 aura** verde, **-200 aura** vermelha,
+tremendo); acima de 900 a barra vira arco-íris (aura infinita). Quedas grandes
+fazem o Marcão comentar, e na primeira vez ele explica o meme e a métrica.
+Regras em `web/src/game/aura.ts` (testado).

@@ -89,13 +89,13 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
   let lip = talking; // boca segue o texto
   switch (mood) {
     case 'wave': arm = Math.floor(tick / 2) % 2 ? 'arm_wave1' : 'arm_wave2'; eyes = 'happy'; mouth = 'smirk'; break;
-    case 'celebrate': arm = 'arm_up'; eyes = 'happy'; mouth = 'big'; dy = [0, -2, -4, -2][tick % 4]; break;
-    case 'shock': arm = 'arm_up'; eyes = 'wide'; mouth = 'o'; dy = tick % 4 < 2 ? -2 : 0; break;
+    case 'celebrate': arm = 'arm_up'; eyes = tick % 8 < 4 ? 'star' : 'happy'; mouth = 'grin'; lip = false; dy = [0, -2, -4, -2][tick % 4]; break;
+    case 'shock': arm = 'arm_up'; eyes = tick % 6 < 4 ? 'pop' : 'wide'; mouth = talking ? 'o' : 'jaw'; lip = false; extra.push('bang'); if (tick % 6 >= 3) extra.push('drop'); dy = tick % 4 < 2 ? -2 : 0; break;
     case 'think': arm = 'arm_chin'; eyes = 'up'; mouth = 'flat'; break;
     case 'point': arm = 'arm_point'; eyes = 'open'; mouth = 'smirk'; break;
     case 'smug': arm = 'arm_crossed'; mug = false; eyes = 'smug'; mouth = 'smirk'; break;
     case 'roll': arm = 'arm_crossed'; mug = false; eyes = 'roll'; mouth = 'flat'; break;
-    case 'facepalm': arm = 'arm_palm'; eyes = 'closed'; mouth = 'flat'; break;
+    case 'facepalm': arm = 'arm_palm'; eyes = 'closed'; mouth = 'wavy'; extra.push('drop'); break;
     case 'sleep': eyes = 'closed'; mouth = 'o'; dy = tick % 24 < 12 ? 0 : 1; lip = false; break;
     case 'annoyed': // impaciente: alterna entre olhar o relógio e cruzar os braços batendo o pé
       if (tick % 40 < 14) { arm = 'arm_watch'; eyes = 'down'; extra.push('watch'); } else { arm = 'arm_crossed'; mug = false; eyes = 'angry'; }
@@ -120,13 +120,13 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
     case 'thumbs': arm = 'arm_thumb'; eyes = tick % 12 < 9 ? 'happy' : 'wink'; mouth = 'smirk'; dy = tick % 8 < 4 ? 0 : -1; break;
     case 'shrug': arm = 'arm_shrug'; mug = false; extra.push('arm_shrug_r'); eyes = 'up'; mouth = 'flat'; dy = tick % 6 < 3 ? -1 : 0; break;
     case 'laugh': eyes = 'laugh'; mouth = tick % 2 ? 'laugh' : 'big'; extra.push(tick % 4 < 2 ? 'tears1' : 'tears2'); dy = tick % 2 ? -1 : 0; dx = tick % 4 < 2 ? 1 : -1; lip = false; break;
-    case 'dizzy': eyes = 'spiral'; mouth = tick % 6 < 3 ? 'o' : 'flat'; dx = [0, 1, 1, 0, -1, -1][tick % 6]; extra.push('sweat'); lip = false; break;
+    case 'dizzy': eyes = 'spiral'; mouth = tick % 6 < 3 ? 'o' : 'wavy'; dx = [0, 1, 1, 0, -1, -1][tick % 6]; extra.push('sweat'); lip = false; break;
     case 'dance': { // braço pra cima de cada lado, no ritmo
       mug = false; eyes = 'happy'; mouth = tick % 4 < 2 ? 'big' : 'smirk';
       const p = tick % 4; arm = p < 2 ? 'arm_wave1' : 'arm_down'; extra.push(p < 2 ? 'arm_r_down' : 'arm_r_wave');
       dy = [0, -2, 0, -2][p]; dx = p < 2 ? -1 : 1; lip = false; break;
     }
-    case 'blush': eyes = 'happy'; mouth = 'smirk'; extra.push('blush'); dy = tick % 8 < 4 ? 0 : 1; break;
+    case 'blush': eyes = tick % 10 < 6 ? 'heart' : 'happy'; mouth = 'smirk'; extra.push('blush'); dy = tick % 8 < 4 ? 0 : 1; break;
     case 'sad': eyes = 'sad'; mouth = 'sad'; dy = 1; break;
     case 'typing': arm = tick % 2 ? 'arm_type1' : 'arm_type2'; mug = false; eyes = 'down'; mouth = 'flat'; dy = 0; break;
     default: { // idle: explica com as mãos quando fala; à toa, faz os tiques
@@ -152,7 +152,7 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
   if (anger >= 2) extra.push('vein');
   if (anger >= 3) extra.push(tick % 4 < 2 ? 'steam1' : 'steam2');
   if (anger >= 3 && !dx) dx = tick % 3 === 0 ? 1 : 0;
-  if (blink && !['sleep', 'facepalm'].includes(mood) && !['happy', 'closed', 'wink', 'laugh', 'spiral'].includes(eyes)) eyes = 'closed';
+  if (blink && !['sleep', 'facepalm'].includes(mood) && !['happy', 'closed', 'wink', 'laugh', 'spiral', 'pop', 'heart', 'star'].includes(eyes)) eyes = 'closed';
   if (arm === 'arm_palm') front = [arm];
   const helmet = outfit === 'astronauta';
   const layers = [

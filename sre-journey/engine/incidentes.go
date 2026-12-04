@@ -29,7 +29,7 @@ type tipoIncidente struct{ tipo, nome, sintoma, acao, acaoNome string }
 var TiposIncidente = []tipoIncidente{
 	{"bug", "Deploy com bug", "uma parte dos pedidos está voltando 500", "rollback", "Fazer rollback do deploy"},
 	{"memoria", "Vazamento de memória", "a capacidade derrete com o passar das horas", "reiniciar", "Reiniciar as máquinas"},
-	{"dependencia", "Gateway de pagamento lento", "metade das vendas não fecha e a reputação escorre", "circuit", "Ligar o circuit breaker"},
+	{"dependencia", "Gateway de pagamento lento", "metade das vendas não fecha e a aura escorre", "circuit", "Ligar o circuit breaker"},
 }
 
 const (

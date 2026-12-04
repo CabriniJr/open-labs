@@ -19,7 +19,7 @@ export const LICAO: Record<string, Line[]> = {
 export function licaoDoSintoma(texto: string): Line[] | null {
   if (/500|deploy/i.test(texto)) return LICAO.bug;
   if (/derrete|mem/i.test(texto)) return LICAO.memoria;
-  if (/vendas|gateway|pagamento|reputa/i.test(texto)) return LICAO.dependencia;
+  if (/vendas|gateway|pagamento|reputa|aura/i.test(texto)) return LICAO.dependencia;
   return null;
 }
 

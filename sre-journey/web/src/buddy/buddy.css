@@ -169,3 +169,12 @@
 /* digitando: o notebook dele acende linha a linha */
 .bd-char.st-typing ~ .bd-note::after { content: '▍'; color: #3ad29f; animation: bd-fade .3s steps(2) infinite alternate; }
 .bd-char.st-typing ~ .bd-note { background: linear-gradient(#c9ccd2, #9da2ab); box-shadow: inset 0 -2px 0 #777, 0 -4px 14px #3ad29f55; }
+
+/* squash & stretch de desenho animado quando a pose muda */
+.bd-char.fx-boing .px-marcao { animation: bd-boing .46s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100%; }
+.bd-char.fx-pula .px-marcao { animation: bd-pula .46s cubic-bezier(.2, .9, .3, 1.2); transform-origin: 50% 100%; }
+.bd-char.fx-murcha .px-marcao { animation: bd-murcha .46s ease-out; transform-origin: 50% 100%; }
+@keyframes bd-boing { 0% { transform: scale(1.12, .84); } 45% { transform: scale(.9, 1.12); } 75% { transform: scale(1.04, .97); } 100% { transform: none; } }
+@keyframes bd-pula { 0% { transform: scale(1.15, .8); } 35% { transform: translateY(-16px) scale(.86, 1.18); } 70% { transform: translateY(0) scale(1.08, .92); } 100% { transform: none; } }
+@keyframes bd-murcha { 0% { transform: none; } 50% { transform: scale(1.06, .9); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bd-char[class*='fx-'] .px-marcao { animation: none; } }

@@ -5,7 +5,8 @@
 // E prod quebra: incidentes aleatórios que só se veem com observabilidade
 // ligada (senão, quando o cliente reclama), e um SLO por ciclo que pesa na
 // avaliação do Marcão.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { auraDe, deltaParaMostrar, falaDaAura, nivelDaAura } from '../game/aura';
 import { ACOES, botsEmUso, brl, dicaDe, disponibilidade, ecoApi, lucroDia, pct, quando, type Eco, type Produto } from '../game/eco';
 import { useEco } from '../game/useEco';
 import { buddy } from '../buddy/store';
@@ -39,6 +40,40 @@ export function Nuvem() {
   );
 }
 
+/** A Aura do produto: a barra, o número e o "+30 aura" que sobe flutuando. */
+function Aura({ p }: { p: Produto }) {
+  const aura = auraDe(p.rep);
+  const base = useRef(aura);
+  const [boias, setBoias] = useState<{ id: number; d: number }[]>([]);
+  useEffect(() => {
+    const d = deltaParaMostrar(aura - base.current);
+    if (d === null) return;
+    base.current = aura;
+    const id = Date.now();
+    setBoias((b) => [...b.slice(-2), { id, d }]);
+    setTimeout(() => setBoias((b) => b.filter((x) => x.id !== id)), 2200);
+    const fala = falaDaAura(d, p.nome);
+    if (fala) buddy.say([{ text: fala, mood: d < 0 ? 'facepalm' : 'thumbs' }], { ifIdle: d > 0 });
+  }, [aura, p.nome]);
+  // na primeira vez que a Aura aparece, o Marcão explica o meme (e a métrica)
+  useEffect(() => {
+    if (localStorage.getItem('sj-aura-explicou')) return;
+    localStorage.setItem('sj-aura-explicou', '1');
+    buddy.say([
+      { text: `Tá vendo esse **✨ ${aura}** do lado de ${p.nome}? É a **aura** do produto. Sim, o meme.`, mood: 'smug' },
+      { text: 'Fica no ar, responde rápido: a aura sobe devagar. Cai, perde pedido: desce de elevador. E aura baixa é cliente indo embora, a demanda encolhe.', mood: 'point' },
+    ], { ifIdle: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const n = nivelDaAura(aura);
+  return (
+    <span className={`nv-aura t-${n.tom}`} title={n.nome}>
+      <span className="nv-rep"><i style={{ width: `${aura / 10}%` }} /></span>
+      <b>✨ {aura}</b>
+      {boias.map((b) => <em key={b.id} className={b.d > 0 ? 'sobe' : 'desce'}>{b.d > 0 ? '+' : ''}{b.d} aura</em>)}
+    </span>
+  );
+}
+
 function ProdutoCard({ p, e }: { p: Produto; e: Eco }) {
   const [erro, setErro] = useState('');
   const dica = dicaDe(p, e.catalogo);
@@ -63,7 +98,7 @@ function ProdutoCard({ p, e }: { p: Produto; e: Eco }) {
           <dt>utilização</dt><dd className={p.obs && p.utilizacao < 0.3 ? 'aviso' : ''}>{p.obs ? `${Math.round(p.utilizacao * 100)}%` : '?'}</dd>
           <dt>receita</dt><dd className="pos">{brl(p.receitaDia)}/dia</dd>
           <dt>fatura</dt><dd className="neg">{brl(p.custoDia)}/dia</dd>
-          <dt>reputação</dt><dd><span className="nv-rep"><i style={{ width: `${p.rep}%`, background: p.rep < 40 ? '#d33' : p.rep < 65 ? '#e9a400' : '#2a9d3c' }} /></span> {Math.round(p.rep)}</dd>
+          <dt title="a reputação do produto: estabilidade sobe devagar, erro derruba rápido">aura</dt><dd><Aura p={p} /></dd>
         </dl>
       </div>
       <SLOBar p={p} />
