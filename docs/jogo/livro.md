@@ -66,8 +66,11 @@ Nenhuma pede o que o Livro ainda não explicou.
 | 1.1 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
 | 1.2 | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
 | 1.3 | Service | rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
-| 1.4 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
-| 1.5 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+| 1.4 | Configuração e segredos | ConfigMap, Secret, base64 não é cifra, env lido no nascimento | CreateContainerConfigError, `create configmap/secret`, `base64 -d`, `rollout restart` |
+| 1.5 | Limites de memória | `limits` = memory.max, OOMKilled 137, `requests` = reserva | `describe` (Last State), limite que cabe o trabalho, `requests` |
+| 1.6 | Saúde (probes) | Running ≠ funcionando, liveness reinicia, readiness tira do tráfego | travar por `port-forward`, livenessProbe, RESTARTS sobe, readinessProbe |
+| 1.7 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
+| 1.8 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
 
 As contas fixas do tycoon só chegam depois de quatro fases pagas (`FasesTutorial`):
 o básico de Linux é estudo, não emprego.
@@ -116,7 +119,9 @@ Kubernetes sabendo o que cada peça é por baixo.
 Fases que precisam de máquina "com problema" usam `preparo:` (comandos rodados
 depois dos arquivos: o minerador comendo CPU, a loja velha na 8080). O check
 `arquivo` aceita `ausente: true` (o arquivo sumiu) e `modo: '600'` (permissão
-exata). Armadilha com `boa: true` é reação a algo esperado: o Marcão comenta e
+exata). No cluster, `api` confere qualquer objeto pelo caminho REST (regex no
+JSON) e `logs` lê o que os Pods de um rótulo escreveram (inclusive a execução
+que morreu). Armadilha com `boa: true` é reação a algo esperado: o Marcão comenta e
 não conta erro.
 
 ## Página: o que anotar

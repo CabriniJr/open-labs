@@ -76,11 +76,17 @@ imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 | `kube` | objeto na API | `recurso: deployment/web`, `namespace`, `replicas`, `desejadas` |
 | `contexto` | kubeconfig do jogador | `contexto`, `namespace` |
 | `trafego` | requisições nos logs dos Pods | `namespace`, `de`, `para`, `erro` |
+| `api` | qualquer objeto do cluster, regex no JSON (compacto, sem espaços) | `caminho: /api/v1/namespaces/loja/configmaps/x`, `regex`, `ausente` |
+| `logs` | o que os Pods de um rótulo escreveram (atual ou a anterior) | `namespace`, `seletor: app=x`, `regex` |
 
 `depois: <objetivo>` faz qualquer verificação só valer depois de outra
 (quebrar → consertar, subir → matar).
 
 Regras que já custaram bug:
+
+- O `http` só vê requisições que passam pela rede da máquina: `curl localhost`
+  não aparece. Para "prove que responde" no próprio nó, use `historico` do curl
+  (com `depois:`) e confira o efeito por log ou arquivo.
 
 - **A regex aceita tudo o que o Livro ensina.** Se o capítulo mostra
   `kubectl describe pod -l app=api`, o objetivo não pode exigir o nome do Pod

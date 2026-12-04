@@ -1,0 +1,199 @@
+id: k8s-08-probes
+ato: 1
+ato_titulo: Kubernetes
+ordem: 6
+titulo: Saúde (probes)
+briefing: >
+  A API de pedidos tem um defeito: um pedido para /travar faz ela parar de
+  responder, mas o processo continua vivo, e o Kubernetes acha que está tudo
+  bem. Prove isso, ensine o Kubernetes a perguntar se ela está viva
+  (livenessProbe) e veja ele reiniciar a API sozinho. Depois ensine a
+  perguntar se ela está pronta (readinessProbe), porque ela leva uns segundos
+  para aquecer.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+arquivos:
+  estacao:
+    api.yaml: |
+      # A API de pedidos. /saude diz se está viva, /pronto se já aqueceu.
+      # Defeito conhecido: GET /travar faz ela parar de responder (o processo
+      # continua vivo).
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        namespace: loja
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: api }
+        template:
+          metadata:
+            labels: { app: api }
+          spec:
+            containers:
+              - name: api
+                image: docker.io/sre-journey/node:0.1
+                ports: [{ containerPort: 80 }]
+                # livenessProbe: (escreva aqui)
+                # readinessProbe: (escreva aqui)
+                command: [python3, -c]
+                args:
+                  - |
+                    import http.server, time
+                    inicio = time.time()
+                    print("api: aquecendo o cache (8 s)...", flush=True)
+                    class H(http.server.BaseHTTPRequestHandler):
+                        def do_GET(self):
+                            if self.path == "/travar":
+                                print("api: travei (o processo continua vivo)", flush=True)
+                                while True:
+                                    time.sleep(60)
+                            pronto = time.time() - inicio > 8
+                            codigo = 503 if self.path == "/pronto" and not pronto else 200
+                            self.send_response(codigo)
+                            self.end_headers()
+                            self.wfile.write(b"ok\n" if codigo == 200 else b"aquecendo\n")
+                        def log_message(self, *a):
+                            pass
+                    http.server.HTTPServer(("", 80), H).serve_forever()
+objetivos:
+  - id: aplica
+    texto: Aplique o api.yaml e fixe o kubectl no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: trava
+    texto: Trave a API (GET /travar) por um port-forward
+    check: { tipo: logs, namespace: loja, seletor: app=api, regex: 'travei' }
+  - id: viva
+    texto: Ponha uma livenessProbe em /saude
+    check: { tipo: api, caminho: /apis/apps/v1/namespaces/loja/deployments/api, regex: '"livenessProbe":\{[^{]*"httpGet":\{[^}]*"path":"/saude"' }
+  - id: reinicio
+    texto: Trave de novo e veja o Kubernetes reiniciar a API sozinho
+    check: { tipo: api, caminho: '/api/v1/namespaces/loja/pods?labelSelector=app%3Dapi', regex: '"restartCount":[1-9]', depois: viva }
+  - id: pronta
+    texto: Ponha uma readinessProbe em /pronto
+    check: { tipo: api, caminho: /apis/apps/v1/namespaces/loja/deployments/api, regex: '"readinessProbe":\{[^{]*"httpGet":\{[^}]*"path":"/pronto"' }
+  - id: noar
+    texto: A API pronta (1/1) com as duas probes
+    check: { tipo: kube, recurso: deployment/api, namespace: loja, replicas: 1, depois: pronta }
+dicas:
+  - '`kubectl port-forward deploy/api 8080:80 &` e `curl -m 3 localhost:8080/travar`. Depois `curl -m 3 localhost:8080/`: não responde, e o `get pods` diz Running.'
+  - 'No api.yaml, no lugar do comentário: `livenessProbe: { httpGet: { path: /saude, port: 80 }, periodSeconds: 3, failureThreshold: 2 }`.'
+  - 'Aplique, abra o port-forward de novo (o Pod é outro) e trave. Em uns 10 s o RESTARTS vira 1.'
+  - '`readinessProbe: { httpGet: { path: /pronto, port: 80 }, periodSeconds: 2 }` e aplique.'
+tempo_max: 720
+conclusao: >
+  Running só quer dizer que o processo existe. A livenessProbe pergunta "você
+  está vivo?" e reinicia quem não responde; a readinessProbe pergunta "você
+  está pronto?" e tira do Service quem ainda não pode receber tráfego. Sem
+  probes, o Kubernetes não tem como saber que o seu app travou.
+desbloqueia: 'Fase 7: Sua primeira stack'
+mentor:
+  intro:
+    - 'Pegadinha clássica, que derruba gente experiente: **Running não quer dizer funcionando**.'
+    - 'Essa API trava se alguém pedir /travar, mas o processo continua vivo. Aplica, trava ela e olha o que o Kubernetes acha.'
+  objetivos:
+    aplica: 'Aplicado. Repara que ela está Running e 1/1. Por enquanto, verdade.'
+    trava: 'Travou. Faz um `kubectl get pods` agora: Running, 1/1, zero restart. O Kubernetes não faz ideia. O cliente, sim.'
+    viva: 'Agora o kubelet pergunta /saude a cada 3 segundos. Trava de novo e conta até dez.'
+    reinicio: 'RESTARTS subiu. O kubelet perguntou, ninguém respondeu duas vezes, ele matou e subiu de novo. Às 3 da manhã, isso é você dormindo.'
+    pronta: 'Agora ele também pergunta se ela está pronta. Enquanto aquece, ela fica 0/1 e o Service não manda cliente pra ela.'
+    noar: 'Viva e pronta, as duas perguntas respondidas. Todo Deployment de produção deveria ter essas duas linhas.'
+  armadilhas:
+    - saida: 'Liveness probe failed'
+      boa: true
+      fala: ['Olha o kubelet perguntando e ninguém respondendo. Mais uma falha e ele reinicia o container.']
+    - cmd: 'kubectl\s+delete\s+(pods?|po)\b'
+      fala: ['Apagar o Pod trava a API "resolve" hoje, na mão. O ponto é o Kubernetes fazer isso sozinho, às 3 da manhã. Põe a livenessProbe.']
+    - saida: 'error converting YAML|mapping values are not allowed|did not find expected key'
+      fala: ['YAML errado: quase sempre é indentação. A probe fica no mesmo nível do `ports:` e do `command:`, dentro do container.']
+    - saida: 'Connection refused|lost connection to pod|error forwarding port'
+      fala: ['O port-forward aponta para um Pod. Se o Pod foi reiniciado ou trocado, o túnel caiu: abre outro.']
+  perguntas:
+    - pergunta: 'Qual a diferença entre liveness e readiness?'
+      resposta:
+        - '**liveness**: "está vivo?". Falhou, o kubelet reinicia o container. **readiness**: "está pronto?". Falhou, o Pod sai dos endpoints do Service, mas ninguém mata.'
+        - 'App aquecendo, sem banco por um instante, sobrecarregado: readiness. App travado para sempre: liveness.'
+    - pergunta: 'E se a liveness for agressiva demais?'
+      resposta:
+        - 'O app nem termina de subir e já é morto, sobe de novo, morre de novo: CrashLoop causado pela própria probe.'
+        - 'Por isso liveness costuma ter mais folga (initialDelaySeconds, failureThreshold maior) e checar só se o processo responde, não se o banco está no ar.'
+manual:
+  - titulo: Running não é funcionando
+    anotar:
+      - 'Running = o processo existe; não quer dizer que responde'
+      - 'sem probe, o Kubernetes não sabe que o app travou'
+      - 'testar de dentro: `kubectl port-forward deploy/X 8080:80 &` + `curl -m 3`'
+    texto: |
+      O Kubernetes, sozinho, só sabe se o **processo** está vivo. Um app travado (num laço, esperando algo que nunca vem) continua Running e 1/1, e os clientes ficam esperando.
+
+      Para ver isso, abra um túnel até o Pod e peça. O `-m 3` no curl desiste depois de 3 segundos, em vez de esperar para sempre.
+    snippets:
+      - cmd: kubectl port-forward deploy/api 8080:80 &
+        no: estacao
+        saida: 'Forwarding from 127.0.0.1:8080 -> 80'
+      - cmd: curl -m 3 localhost:8080/travar; curl -m 3 localhost:8080/
+        no: estacao
+        saida: |
+          curl: (28) Operation timed out after 3001 milliseconds with 0 bytes received
+          curl: (28) Operation timed out after 3002 milliseconds with 0 bytes received
+      - cmd: kubectl get pods
+        no: estacao
+        saida: |
+          NAME                   READY   STATUS    RESTARTS   AGE
+          api-5f7c8d9b6c-m4tq2   1/1     Running   0          2m
+        nota: 'travada e "Running, 1/1": o Kubernetes não sabe'
+  - titulo: livenessProbe, "você está vivo?"
+    anotar:
+      - '`livenessProbe: { httpGet: { path: /saude, port: 80 }, periodSeconds: 3, failureThreshold: 2 }`'
+      - 'falhou failureThreshold vezes → kubelet reinicia o container → RESTARTS sobe'
+      - 'a probe fica dentro do container, no nível do `ports:`'
+    texto: |
+      A **livenessProbe** é o kubelet perguntando, de tempos em tempos, se o container está vivo. Com `httpGet`, ele faz um GET num caminho; resposta 200–399 é sim. Falhou `failureThreshold` vezes seguidas, o kubelet mata e sobe de novo.
+    snippets:
+      - cmd: kubectl get pods
+        no: estacao
+        saida: |
+          NAME                   READY   STATUS    RESTARTS     AGE
+          api-7c9d6f8b5d-zt5xw   1/1     Running   1 (4s ago)   1m
+        nota: 'travou, o kubelet percebeu e reiniciou sozinho'
+  - titulo: readinessProbe, "você está pronto?"
+    anotar:
+      - '`readinessProbe: { httpGet: { path: /pronto, port: 80 }, periodSeconds: 2 }`'
+      - 'falhou → Pod fica 0/1 e sai dos endpoints do Service (ninguém mata)'
+      - 'liveness = reinicia · readiness = tira do tráfego'
+    texto: |
+      A **readinessProbe** pergunta se o Pod já pode receber clientes. Enquanto ela falha, o Pod fica **0/1** e o Service não manda tráfego para ele, mas ninguém mata nada.
+
+      É para o que é passageiro: o app aquecendo o cache, sem banco por um instante. A API desta fase responde 503 em /pronto nos primeiros 8 segundos.
+    snippets:
+      - cmd: kubectl get pods -w
+        no: estacao
+        saida: |
+          NAME                   READY   STATUS    RESTARTS   AGE
+          api-6d8f7c9b4f-p2kq8   0/1     Running   0          3s
+          api-6d8f7c9b4f-p2kq8   1/1     Running   0          10s
+        nota: '0/1 enquanto aquece, 1/1 quando o /pronto responde 200'
+  - titulo: Na nuvem
+    anotar:
+      - 'toda API de produção: liveness (reinicia) + readiness (tráfego)'
+      - 'deploy sem readiness manda cliente para Pod que ainda não subiu'
+      - 'liveness não checa o banco: senão o banco cai e todos reiniciam juntos'
+    texto: |
+      Em produção, as probes são o que faz o Kubernetes "se curar sozinho". Sem **readiness**, todo deploy manda clientes para Pods que ainda estão subindo, e cada deploy vira uma rajada de erros. Sem **liveness**, um app travado fica travado até alguém acordar.
+
+      Uma regra que evita incidente: a liveness pergunta só "o processo responde?". Se ela checar o banco, um soluço no banco faz **todos** os Pods reiniciarem juntos, e a queda pequena vira uma grande.
+cola:
+  - { cmd: 'livenessProbe: { httpGet: { path: /saude, port: 80 } }', faz: 'reinicia quem não responde' }
+  - { cmd: 'readinessProbe: { httpGet: { path: /pronto, port: 80 } }', faz: 'tira do Service quem não está pronto' }
+  - { cmd: 'periodSeconds / failureThreshold', faz: 'de quanto em quanto tempo / quantas falhas até agir' }
+  - { cmd: 'initialDelaySeconds', faz: 'espera antes da primeira pergunta' }
+  - { cmd: 'kubectl port-forward deploy/X 8080:80 &', faz: 'túnel até o Pod' }
+  - { cmd: 'curl -m 3 URL', faz: 'desiste depois de 3 s' }
+  - { cmd: 'kubectl describe pod -l app=X', faz: 'eventos: Liveness/Readiness probe failed' }

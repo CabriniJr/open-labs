@@ -1,7 +1,7 @@
 id: k8s-02-sua-primeira-stack
 ato: 1
 ato_titulo: Kubernetes
-ordem: 4
+ordem: 7
 titulo: Sua primeira stack
 briefing: >
   A loja da cooperativa tem três peças: o site (loja), a API e o estoque.
@@ -47,7 +47,7 @@ entrega: { valor: 2600 }
 produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80, slo: 0.995 }
 # quem viu o pedido atravessar a stack sabe montar observabilidade em prod
 habilita: [observabilidade]
-desbloqueia: 'Fase 5: Quando uma peça cai'
+desbloqueia: 'Fase 8: Quando uma peça cai'
 conclusao: >
   Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa
   pelo Service da loja, desce para a API, para o estoque, e volta. Quando o

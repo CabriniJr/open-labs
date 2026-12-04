@@ -16,6 +16,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -887,6 +888,53 @@ func (g *Game) checarKube(c Check) bool {
 		return (c.Replicas == 0 || o.Ready >= c.Replicas) && (c.Desejadas == 0 || o.Desired == c.Desejadas)
 	}
 	return false
+}
+
+// checarAPI: qualquer objeto da API do cluster (caminho REST), conferido por
+// regex no JSON; com ausente, o objeto não pode existir (404).
+// Ex.: /api/v1/namespaces/loja/configmaps/loja-config com regex "LOJA_COR".
+func (g *Game) checarAPI(ctx context.Context, c Check) bool {
+	if !g.kubePronto() {
+		return false
+	}
+	out, err := g.texto(ctx, c.Caminho)
+	if err != nil {
+		return c.Ausente && strings.Contains(err.Error(), "404")
+	}
+	return !c.Ausente && regexp.MustCompile(c.Regex).MatchString(out)
+}
+
+// checarLogs: o que os Pods de um rótulo escreveram (a execução atual ou a
+// anterior, a que morreu), conferido por regex.
+func (g *Game) checarLogs(ctx context.Context, c Check) bool {
+	if !g.kubePronto() {
+		return false
+	}
+	var pods struct {
+		Items []struct{ Metadata struct{ Name string } }
+	}
+	base := "/api/v1/namespaces/" + c.Namespace + "/pods"
+	if g.listar(ctx, base+"?labelSelector="+url.QueryEscape(c.Seletor), &pods) != nil {
+		return false
+	}
+	re := regexp.MustCompile(c.Regex)
+	for _, p := range pods.Items {
+		for _, q := range []string{"", "&previous=true"} {
+			if txt, err := g.texto(ctx, base+"/"+p.Metadata.Name+"/log?limitBytes=262144"+q); err == nil && re.MatchString(txt) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (g *Game) kubePronto() bool {
+	if g.kube == nil {
+		return false
+	}
+	g.kube.mu.Lock()
+	defer g.kube.mu.Unlock()
+	return g.kube.api != nil
 }
 
 func (g *Game) checarContexto(c Check) bool {

@@ -1,0 +1,189 @@
+id: k8s-07-limites
+ato: 1
+ato_titulo: Kubernetes
+ordem: 5
+titulo: Limites de memória
+briefing: >
+  O relatório do mês carrega 100 MB de pedidos na memória antes de começar a
+  responder. Alguém deu a ele um limite de 48 MiB, e o Pod vive morrendo.
+  Descubra o motivo e o código de saída, dê ao relatório um limite que caiba
+  o trabalho dele e reserve a memória que ele precisa, para o scheduler
+  saber.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+arquivos:
+  estacao:
+    relatorio.yaml: |
+      # O relatório do mês: carrega os pedidos (100 MB) e depois responde.
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: relatorio
+        namespace: loja
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: relatorio }
+        template:
+          metadata:
+            labels: { app: relatorio }
+          spec:
+            containers:
+              - name: relatorio
+                image: docker.io/sre-journey/node:0.1
+                resources:
+                  limits:
+                    memory: 48Mi          # "economizar memória", disse alguém
+                command: [python3, -c]
+                args:
+                  - |
+                    import http.server
+                    print("relatorio: carregando os pedidos do mês...", flush=True)
+                    pedidos = b"x" * (100 * 1024 * 1024)
+                    print(f"relatorio: pronto, {len(pedidos) // 2**20} MB em memória", flush=True)
+                    class H(http.server.BaseHTTPRequestHandler):
+                        def do_GET(self):
+                            self.send_response(200)
+                            self.end_headers()
+                            self.wfile.write(b"relatorio do mes: ok\n")
+                    http.server.HTTPServer(("", 80), H).serve_forever()
+objetivos:
+  - id: aplica
+    texto: Aplique o relatorio.yaml e fixe o kubectl no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: motivo
+    texto: Descubra por que o relatório morre (o motivo e o código de saída)
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+(describe\s+(pods?|po)\b|get\s+(pods?|po)\b.*-o\s*(yaml|json))' }
+  - id: limite
+    texto: Dê ao relatório um limite de memória que caiba o trabalho
+    check: { tipo: logs, namespace: loja, seletor: app=relatorio, regex: 'pronto, 100 MB' }
+  - id: comlimite
+    texto: O relatório no ar e ainda com limite de memória (sem tirar o teto)
+    check: { tipo: api, caminho: /apis/apps/v1/namespaces/loja/deployments/relatorio, regex: '"limits":\{[^}]*"memory"', depois: limite }
+  - id: reserva
+    texto: Reserve a memória que ele usa (requests)
+    check: { tipo: api, caminho: /apis/apps/v1/namespaces/loja/deployments/relatorio, regex: '"requests":\{[^}]*"memory"' }
+dicas:
+  - '`kubectl get pods`: STATUS OOMKilled ou CrashLoopBackOff, e os RESTARTS subindo.'
+  - '`kubectl describe pod -l app=relatorio`: procure Last State, Reason e Exit Code.'
+  - 'No relatorio.yaml, troque `memory: 48Mi` por `192Mi` e `kubectl apply -f relatorio.yaml`.'
+  - 'Embaixo de `resources:`, ao lado de `limits:`, ponha `requests:` com `memory: 128Mi` e aplique de novo.'
+tempo_max: 600
+conclusao: >
+  O limite de memória do Pod é o memory.max do cgroup que você leu no Linux:
+  passou, o kernel mata, e o Kubernetes mostra OOMKilled com código 137. O
+  conserto é um limite do tamanho do trabalho, não tirar o teto. E o requests
+  diz ao scheduler quanto reservar, para não pôr o Pod numa máquina que não
+  aguenta.
+desbloqueia: 'Fase 6: Saúde (probes)'
+mentor:
+  intro:
+    - 'Lembra do comilão, que o kernel matou com 137? Ele arrumou emprego: agora é o **relatório do mês**, rodando no cluster.'
+    - 'O Pod vive morrendo. Aplica e me diz por quê. Dica: o `get pods` diz o quê, o `describe` diz por quê.'
+  objetivos:
+    aplica: 'Aplicado. Agora fica de olho no STATUS e no RESTARTS.'
+    motivo: '**OOMKilled**, Exit Code **137**. É o comilão do Linux: o kernel matou porque passou do teto. O Kubernetes só deu nome.'
+    limite: 'Carregou os 100 MB e está respondendo. O limite agora cabe o trabalho dele.'
+    comlimite: 'E continua com teto. Tirar o limite "resolve" hoje e amanhã um vazamento come a máquina inteira e derruba os vizinhos.'
+    reserva: 'Com requests, o scheduler só põe o relatório numa máquina que tenha 128 MiB livres. Sem isso, ele empilha Pods até alguém morrer.'
+  armadilhas:
+    - saida: '\bOOMKilled\b'
+      boa: true
+      fala: ['Aí está o nome do problema: **OOMKilled**. Out of memory, morto pelo kernel. Você já viu esse filme na fase 11 do Linux.']
+    - cmd: 'kubectl\s+(delete|edit)\s+(pods?|po)\b'
+      fala: ['O Pod novo vai nascer com o mesmo limite e morrer igual. O conserto é no manifesto: o `resources.limits` do relatorio.yaml.']
+    - saida: 'Insufficient memory'
+      fala: ['O scheduler não achou máquina com essa memória livre para reservar. Pediu requests demais: o node-1 do cluster tem 1 GB, e o próprio k3s usa uma parte.']
+  perguntas:
+    - pergunta: 'Qual a diferença entre requests e limits?'
+      resposta:
+        - '**requests** é a reserva: o scheduler soma os requests e só põe o Pod onde cabe. **limits** é o teto: passou de memória, o kernel mata.'
+        - 'De CPU é diferente: passou do limite de CPU, o processo fica mais lento, não morre. Memória não dá para "esperar": ou tem, ou não tem.'
+    - pergunta: 'Por que não tirar o limite e pronto?'
+      resposta:
+        - 'Porque sem teto um Pod com vazamento de memória cresce até a máquina inteira acabar, e aí o kernel mata qualquer um, inclusive Pods que não tinham nada a ver.'
+        - 'Limite é o que isola o problema dentro do Pod que tem o problema.'
+manual:
+  - titulo: limits, o teto
+    anotar:
+      - '`resources.limits.memory` = o memory.max do cgroup (fase 11 do Linux)'
+      - 'passou do teto → kernel mata → STATUS OOMKilled, Exit Code 137'
+      - 'o Kubernetes reinicia → RESTARTS sobe → CrashLoopBackOff'
+    texto: |
+      Cada container pode ter um **limite de memória** em `resources.limits.memory`. O Kubernetes escreve esse número no `memory.max` do cgroup do container, aquele arquivo que você leu na fase 11 do Linux.
+
+      Passou do limite, o kernel mata o processo (o OOM killer). O `kubectl get pods` mostra **OOMKilled**, o Kubernetes reinicia o container, ele morre de novo, e o Pod entra em **CrashLoopBackOff** com o RESTARTS subindo.
+
+      Unidades: `Mi` é mebibyte (1024 × 1024 bytes), `Gi` é gibibyte.
+    snippets:
+      - cmd: kubectl get pods
+        no: estacao
+        saida: |
+          NAME                         READY   STATUS      RESTARTS      AGE
+          relatorio-6b8d7c9f5d-q8w2n   0/1     OOMKilled   3 (25s ago)   70s
+  - titulo: Lendo o motivo no describe
+    anotar:
+      - '`kubectl describe pod -l app=X` → Last State: Terminated'
+      - 'Reason: OOMKilled · Exit Code: 137 (128 + 9, o KILL)'
+      - 'conserto: limite do tamanho do trabalho (não tirar o teto)'
+    texto: |
+      O `describe` mostra a última morte do container em **Last State**: o motivo (**Reason**) e o código de saída (**Exit Code**). 137 é 128 + 9: morto pelo sinal KILL, o mesmo do comilão.
+
+      O conserto não é tirar o limite: é dar um teto que caiba o trabalho real (o relatório carrega 100 MB; 192 MiB dá folga).
+    snippets:
+      - cmd: kubectl describe pod -l app=relatorio | grep -A4 'Last State'
+        no: estacao
+        saida: |
+              Last State:     Terminated
+                Reason:       OOMKilled
+                Exit Code:    137
+                Started:      Fri, 04 Dec 2026 10:12:41 +0000
+                Finished:     Fri, 04 Dec 2026 10:12:42 +0000
+  - titulo: requests, a reserva
+    anotar:
+      - '`resources.requests.memory` = quanto o scheduler reserva na máquina'
+      - 'sem requests: o scheduler empilha Pods até faltar memória'
+      - 'regra prática: requests ≈ o uso normal; limits = o pico aceitável'
+    texto: |
+      O **requests** é a reserva. O scheduler soma os requests dos Pods de cada máquina e só põe um Pod novo onde ainda cabe. Sem requests, ele acha que o Pod não precisa de nada e empilha até a máquina sufocar.
+
+      No manifesto, os dois ficam juntos:
+
+      - `requests.memory: 128Mi` → o que ele usa normalmente
+      - `limits.memory: 192Mi` → o pico que aceitamos antes de matar
+    snippets:
+      - cmd: kubectl apply -f relatorio.yaml
+        no: estacao
+        saida: |
+          namespace/loja unchanged
+          deployment.apps/relatorio configured
+      - cmd: kubectl logs deploy/relatorio
+        no: estacao
+        saida: |
+          relatorio: carregando os pedidos do mês...
+          relatorio: pronto, 100 MB em memória
+  - titulo: Na nuvem
+    anotar:
+      - 'requests decide quantas máquinas você paga (o scheduler reserva)'
+      - 'sem limite, um vazamento derruba os vizinhos da máquina'
+      - 'OOMKilled em produção: subir limite OU achar o vazamento'
+    texto: |
+      Na nuvem, **requests é dinheiro**: o cluster precisa de máquinas suficientes para caber a soma das reservas. Pedir demais desperdiça máquina; pedir de menos empilha Pods que brigam por memória.
+
+      **Limits é isolamento**: um Pod com vazamento morre sozinho em vez de levar a máquina inteira (e os Pods dos outros times) junto.
+
+      E quando aparecer **OOMKilled** em produção, a pergunta é sempre a mesma: o trabalho cresceu (sobe o limite) ou o programa está vazando (o limite só está avisando)?
+cola:
+  - { cmd: 'resources.limits.memory: 192Mi', faz: 'o teto (passou, o kernel mata)' }
+  - { cmd: 'resources.requests.memory: 128Mi', faz: 'a reserva que o scheduler conta' }
+  - { cmd: 'OOMKilled · Exit Code 137', faz: 'passou do limite de memória' }
+  - { cmd: 'kubectl describe pod -l app=X | grep -A4 "Last State"', faz: 'motivo e código da última morte' }
+  - { cmd: 'kubectl get pods -w', faz: 'acompanha STATUS e RESTARTS ao vivo' }
+  - { cmd: 'kubectl apply -f arquivo.yaml', faz: 'aplica o manifesto corrigido' }
+  - { cmd: 'Mi / Gi', faz: 'mebibyte / gibibyte (base 1024)' }

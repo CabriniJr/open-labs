@@ -208,6 +208,8 @@ type Check struct {
 	Ausente bool `yaml:"ausente"`
 	// arquivo: as permissões em octal ("600"), conferidas com stat
 	Modo string `yaml:"modo"`
+	// logs: os Pods com este rótulo (app=web)
+	Seletor string `yaml:"seletor"`
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -264,6 +266,20 @@ func (l *Level) validate() error {
 			if _, err := regexp.Compile(c.Regex); err != nil || c.Regex == "" {
 				return fmt.Errorf("objetivo %s: processo precisa de regex válida", o.ID)
 			}
+		case "api", "logs":
+			if !temK3s {
+				return fmt.Errorf("objetivo %s: %s pede uma máquina tipo: k3s", o.ID, c.Tipo)
+			}
+			if _, err := regexp.Compile(c.Regex); err != nil {
+				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
+			}
+			if c.Tipo == "api" && !strings.HasPrefix(c.Caminho, "/api") {
+				return fmt.Errorf("objetivo %s: caminho %q: use o caminho REST, ex. /api/v1/namespaces/loja/configmaps/x", o.ID, c.Caminho)
+			}
+			if c.Tipo == "logs" && (c.Namespace == "" || c.Seletor == "") {
+				return fmt.Errorf("objetivo %s: logs precisa de namespace e seletor (ex. app=web)", o.ID)
+			}
+			continue
 		case "kube", "contexto", "trafego":
 			if !temK3s {
 				return fmt.Errorf("objetivo %s: %s pede uma máquina tipo: k3s", o.ID, c.Tipo)
@@ -858,6 +874,10 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		return g.checarKube(c)
 	case "contexto":
 		return g.checarContexto(c)
+	case "api":
+		return g.checarAPI(cctx, c)
+	case "logs":
+		return g.checarLogs(cctx, c)
 	case "trafego":
 		g.mu.Lock()
 		desde := g.doneAt[c.Depois]

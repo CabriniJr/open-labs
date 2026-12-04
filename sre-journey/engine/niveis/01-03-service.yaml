@@ -67,12 +67,12 @@ dicas:
   - '`kubectl expose deployment web --port 80` cria o Service com o mesmo seletor. `kubectl get endpoints web` lista os Pods.'
   - '`kubectl port-forward svc/web 8080:80 &` e depois `curl localhost:8080`.'
 tempo_max: 600
-desbloqueia: 'Fase 4: Sua primeira stack'
+desbloqueia: 'Fase 4: Configuração e segredos'
 conclusao: >
   O Service não conhece Pod nenhum pelo nome: ele procura pelo rótulo e
   entrega para quem estiver pronto. Pod morre, Pod nasce, o endereço do
   Service fica. Endpoint vazio é o primeiro lugar para olhar quando "o
-  Service não responde". Agora dá para montar uma stack inteira.
+  Service não responde". Falta ensinar o app a receber configuração: é a próxima fase.
 mentor:
   intro:
     - 'Fase passada você viu: Pod morre e volta com **outro IP**. Então como alguém fala com ele?'
