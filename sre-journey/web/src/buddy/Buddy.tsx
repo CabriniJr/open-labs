@@ -11,7 +11,7 @@ import { LENTES, type Lente } from '../cena/modelo';
 import { dimensao } from '../dimensoes/dimensao';
 import './buddy.css';
 import { useMusica } from '../som/estado';
-import { bipeChamada } from '../som/som';
+import { balbucioLigado, bipeChamada, setBalbucio, silabaDoTexto } from '../som/som';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
 // sempre sabe explicar o que está na tela.
@@ -82,6 +82,7 @@ export function Buddy() {
   const l = snap.level;
   const [pos, setPos] = useState<Pos>(loadPos);
   const [n, setN] = useState(0);
+  const [balb, setBalb] = useState(balbucioLigado);
   const hover = useRef(false);
   const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
   const charRef = useRef<HTMLDivElement>(null);
@@ -126,6 +127,17 @@ export function Buddy() {
     }
     return () => clearInterval(t);
   }, [st.seq]);
+
+  // a fala: uma sílaba a cada ~6 letras (≈ 6 por segundo), se a voz robótica
+  // não estiver falando por ele
+  const sil = useRef(-1);
+  useEffect(() => {
+    if (!typing || st.voice || st.hidden || st.away) { sil.current = -1; return; }
+    const k = Math.floor(n / 6);
+    if (k === sil.current) return;
+    sil.current = k;
+    silabaDoTexto(plain, n);
+  }, [n, typing, st.voice, st.hidden, st.away, plain]);
 
   // terminou de falar: segue a fila ou some
   useEffect(() => {
@@ -333,7 +345,13 @@ export function Buddy() {
           <div className="bd-note" title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você" />
         </div>
         <div className="bd-call-ctl">
-          <button className={st.voice ? '' : 'off'} title={st.voice ? 'voz do Marcão ligada' : 'voz do Marcão desligada (só o balão)'} onClick={() => buddy.voice(!st.voice)}>{st.voice ? '🔊' : '🔇'}</button>
+          <button className={st.voice || balb ? '' : 'off'}
+            title={st.voice ? 'voz robótica (clique: mudo)' : balb ? 'o Marcão fala no jeito dele (clique: voz robótica)' : 'mudo, só o balão (clique: ligar a fala)'}
+            onClick={() => {
+              if (st.voice) { buddy.voice(false); setBalbucio(false); setBalb(false); }
+              else if (balb) buddy.voice(true);
+              else { setBalbucio(true); setBalb(true); }
+            }}>{st.voice ? '🤖' : balb ? '🔊' : '🔇'}</button>
           <button className="desliga" title="desligar a chamada" onClick={() => { bipeChamada(false); buddy.hide(); }}>☎</button>
         </div>
       </div>

@@ -221,3 +221,61 @@ export function bipeChamada(atendeu: boolean) {
     o.connect(g).connect(mestre!); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.2);
   });
 }
+
+// ---------- a fala do Marcão: balbucio sintetizado ----------
+// Uma sílaba curta por vez, enquanto o balão escreve: onda dente-de-serra
+// grave passando por dois filtros (os formantes da vogal), com envelope de
+// ataque rápido. Não é voz de verdade, é o "jeito" de falar dele.
+const BALB_KEY = 'sj-balbucio';
+export const balbucioLigado = () => localStorage.getItem(BALB_KEY) !== '0';
+export const setBalbucio = (on: boolean) => localStorage.setItem(BALB_KEY, on ? '1' : '0');
+
+// formantes (F1, F2) aproximados das vogais do português
+const FORMANTES: Record<string, [number, number]> = {
+  a: [750, 1250], e: [480, 1850], i: [300, 2200], o: [470, 900], u: [330, 800],
+};
+const VOGAL: Record<string, string> = { á: 'a', à: 'a', â: 'a', ã: 'a', é: 'e', ê: 'e', í: 'i', ó: 'o', ô: 'o', õ: 'o', ú: 'u' };
+
+/** Uma sílaba. `vogal` vem do texto; `sobe` (0–1) é a entonação: pergunta sobe no fim. */
+export function silaba(vogal: string, sobe = 0, forte = false) {
+  const v = volumes().efeitos;
+  if (!v || !balbucioLigado()) return;
+  const a = audio(); const t = a.currentTime + 0.005;
+  const vg = VOGAL[vogal] ?? (FORMANTES[vogal] ? vogal : 'a');
+  const [f1, f2] = FORMANTES[vg];
+  const dur = 0.075 + Math.random() * 0.035;
+  const base = 104 * (1 + (Math.random() - 0.5) * 0.16) * (1 + sobe * 0.45);
+  const osc = a.createOscillator(); osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(base * (forte ? 1.12 : 1), t);
+  osc.frequency.linearRampToValueAtTime(base * (sobe > 0.5 ? 1.15 : 0.93), t + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.16 * v * (forte ? 1.25 : 1), t + 0.012);
+  g.gain.setTargetAtTime(0, t + dur * 0.55, 0.022);
+  const mistura = a.createGain(); mistura.gain.value = 1;
+  for (const [f, q, ganho] of [[f1, 7, 1], [f2, 9, 0.55]] as const) {
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    const gg = a.createGain(); gg.gain.value = ganho * 3.2;
+    osc.connect(bp).connect(gg).connect(mistura);
+  }
+  // um pouco do grave direto, para não soar só "nasal"
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+  const glp = a.createGain(); glp.gain.value = 0.35;
+  osc.connect(lp).connect(glp).connect(mistura);
+  mistura.connect(g).connect(mestre!);
+  osc.start(t); osc.stop(t + dur + 0.12);
+}
+
+/** O que falar quando o balão chega na letra `i` do texto: a próxima vogal, a
+ *  entonação (pergunta sobe no fim, exclamação mais forte) ou nada (espaço/pontuação). */
+export function silabaDoTexto(texto: string, i: number) {
+  const c = texto[i]?.toLowerCase();
+  if (!c || !/[a-zà-ú0-9]/.test(c)) return;
+  const resto = texto.slice(i, i + 6).toLowerCase();
+  const vogal = resto.match(/[aeiouáàâãéêíóôõú]/)?.[0] ?? 'a';
+  // fim da frase: olha a pontuação que vem
+  const fim = texto.slice(i).match(/^[^.!?]*([.!?])/);
+  const dist = fim ? fim[0].length : 99;
+  const sobe = fim?.[1] === '?' && dist < 14 ? 1 - dist / 14 : 0;
+  silaba(vogal, sobe, fim?.[1] === '!' && dist < 10);
+}

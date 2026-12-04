@@ -96,3 +96,11 @@ Para medir: `-diag auto:<usuario>` (o log da engine recebe qps, pior quadro e
 `quadros3d`); `&sem=anim,3d,buddy,sombra,term,fundo` na flag desliga partes da tela
 para achar o que pesa. Com a tela bloqueada o compositor não entrega quadros
 reais: meça com a tela ligada.
+
+## A fala do Marcão
+
+Enquanto o balão escreve, o Marcão "fala" no jeito dele: uma sílaba sintetizada
+a cada ~6 letras (dente-de-serra grave por dois filtros nos formantes da vogal
+que está saindo), sem som em espaço e pontuação, subindo no fim de pergunta e
+mais forte na exclamação (`silabaDoTexto` em `web/src/som/som.ts`). Usa o volume
+de efeitos. O botão de som da chamada alterna: 🔊 fala → 🤖 voz robótica → 🔇 mudo.
