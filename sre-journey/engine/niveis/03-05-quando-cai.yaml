@@ -122,6 +122,10 @@ mentor:
         - 'Running não é "funcionando". É só "o processo está vivo".'
 manual:
   - titulo: O STATUS diz o tipo de problema
+    anotar:
+      - 'primeiro `kubectl get pods`: o STATUS diz a família'
+      - 'Pending = sem máquina · ImagePullBackOff = imagem (nem rodou) · CrashLoopBackOff = rodou e morreu'
+      - 'Running ≠ funcionando; RESTARTS conta as mortes'
     texto: |
       Antes de qualquer coisa, `kubectl get pods`. A coluna **STATUS** separa os problemas em famílias:
 
@@ -140,6 +144,9 @@ manual:
           api-5f7d8c9b6-k2l9x     0/1     ImagePullBackOff   0             40s
           site-7b8c4d5e6-p3q8w    0/1     CrashLoopBackOff   2 (15s ago)   40s
   - titulo: Eventos, o diário do cluster (describe)
+    anotar:
+      - 'programa nem começou → `kubectl describe pod`, seção Events (no fim)'
+      - '`-l app=X` escolhe pelo rótulo'
     texto: |
       Quando o programa **nem começou**, não tem log. Quem sabe o que aconteceu é o cluster: cada passo vira um **evento** (agendado, baixando imagem, falhou, reiniciando).
 
@@ -159,6 +166,9 @@ manual:
             Normal   BackOff  12s   kubelet  Back-off pulling image "docker.io/sre-journey/node:0.9"
         nota: 'a imagem com tag `0.9` não existe. A que está no nó é a `0.1`'
   - titulo: Logs, o que o programa disse (logs)
+    anotar:
+      - 'programa rodou e morreu → `kubectl logs deploy/X`'
+      - '`--previous` = log da execução que morreu'
     texto: |
       Quando o programa **rodou e morreu**, ele quase sempre disse por quê, na saída. O `kubectl logs` mostra essa saída, do mesmo jeito que você via o erro do `go run` no terminal.
 
@@ -172,6 +182,9 @@ manual:
           python3: can't open file '/srv/site/servidor.py': [Errno 2] No such file or directory
         nota: 'o arquivo não existe dentro da imagem. Ou o comando está errado, ou faltou colocar o arquivo lá'
   - titulo: Conserte o arquivo, não o Pod
+    anotar:
+      - 'apagar o Pod não conserta: o template continua errado'
+      - 'corrija o YAML e `kubectl apply` de novo: o arquivo é a verdade'
     texto: |
       Apagar o Pod quebrado não adianta: o ReplicaSet cria outro a partir do **mesmo template**, com o mesmo defeito.
 

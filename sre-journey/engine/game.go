@@ -70,6 +70,10 @@ type Pagina struct {
 	Titulo   string    `yaml:"titulo" json:"titulo"`
 	Texto    string    `yaml:"texto" json:"texto"`
 	Snippets []Snippet `yaml:"snippets" json:"snippets,omitempty"`
+	// o que o Marcão fala nesta página, na Faculdade (sem isso, ele aponta os termos em negrito)
+	Marcao string `yaml:"marcao" json:"marcao,omitempty"`
+	// o que vale escrever no caderno de papel: no desafio o Livro fecha
+	Anotar []string `yaml:"anotar" json:"anotar,omitempty"`
 }
 
 // Snippet é um comando de exemplo com a saída que ele costuma dar e o que olhar nela.
@@ -345,6 +349,7 @@ type Game struct {
 	levels    []*Level
 	progPath  string
 	raiz      string // ~/.sre-journey: onde moram os usuários (usuarios.go)
+	estudando string // a fase cuja aula está aberta (Faculdade): o relógio para
 	usuario   string // o save em uso; "" = o save solto de antes dos usuários
 	unlockAll bool
 	memMaxMB  int // teto de RAM para todas as máquinas do jogo
@@ -462,6 +467,9 @@ type LevelInfo struct {
 	// o capítulo do Livro: só das fases destrancadas (o Livro cresce com você)
 	Manual  []Pagina `json:"manual,omitempty"`
 	TemCola bool     `json:"temCola,omitempty"`
+	// para a Faculdade mostrar o que o desafio vai pedir antes de começar
+	Briefing  string   `json:"briefing,omitempty"`
+	Objetivos []string `json:"objetivos,omitempty"`
 }
 
 func (g *Game) Levels() []LevelInfo {
@@ -475,6 +483,10 @@ func (g *Game) Levels() []LevelInfo {
 			Stars: s, Unlocked: g.unlockAll || prevDone, Current: g.level != nil && g.level.ID == l.ID}
 		if li.Unlocked {
 			li.Manual = l.Manual
+			li.Briefing = l.Briefing
+			for _, o := range l.Objetivos {
+				li.Objetivos = append(li.Objetivos, o.Texto)
+			}
 		}
 		li.TemCola = len(l.Cola) > 0
 		out = append(out, li)

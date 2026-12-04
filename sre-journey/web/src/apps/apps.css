@@ -266,3 +266,44 @@
 .cl-linha dd { margin: 0 0 2px 10px; color: #4a4232; }
 .cl-colar { border: 1px solid #bbb; background: #f4f4f4; border-radius: 2px; font-size: 11px; line-height: 14px; padding: 0 4px; cursor: pointer; }
 .cl-trancada { margin: 0; color: #8a8270; }
+
+/* ---------- Faculdade: a aula antes do desafio ---------- */
+.fc-app { height: 100%; display: flex; flex-direction: column; background: #f4efe1; outline: none; }
+.fc-topo { display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: linear-gradient(#2b3f86, #1d2c63); color: #fff; font: 12px Tahoma, sans-serif; }
+.fc-selo { background: #f0b429; color: #3a2a00; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
+.fc-topo b { font-size: 14px; }
+.fc-semrelogio { color: #b9c8ff; font-size: 11px; }
+.fc-passos { margin: 0 0 0 auto; padding: 0; display: flex; gap: 4px; list-style: none; }
+.fc-passos li { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #ffffff22; cursor: pointer; font-size: 11px; }
+.fc-passos li.feito { background: #3c8f5a; }
+.fc-passos li.on { background: #f0b429; color: #3a2a00; font-weight: bold; }
+.fc-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.fc-pagina { overflow: auto; }
+.fc-caderno { display: flex; flex-direction: column; border-left: 1px solid #c9bd94; background: repeating-linear-gradient(#fffdf4 0 21px, #dfe8ff 21px 22px); }
+.fc-cad-topo { padding: 7px 10px; font: bold 12px Tahoma, sans-serif; color: #2a3a7a; background: #fff6d6; border-bottom: 1px solid #e0d39c; }
+.fc-cad-topo small { font-weight: normal; color: #8a7d50; margin-left: 6px; }
+.fc-caderno textarea, .cd-texto { flex: 1; border: 0; resize: none; padding: 4px 10px 10px 34px; background: transparent; font: 13px/22px 'Comic Sans MS', 'Segoe Print', cursive; color: #1d2a6b; outline: none;
+  background-image: linear-gradient(90deg, #0000 26px, #f2a0a0 26px 27px, #0000 27px); }
+
+/* ---------- Caderno ---------- */
+.cd-app { height: 100%; display: grid; grid-template-columns: 180px minmax(0, 1fr); background: #fffdf4; }
+.cd-lista { overflow: auto; border-right: 1px solid #e0d39c; background: #fff6d6; padding: 6px 0; }
+.cd-lista button { display: flex; width: 100%; gap: 4px; align-items: center; border: 0; background: none; padding: 4px 10px; text-align: left; cursor: pointer; font: 12px Tahoma, sans-serif; color: #2a3a7a; }
+.cd-lista button span { flex: 1; }
+.cd-lista button.on { background: #f0b429; color: #3a2a00; }
+.cd-agora { background: #c33; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 9px; }
+.cd-texto { background-color: #fffdf4; background-image: linear-gradient(90deg, #0000 26px, #f2a0a0 26px 27px, #0000 27px), repeating-linear-gradient(#0000 0 21px, #dfe8ff 21px 22px); }
+.cd-vazio { padding: 20px; color: #8a7d50; }
+
+/* ---------- Livro trancado durante o desafio ---------- */
+.lb-trancado { height: 100%; display: grid; place-content: center; text-align: center; gap: 8px; background: #3b2a1a; color: #f4e6c8; font: 13px Georgia, serif; }
+.lb-trancado b { font-size: 40px; }
+.lb-trancado p { margin: 0; max-width: 40ch; }
+.fc-anotar { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font: 13px/1.45 Georgia, serif; color: #1d2a6b; }
+.fc-anotar li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; background: #fffef8; border: 1px solid #e5d9a8; border-radius: 3px; box-shadow: 1px 1px 0 #e9dfb8; cursor: pointer; }
+.fc-anotar li.feito { opacity: .6; }
+.fc-anotar li.feito span:last-child { text-decoration: line-through; text-decoration-color: #3c8f5a; }
+.fc-check { flex-shrink: 0; width: 16px; height: 16px; border: 1.5px solid #6a7bb5; border-radius: 3px; display: grid; place-items: center; color: #2a8a4a; font-weight: bold; background: #fff; }
+.fc-anotar code { font: 12px 'Lucida Console', Consolas, monospace; background: #efe9d3; color: #6b2a00; padding: 0 3px; }
+.fc-cad-dica { margin: 10px 12px; font: 13px/1.45 Georgia, serif; color: #4a4232; }
+.fc-cad-pe { margin: auto 12px 10px; font: italic 11px Georgia, serif; color: #8a7d50; }

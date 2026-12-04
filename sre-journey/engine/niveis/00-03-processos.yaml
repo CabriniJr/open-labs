@@ -66,6 +66,10 @@ mentor:
         - 'O Kubernetes faz igual: manda TERM, espera 30 segundos e, se o Pod não saiu, manda KILL.'
 manual:
   - titulo: Programa e processo
+    anotar:
+      - 'programa = arquivo parado; processo = programa rodando, com PID'
+      - 'todo processo tem pai; PID 1 é o primeiro'
+      - '`ps aux`: todos os processos (PID na 2ª coluna, RSS = memória)'
     texto: |
       Um **programa** é um arquivo parado no disco (`/usr/bin/sleep`, por exemplo). Quando você roda, o kernel cria um **processo**: o programa em execução, com memória própria e um número único, o **PID**.
 
@@ -85,6 +89,10 @@ manual:
           root   31  0.0  0.1   7064  3020 pts/0 R+   19:53 0:00 ps aux
         nota: 'o PID é a segunda coluna; RSS é a memória que ele usa de verdade (em KB). O próprio `ps` aparece na lista'
   - titulo: Primeiro e segundo plano
+    anotar:
+      - '`&` no fim = segundo plano, o terminal volta'
+      - '`jobs` lista os deste terminal ([1], [2]); `fg` traz de volta'
+      - 'Ctrl+C interrompe o que está na frente'
     texto: |
       Quando você roda um comando, ele fica em **primeiro plano**: o terminal espera ele acabar. Para comando rápido (`ls`), nem dá para perceber. Para um que demora (`sleep 300`, um servidor), o terminal fica preso.
 
@@ -99,6 +107,11 @@ manual:
       - cmd: jobs
         saida: '[1]+  Running                 sleep 300 &'
   - titulo: Sinais (como se pede para um processo parar)
+    anotar:
+      - '`kill` manda sinal, não "mata": TERM (15) é o pedido educado'
+      - '`kill %1` (job) ou `kill PID`'
+      - '`kill -9` = KILL, o kernel arranca: último recurso'
+      - 'Kubernetes: TERM, espera 30 s, depois KILL'
     texto: |
       O `kill` não mata nada sozinho: ele **manda um sinal**. O processo recebe e decide o que fazer.
 

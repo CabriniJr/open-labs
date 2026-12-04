@@ -1,0 +1,135 @@
+// A Faculdade: antes de cada desafio, a aula. O Marcão explica página por
+// página do capítulo e diz o que anotar no seu caderno, o de papel, da vida
+// real. Não tem relógio (a engine para o tempo do jogo enquanto a aula está
+// aberta). Quando você começa o desafio, as máquinas sobem e o Livro fecha:
+// a consulta passa a ser o que você escreveu à mão.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, type LevelInfo, type Pagina } from '../world';
+import { useShell } from '../desktop/Desktop';
+import { buddy } from '../buddy/store';
+import { PaginaConteudo, inline } from './Livro';
+
+/** O que o Marcão diz numa página: a fala escrita na fase, ou os termos em negrito. */
+export function falaDaPagina(p: Pagina, primeira: boolean): string {
+  if (p.marcao) return p.marcao;
+  if (p.anotar?.length) {
+    const abre = primeira ? 'Hora da faculdade. Pega um caderno de verdade e uma caneta: aqui não tem relógio. ' : '';
+    return `${abre}**${p.titulo}**. Lê a página e anota à mão o que está no quadro à direita${p.anotar.length > 2 ? `, principalmente isto: ${p.anotar[0]}` : ''}. No desafio o Livro fecha e fica só o seu caderno.`;
+  }
+  const termos = [...new Set([...p.texto.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]))].slice(0, 4);
+  const lista = termos.length > 1 ? `${termos.slice(0, -1).map((t) => `**${t}**`).join(', ')} e **${termos.at(-1)}**` : termos[0] ? `**${termos[0]}**` : '';
+  const abre = primeira ? 'Hora da faculdade. Aqui não tem relógio: lê, anota, pergunta. ' : '';
+  return lista ? `${abre}**${p.titulo}**. O que importa nesta página: ${lista}. Anota com as suas palavras, que no desafio o Livro fecha.` : `${abre}**${p.titulo}**. Lê com calma e olha a saída de exemplo: no desafio ela vai ser a sua.`;
+}
+
+export function Faculdade({ fase }: { fase?: string }) {
+  const shell = useShell();
+  const [lv, setLv] = useState<LevelInfo | null>(null);
+  const [pag, setPag] = useState(0);
+  const [subindo, setSubindo] = useState(false);
+  const [anotei, setAnotei] = useState<Set<string>>(new Set());
+  const cobrou = useRef(false);
+  const comecou = useRef(false);
+
+  useEffect(() => {
+    if (!fase) return;
+    api.levels().then((ls) => setLv(ls.find((l) => l.id === fase) ?? null)).catch(() => {});
+    void api.faculdade(fase);
+    setPag(0);
+    return () => { if (!comecou.current) void api.faculdade(''); };
+  }, [fase]);
+
+  const paginas: (Pagina | 'desafio')[] = useMemo(() => (lv?.manual ? [...lv.manual, 'desafio'] : []), [lv]);
+  const p = paginas[Math.min(pag, paginas.length - 1)];
+
+  // o Marcão dá a aula: uma fala por página
+  useEffect(() => {
+    if (!p) return;
+    if (p === 'desafio') buddy.say([{ text: 'Última coisa antes do desafio: lê o que ele pede e confere se o seu caderno dá conta. Começou, o Livro fecha.', mood: 'point' }], { interrupt: true });
+    else buddy.say([{ text: falaDaPagina(p, pag === 0), mood: 'point' }], { interrupt: true });
+  }, [p, pag]);
+
+  const marcar = (k: string) => setAnotei((a) => { const n = new Set(a); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  // passar de página sem marcar nada: o Marcão cobra (uma vez por aula)
+  const proxima = () => {
+    if (p && p !== 'desafio' && p.anotar?.length && !p.anotar.some((x) => anotei.has(`${pag}:${x}`)) && !cobrou.current) {
+      cobrou.current = true;
+      buddy.say([{ text: 'Ei. Anotou? Não vi nenhum ✓ no quadro. No desafio não tem Livro, é você e o seu caderno. Mas a escolha é sua.', mood: 'shock' }], { interrupt: true });
+    }
+    setPag((x) => Math.min(paginas.length - 1, x + 1));
+  };
+
+  const comecar = async () => {
+    if (!lv) return;
+    setSubindo(true);
+    comecou.current = true;
+    await api.faculdade('');
+    try {
+      await api.start(lv.id);
+      shell.close('faculdade'); shell.close('livro'); shell.open('workspace');
+      buddy.say([{ text: 'Valendo. O Livro fechou: agora é você, o terminal e o seu caderno. O relógio começou.', mood: 'smug' }], { interrupt: true });
+    } catch (e) { comecou.current = false; setSubindo(false); buddy.say(String((e as Error).message)); }
+  };
+
+  if (!lv) return <div className="fc-app">carregando a aula…</div>;
+  return (
+    <div className="fc-app" onKeyDown={(e) => {
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLButtonElement) return;
+      if (e.key === 'ArrowRight') proxima();
+      if (e.key === 'ArrowLeft') setPag((x) => Math.max(0, x - 1));
+    }} tabIndex={0}>
+      <header className="fc-topo">
+        <span className="fc-selo">🎓 Hora da faculdade</span>
+        <b>{lv.titulo}</b>
+        <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>
+        <ol className="fc-passos">
+          {paginas.map((x, i) => (
+            <li key={i} className={`${i === pag ? 'on' : ''}${i < pag ? ' feito' : ''}`} onClick={() => setPag(i)} title={x === 'desafio' ? 'O desafio' : x.titulo}>
+              {x === 'desafio' ? '🏁' : i + 1}
+            </li>
+          ))}
+        </ol>
+      </header>
+      <div className="fc-corpo">
+        <article className="lb-pagina fc-pagina" key={pag}>
+          {p && p !== 'desafio' && <PaginaConteudo cap={lv} p={p} podeColar={false} />}
+          {p === 'desafio' && (
+            <>
+              <header><small>Capítulo {lv.ordem} · {lv.titulo}</small><h2>O desafio</h2></header>
+              <div className="lb-texto">
+                <p>{lv.briefing}</p>
+                <ol className="lb-objs">{lv.objetivos?.map((o) => <li key={o}>{o}</li>)}</ol>
+                <p className="lb-dim">Quando você começar: as máquinas sobem, o relógio conta para as estrelas, e o Livro fica trancado até você terminar. A consulta é o seu caderno de papel.</p>
+              </div>
+              <div className="lb-acoes">
+                <button className="xpbtn lb-vai" disabled={subindo} onClick={comecar}>{subindo ? 'Subindo as máquinas…' : 'Começar o desafio ▶'}</button>
+              </div>
+            </>
+          )}
+          <footer className="lb-rodape">
+            <button className="xpbtn" disabled={pag === 0} onClick={() => setPag((x) => x - 1)}>◀ Anterior</button>
+            <button className="xpbtn" disabled={pag >= paginas.length - 1} onClick={proxima}>Próxima ▶</button>
+          </footer>
+        </article>
+        <aside className="fc-caderno">
+          <div className="fc-cad-topo">📝 Anota no seu caderno <small>o de papel, da vida real</small></div>
+          {p && p !== 'desafio' && p.anotar?.length ? (
+            <ul className="fc-anotar">
+              {p.anotar.map((x) => {
+                const k = `${pag}:${x}`;
+                return (
+                  <li key={k} className={anotei.has(k) ? 'feito' : ''} onClick={() => marcar(k)} title="Marque quando tiver escrito">
+                    <span className="fc-check">{anotei.has(k) ? '✓' : ''}</span><span>{inline(x)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : p === 'desafio' ? (
+            <p className="fc-cad-dica">Confere o seu caderno: dá para fazer cada objetivo ao lado só com ele? Se não, volta nas páginas (lá em cima, os números). Aqui ainda não tem relógio.</p>
+          ) : null}
+          <p className="fc-cad-pe">✍️ Escrever à mão fixa melhor do que copiar e colar. É a única consulta durante o desafio.</p>
+        </aside>
+      </div>
+    </div>
+  );
+}

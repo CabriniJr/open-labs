@@ -124,7 +124,8 @@ func (g *Game) relogio() {
 		olhando := g.hub.n() > 0
 		g.mu.Lock()
 		emFase := g.level != nil && g.status == "running" && !g.completed
-		corre := olhando && g.eco.Fim == nil && g.eco.Entrevista == nil && (emFase || g.eco.TemProd())
+		// na Faculdade o tempo não corre: estudar não tem limite nem custa horas
+		corre := olhando && g.estudando == "" && g.eco.Fim == nil && g.eco.Entrevista == nil && (emFase || g.eco.TemProd())
 		mudou := corre != g.eco.Correndo
 		g.eco.Correndo = corre
 		var avisos []string

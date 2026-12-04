@@ -74,6 +74,10 @@ coletaveis:
       Agora ele é seu. Use com responsabilidade (e com o microfone mutado).
 manual:
   - titulo: Todo computador tem um endereço (IP)
+    anotar:
+      - '`ip a`: linha `inet` da `eth0` = o IP da máquina'
+      - '`lo` / 127.0.0.1 = a máquina falando com ela mesma'
+      - '`/24` = os 3 primeiros números são a rede, o último é a máquina'
     texto: |
       Numa rede, cada máquina tem um **endereço IP**, como `10.77.0.11`. É para ele que os pacotes são entregues.
 
@@ -93,6 +97,10 @@ manual:
               inet 10.77.0.11/24 brd 10.77.0.255 scope global eth0
         nota: 'procure a linha `inet` da `eth0`: esse é o IP desta máquina'
   - titulo: Você está aí? (ping)
+    anotar:
+      - '`ping -c 3 host`: está vivo? quanto demora a volta?'
+      - 'sem `-c`, para com Ctrl+C'
+      - 'mesma rede: < 1 ms'
     texto: |
       O `ping` manda um pacotinho (ICMP) pedindo resposta e mede quanto tempo ela levou. É o teste mais básico de rede: se não volta, nada mais vai funcionar.
 
@@ -109,6 +117,10 @@ manual:
           2 packets transmitted, 2 received, 0% packet loss
         nota: 'repare que o ping já mostra o IP que o nome virou: `node-2 (10.77.0.12)`'
   - titulo: Nomes viram endereços (DNS)
+    anotar:
+      - 'DNS traduz nome → IP'
+      - '`getent hosts nome` pergunta como os programas perguntam'
+      - 'não conecta? 1) o nome resolve? 2) o IP responde?'
     texto: |
       Ninguém decora IP. Você escreve `node-2` e alguém traduz para `10.77.0.12`: isso é **resolução de nomes**, o trabalho do **DNS**.
 

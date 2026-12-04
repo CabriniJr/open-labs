@@ -6,6 +6,7 @@ const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default:
 import { Levels } from '../apps/Levels';
 import { Livro } from '../apps/Livro';
 import { ColasApp } from '../apps/Colas';
+import { Faculdade } from '../apps/Faculdade';
 import { Chamada } from './Chamada';
 import { diagAuto } from '../diag';
 import { bipeChamada } from '../som/som';
@@ -27,13 +28,14 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'livro' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
   livro: { title: 'Livro do SRE', icon: '📖', short: 'Livro' },
   colas: { title: 'Colas — o resumo de bolso', icon: '📋', short: 'Colas' },
+  faculdade: { title: 'Faculdade — hora da aula', icon: '🎓', short: 'Faculdade' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
   conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
   grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
@@ -48,6 +50,7 @@ function defaultGeom(app: AppId): Geom {
   switch (app) {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
     case 'livro': { const w = Math.min(980, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
+    case 'faculdade': { const w = Math.min(1180, W - 120), h = Math.min(740, H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
     case 'colas': { const w = Math.min(440, W - 40), h = Math.min(640, H - 20); return { x: Math.max(110, W - w - 20), y: 10, w, h }; }
     case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
@@ -222,6 +225,7 @@ export function Desktop() {
               {app === 'niveis' && <Levels />}
               {app === 'livro' && <Livro inicial={w.arg} />}
               {app === 'colas' && <ColasApp />}
+              {app === 'faculdade' && <Faculdade fase={w.arg} />}
               {app === 'navegador' && <Browser initial={w.arg} />}
               {app === 'conquistas' && <Conquistas />}
               {app === 'grana' && <Grana />}

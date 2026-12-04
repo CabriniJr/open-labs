@@ -74,6 +74,10 @@ mentor:
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: Onde você está
+    anotar:
+      - 'prompt `aluno@node-1:~#` = usuário @ máquina : pasta, e `#` = root'
+      - '`hostname` (máquina), `whoami` (usuário), `pwd` (pasta)'
+      - 'antes de qualquer comando: em qual máquina eu estou?'
     texto: |
       Isto aqui é uma **máquina Linux de verdade** (um Ubuntu, rodando num container no seu computador). Você conversa com ela pelo **terminal**: digita um comando, aperta Enter, ela responde.
 
@@ -95,6 +99,11 @@ manual:
         saida: /root
         nota: '"print working directory": em qual pasta você está agora'
   - titulo: Como um comando é montado
+    anotar:
+      - 'formato: programa  -opções  argumentos'
+      - '`-l` curta = `--long` longa (às vezes)'
+      - '`comando --help` mostra o "Usage" e as opções'
+      - 'Tab completa, ↑ traz o comando anterior'
     texto: |
       Todo comando tem o mesmo formato: **o programa**, depois as **opções** (que mudam o jeito dele trabalhar) e os **argumentos** (sobre o que ele trabalha).
 

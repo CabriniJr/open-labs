@@ -76,6 +76,11 @@ mentor:
         - 'Pra parar tudo de vez, é `kubectl delete deployment web`, ou escalar pra zero.'
 manual:
   - titulo: Deployment, ReplicaSet e Pod
+    anotar:
+      - 'Pod = o programa rodando (1+ containers, 1 IP)'
+      - 'Deployment → ReplicaSet → Pod (dono → filho; o nome carrega o do pai)'
+      - '`kubectl create deployment NOME --image=IMG -- CMD`'
+      - '`kubectl get deploy,rs,pods` mostra os três'
     texto: |
       O programa roda num **Pod** (um ou mais containers juntos, com um IP). Mas ninguém cria Pod na mão: se ele morre, morre.
 
@@ -104,6 +109,10 @@ manual:
         saida: deployment.apps/ola scaled
         nota: 'só muda o número desejado; o ReplicaSet corre atrás. `kubectl get pods -w` mostra eles nascendo'
   - titulo: Estado desejado e reconciliação
+    anotar:
+      - 'você declara o DESEJADO; o controller fecha a diferença com o ATUAL'
+      - 'apagou um Pod? o ReplicaSet cria outro, com nome e IP novos'
+      - '`kubectl scale deployment X --replicas=3`; nunca Pod solto na mão'
     texto: |
       No Linux você dava **ordens**: "roda isso", "mata aquilo". No Kubernetes você escreve **o que quer** ("3 cópias do web") e o cluster guarda isso como o **estado desejado**.
 

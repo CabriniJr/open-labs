@@ -312,6 +312,9 @@ arquivos:
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: O manifesto é o estado desejado
+    anotar:
+      - 'manifesto YAML = o estado desejado'
+      - '`kubectl apply -f arquivo` cria ou atualiza (idempotente)'
     texto: |
       Na fase anterior você criou tudo com comandos. Em produção ninguém faz assim: os objetos ficam em arquivos **YAML** (os **manifestos**), versionados no git, e você manda o arquivo inteiro para a API.
 
@@ -346,6 +349,9 @@ manual:
           configmap/app created
         nota: 'o ConfigMap guarda o código dos três serviços; os Pods montam ele como arquivo em `/app`'
   - titulo: Uma stack depende de baixo para cima
+    anotar:
+      - 'suba de baixo para cima: quem depende de alguém precisa dele no ar'
+      - 'Service + DNS: a API chama o estoque pelo nome `http://estoque`'
     texto: |
       A loja tem três peças, e cada uma chama a de baixo pelo **nome do Service**:
 
@@ -371,6 +377,9 @@ manual:
           estoque-656469677d-7dz8t   1/1     Running             0
         nota: '`0/1 Running` é o container de pé mas a readinessProbe ainda não passou; `1/1` é pronto'
   - titulo: Lendo o que acontece (logs e eventos)
+    anotar:
+      - '`kubectl logs deploy/X -f` acompanha o log'
+      - 'readinessProbe: sem passar, o Pod não recebe tráfego'
     texto: |
       Quando algo não funciona, duas fontes respondem quase tudo:
 
@@ -392,6 +401,9 @@ manual:
           18s         Normal    Started             pod/api-68c79c679d-ms9v2
           5s          Warning   Unhealthy           pod/estoque-656469677d-7dz8t
   - titulo: Quebrar de propósito
+    anotar:
+      - '`kubectl scale ... --replicas=0` derruba sem apagar'
+      - 'o erro SOBE a stack: estoque cai → API 502 → loja 502 → cliente'
     texto: |
       O melhor jeito de entender uma stack é desligar uma peça e ver o que acontece com as outras.
 

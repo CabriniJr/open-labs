@@ -110,6 +110,10 @@ mentor:
         - 'É ferramenta de depuração, não de produção. Para expor de verdade existem Service do tipo LoadBalancer e Ingress, assunto do Ato 4.'
 manual:
   - titulo: Service, um endereço fixo para Pods que mudam
+    anotar:
+      - 'Service = nome e IP fixos na frente de Pods que mudam'
+      - '`kubectl expose deployment X --port 80`'
+      - 'endpoints = os Pods prontos que o Service achou (vazio = rótulo não bate)'
     texto: |
       Pods nascem e morrem, e cada um ganha um IP novo. Quem quer falar com o seu programa não pode correr atrás disso.
 
@@ -129,6 +133,10 @@ manual:
           endpoints/web   10.42.0.9:80,10.42.0.10:80,10.42.0.11:80
         nota: 'os **endpoints** são os Pods que o Service encontrou. Vazio quer dizer que o rótulo não bate com nenhum Pod pronto'
   - titulo: Rótulos e seletores
+    anotar:
+      - 'tudo se acha por RÓTULO (app=web)'
+      - 'seletor do ReplicaSet e do Service apontam para os rótulos do template'
+      - '`--show-labels` mostra, `-l app=web` filtra'
     texto: |
       No Kubernetes, os objetos se acham por **rótulos** (labels): pares `chave=valor` presos em qualquer objeto. Ninguém guarda "o Pod tal": guarda "os Pods com `app=web`".
 
@@ -151,6 +159,10 @@ manual:
           deployment.apps/web unchanged
         nota: 'aplicar de novo não faz nada se o arquivo não mudou: o `apply` compara o desejado com o que existe'
   - titulo: De fora para dentro (port-forward)
+    anotar:
+      - 'IP de Pod (10.42.x) e de Service (10.43.x) só existem dentro do cluster'
+      - '`kubectl port-forward svc/X 8080:80 &` abre um túnel até ele'
+      - 'port-forward é para depurar, não para produção'
     texto: |
       O IP do Service (`10.43.x.x`) e os dos Pods (`10.42.x.x`) só existem **dentro** do cluster. A sua estação está fora: não alcança nenhum deles.
 

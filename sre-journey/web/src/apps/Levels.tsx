@@ -25,16 +25,19 @@ export function Levels() {
 
   useEffect(() => { api.levels().then(setLevels).catch((e) => setErr(String(e))); }, [completedKey]);
 
+  // Jogar = ir para a Faculdade: a aula vem antes, sem relógio; as máquinas
+  // só sobem quando você começa o desafio (lá na última página da aula)
   async function play(id: string) {
-    setBusy(id); setErr('');
-    try {
-      await api.start(id);
-      shell.open('workspace'); shell.close('niveis');
-      // o capítulo abre por cima enquanto as máquinas sobem: a espera vira leitura
-      if (levels.find((l) => l.id === id)?.manual?.length) shell.open('livro', id);
+    setErr('');
+    const l = levels.find((x) => x.id === id);
+    if (!l?.manual?.length) {
+      setBusy(id);
+      try { await api.start(id); shell.open('workspace'); shell.close('niveis'); }
+      catch (e) { setErr(String((e as Error).message || e)); }
+      finally { setBusy(null); }
+      return;
     }
-    catch (e) { setErr(String((e as Error).message || e)); }
-    finally { setBusy(null); }
+    shell.close('niveis'); shell.open('faculdade', id);
   }
 
   const atos = [...new Set(levels.map((l) => l.ato))];

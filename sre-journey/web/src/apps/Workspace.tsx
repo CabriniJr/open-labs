@@ -96,7 +96,9 @@ export function Workspace() {
         <ToolButton icon={<ISave s={20} />} label="Gravar" title="Gravar (Ctrl+S)" onClick={() => cmd.current?.save()} disabled={!running} />
         <ToolSep />
         <ToolButton icon={<IFlag s={20} />} label="Tarefas" pressed={pane} onClick={() => setPane((p) => !p)} />
-        <ToolButton icon={<IBook s={20} />} label="Livro" title="O capítulo desta fase" onClick={() => shell.open('livro', l.id)} />
+        {l.completed
+          ? <ToolButton icon={<IBook s={20} />} label="Livro" title="O capítulo desta fase" onClick={() => shell.open('livro', l.id)} />
+          : <ToolButton icon={<IBook s={20} />} label="Livro 🔒" title="Durante o desafio o Livro fica fechado: consulte o seu caderno (o de papel)" onClick={() => shell.open('livro')} />}
         <ToolButton icon={<IBulb s={20} />} label="Dica" onClick={hint} disabled={l.completed || l.dicas.length >= l.dicasTotal} />
         <ToolButton icon={<IGlobe s={20} />} label="Navegador" onClick={() => shell.open('navegador')} />
         <ToolSep />

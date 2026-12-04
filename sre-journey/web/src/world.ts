@@ -40,8 +40,8 @@ export type Snapshot = {
   eco?: unknown;
 };
 export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
-export type Pagina = { titulo: string; texto: string; snippets?: Snippet[] };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean };
+export type Pagina = { titulo: string; texto: string; snippets?: Snippet[]; marcao?: string; anotar?: string[] };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[] };
 export type ItemCola = { cmd: string; faz: string };
 export type Colas = { pontos: number; gastos: number; preco: number; tem: Record<string, ItemCola[]>; aVenda: string[] };
 
@@ -84,6 +84,8 @@ export const api = {
     const r = await fetch(`/api/levels/${id}/start`, { method: 'POST' });
     if (!r.ok) throw new Error(await r.text());
   },
+  /** abre (fase) ou fecha ("") a aula: enquanto aberta, o relógio do jogo para */
+  faculdade: (fase: string) => fetch('/api/faculdade', { method: 'POST', body: JSON.stringify({ fase }) }).catch(() => {}),
   colas: (): Promise<Colas> => fetch('/api/colas').then((r) => r.json()),
   comprarCola: async (id: string): Promise<Colas> => {
     const r = await fetch(`/api/colas/${id}`, { method: 'POST' });

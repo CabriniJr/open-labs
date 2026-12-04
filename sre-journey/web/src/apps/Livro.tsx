@@ -11,10 +11,12 @@ export function digitar(cmd: string, no?: string) {
   window.dispatchEvent(new CustomEvent('sj-digitar', { detail: { cmd, no } }));
 }
 
+/** Só o negrito e o código, numa linha (sem parágrafo em volta). */
+export const inline = (t: string, k = '') => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((p, i) =>
+    p.startsWith('**') ? <b key={k + i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={k + i}>{p.slice(1, -1)}</code> : <Fragment key={k + i}>{p}</Fragment>);
+
 /** O texto do Livro: parágrafos, listas com "- ", **negrito** e `código`. */
 export function rico(texto: string): ReactNode[] {
-  const inline = (t: string, k: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((p, i) =>
-    p.startsWith('**') ? <b key={k + i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={k + i}>{p.slice(1, -1)}</code> : <Fragment key={k + i}>{p}</Fragment>);
   return texto.trim().split(/\n\s*\n/).map((bloco, i) => {
     const linhas = bloco.split('\n').map((l) => l.trim()).filter(Boolean);
     if (linhas.every((l) => l.startsWith('- '))) return <ul key={i}>{linhas.map((l, j) => <li key={j}>{inline(l.slice(2), `${i}-${j}-`)}</li>)}</ul>;
@@ -35,6 +37,17 @@ function SnippetBox({ s, podeColar }: { s: Snippet; podeColar: boolean }) {
       {s.saida && <pre className="lb-saida">{s.saida.replace(/\n$/, '')}</pre>}
       {s.nota && <figcaption>{rico(s.nota)}</figcaption>}
     </figure>
+  );
+}
+
+/** Uma página do capítulo: o Livro e a Faculdade desenham igual. */
+export function PaginaConteudo({ cap, p, podeColar }: { cap: LevelInfo; p: Pagina; podeColar: boolean }) {
+  return (
+    <>
+      <header><small>Capítulo {cap.ordem} · {cap.titulo}</small><h2>{p.titulo}</h2></header>
+      <div className="lb-texto">{rico(p.texto)}</div>
+      {p.snippets?.map((s, i) => <SnippetBox key={i} s={s} podeColar={podeColar} />)}
+    </>
   );
 }
 
@@ -62,6 +75,16 @@ export function Livro({ inicial }: { inicial?: string }) {
   };
 
   const atos = [...new Set(levels.map((l) => l.ato))];
+  // durante o desafio, o Livro fica trancado: só o caderno
+  if (snap.level && !snap.level.completed && snap.status !== 'idle') {
+    return (
+      <div className="lb-trancado">
+        <b>📕</b>
+        <p><strong>Livro fechado durante o desafio.</strong></p>
+        <p>Consulte o seu caderno, o de papel, com o que você anotou na Faculdade. Termine a fase e o Livro abre de novo.</p>
+      </div>
+    );
+  }
   return (
     <div className="livro" tabIndex={0} onKeyDown={onKey}>
       <nav className="lb-indice" aria-label="Capítulos">
@@ -82,13 +105,7 @@ export function Livro({ inicial }: { inicial?: string }) {
       </nav>
       <article className="lb-pagina" key={`${atual?.id}-${pag}`}>
         {!atual && <p className="lb-vazio">O Livro está vazio. Destranque uma fase e o capítulo dela aparece aqui.</p>}
-        {atual && p && p !== 'fim' && (
-          <>
-            <header><small>Capítulo {atual.ordem} · {atual.titulo}</small><h2>{p.titulo}</h2></header>
-            <div className="lb-texto">{rico(p.texto)}</div>
-            {p.snippets?.map((s, i) => <SnippetBox key={i} s={s} podeColar={naFase} />)}
-          </>
-        )}
+        {atual && p && p !== 'fim' && <PaginaConteudo cap={atual} p={p} podeColar={naFase} />}
         {atual && p === 'fim' && (
           <>
             <header><small>Capítulo {atual.ordem} · {atual.titulo}</small><h2>Agora é com você</h2></header>
@@ -102,7 +119,7 @@ export function Livro({ inicial }: { inicial?: string }) {
             <div className="lb-acoes">
               {naFase
                 ? <button className="xpbtn lb-vai" onClick={() => { shell.open('workspace'); shell.close('livro'); buddy.say('Leu? Ótimo. Agora digita. Ler não sobe servidor nenhum.'); }}>Começar a fase ▶</button>
-                : atual.unlocked && <button className="xpbtn lb-vai" onClick={async () => { await api.start(atual.id); shell.open('workspace'); shell.close('livro'); }}>Jogar esta fase ▶</button>}
+                : atual.unlocked && <button className="xpbtn lb-vai" onClick={() => { shell.close('livro'); shell.open('faculdade', atual.id); }}>Ir para a aula ▶</button>}
             </div>
           </>
         )}

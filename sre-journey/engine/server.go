@@ -168,6 +168,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/faculdade" && r.Method == "POST":
+		// {"fase": "..."} abre a aula (o relógio para); {"fase": ""} fecha
+		var q struct{ Fase string }
+		_ = json.NewDecoder(io.LimitReader(r.Body, 512)).Decode(&q)
+		if q.Fase != "" && s.g.findLevel(q.Fase) == nil {
+			http.Error(w, "fase não existe", http.StatusBadRequest)
+			return
+		}
+		s.g.mu.Lock()
+		s.g.estudando = q.Fase
+		s.g.mu.Unlock()
+		s.g.hub.Dirty()
+		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/api/diag" && r.Method == "POST":
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 2048))
 		log.Printf("diag %s", b)

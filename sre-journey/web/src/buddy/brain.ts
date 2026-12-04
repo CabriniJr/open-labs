@@ -8,6 +8,7 @@ import type { Career } from '../game/career';
 import { medals } from '../game/medals';
 import { joke, roastFor } from './zoeira';
 import { armadilhaPara, textoDoTerminal, type Gatilho } from './armadilhas';
+import type { Armadilha } from '../world';
 
 const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.humor, vars);
 
@@ -214,13 +215,11 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
   const armadas = useRef<{ vezes: Map<string, number>; ultima: number; nivel: string }>({ vezes: new Map(), ultima: 0, nivel: '' });
   useEffect(() => {
     const cauda = new Map<string, string>();
-    const avaliar = (g: Gatilho) => {
-      const lv = snapRef.current.level;
-      if (!lv || lv.completed) return;
+    // a armadilha da fase ganha da genérica: a saída do terminal chega antes do
+    // aviso do comando, então a genérica espera um pouco antes de falar
+    let pendente: number | undefined;
+    const falar = (a: Armadilha) => {
       const st = armadas.current;
-      if (st.nivel !== lv.id) { st.nivel = lv.id; st.vezes = new Map(); st.ultima = 0; }
-      const a = armadilhaPara(g, lv.mentor?.armadilhas ?? []);
-      if (!a) return;
       const k = a.fala[0];
       const n = st.vezes.get(k) ?? 0;
       if (n >= 2 || Date.now() - st.ultima < 12_000) return;
@@ -228,6 +227,18 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       errors.current++;
       hurt(5);
       buddy.say(n === 0 ? a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'point' as const } : t)) : [{ text: `De novo: ${a.fala[0].charAt(0).toLowerCase()}${a.fala[0].slice(1)}`, mood: 'shock' as const }], { interrupt: true });
+    };
+    const avaliar = (g: Gatilho) => {
+      const lv = snapRef.current.level;
+      if (!lv || lv.completed) return;
+      const st = armadas.current;
+      if (st.nivel !== lv.id) { st.nivel = lv.id; st.vezes = new Map(); st.ultima = 0; }
+      const daFase = lv.mentor?.armadilhas ?? [];
+      const a = armadilhaPara(g, daFase);
+      if (!a) return;
+      if (daFase.includes(a)) { clearTimeout(pendente); falar(a); return; }
+      clearTimeout(pendente);
+      pendente = window.setTimeout(() => falar(a), 800);
     };
     const offCmd = world.onEvent((e) => { if (e.kind === 'cmd') avaliar({ tipo: 'cmd', texto: e.text }); });
     const saida = (ev: Event) => {
@@ -239,7 +250,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       for (const l of linhas) if (l.trim()) avaliar({ tipo: 'saida', texto: l });
     };
     window.addEventListener('sj-saida', saida);
-    return () => { offCmd(); window.removeEventListener('sj-saida', saida); };
+    return () => { offCmd(); window.removeEventListener('sj-saida', saida); clearTimeout(pendente); };
   }, []);
 
   // travou? cochilou?

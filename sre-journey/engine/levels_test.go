@@ -229,3 +229,17 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		}
 	}
 }
+
+func TestTodaPaginaDizOQueAnotar(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		for _, p := range l.Manual {
+			if len(p.Anotar) < 2 {
+				t.Errorf("%s / %s: a página precisa dizer o que anotar (≥ 2 itens)", l.ID, p.Titulo)
+			}
+		}
+	}
+}

@@ -69,6 +69,10 @@ mentor:
 # o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
 manual:
   - titulo: Um cluster é uma API
+    anotar:
+      - 'o cluster é uma API; o kubectl é um cliente dela'
+      - 'kubeconfig (~/.kube/config): clusters, users, contexts'
+      - '`kubectl config get-contexts` lista; `use-context` escolhe'
     texto: |
       O Kubernetes junta várias máquinas (os **nós**) e esconde elas atrás de uma **API**. Você não entra mais em cada máquina para subir programas: você **descreve o que quer** para a API, e ela faz acontecer, e continua fazendo (se um programa morre, ela sobe outro).
 
@@ -92,6 +96,11 @@ manual:
           cluster-1   Ready    control-plane,master   3m    v1.31.4+k3s1
         nota: as máquinas do cluster. Aqui só uma, que também é o control plane
   - titulo: Namespaces são as pastas do cluster
+    anotar:
+      - 'namespace = pasta de objetos (organiza, não isola rede nem CPU)'
+      - '`kubectl get ns`; kube-system é do próprio Kubernetes'
+      - 'fixar: `kubectl config set-context --current --namespace=X`'
+      - '`-n X` vale só para aquele comando'
     texto: |
       Um cluster tem vários times e vários sistemas. **Namespaces** separam os objetos em grupos com nome: o `kube-system` guarda as peças do próprio Kubernetes (o DNS, por exemplo), o `default` é onde as coisas caem se você não disser nada.
 

@@ -1,0 +1,95 @@
+// Joga a campanha pela UI, como uma pessoa: liga, entra no usuário, atende o
+// Marcão e, para cada fase, Jogar → Faculdade (a aula) → Começar o desafio →
+// digita os comandos nos terminais e espera os objetivos fecharem.
+//
+// Uso (com uma engine de teste numa porta e HOME separados):
+//   HOME=/tmp/sj-e2e ./bin/sre-journey -addr 127.0.0.1:7778 -tudo-liberado &
+//   SJ_URL=http://127.0.0.1:7778/ SJ_USUARIO=Teste node e2e/campanha.cjs [primeira] [última]
+// Precisa do Playwright (npm i playwright) e do Chrome do sistema.
+// Cuidado: duas engines usam os mesmos nomes de máquina (sj-*). Não jogue no
+// jogo de verdade enquanto o e2e roda, e não feche o jogo: ele remove as sj-*.
+const { chromium } = require('playwright');
+const { execSync } = require('child_process');
+const SP = process.env.SJ_SAIDA || __dirname; // onde vão as capturas
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = process.env.SJ_URL || 'http://127.0.0.1:7778/';
+const USUARIO = process.env.SJ_USUARIO || 'Teste';
+const ex = (node, cmd) => execSync(`docker exec -i sj-${node} bash -c ${JSON.stringify(cmd)}`, { stdio: 'pipe' }).toString();
+// o servidor da fase 5 resolvido (o jogador escreveria no editor)
+const GO = `package main
+
+import (
+\t"fmt"
+\t"log"
+\t"net/http"
+)
+
+func pagina(w http.ResponseWriter, r *http.Request) {
+\tfmt.Fprintln(w, "<h1>cooperativa</h1>")
+}
+
+func main() {
+\tlog.Println("servidor da cooperativa subindo na :8080")
+\thttp.HandleFunc("/", pagina)
+\tlog.Fatal(http.ListenAndServe(":8080", nil))
+}
+`;
+const FASES = [
+  ['Olá, máquina', 'node-1', async (t) => { await t('hostnme'); await t('hostname'); await t('whoami'); await t('pwd'); await t('ls --help | head -3'); }],
+  ['Arquivos e pastas', 'node-1', async (t) => { await t('ls -a'); await t('cat etc/os-release'); await t('cat /etc/os-release'); await t('mkdir projetos'); ex('node-1', 'echo "Aluno de Teste" > /root/projetos/notas.txt'); await t('cat notas.txt'); await t('cd projetos'); await t('cat notas.txt'); }],
+  ['Processos', 'node-1', async (t) => { await t('ps aux'); await t('sleep 300 &'); await t('jobs'); await t('kill %1', 4000); }],
+  ['Endereço e nome', 'node-1', async (t, aba) => { await t('ip a'); await t('ping -c 2 node-2'); await t('getent hosts node-2'); await aba('node-2'); await t('ping -c 2 10.77.0.11', 4000); }],
+  ['primeiro servidor', 'node-1', async (t) => { await t('cd ~/site && go run main.go', 25000); await t('\x03'); execSync(`docker exec -i sj-node-1 sh -c 'cat > /root/site/main.go'`, { input: GO }); await sleep(2500); await t('go run main.go &', 25000); await t('ss -ltnp'); await t('curl localhost:8080', 3000); }],
+  ['Cliente e servidor', 'node-1', async (t, aba, p) => { await t('cd ~/site && go run main.go &', 25000); await aba('node-2'); await t('curl localhost:8080'); await t('curl http://node-1:8080/'); await t('curl -i http://node-1:8080/'); await t('curl http://node-1:9090/', 3000); execSync(`curl -s -o /dev/null -H 'Host: node-1-8080.localhost' ${URL}`); }],
+  ['Entrando no cluster', 'estacao', async (t) => { await t('kubectl get nodes', 4000); await t('kubectl config use-context sj', 3000); await t('kubectl get nodes'); await t('kubectl get ns'); await t('kubectl create namespace loja'); await t('kubectl config set-context --namespace=loja'); await t('kubectl config set-context --current --namespace=loja', 4000); }],
+  ['Deployment e réplicas', 'estacao', async (t) => { await t('kubectl config use-context sj'); await t('kubectl create namespace loja'); await t('kubectl config set-context --current --namespace=loja', 3000); await t('kubectl create deployment web --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80', 15000); await t('kubectl get deploy,rs,pods'); await t('kubectl scale deployment web --replicas=3', 15000); const pod = ex('estacao', 'kubectl get pods -n loja -o name | head -1').trim().replace('pod/', ''); await t(`kubectl delete pod ${pod}`, 15000); }],
+  ['Service', 'estacao', async (t) => { await t('kubectl config use-context sj'); await t('kubectl apply -f web.yaml', 3000); await t('kubectl config set-context --current --namespace=loja', 12000); await t('kubectl get pods --show-labels'); await t('kubectl expose deployment web --port 80', 3000); await t('kubectl get endpoints web'); await t('curl -m 3 10.43.0.1', 4500); await t('kubectl port-forward svc/web 8080:80 &', 5000); await t('curl -s localhost:8080 | head -3', 3000); }],
+  ['Sua primeira stack', 'estacao', async (t) => { await t('kubectl config use-context sj'); await t('kubectl apply -f stack/00-base.yaml'); await t('kubectl config set-context --current --namespace=loja', 3000); for (const f of ['estoque', 'api', 'loja']) await t(`kubectl apply -f stack/${f}.yaml`, 8000); await t('kubectl apply -f stack/cliente.yaml', 20000); await t('kubectl scale deployment estoque --replicas=0', 20000); await t('kubectl scale deployment estoque --replicas=1', 25000); }],
+  ['Quando uma peça cai', 'estacao', async (t) => { await t('kubectl config use-context sj'); await t('kubectl apply -f app.yaml', 3000); await t('kubectl config set-context --current --namespace=loja', 15000); await t('kubectl get pods'); await t('kubectl logs deploy/api'); await t('kubectl describe pod -l app=api | tail -6'); await t('kubectl logs deploy/site', 3000); ex('estacao', "sed -i 's#node:0.9#node:0.1#; s#\\[python3, /srv/site/servidor.py\\]#[python3, -m, http.server, \"80\"]#' /root/app.yaml"); await t('kubectl apply -f app.yaml', 25000); }],
+];
+(async () => {
+  const [ini, fim] = [Number(process.argv[2] ?? 1), Number(process.argv[3] ?? FASES.length)];
+  const b = await chromium.launch({ channel: 'chrome' });
+  const p = await (await b.newContext({ viewport: { width: 1600, height: 960 } })).newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+  const falas = []; 
+  await p.goto(URL); await sleep(1500);
+  await p.click('.boot-btn'); await sleep(300); await p.keyboard.press('Escape');
+  // entra no usuário (ou cria, na primeira vez)
+  await p.waitForSelector('.boot-u, .boot-novo', { timeout: 15000 }); await sleep(500);
+  if (await p.locator(`.boot-u:has-text("${USUARIO}")`).count()) await p.click(`.boot-u:has-text("${USUARIO}")`);
+  else { if (!(await p.locator('.boot-novo input').count())) await p.click('.boot-u.novo'); await p.fill('.boot-novo input', USUARIO); await p.click('.boot-novo button[type=submit]'); }
+  await p.click('.ch-atender', { timeout: 20000, force: true }); await sleep(3000);
+  for (let i = ini - 1; i < fim; i++) {
+    const [titulo, no0, roteiro] = FASES[i];
+    const t0 = Date.now();
+    const ok = async () => { while (await p.locator('.win.dialog button:has-text("OK")').count()) { await p.click('.win.dialog button:has-text("OK")'); await sleep(300); } };
+    await ok();
+    if (!(await p.locator('.lv-card').count())) { await p.dblclick('.icons button.icon:has-text("Níveis")').catch(() => {}); await sleep(1500); }
+    await p.locator('.lv-card', { hasText: titulo }).locator('.xpbtn').click();
+    // a aula: passa pelas páginas e começa o desafio na última
+    await p.waitForSelector('.fc-passos li', { timeout: 15000 });
+    const pags = (await p.locator('.fc-passos li').count()) - 1;
+    await sleep(800);
+    await p.screenshot({ path: `${SP}/c-${String(i + 1).padStart(2, '0')}-aula.png` });
+    await p.click('.fc-passos li >> nth=-1'); await sleep(400);
+    await p.click('button:has-text("Começar o desafio")');
+    await p.waitForSelector(`.xp-term[data-node="${no0}"] .xterm-rows`, { timeout: 120000, state: 'attached' });
+    if (no0 === 'estacao') await p.waitForSelector('.dim-trilha button:not([disabled]):has-text("sj-k3s")', { timeout: 240000 }).catch(() => {});
+    await sleep(3000);
+    let cur = no0;
+    const aba = async (n) => { await ok(); await p.click(`.xp-tab:has-text("${n}")`); cur = n; await sleep(1500); };
+    const t = async (c, ms = 2200) => { await ok(); await p.click(`.xp-term[data-node="${cur}"]`); if (c === '\x03') await p.keyboard.press('Control+C'); else await p.keyboard.type(c + '\n', { delay: 6 }); await sleep(ms); const bal = await p.locator('.bd-bubble .bd-text').innerText().catch(() => ''); if (bal && falas.at(-1) !== bal) falas.push(`[${i + 1}] ${c.slice(0, 40)} → ${bal.replace(/\s+/g, ' ').slice(0, 160)}`); };
+    await roteiro(t, aba, p);
+    let feito = false;
+    for (let k = 0; k < 90 && !feito; k++) { const tx = await p.locator('text=/Objetivos \\(\\d+\\/\\d+\\)/').first().innerText().catch(() => ''); const m = tx.match(/\((\d+)\/(\d+)\)/); feito = !!m && m[1] === m[2] || (await p.locator('.win:has-text("Fase concluída")').count()) > 0; if (!feito) await sleep(1000); }
+    const objs = await p.locator('text=/Objetivos \\(\\d+\\/\\d+\\)/').first().innerText().catch(() => '?');
+    console.log(`${i + 1}. ${titulo}: ${feito ? 'CONCLUÍDA' : 'NÃO CONCLUIU ' + objs} em ${Math.round((Date.now() - t0) / 1000)} s, aula de ${pags} páginas`);
+    await p.screenshot({ path: `${SP}/c-${String(i + 1).padStart(2, '0')}-fim.png` });
+    if (!feito) { const pend = await p.locator('.obj:not(.done), li:not(.done):has(.chk)').allInnerTexts().catch(() => []); console.log('  pendentes:', pend.join(' | ').slice(0, 300)); }
+    await ok(); await sleep(8000); await ok();
+  }
+  console.log('--- falas do Marcão:'); for (const f of falas) console.log(f);
+  console.log('errors', errs);
+  await b.close();
+})().catch((e) => { console.log('FALHOU', String(e).slice(0, 500)); process.exit(1); });

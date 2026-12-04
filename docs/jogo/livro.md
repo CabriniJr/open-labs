@@ -4,14 +4,19 @@ Toda fase tem um capítulo. A ideia vem dos jogos de puzzle de engenharia, em qu
 um livrinho ensina o tema antes do nível e vai acumulando o que você aprendeu:
 a fase nunca pede algo que o capítulo não mostrou.
 
-## Como funciona
+## A Faculdade e o desafio
 
-- **Antes da fase:** clicar em "Jogar" sobe as máquinas e abre o capítulo por
-  cima. A espera (o k3s leva minutos para subir) vira tempo de leitura.
-- **Durante a fase:** o botão **Livro** da barra do Workspace reabre o capítulo.
-- **Depois:** o Livro fica na área de trabalho e no menu Iniciar, com os
-  capítulos de todas as fases destrancadas. Fase trancada não mostra capítulo:
-  o Livro cresce com você.
+- **Jogar** (nos Níveis ou no Livro) abre a **Faculdade**: a aula da fase. À
+  esquerda a página do capítulo, à direita o quadro **"📝 Anota no seu caderno"**
+  (o caderno de papel, da vida real) com o que a página manda anotar. O Marcão
+  explica cada página na videochamada e cobra se você passar sem marcar nada.
+- **Sem relógio:** enquanto a aula está aberta, a engine para o tempo do jogo
+  (`POST /api/faculdade`), inclusive o da produção. Estudar não tem limite.
+- A última página, **O desafio**, mostra o briefing e os objetivos.
+  **Começar o desafio** sobe as máquinas, e o relógio das estrelas começa ali.
+- **Durante o desafio o Livro fica trancado:** o app mostra "Livro fechado" e o
+  botão da barra vira "Livro 🔒". A consulta é o caderno de papel. Terminada a
+  fase, o Livro abre de novo, com os capítulos de todas as fases destrancadas.
 
 ## Página
 
@@ -28,7 +33,7 @@ a fase nunca pede algo que o capítulo não mostrou.
 |---|---|
 | conteúdo | `manual:` no YAML de cada fase (`engine/niveis/*.yaml`) |
 | tipos e validação | `Pagina` e `Snippet` em `engine/game.go`; `TestTodaFaseTemCapitulo` exige capítulo com ≥ 2 páginas e snippet apontando para máquina que a fase tem |
-| a janela | `web/src/apps/Livro.tsx` |
+| a janela | `web/src/apps/Livro.tsx`; a aula em `web/src/apps/Faculdade.tsx` |
 | colar no terminal | evento `sj-digitar` (`Livro.tsx` → `Terminals.tsx`) |
 
 ## Escrevendo um capítulo
@@ -94,3 +99,15 @@ A cola é o resumo de bolso da fase: um comando por linha, com o que ele faz
   lado do terminal. Comando completo ganha o botão ⧉, que cola no terminal sem Enter.
 - O diálogo de fase concluída avisa que a cola daquela fase está à venda.
 - API: `GET /api/colas` (saldo, as que você tem, as à venda) e `POST /api/colas/<fase>`.
+
+## Página: o que anotar
+
+- **`anotar`:** o que vale escrever à mão, de 2 a 4 itens por página (`TestTodaPaginaDizOQueAnotar`).
+- **`marcao`** (opcional): a fala do Marcão naquela página da aula.
+
+## Escrevendo fases novas
+
+O passo a passo está na skill `.claude/skills/sre-journey-fase/SKILL.md`: o
+desenho do ato, a anatomia do YAML, as verificações, a voz do Marcão, as
+armadilhas, o que anotar, a cola, os testes e o e2e. O e2e que joga a campanha
+pela UI é `sre-journey/e2e/campanha.cjs`.

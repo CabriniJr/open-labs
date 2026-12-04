@@ -89,6 +89,10 @@ coletaveis:
       (o Marcão já está com ela na mão: clique nele e vá em "Trocar de roupa…")
 manual:
   - titulo: A árvore de pastas
+    anotar:
+      - '`/` é a raiz; `/etc` config, `/var/log` logs, `/root` casa do root, `/proc` o kernel'
+      - 'absoluto começa com `/` (vale de qualquer lugar); relativo parte de onde você está'
+      - '`~` casa · `.` aqui · `..` pasta de cima'
     texto: |
       Pastas e arquivos formam uma árvore que começa em `/` (a **raiz**). Cada pasta tem um papel:
 
@@ -117,6 +121,11 @@ manual:
           /root
         nota: '`cd` muda de pasta; `~` sempre volta para a sua'
   - titulo: Ver, criar e ler
+    anotar:
+      - '`ls -a` mostra os ocultos (começam com ponto)'
+      - '`mkdir -p a/b` cria o caminho todo'
+      - '`cat` despeja, `less` rola (q sai), `head`/`tail` começo/fim'
+      - '`>` sobrescreve, `>>` acrescenta; `&&` só roda se o anterior deu certo'
     texto: |
       Os comandos do dia a dia:
 
@@ -132,6 +141,9 @@ manual:
         saida: oi
         nota: '`&&` roda o próximo comando só se o anterior deu certo'
   - titulo: Editor e terminal são a mesma máquina
+    anotar:
+      - 'o editor grava DENTRO da máquina, igual ao terminal'
+      - 'Novo cria arquivo na pasta aberta; Ctrl+S grava'
     texto: |
       O **editor** à esquerda do Workspace não grava nada no seu computador: ele abre e salva arquivos **dentro** da máquina, igual ao terminal. São duas portas para o mesmo lugar.
 

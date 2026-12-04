@@ -103,6 +103,11 @@ mentor:
         - 'Mudou o código? Para o antigo e roda de novo: o processo que está rodando é o binário velho, ele não lê o arquivo de novo.'
 manual:
   - titulo: Um servidor é um processo ouvindo numa porta
+    anotar:
+      - 'IP leva à máquina, PORTA leva ao programa'
+      - 'servidor = processo OUVINDO (listen) numa porta, que não termina'
+      - '`ss -ltnp`: quem ouve em qual porta (e o PID)'
+      - 'só um processo por porta ("address already in use")'
     texto: |
       O IP leva à máquina; a **porta** leva ao programa certo dentro dela. Um **servidor** é só um processo que pediu ao kernel: "me entrega tudo que chegar na porta 8080". Isso se chama **ouvir** (listen) numa porta. Só um processo pode ouvir em cada porta.
 
@@ -117,6 +122,11 @@ manual:
           LISTEN  *:8080               users:(("main",pid=212,fd=3))
         nota: '`*:8080` quer dizer "em todas as interfaces": aceita pedidos vindos da rede, não só da própria máquina. `main` é o nome do binário que o `go run` compilou'
   - titulo: Um servidor em Go
+    anotar:
+      - '`http.HandleFunc("/", f)`: o caminho / é atendido por f'
+      - '`http.ListenAndServe(":8080", nil)`: ouve e bloqueia'
+      - '`fmt.Fprintln(w, ...)` escreve a resposta'
+      - 'Go não compila com import sobrando'
     texto: |
       O servidor da cooperativa vai ser seu: um programa em **Go**, a linguagem em que foram escritos o Docker, o Kubernetes e metade das ferramentas de plataforma. A biblioteca padrão já traz um servidor HTTP completo, o pacote `net/http`.
 
@@ -146,6 +156,10 @@ manual:
           2026/12/03 21:10:04 servidor da cooperativa subindo na :8080
         nota: 'com `&` o terminal volta, e você pode testar daqui mesmo com `curl localhost:8080`'
   - titulo: Testando de dentro (curl localhost)
+    anotar:
+      - 'teste primeiro de dentro: `curl localhost:8080`'
+      - 'Connection refused = ninguém ouvindo nessa porta'
+      - 'mudou o código? para o processo velho e roda de novo'
     texto: |
       Antes de pedir para outra máquina, teste da própria: se não funciona aqui, não vai funcionar de fora.
 

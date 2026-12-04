@@ -116,6 +116,10 @@ coletaveis:
       Quem lê log por diversão merece uma caneca. Esta é preta e amarela.
 manual:
   - titulo: O cliente pede, o servidor responde (HTTP)
+    anotar:
+      - 'HTTP: pedido (GET /) → resposta com STATUS, cabeçalhos e conteúdo'
+      - '200 ok · 404 caminho não existe · 5xx o servidor falhou'
+      - '`curl -i` mostra o status e os cabeçalhos'
     texto: |
       Com o servidor de pé, outra máquina pode pedir uma página. A conversa segue o **HTTP**: o cliente manda um pedido (`GET /`) e o servidor devolve uma resposta com um **código de status**, uns **cabeçalhos** e o conteúdo.
 
@@ -138,6 +142,10 @@ manual:
           <h1>cooperativa</h1>
         nota: 'o servidor Go descobriu sozinho que é HTML (`Content-Type`) e mediu o tamanho. O status 200 foi automático'
   - titulo: Recusado ou sem resposta
+    anotar:
+      - 'refused (rápido) = máquina existe, ninguém na porta'
+      - 'timeout (lento) = ninguém respondeu: rede, firewall, máquina fora'
+      - '"Could not resolve host" = DNS'
     texto: |
       Quando não conecta, o **jeito** como falha diz onde está o problema:
 
@@ -155,6 +163,9 @@ manual:
         no: node-2
         saida: 'curl: (6) Could not resolve host: node-3'
   - titulo: O navegador também é um cliente
+    anotar:
+      - 'o navegador é outro cliente, mesmo HTTP; entra pelo gateway'
+      - 'página estranha no navegador? `curl -i` mostra o que veio de verdade'
     texto: |
       O **Navegador** da área de trabalho roda no seu computador, fora da rede das máquinas. Para chegar no node-1, o pedido entra pelo **gateway** (`10.77.0.1`), a porta de entrada da rede do jogo.
 
