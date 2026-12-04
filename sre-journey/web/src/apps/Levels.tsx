@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { api, useWorld, type LevelInfo } from '../world';
 import { useShell } from '../desktop/Desktop';
 
-// O que vem depois do Ato 0, como no roteiro da campanha (docs/jogo/design.md).
+// O que vem depois dos atos prontos, como no roteiro da campanha (docs/jogo/design.md §7).
 const ROADMAP = [
-  [1, 'Rede', 'IP e rotas · bridge · DNS · iptables · NAT'],
-  [2, 'Container na mão', 'namespaces · cgroups · rootfs · runc · containerd'],
-  [3, 'Control plane do zero', 'PKI · etcd · apiserver · scheduler · controller-manager'],
-  [4, 'Workers', 'kubelet · CNI · kube-proxy · CoreDNS'],
-  [5, 'Apps e microsserviços', 'Deployment · Service · probes · carga · HPA'],
-  [6, 'Plataforma', 'Git · release · Argo CD · drift e self-heal'],
-  [7, 'Observabilidade', 'métricas RED · traces OTel · SLO'],
-  [8, 'Operators em Go', 'CRD · reconcile · status · finalizers'],
-  [9, 'Incidentes', 'plantão às cegas · postmortem'],
+  [2, 'Instalar o Kubernetes', 'k3s por dentro · etcd backup · scheduler · worker entra · DNS · certificado'],
+  [3, 'Apps e microsserviços', 'carga · HPA · rollout · rollback'],
+  [4, 'Plataforma', 'Git · release · Argo CD · drift e self-heal'],
+  [5, 'Observabilidade', 'métricas RED · traces OTel · SLO'],
+  [6, 'Operators em Go', 'CRD · reconcile · status · finalizers'],
+  [7, 'Incidentes', 'plantão às cegas · postmortem'],
 ] as const;
+const ICONE_ATO: Record<number, string> = { 0: '🐧', 1: '☸️', 2: '🔧', 3: '📦', 4: '🚀', 5: '📈', 6: '🤖', 7: '🚨' };
+
+/** a primeira frase da missão, para o cartão */
+const frase = (s?: string) => (s ?? '').split(/(?<=[.!?])\s/)[0];
 
 export function Levels() {
   const [levels, setLevels] = useState<LevelInfo[]>([]);
@@ -41,6 +42,8 @@ export function Levels() {
   }
 
   const atos = [...new Set(levels.map((l) => l.ato))];
+  const proxima = levels.find((l) => l.unlocked && !l.stars && !l.current)?.id;
+  const ultimoAto = Math.max(-1, ...atos);
   return (
     <div className="levels">
       <div className="lv-hero">
@@ -48,27 +51,45 @@ export function Levels() {
         <p>Monte uma plataforma de nuvem do zero, com ferramentas de verdade. Primeiro na mão; depois, do jeito certo.</p>
       </div>
       {err && <div className="lv-err">⚠️ {err}</div>}
-      {atos.map((a) => (
-        <section key={a} className="lv-ato">
-          <h3>Ato {a} · {levels.find((l) => l.ato === a)?.atoTitulo}</h3>
-          <div className="lv-grid">
-            {levels.filter((l) => l.ato === a).map((l) => (
-              <div key={l.id} className={`lv-card${l.unlocked ? '' : ' locked'}${l.current ? ' current' : ''}`}>
-                <div className="lv-n">{l.ordem}</div>
-                <div className="lv-t">{l.titulo}</div>
-                <div className="lv-stars">{'★'.repeat(l.stars)}<span>{'★'.repeat(3 - l.stars)}</span></div>
-                <button className="xpbtn" disabled={!l.unlocked || busy !== null} onClick={() => play(l.id)}>
-                  {!l.unlocked ? '🔒 trancada' : busy === l.id ? 'subindo…' : l.current ? 'Reiniciar' : l.stars ? 'Jogar de novo' : 'Jogar ▶'}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      {atos.map((a) => {
+        const fs = levels.filter((l) => l.ato === a);
+        const feitas = fs.filter((l) => l.stars > 0).length, estrelas = fs.reduce((t, l) => t + l.stars, 0);
+        return (
+          <section key={a} className="lv-ato">
+            <h3>
+              <span className="lv-ico">{ICONE_ATO[a] ?? '◆'}</span>
+              <span className="lv-h">Ato {a} · {fs[0]?.atoTitulo}</span>
+              <span className="lv-prog"><b>{feitas}/{fs.length}</b> fases · <b>{estrelas}/{fs.length * 3}</b>★</span>
+            </h3>
+            <div className="lv-barra"><i style={{ width: `${(feitas / Math.max(1, fs.length)) * 100}%` }} /></div>
+            <div className="lv-grid">
+              {fs.map((l) => {
+                const estado = l.current ? 'current' : !l.unlocked ? 'locked' : l.stars ? 'feita' : l.id === proxima ? 'proxima' : 'aberta';
+                return (
+                  <div key={l.id} className={`lv-card ${estado}`}>
+                    <div className="lv-n">{l.ordem}</div>
+                    {estado === 'feita' && <div className="lv-selo" title="fase concluída">✓</div>}
+                    {estado === 'proxima' && <div className="lv-tag">próxima</div>}
+                    {estado === 'current' && <div className="lv-tag jogo">em jogo</div>}
+                    <div className="lv-t">{l.titulo}</div>
+                    <div className="lv-b" title={l.briefing}>{l.unlocked ? frase(l.briefing) : 'Conclua a fase anterior para abrir.'}</div>
+                    <div className="lv-pe">
+                      <div className="lv-stars" aria-label={`${l.stars} de 3 estrelas`}>{'★'.repeat(l.stars)}<span>{'★'.repeat(3 - l.stars)}</span></div>
+                      <button className={`xpbtn${estado === 'proxima' ? ' primary' : ''}`} disabled={!l.unlocked || busy !== null} onClick={() => play(l.id)}>
+                        {!l.unlocked ? '🔒' : busy === l.id ? 'subindo…' : l.current ? 'Reiniciar' : l.stars ? 'Jogar de novo' : 'Jogar ▶'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
       <section className="lv-ato">
         <h3>Em breve</h3>
         <div className="lv-road">
-          {ROADMAP.map(([n, t, d]) => <div key={n} className="lv-r"><b>Ato {n} · {t}</b><span>{d}</span></div>)}
+          {ROADMAP.filter(([n]) => n > ultimoAto).map(([n, t, d]) => <div key={n} className="lv-r"><b>{ICONE_ATO[n]} Ato {n} · {t}</b><span>{d}</span></div>)}
         </div>
       </section>
     </div>

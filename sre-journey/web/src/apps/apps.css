@@ -332,3 +332,35 @@
 .scene3d.retro::after { background: radial-gradient(ellipse 72% 68% at 50% 48%, #0000 50%, #000d 100%), linear-gradient(#5fffd008, #0000); }
 @media (prefers-reduced-motion: reduce) { .l3d-node.sel .lb::after, .vp-qual.caiu { animation: none; } }
 .scene3d:has(.dim-k8s.on)::after, .scene3d:has(.dim-k8s.on)::before { display: none; }
+
+/* ---------- Níveis: progresso por ato e estado de cada fase ---------- */
+.lv-ato h3 { display: flex; align-items: center; gap: 8px; border-bottom: 0; margin-bottom: 4px; }
+.lv-ico { font-size: 18px; filter: drop-shadow(0 1px 1px #0003); }
+.lv-h { flex: 1; }
+.lv-prog { font: 11px var(--ui); color: #6b6853; }
+.lv-prog b { color: #0b3a9e; }
+.lv-barra { height: 5px; margin: 0 0 12px; border-radius: 3px; background: #d9d5c3; overflow: hidden; box-shadow: inset 0 1px 1px #0002; }
+.lv-barra i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2f8c2f, #5fc65f); transition: width .6s ease-out; }
+.lv-card { min-height: 128px; transition: transform .15s ease-out, box-shadow .15s; overflow: hidden; }
+.lv-card:not(.locked):hover { transform: translateY(-2px); box-shadow: 0 6px 14px #0002; }
+.lv-b { font-size: 11.5px; line-height: 1.35; color: #5c5a4c; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
+.lv-pe { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.lv-card .lv-pe .xpbtn { align-self: auto; }
+.lv-card.feita { background: linear-gradient(#fff, #f2faf0); border-color: #a9cfa0; }
+.lv-selo { position: absolute; right: 30px; top: 9px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font: bold 11px var(--ui); color: #fff; background: radial-gradient(circle at 35% 30%, #7ad87a, #2f8c2f); box-shadow: 0 1px 2px #0004; }
+.lv-card.proxima { border-color: #3a7bfd; box-shadow: 0 0 0 2px #3a7bfd44, 0 4px 14px #3a7bfd33; }
+.lv-card.proxima::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 2px #3a7bfd; opacity: 0; animation: lv-chama 2.4s ease-in-out infinite; will-change: opacity; }
+@keyframes lv-chama { 50% { opacity: .8; } }
+.lv-tag { position: absolute; left: 0; top: 0; padding: 1px 8px 2px; border-radius: 0 0 6px 0; font: bold 9.5px var(--ui); letter-spacing: .06em; text-transform: uppercase;
+  color: #fff; background: linear-gradient(#3a7bfd, #1c4bc2); }
+.lv-tag.jogo { background: linear-gradient(#4c4, #282); }
+.lv-card .lv-tag ~ .lv-t { margin-top: 8px; }
+.lv-card.locked { opacity: 1; background: repeating-linear-gradient(-45deg, #f1efe6 0 8px, #ebe8dc 8px 16px); border-style: dashed; }
+.lv-card.locked .lv-t, .lv-card.locked .lv-b { color: #9a9784; }
+.lv-card.locked .lv-n { color: #e4e0cf; }
+@media (prefers-reduced-motion: reduce) { .lv-card.proxima::after { animation: none; opacity: .5; } .lv-card { transition: none; } }
+.lv-card .lv-t { padding-right: 48px; }
+.lv-b { flex: none; max-height: calc(2 * 1.35em); }
+.lv-pe { margin-top: auto; }
