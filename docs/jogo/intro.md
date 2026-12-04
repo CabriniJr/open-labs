@@ -70,3 +70,29 @@ na fase Cliente e servidor, Intel Iris Xe, Wayland, 1366×820:
 Os 90–100 qps são a taxa do monitor (165 Hz): o viewport 3D acompanha a tela,
 sem teto, e desenha só quando algo muda. Se o 3D piscar numa GPU, as alternativas estão
 na tabela, por variável de ambiente.
+
+## Desempenho (dezembro): o teto de 60 e o 3D parado
+
+- **Teto de 60 qps do WebKit:** a opção interna `PreferPageRenderingUpdatesNear60FPS`
+  segura a página perto de 60 qps mesmo em monitor de 90/144/165 Hz. A janela
+  desliga essa opção ao abrir (`engine/window_webkit.go`); `SJ_60QPS=1` mantém o teto.
+- **O 3D desenhava a cada atualização do mundo** (~2 por segundo), em
+  resolução cheia com bloom, só porque a RAM no rótulo mudava. Agora ele só
+  redesenha quando muda o que aparece no 3D (máquina, processos, portas, Pods, fios);
+  os rótulos HTML só são reescritos quando o texto muda, e a resolução do 3D tem
+  teto de 2,4 Mpx. O MSAA (inútil com o EffectComposer) saiu.
+- **Animações que refaziam layout a cada quadro:** a transição de `width` da
+  barra de progresso (o relógio da fase atualiza todo segundo) saiu; o ícone do
+  player pulsa em degraus.
+
+Custo da página parada no Workspace (Chrome, 2560×1371 @2, CDP `TaskDuration`):
+
+| | ms de CPU por segundo |
+|---|---|
+| antes | 739 |
+| depois | 41 |
+
+Para medir: `-diag auto:<usuario>` (o log da engine recebe qps, pior quadro e
+`quadros3d`); `&sem=anim,3d,buddy,sombra,term,fundo` na flag desliga partes da tela
+para achar o que pesa. Com a tela bloqueada o compositor não entrega quadros
+reais: meça com a tela ligada.

@@ -34,6 +34,10 @@ const EPS = 0.001;
 const DUR = 950;
 const PIXEL = 2; // tamanho do "pixel" do modo retrô, em pixels de tela (sutil: é estilo, não filtro)
 const DPR = Math.min(devicePixelRatio, 1.5);
+/** teto de pixels desenhados por quadro: acima disso o 3D baixa a resolução */
+const MAX_PX = 2_400_000;
+/** troca o HTML de um rótulo só se mudou: reescrever igual custa estilo e layout */
+function html(el: HTMLElement & { _h?: string }, s: string) { if (el._h !== s) { el._h = s; el.innerHTML = s; } }
 const ORTO_Z = 20; // distância da câmera chapada (dentro do maxDistance)
 
 type Peso = Record<Lente, number>;
@@ -97,7 +101,7 @@ export class Viewport3D {
   onSelect: (node: string) => void = () => {};
 
   constructor(private host: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(DPR);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.setClearColor(TOM.fundo);
@@ -256,7 +260,7 @@ export class Viewport3D {
     const e = this.ent(CONTROL_PLANE, 'cp', { k8s: [0, 1.75, 0] });
     e.forma.k8s.add(this.tracejada(2.0, 0.24, 1.7, TOM.controller));
     for (let i = 0; i < 3; i++) { const p = this.tracejada(0.5, 0.5, 0.5, TOM.controller); p.position.set(-0.6 + i * 0.6, 0.4, 0); e.forma.k8s.add(p); }
-    e.label!.el.innerHTML = `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 3</small>`;
+    html(e.label!.el, `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 3</small>`);
     return e;
   }
 
@@ -310,7 +314,7 @@ export class Viewport3D {
     // o Pod é uma caixa com o container dentro: o programa de verdade
     e.forma.k8s.add(this.tracejada(0.84, 0.66, 0.84, TOM.processor));
     const ctr = this.caixa(0.56, 0.42, 0.56, TOM.processor, 0x0f2a28, 2); e.forma.k8s.add(ctr.g);
-    e.label!.el.innerHTML = `${icone('pod')}pod <b>${p.nome}</b>`;
+    html(e.label!.el, `${icone('pod')}pod <b>${p.nome}</b>`);
     return e;
   }
 
@@ -351,8 +355,14 @@ export class Viewport3D {
 
   // ---------- estado → cena ----------
 
+  private assinatura = '';
   setNodes(nodes: NodeState[], gateway = '') {
     const g = cenaDe(nodes, gateway);
+    // o que muda o desenho 3D: máquinas, ligadas ou não, processos, portas, Pods, fios.
+    // RAM e textos ficam nos rótulos (HTML), que não pedem quadro novo do WebGL.
+    const assin = g.hosts.map((h) => `${h.id}:${h.up}:${h.procs.map((p) => p.pid).join('.')}:${h.portas.map((p) => p.id).join('.')}:${h.pods.map((p) => p.id).join('.')}`).join('|') + '#' + g.fios.map((f) => f.id).join('.');
+    const mudou3d = assin !== this.assinatura;
+    this.assinatura = assin;
     const antes = this.grafo;
     this.grafo = g;
     const sumir = <T extends Ent>(m: Map<string, T>, vivos: Set<string>) => { for (const [id, e] of m) if (!vivos.has(id)) { this.remover(e); m.delete(id); } };
@@ -373,15 +383,14 @@ export class Viewport3D {
       for (const p of h.portas) {
         let pe = this.portas.get(p.id);
         if (!pe) { pe = this.montarPorta(p); this.portas.set(p.id, pe); }
-        pe.label!.el.innerHTML =
-          `<span class="so-fisico">:${p.port}</span>` +
+        html(pe.label!.el, `<span class="so-fisico">:${p.port}</span>` +
           `<span class="so-rede">${icone('porta')}:${p.port}${p.proc ? ` <em>${icone('processo')}${p.proc}</em>` : ''}</span>` +
-          `<span class="so-k8s">containerPort <b>${p.port}</b></span>`;
+          `<span class="so-k8s">containerPort <b>${p.port}</b></span>`);
       }
     }
     for (const f of g.fios) if (!this.fios.has(f.id)) this.fios.set(f.id, this.montarFio(f.id));
-    this.bridge.label!.el.innerHTML = `${icone('bridge')}<b>br0</b><span class="so-fisico"> switch</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span><span class="so-k8s"> · rede dos Pods (CNI) · ${g.bridge.rede}</span>`;
-    this.gateway.label!.el.innerHTML = `${icone('gateway')}<span class="so-fisico">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span><span class="so-k8s"><b>você</b><br/><small>kubectl · navegador</small></span>`;
+    html(this.bridge.label!.el, `${icone('bridge')}<b>br0</b><span class="so-fisico"> switch</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span><span class="so-k8s"> · rede dos Pods (CNI) · ${g.bridge.rede}</span>`);
+    html(this.gateway.label!.el, `${icone('gateway')}<span class="so-fisico">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span><span class="so-k8s"><b>você</b><br/><small>kubectl · navegador</small></span>`);
     this.sincLuzes();
 
     // mudou a forma do mundo (máquina, porta ou Pod novo)? reorganiza, animando
@@ -390,18 +399,18 @@ export class Viewport3D {
       this.irPara(layoutDe(g, this.lente), this.primeira && g.hosts.length > 0, this.primeira);
       if (g.hosts.length) this.primeira = false;
     }
-    this.dirty = true;
+    if (mudou3d) this.dirty = true;
   }
 
   private sincHost(e: HostEnt, h: Host) {
     const frac = h.memMaxMB ? Math.min(1, h.memMB / h.memMaxMB) : 0;
     const nomes = h.procs.map((p) => p.name).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
-    e.label!.el.innerHTML = `<div class="lb">` +
+    html(e.label!.el, `<div class="lb">` +
       `<div class="nm">${icone('host')}${h.id}<span class="so-k8s tipo"> Node</span></div>` +
       `<div class="so-fisico ip">${h.ip}</div><div class="so-fisico pr">${nomes}</div>` +
       `<div class="so-fisico membar${frac > 0.8 ? ' hot' : ''}" title="RAM ${h.memMB} / ${h.memMaxMB} MB"><i style="width:${Math.max(2, frac * 100)}%"></i></div>` +
       `<div class="so-rede nic">eth0 · <b>${h.ip}</b>/24</div>` +
-      `<div class="so-k8s nic">${h.pods.length ? `${h.pods.length} pod${h.pods.length > 1 ? 's' : ''}` : 'sem pods'} · ${h.memMB}/${h.memMaxMB} Mi</div></div>`;
+      `<div class="so-k8s nic">${h.pods.length ? `${h.pods.length} pod${h.pods.length > 1 ? 's' : ''}` : 'sem pods'} · ${h.memMB}/${h.memMaxMB} Mi</div></div>`);
     e.label!.el.classList.toggle('sel', h.id === this.selected);
     e.status.color.setHex(h.up ? TOM.live : TOM.high);
     const key = h.procs.map((p) => p.pid).join(',');
@@ -758,6 +767,8 @@ export class Viewport3D {
       this.dirty = true;
     }
     if (!this.dirty && !moving) return;
+    const w = window as unknown as { __sj3d?: Record<string, number> };
+    if (w.__sj3d) { w.__sj3d.render++; if (moving) w.__sj3d.moving++; if (this.tween) w.__sj3d.tween++; if (this.anims.length) w.__sj3d.anims++; }
     this.dirty = false;
     this.composer.render();
     this.labels.render(this.scene, this.cam);
@@ -766,6 +777,9 @@ export class Viewport3D {
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
+    const base = this.pixel ? DPR / PIXEL : DPR;
+    const pr = Math.min(base, Math.sqrt(MAX_PX / (w * h)));
+    if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) { this.renderer.setPixelRatio(pr); this.composer.setPixelRatio(pr); }
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.labels.setSize(w, h);

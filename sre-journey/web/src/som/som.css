@@ -1,6 +1,6 @@
 .pl-bandeja { position: relative; }
 .pl-ico { border: 0; background: none; cursor: pointer; font-size: 14px; padding: 0 2px; filter: drop-shadow(1px 1px 0 #0006); }
-.pl-ico.tocando { animation: pl-pulsa 1.15s ease-in-out infinite; }
+.pl-ico.tocando { animation: pl-pulsa 1.15s steps(2, jump-none) infinite; } /* em degraus: 2 trocas por ciclo, não 165 */
 @keyframes pl-pulsa { 50% { transform: scale(1.18); } }
 .pl-pop { position: absolute; right: -40px; bottom: 30px; width: 320px; padding: 0 0 10px; background: #14161c; color: #eee; border: 1px solid #000; border-radius: 14px;
   box-shadow: 0 8px 24px #000a; font: 11px Tahoma, sans-serif; z-index: 5000; overflow: hidden; }

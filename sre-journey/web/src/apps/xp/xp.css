@@ -88,11 +88,11 @@
 
 /* ---------- barra de progresso em blocos ---------- */
 .xp-progress { height: 13px; border: 1px solid #686868; border-radius: 3px; background: #fff; padding: 1px; overflow: hidden; position: relative; }
-.xp-progress i { display: block; height: 100%; transition: width .5s;
+.xp-progress i { display: block; height: 100%; /* sem transição de width: animar largura refaz o layout a cada quadro; a barra do XP anda em blocos */
   background: linear-gradient(#ffffff80, transparent 45%, #0000001a), repeating-linear-gradient(90deg, #37c43d 0 7px, transparent 7px 9px); }
 .xp-progress.warn i { background: linear-gradient(#ffffff80, transparent 45%, #0000001a), repeating-linear-gradient(90deg, #e3a21a 0 7px, transparent 7px 9px); }
-.xp-progress.marquee i { width: 28%; position: absolute; top: 1px; bottom: 1px; animation: xp-marquee 1.6s linear infinite; }
-@keyframes xp-marquee { from { left: -30%; } to { left: 100%; } }
+.xp-progress.marquee i { width: 28%; position: absolute; top: 1px; bottom: 1px; left: 0; animation: xp-marquee 1.6s linear infinite; }
+@keyframes xp-marquee { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
 
 /* ---------- editor ---------- */
 .xp-editor { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 3px; }
