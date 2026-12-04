@@ -98,7 +98,15 @@ export class Viewport3D {
   private hover: string | null = null;
   private selected: string | null = null;
   private primeira = true;
+  private girar = false;
+  private brilho = true;
+  private leve = false;
+  private autoLeve = true;
+  private quadros: number[] = [];   // intervalos entre quadros seguidos, para o modo leve automático
+  private ultimoQuadro = 0;
   onSelect: (node: string) => void = () => {};
+  /** avisa a interface quando o modo leve ligou sozinho */
+  onLeve: (on: boolean) => void = () => {};
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -476,14 +484,54 @@ export class Viewport3D {
   /** Pixelado: a cena inteira é desenhada em 1/PIXEL da resolução e o canvas
    *  é ampliado sem suavizar (image-rendering: pixelated). Fica mais leve, não
    *  mais pesado, e o contorno vira degrau de pixel de verdade. */
+  /** desliga a troca automática (o jogador escolheu a qualidade na mão) */
+  setAutoLeve(on: boolean) { this.autoLeve = on; this.quadros = []; }
+
   setPixel(on: boolean) {
     this.pixel = on;
-    const pr = on ? DPR / PIXEL : DPR;
-    this.renderer.setPixelRatio(pr);
-    this.composer.setPixelRatio(pr);
     this.renderer.domElement.classList.toggle('pixelado', on);
     this.bloom.strength = on ? 0.4 : 0.55;
     this.lineMats.forEach((m) => this.largura(m, m.userData.base));
+    this.resize();
+  }
+
+  /** Câmera girando devagar em volta da cena (só no 3D). */
+  setGirar(on: boolean) {
+    this.girar = on;
+    this.controls.autoRotate = on && !this.plano;
+    this.controls.autoRotateSpeed = 0.7;
+    this.dirty = true;
+  }
+
+  /** Volta a câmera para o enquadramento da lente, com transição. */
+  centralizar() {
+    const l = this.layout, de = this.persp.position.clone(), alvoDe = this.controls.target.clone();
+    if (this.plano) {
+      this.orto.zoom = 1; this.orto.updateProjectionMatrix();
+      this.controls.target.set(...l.plano.alvo); this.orto.position.set(l.plano.alvo[0], l.plano.alvo[1], l.plano.alvo[2] + ORTO_Z);
+      this.dirty = true; return;
+    }
+    const pos = new THREE.Vector3(...l.camera.pos), alvo = new THREE.Vector3(...l.camera.alvo);
+    this.animar(700, (k) => { const t = ease(k); this.persp.position.lerpVectors(de, pos, t); this.controls.target.lerpVectors(alvoDe, alvo, t); });
+  }
+
+  /** Mostra ou esconde as etiquetas (nomes, IPs, portas). */
+  setRotulos(on: boolean) {
+    this.labels.domElement.style.visibility = on ? '' : 'hidden';
+    this.dirty = true;
+  }
+
+  /** O brilho (bloom) é o efeito mais caro: dá para desligar. */
+  setBrilho(on: boolean) {
+    this.brilho = on;
+    this.bloom.enabled = on && !this.leve;
+    this.dirty = true;
+  }
+
+  /** Modo leve: sem brilho e com menos pixels. Liga sozinho se a máquina sofrer. */
+  setLeve(on: boolean) {
+    this.leve = on;
+    this.bloom.enabled = this.brilho && !on;
     this.resize();
   }
 
@@ -494,6 +542,7 @@ export class Viewport3D {
     this.controls.object = this.cam;
     this.passNormal.camera = this.cam;
     this.controls.enableRotate = !on;
+    this.controls.autoRotate = this.girar && !on;
     // de frente de verdade, e sem névoa: no 2D a distância não quer dizer nada
     this.controls.maxPolarAngle = on ? Math.PI / 2 : Math.PI * 0.47;
     this.scene.fog = on ? null : this.nevoa;
@@ -770,6 +819,15 @@ export class Viewport3D {
     const w = window as unknown as { __sj3d?: Record<string, number> };
     if (w.__sj3d) { w.__sj3d.render++; if (moving) w.__sj3d.moving++; if (this.tween) w.__sj3d.tween++; if (this.anims.length) w.__sj3d.anims++; }
     this.dirty = false;
+    // modo leve automático: 60 quadros seguidos lentos (média acima de 34 ms) desligam o brilho
+    if (this.autoLeve && !this.leve) {
+      const dt = now - this.ultimoQuadro;
+      if (dt < 120) { this.quadros.push(dt); if (this.quadros.length > 60) this.quadros.shift(); } else this.quadros = [];
+      if (this.quadros.length === 60 && this.quadros.reduce((a, b) => a + b, 0) / 60 > 34) {
+        this.quadros = []; this.setLeve(true); this.onLeve(true);
+      }
+    }
+    this.ultimoQuadro = now;
     this.composer.render();
     this.labels.render(this.scene, this.cam);
   };
@@ -777,7 +835,7 @@ export class Viewport3D {
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    const base = this.pixel ? DPR / PIXEL : DPR;
+    const base = this.leve ? Math.min(1, DPR) / (this.pixel ? PIXEL : 1) : this.pixel ? DPR / PIXEL : DPR;
     const pr = Math.min(base, Math.sqrt(MAX_PX / (w * h)));
     if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) { this.renderer.setPixelRatio(pr); this.composer.setPixelRatio(pr); }
     this.renderer.setSize(w, h);

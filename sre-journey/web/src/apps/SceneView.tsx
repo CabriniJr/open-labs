@@ -34,11 +34,15 @@ const LEGENDA: Record<Lente, string> = {
 };
 
 // preferências do viewport, guardadas entre sessões
-type Prefs = { pixel: boolean; plano: boolean };
+type Qualidade = 'auto' | 'alta' | 'leve';
+type Prefs = { pixel: boolean; plano: boolean; girar: boolean; rotulos: boolean; brilho: boolean; qualidade: Qualidade };
 const PREFS = 'sj-vp2';
+const PADRAO: Prefs = { pixel: false, plano: false, girar: false, rotulos: true, brilho: true, qualidade: 'auto' };
 const lerPrefs = (): Prefs => {
-  try { return { pixel: false, plano: false, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }; } catch { return { pixel: false, plano: false }; }
+  try { return { ...PADRAO, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }; } catch { return PADRAO; }
 };
+const QUAL_PROX: Record<Qualidade, Qualidade> = { auto: 'alta', alta: 'leve', leve: 'auto' };
+const QUAL_NOME: Record<Qualidade, string> = { auto: 'Auto', alta: 'Alta', leve: 'Leve' };
 
 // O viewport: moderno por dentro, sem nada por cima além da barra de lentes.
 // Objetivos e eventos ficam no painel de tarefas e na aba Eventos.
@@ -62,6 +66,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   const escolher = (id: LenteNs) => { setLenteNs(id); setVistas((v) => new Set(v).add(id)); };
   const lenteAtiva: LenteNs = livre(lenteNs) ? lenteNs : 'arvore';
   const naPlanos = dim.nivel === 'namespace' && lenteAtiva === 'planos';
+  const [leveAuto, setLeveAuto] = useState(false);
   const mudar = (p: Partial<Prefs>) => setPrefs((x) => { const n = { ...x, ...p }; localStorage.setItem(PREFS, JSON.stringify(n)); return n; });
 
   // efeitos por cima do viewport inteiro: prod pegando fogo, o dia virando
@@ -84,6 +89,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
     const s = new Viewport3D(host.current!);
     vp.current = s;
     s.setLente(lente.get());
+    s.onLeve = (on) => setLeveAuto(on);
     const off = world.onEvent((e) => s.onEvent(e));
     return () => { off(); s.dispose(); };
   }, []);
@@ -103,6 +109,15 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   }, [naK8s, dim.nivel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { vp.current?.setPixel(prefs.pixel); }, [prefs.pixel]);
   useEffect(() => { vp.current?.setPlano(prefs.plano); }, [prefs.plano]);
+  useEffect(() => { vp.current?.setGirar(prefs.girar); }, [prefs.girar]);
+  useEffect(() => { vp.current?.setRotulos(prefs.rotulos); }, [prefs.rotulos]);
+  useEffect(() => { vp.current?.setBrilho(prefs.brilho); }, [prefs.brilho]);
+  useEffect(() => {
+    const v = vp.current; if (!v) return;
+    v.setAutoLeve(prefs.qualidade === 'auto');
+    v.setLeve(prefs.qualidade === 'leve');
+    setLeveAuto(false);
+  }, [prefs.qualidade]);
   useEffect(() => { vp.current?.setLente(l); }, [l]);
   useEffect(() => { if (vp.current) vp.current.onSelect = onSelect; }, [onSelect]);
   useEffect(() => { vp.current?.setNodes(snap.nodes, snap.gateway); }, [snap.nodes, snap.gateway]);
@@ -114,11 +129,15 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
     if (x) lente.set(x.id);
     else if (e.key === 'p') mudar({ pixel: !prefs.pixel });
     else if (e.key === 'v') mudar({ plano: !prefs.plano });
+    else if (e.key === 'r') mudar({ girar: !prefs.girar });
+    else if (e.key === 'c') vp.current?.centralizar();
+    else if (e.key === 'l') mudar({ rotulos: !prefs.rotulos });
+    else if (e.key === 'b') mudar({ brilho: !prefs.brilho });
   };
 
   const pronto = kube?.fase === 'pronto' && kube.up;
   return (
-    <div className="scene3d" tabIndex={0} onKeyDown={onKey}>
+    <div className={`scene3d${prefs.pixel ? ' retro' : ''}`} tabIndex={0} onKeyDown={onKey}>
       <div className="scene-host" ref={host} />
       {kube && (
         <div className={`dim-k8s${naK8s ? ' on' : ''}`} aria-hidden={!naK8s}>
@@ -172,6 +191,14 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
         <div className="vp-lentes vp-opcoes" aria-label="Vista">
           <button className={prefs.plano ? 'on' : ''} aria-pressed={prefs.plano} title="Vista chapada, de frente (tecla V)" onClick={() => mudar({ plano: !prefs.plano })}>2D</button>
           <button className={prefs.pixel ? 'on' : ''} aria-pressed={prefs.pixel} title="Estilo retrô, pixel sutil (tecla P)" onClick={() => mudar({ pixel: !prefs.pixel })}>Retrô</button>
+          <span className="vp-sep" />
+          <button className={prefs.girar ? 'on' : ''} aria-pressed={prefs.girar} disabled={prefs.plano} title="Girar a câmera devagar em volta da cena (tecla R)" onClick={() => mudar({ girar: !prefs.girar })}>⟳</button>
+          <button title="Centralizar a câmera (tecla C)" onClick={() => vp.current?.centralizar()}>⌖</button>
+          <button className={prefs.rotulos ? 'on' : ''} aria-pressed={prefs.rotulos} title="Mostrar nomes, IPs e portas (tecla L)" onClick={() => mudar({ rotulos: !prefs.rotulos })}>Aa</button>
+          <button className={prefs.brilho ? 'on' : ''} aria-pressed={prefs.brilho} title="Brilho neon, o efeito mais caro (tecla B)" onClick={() => mudar({ brilho: !prefs.brilho })}>✦</button>
+          <button className={`vp-qual q-${prefs.qualidade}${leveAuto ? ' caiu' : ''}`}
+            title={prefs.qualidade === 'auto' ? (leveAuto ? 'Auto: a máquina estava sofrendo, troquei para o modo leve (clique: Alta)' : 'Auto: troca para o modo leve se os quadros ficarem lentos (clique: Alta)') : prefs.qualidade === 'alta' ? 'Alta: sempre com brilho e resolução cheia (clique: Leve)' : 'Leve: sem brilho e com menos pixels (clique: Auto)'}
+            onClick={() => mudar({ qualidade: QUAL_PROX[prefs.qualidade] })}>{QUAL_NOME[prefs.qualidade]}{leveAuto && ' ↓'}</button>
         </div>
       )}
       <div className="vp-legend">{naK8s ? (naPlanos ? LEGENDA_PLANOS : LEGENDA_K8S) : LEGENDA[l]}</div>

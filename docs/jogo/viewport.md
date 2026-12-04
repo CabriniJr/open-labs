@@ -121,7 +121,19 @@ Marcão explica a lente atual.
 - **Retrô** (era Pixel; desligado por padrão, pixel de 2): o renderer desenha em 1/2 da resolução e o canvas é ampliado com
   `image-rendering: pixelated`; a espessura do contorno é escalada para
   continuar inteira em "pixels grandes". O `RenderPixelatedPass` do three foi
-  testado e descartado: picotava as linhas e custava mais.
+  testado e descartado: picotava as linhas e custava mais. Ganha linhas de
+  varredura de monitor de tubo (CSS por cima, sem custo no 3D).
+- **⟳ Girar** (R): `OrbitControls.autoRotate`, só no 3D. É a única opção que
+  redesenha todo quadro; desligada por padrão.
+- **⌖ Centralizar** (C): leva a câmera de volta ao enquadramento da lente.
+- **Aa Rótulos** (L) e **✦ Brilho** (B): esconder as etiquetas e desligar o
+  bloom, o passe mais caro.
+- **Qualidade** Auto / Alta / Leve: o Leve tira o bloom e limita a resolução
+  a 1×. No Auto, 60 quadros seguidos com média acima de 34 ms ligam o Leve
+  sozinho e o botão mostra "Auto ↓".
+- A máquina selecionada respira com um brilho em volta da etiqueta: anima só
+  `opacity` de um `::after`, para o compositor fazer sem o 3D redesenhar.
+  (Animar `box-shadow` custava 60 recálculos de estilo por segundo.)
 
 **Próximo (não prioritário):** montar os racks e o switch você mesmo
 (arrastar servidor para o rack, ligar cabo na porta do switch, rotas entre

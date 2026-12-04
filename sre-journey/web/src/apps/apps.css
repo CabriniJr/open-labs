@@ -307,3 +307,28 @@
 .fc-anotar code { font: 12px 'Lucida Console', Consolas, monospace; background: #efe9d3; color: #6b2a00; padding: 0 3px; }
 .fc-cad-dica { margin: 10px 12px; font: 13px/1.45 Georgia, serif; color: #4a4232; }
 .fc-cad-pe { margin: auto 12px 10px; font: italic 11px Georgia, serif; color: #8a7d50; }
+
+/* ---------- viewport: opções novas e acabamento ---------- */
+.vp-opcoes .vp-sep { width: 1px; margin: 2px 3px; background: #b9b5a2; }
+.vp-opcoes button { min-width: 26px; }
+.vp-opcoes button:disabled { color: #9a9888; cursor: default; }
+.vp-opcoes button:disabled:hover { border-color: transparent; background: none; }
+.vp-qual { font-variant-numeric: tabular-nums; min-width: 44px !important; }
+.vp-qual.q-leve, .vp-qual.caiu { color: #8a5a00; }
+.vp-qual.caiu { animation: vp-caiu 1.2s ease-out 2; }
+@keyframes vp-caiu { 30% { background: #ffe9a8; } }
+/* a máquina selecionada respira (só CSS: o 3D não precisa redesenhar) */
+.l3d-node .lb { position: relative; }
+.l3d-node.sel .lb::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 3px #3ef0c033, 0 0 14px #3ef0c088; opacity: 0; animation: vp-respira 2.2s ease-in-out infinite; will-change: opacity; }
+@keyframes vp-respira { 50% { opacity: 1; } }
+.l3d-node .lb { transition: border-color .2s, transform .15s; }
+/* vinheta: escurece os cantos e põe o olho no meio */
+.scene3d::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 48%, #0000 55%, #02050acc 100%); }
+/* retrô: linhas de varredura de monitor de tubo, bem leves */
+.scene3d.retro::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply;
+  background: repeating-linear-gradient(#0000 0 2px, #00000038 2px 3px); }
+.scene3d.retro::after { background: radial-gradient(ellipse 72% 68% at 50% 48%, #0000 50%, #000d 100%), linear-gradient(#5fffd008, #0000); }
+@media (prefers-reduced-motion: reduce) { .l3d-node.sel .lb::after, .vp-qual.caiu { animation: none; } }
+.scene3d:has(.dim-k8s.on)::after, .scene3d:has(.dim-k8s.on)::before { display: none; }
