@@ -127,3 +127,4 @@
 .ch-botoes button { flex: 1; padding: 6px; border-radius: 4px; cursor: pointer; font: bold 12px Tahoma, sans-serif; color: #fff; border: 1px solid #0004; }
 .ch-atender { background: linear-gradient(#4c4, #282); }
 .ch-recusar { background: linear-gradient(#e55, #a22); }
+.ch-toast:hover { animation-play-state: paused; }

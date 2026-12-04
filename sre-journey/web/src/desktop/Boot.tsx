@@ -124,7 +124,7 @@ export function Boot({ onLogin, onFim }: { onLogin: () => void; onFim: () => voi
                   <span><b>{u.nome}</b><small>{u.fases ? `${u.fases} fases · ${u.estrelas}★` : 'começando agora'}</small></span>
                 </button>
               ))}
-              <NovoUsuario avatares={avatares} primeiro={usuarios?.length === 0} onCriou={async (u) => { await carregarUsuarios(); void entrar(u); }} />
+              {usuarios && <NovoUsuario avatares={avatares} primeiro={usuarios?.length === 0} onCriou={async (u) => { await carregarUsuarios(); void entrar(u); }} />}
             </div>
           </div>
           <div className="boot-faixa baixo"><span>Depois de entrar, o Marcão vai te ligar. Atende.</span></div>

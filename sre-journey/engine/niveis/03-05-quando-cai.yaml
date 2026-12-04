@@ -65,7 +65,7 @@ objetivos:
     check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(\S+,)*(pods?|po|all)\b' }
   - id: describe
     texto: Leia os eventos do Pod da api com describe
-    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+describe\s+(pods?|po)(/|\s+)api|^\s*kubectl\s+(get\s+events|events)\b' }
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+describe\s+(pods?|po)\b.*\bapi|^\s*kubectl\s+(get\s+events|events)\b' }
   - id: logs
     texto: Leia o que o site disse antes de morrer (logs)
     check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s+.*site' }

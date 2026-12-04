@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -194,5 +195,37 @@ func TestUsuariosSaoSaves(t *testing.T) {
 	}
 	if g.Entrar("../etc") == nil {
 		t.Fatal("id com barra tinha que falhar")
+	}
+}
+
+// O comando que o Livro ensina tem que valer na fase: cada snippet do capítulo
+// que bate com o tema de um objetivo de histórico (o mesmo programa e
+// subcomando) precisa passar na regex desse objetivo.
+func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	casos := map[string][]string{ // fase → comandos do Livro que precisam fechar objetivo
+		"k8s-05-quando-cai":    {"kubectl describe pod -l app=api", "kubectl logs deploy/site", "kubectl get pods"},
+		"k8s-04-service":       {"kubectl get pods --show-labels", "kubectl get service,endpoints web", "curl -s localhost:8080 | head -3"},
+		"k8s-03-deployment":    {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},
+		"linux-processos":      {"ps aux", "jobs"},
+		"linux-rede":           {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
+		"linux-arquivos":       {"cat /etc/os-release"},
+		"linux-01-ola-maquina": {"hostname", "whoami", "pwd", "ls --help"},
+	}
+	for _, l := range ls {
+		for _, cmd := range casos[l.ID] {
+			ok := false
+			for _, o := range l.Objetivos {
+				if o.Check.Tipo == "historico" && regexp.MustCompile(o.Check.Regex).MatchString(cmd) {
+					ok = true
+				}
+			}
+			if !ok {
+				t.Errorf("%s: o Livro ensina %q e nenhum objetivo aceita", l.ID, cmd)
+			}
+		}
 	}
 }
