@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from 'react';
 
 export type Mood = 'idle' | 'wave' | 'think' | 'celebrate' | 'shock' | 'point' | 'sleep' | 'smug' | 'roll' | 'facepalm'
-  | 'annoyed' | 'angry' | 'furious' | 'suspicious' | 'yawn' | 'drink' | 'dangle' | 'tired';
+  | 'annoyed' | 'angry' | 'furious' | 'suspicious' | 'yawn' | 'drink' | 'dangle' | 'tired'
+  | 'thumbs' | 'shrug' | 'laugh' | 'dizzy' | 'dance' | 'blush' | 'sad' | 'typing';
 export type Action = { label: string; run: () => void; primary?: boolean };
 export type Line = { text: string; mood?: Mood; actions?: Action[] };
 export type OutfitId = 'moletom' | 'plantao' | 'dourada' | 'astronauta';
@@ -106,3 +107,6 @@ export function useBuddy(): State {
 export function fill(tpl: string, v: Record<string, string | number | undefined>) {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 }
+
+// no modo diag, o QA força poses e falas pelo console
+if (typeof location !== 'undefined' && location.search.includes('diag')) (window as unknown as { __buddy: Buddy }).__buddy = buddy;

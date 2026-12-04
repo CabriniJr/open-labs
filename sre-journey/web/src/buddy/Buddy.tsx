@@ -86,7 +86,11 @@ export function Buddy() {
   const hover = useRef(false);
   const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
   const charRef = useRef<HTMLDivElement>(null);
-  const [gaze, setGaze] = useState<'left' | 'right' | null>(null);
+  const [gaze, setGaze] = useState<'left' | 'right' | 'down' | null>(null);
+  const olhaTerm = useRef(0);       // o jogador digitou no terminal: ele espia
+  const [pousou, setPousou] = useState(false);
+  const shake = useRef<{ dir: number; flips: number[] }>({ dir: 0, flips: [] });
+  const pet = useRef<{ dir: number; x: number; flips: number[]; at: number }>({ dir: 0, x: 0, flips: [], at: 0 });
   const stare = useRef<{ t: number; said: number }>({ t: 0, said: 0 });
 
   // os olhos seguem o mouse quando ele está por perto
@@ -100,10 +104,20 @@ export function Buddy() {
       if (!r) return;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 3;
       const dx = e.clientX - cx, d = Math.hypot(dx, e.clientY - cy);
+      if (now < olhaTerm.current) return;
       setGaze(d > 520 || Math.abs(dx) < 40 ? null : dx < 0 ? 'left' : 'right');
     };
+    // digitando no terminal: ele olha para baixo, para a "sua tela", por um instante
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.target as Element)?.closest?.('.xp-term')) return;
+      olhaTerm.current = performance.now() + 1400;
+      setGaze('down');
+      clearTimeout(tKey); tKey = window.setTimeout(() => setGaze(null), 1500);
+    };
+    let tKey = 0;
     addEventListener('pointermove', onMove);
-    return () => removeEventListener('pointermove', onMove);
+    addEventListener('keydown', onKey, true);
+    return () => { removeEventListener('pointermove', onMove); removeEventListener('keydown', onKey, true); clearTimeout(tKey); };
   }, []);
 
   const segs = useMemo(() => parse(st.line?.text ?? ''), [st.line]);
@@ -162,6 +176,13 @@ export function Buddy() {
   const seg = Math.floor((Date.now() - inicio) / 1000);
   const duracao = `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
 
+  // com música tocando e nada para fazer, de vez em quando ele dança um pouco
+  const vibeRef = useRef(false);
+  useEffect(() => {
+    const id = setInterval(() => { if (vibeRef.current && Math.random() < 0.35) buddy.flash('dance', 4200); }, 12_000);
+    return () => clearInterval(id);
+  }, []);
+
   if (st.hidden || st.away) return null;
 
   const onDown = (e: React.PointerEvent) => {
@@ -172,15 +193,26 @@ export function Buddy() {
     const d = drag.current; if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
-    if (!d.moved) setDragging(true);
+    if (!d.moved) { setDragging(true); shake.current = { dir: 0, flips: [] }; }
     d.moved = true;
+    // sacudindo: conta as viradas de direção no último 1,2 s
+    const sx = Math.sign(e.movementX);
+    if (sx && Math.abs(e.movementX) > 6) {
+      const sh = shake.current, t = performance.now();
+      if (sh.dir && sx !== sh.dir) sh.flips = [...sh.flips.filter((f) => t - f < 1200), t];
+      sh.dir = sx;
+    }
     setPos({ r: Math.min(innerWidth - 120, Math.max(0, d.r - dx)), b: Math.min(innerHeight - 150, Math.max(34, d.b - dy)) });
   };
   const onUp = () => {
     const d = drag.current; drag.current = null;
     if (d?.moved) {
       setDragging(false);
-      if (Math.random() < 0.4) buddy.say(joke('arrastar', st.humor)!, { interrupt: true });
+      setPousou(true); setTimeout(() => setPousou(false), 450);
+      const tonto = shake.current.flips.filter((f) => performance.now() - f < 1500).length >= 5;
+      shake.current = { dir: 0, flips: [] };
+      if (tonto) { buddy.annoy(4); buddy.flash('dizzy', 2600); buddy.say(joke('tonto', st.humor)!, { interrupt: true }); return; }
+      if (Math.random() < 0.25) buddy.say(joke(Math.random() < 0.5 ? 'pousou' : 'arrastar', st.humor)!, { interrupt: true });
       return;
     }
     if (!d || st.scene) return;
@@ -199,7 +231,22 @@ export function Buddy() {
   };
   // ficou parado com o mouse em cima dele: comenta (no máximo a cada 2 min)
   const onEnterChar = () => { stare.current.t = Date.now(); };
-  const onHoverChar = () => {
+  const onHoverChar = (e: React.PointerEvent) => {
+    const r = charRef.current?.getBoundingClientRect();
+    if (r && !drag.current && e.clientY < r.top + r.height * 0.4) {
+      const pt = pet.current, t = performance.now(), sx = Math.sign(e.clientX - pt.x);
+      if (sx && Math.abs(e.clientX - pt.x) > 3) {
+        if (pt.dir && sx !== pt.dir) pt.flips = [...pt.flips.filter((f) => t - f < 1600), t];
+        pt.dir = sx;
+      }
+      pt.x = e.clientX;
+      if (pt.flips.length >= 5 && t - pt.at > 30_000 && !st.scene) {
+        pt.at = t; pt.flips = [];
+        buddy.calm(Math.max(0, st.anger - 15));
+        buddy.flash('blush', 2400);
+        if (!st.line) buddy.say(joke('carinho', st.humor)!, { ifIdle: true });
+      }
+    }
     const s0 = stare.current;
     if (s0.t && Date.now() - s0.t > 2500 && Date.now() - s0.said > 120_000 && !st.line && !st.panel) {
       s0.said = Date.now(); s0.t = 0;
@@ -208,7 +255,8 @@ export function Buddy() {
   };
   const pose = dragging ? 'dangle' : st.line?.mood ?? (st.mood !== 'idle' ? st.mood : ANGER_MOOD[lvl]);
   // o Spotify da máquina tocando e ele sem nada para fazer: põe o fone e curte
-  const vibe = musica.fonte === 'maquina' && !dragging && !st.line && !st.panel && !st.scene && (pose === 'idle' || pose === 'annoyed');
+  const vibe = musica.fonte === 'maquina' && !dragging && !st.line && !st.panel && !st.scene && (pose === 'idle' || pose === 'annoyed' || pose === 'dance');
+  vibeRef.current = vibe;
   if (vibe && look.chapeu === 'nenhum') look.chapeu = 'headset';
   const top = innerHeight - pos.b - 140;
   const below = top < 300;
@@ -328,8 +376,8 @@ export function Buddy() {
       <div className="bd-call">
         <div className="bd-call-bar"><i className="rec" /><b>Marcão</b><span>{duracao}</span></div>
         <div className="bd-video">
-            <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
-              onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(); }} onPointerUp={onUp}
+            <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}${pousou ? ' pousou' : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
+              onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(e); }} onPointerUp={onUp}
               onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
               title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
               <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
@@ -339,6 +387,14 @@ export function Buddy() {
               {pose === 'shock' && <span className="bd-fx bang">!</span>}
               {pose === 'think' && <span className="bd-fx dots">...</span>}
               {pose === 'celebrate' && <span className="bd-fx stars">✦ ✧ ✦</span>}
+              {(pose === 'celebrate' || pose === 'dance') && <Confete key={st.seq} />}
+              {pose === 'blush' && <span className="bd-fx hearts"><i>♥</i><i>♥</i><i>♥</i></span>}
+              {pose === 'dizzy' && <span className="bd-fx orbita"><i>★</i><i>✦</i><i>★</i></span>}
+              {pose === 'laugh' && <span className="bd-fx kkk">KKKK</span>}
+              {pose === 'thumbs' && <span className="bd-fx brilho">✦</span>}
+              {pose === 'shrug' && <span className="bd-fx dots">?</span>}
+              {pose === 'sad' && <span className="bd-fx chuva"><b>☁</b><i>'</i><i>'</i><i>'</i></span>}
+              {pousou && <span className="bd-fx poeira"><i /><i /><i /><i /></span>}
               {vibe && <span className="bd-fx notas"><i>♪</i><i>♫</i><i>♪</i></span>}
             </div>
           <div className="bd-mesa" />
@@ -356,6 +412,20 @@ export function Buddy() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Confete de festa: 18 pedacinhos com direção e cor sorteadas uma vez.
+const CORES = ['#ffd400', '#ff5a5f', '#3ad29f', '#4aa8ff', '#c77dff', '#ff9f1c'];
+function Confete() {
+  const pecas = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
+    x: (Math.random() - 0.5) * 170, y: -40 - Math.random() * 70, r: Math.random() * 720 - 360,
+    c: CORES[i % CORES.length], d: Math.random() * 0.25, w: 3 + Math.round(Math.random() * 3),
+  })), []);
+  return (
+    <span className="bd-confete" aria-hidden>
+      {pecas.map((p, i) => <i key={i} style={{ '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg`, background: p.c, width: p.w, animationDelay: `${p.d}s` } as CSSProperties} />)}
+    </span>
   );
 }
 

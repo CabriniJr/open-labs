@@ -57,8 +57,8 @@ function compose(layers: string[], outfit: OutfitId, anger = 0, look: Look = {})
 const ACCESSORY: Record<OutfitId, string[]> = { moletom: ['badge'], plantao: ['pager'], dourada: ['collar'], astronauta: ['patch'] };
 
 /** Os tiques de quando ele está à toa. Cada um dura `len` tiques de 220 ms. */
-export type Fidget = 'look' | 'glasses' | 'scratch' | 'phone' | 'stretch' | 'sip' | 'tap';
-const FIDGET_LEN: Record<Fidget, number> = { look: 14, glasses: 6, scratch: 10, phone: 22, stretch: 10, sip: 9, tap: 14 };
+export type Fidget = 'look' | 'glasses' | 'scratch' | 'phone' | 'stretch' | 'sip' | 'tap' | 'type';
+const FIDGET_LEN: Record<Fidget, number> = { look: 14, glasses: 6, scratch: 10, phone: 22, stretch: 10, sip: 9, tap: 14, type: 26 };
 const FIDGETS = Object.keys(FIDGET_LEN) as Fidget[];
 
 /** A boca da letra que ele está "dizendo" agora (lip sync pelo texto do balão). */
@@ -78,7 +78,7 @@ const EXPLAIN = ['arm_open', 'arm_down', 'arm_index', 'arm_count1', 'arm_count2'
 
 type FrameIn = {
   mood: Mood; talking: boolean; tick: number; blink: boolean; outfit: OutfitId; anger: number;
-  fidget: Fidget | null; ft: number; mouthOf?: string; gaze?: 'left' | 'right' | null; hat: boolean;
+  fidget: Fidget | null; ft: number; mouthOf?: string; gaze?: 'left' | 'right' | 'down' | null; hat: boolean;
 };
 
 /** Escolhe as camadas do quadro: pose + roupa + tique do relógio. */
@@ -117,6 +117,18 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
     case 'drink': eyes = 'closed'; mouth = 'closed'; mug = false; front = ['mug_drink']; lip = false; break;
     case 'dangle': arm = 'arm_up'; eyes = 'wide'; mouth = 'o'; extra.push('sweat'); dx = tick % 4 < 2 ? 1 : -1; dy = 0; break;
     case 'tired': eyes = 'tired'; mouth = 'flat'; break;
+    case 'thumbs': arm = 'arm_thumb'; eyes = tick % 12 < 9 ? 'happy' : 'wink'; mouth = 'smirk'; dy = tick % 8 < 4 ? 0 : -1; break;
+    case 'shrug': arm = 'arm_shrug'; mug = false; extra.push('arm_shrug_r'); eyes = 'up'; mouth = 'flat'; dy = tick % 6 < 3 ? -1 : 0; break;
+    case 'laugh': eyes = 'laugh'; mouth = tick % 2 ? 'laugh' : 'big'; extra.push(tick % 4 < 2 ? 'tears1' : 'tears2'); dy = tick % 2 ? -1 : 0; dx = tick % 4 < 2 ? 1 : -1; lip = false; break;
+    case 'dizzy': eyes = 'spiral'; mouth = tick % 6 < 3 ? 'o' : 'flat'; dx = [0, 1, 1, 0, -1, -1][tick % 6]; extra.push('sweat'); lip = false; break;
+    case 'dance': { // braço pra cima de cada lado, no ritmo
+      mug = false; eyes = 'happy'; mouth = tick % 4 < 2 ? 'big' : 'smirk';
+      const p = tick % 4; arm = p < 2 ? 'arm_wave1' : 'arm_down'; extra.push(p < 2 ? 'arm_r_down' : 'arm_r_wave');
+      dy = [0, -2, 0, -2][p]; dx = p < 2 ? -1 : 1; lip = false; break;
+    }
+    case 'blush': eyes = 'happy'; mouth = 'smirk'; extra.push('blush'); dy = tick % 8 < 4 ? 0 : 1; break;
+    case 'sad': eyes = 'sad'; mouth = 'sad'; dy = 1; break;
+    case 'typing': arm = tick % 2 ? 'arm_type1' : 'arm_type2'; mug = false; eyes = 'down'; mouth = 'flat'; dy = 0; break;
     default: { // idle: explica com as mãos quando fala; à toa, faz os tiques
       mouth = 'smirk';
       if (talking) { arm = EXPLAIN[Math.floor(tick / 12) % EXPLAIN.length]; eyes = Math.floor(tick / 12) % 3 === 2 ? 'wide' : 'open'; break; }
@@ -127,6 +139,7 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
         case 'phone': arm = 'arm_phone'; eyes = 'down'; extra.push('phone'); if (ft % 8 < 2) extra.push('phone_lit'); mouth = ft > 15 ? 'smirk' : 'flat'; break;
         case 'stretch': arm = 'arm_up'; mug = false; extra.push('arm_stretch_r'); eyes = 'closed'; mouth = ft > 3 && ft < 8 ? 'yawn' : 'flat'; dy = -1; break;
         case 'sip': mug = false; front = ['mug_drink']; eyes = 'closed'; mouth = 'closed'; break;
+        case 'type': arm = ft % 2 ? 'arm_type1' : 'arm_type2'; mug = false; eyes = ft % 9 < 7 ? 'down' : 'open'; mouth = ft > 20 ? 'smirk' : 'flat'; break;
         case 'tap': arm = 'arm_watch'; extra.push('watch'); eyes = ft < 7 ? 'down' : 'roll'; mouth = 'flat'; dy = ft % 2; break;
       }
     }
@@ -139,12 +152,12 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
   if (anger >= 2) extra.push('vein');
   if (anger >= 3) extra.push(tick % 4 < 2 ? 'steam1' : 'steam2');
   if (anger >= 3 && !dx) dx = tick % 3 === 0 ? 1 : 0;
-  if (blink && !['sleep', 'facepalm'].includes(mood) && !['happy', 'closed', 'wink'].includes(eyes)) eyes = 'closed';
+  if (blink && !['sleep', 'facepalm'].includes(mood) && !['happy', 'closed', 'wink', 'laugh', 'spiral'].includes(eyes)) eyes = 'closed';
   if (arm === 'arm_palm') front = [arm];
   const helmet = outfit === 'astronauta';
   const layers = [
     'body', ...ACCESSORY[outfit], ...(mug ? ['mug'] : []), ...(front.includes(arm) ? [] : [arm]),
-    'head', 'hair', 'beard', 'eyes_' + eyes, 'glasses', 'mouth_' + mouth, ...(hat && !helmet ? ['$hat'] : []), ...front, ...extra,
+    'head', 'hair', 'beard', 'glasses', 'eyes_' + eyes, 'mouth_' + mouth, ...(hat && !helmet ? ['$hat'] : []), ...front, ...extra,
     ...(helmet ? ['helmet'] : []),
   ];
   return { layers, dy, dx };
@@ -156,7 +169,7 @@ export const INTRO_FRAMES = 30, OUTRO_FRAMES = 24;
 const at = (ls: string[], dy: number) => ls.map((l) => `${l}@${dy}`);
 function scene(kind: 'enter' | 'exit', step: number, outfit: OutfitId) {
   const me = (arm: string, eyes: string, mouth: string) =>
-    ['body', ...ACCESSORY[outfit], 'mug', arm, 'head', 'hair', 'beard', 'eyes_' + eyes, 'glasses', 'mouth_' + mouth, ...(outfit === 'astronauta' ? ['helmet'] : ['$hat'])];
+    ['body', ...ACCESSORY[outfit], 'mug', arm, 'head', 'hair', 'beard', 'glasses', 'eyes_' + eyes, 'mouth_' + mouth, ...(outfit === 'astronauta' ? ['helmet'] : ['$hat'])];
   if (kind === 'enter') {
     if (step < 8) return ['box_closed'];
     if (step < 12) return ['box_closed', 'dust'];
@@ -173,7 +186,7 @@ function scene(kind: 'enter' | 'exit', step: number, outfit: OutfitId) {
 export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0, play, onDone, look = {}, mouthOf, gaze, fidgets }: {
   mood: Mood; talking: boolean; outfit: OutfitId; scale?: number; still?: boolean; anger?: number;
   play?: 'enter' | 'exit' | null; onDone?: () => void; look?: Look; mouthOf?: string;
-  gaze?: 'left' | 'right' | null; fidgets?: boolean;
+  gaze?: 'left' | 'right' | 'down' | null; fidgets?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);
@@ -182,7 +195,7 @@ export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0
 
   useEffect(() => {
     if (still) return;
-    const fast = talking || ['wave', 'celebrate', 'shock', 'furious', 'angry', 'dangle'].includes(mood);
+    const fast = talking || ['wave', 'celebrate', 'shock', 'furious', 'angry', 'dangle', 'laugh', 'dance', 'dizzy', 'typing'].includes(mood);
     const t = setInterval(() => setTick((n) => n + 1), fast ? 110 : 220);
     return () => clearInterval(t);
   }, [talking, mood, still]);

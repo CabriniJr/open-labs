@@ -383,6 +383,55 @@ for x in range(11, 29):
 rect(g, 11, 8, 28, 8, 'p'); put(g, 14, 6, 'p'); put(g, 20, 6, 'p'); put(g, 26, 6, 'p')
 L['hat_coroa'] = rows(g)
 
+# ---------- rodada de animações: joinha, ombros, rindo, tonto, dança, digitando ----------
+def arm_r(sx, sy, ex, ey, hx, hy, r=2.0):
+    """O braço da caneca (direita da tela), quando ele larga a caneca."""
+    return hand_arm(sx, sy, ex, ey, hx, hy, r)
+
+
+g = hand_arm(10, 29, 4, 31, 4, 23, 2.1)               # joinha: punho fechado, polegar pra cima
+rect(g, 4, 18, 5, 21, 'S'); rect(g, 3, 23, 5, 23, 's'); rect(g, 3, 25, 5, 25, 's')
+L['arm_thumb'] = rows(g)
+g = hand_arm(10, 29, 4, 32, 3, 26, 2.2)               # dando de ombros: palma pra cima dos dois lados
+rect(g, 0, 24, 5, 24, 'S')
+L['arm_shrug'] = rows(g)
+g = arm_r(30, 29, 36, 32, 37, 26, 2.2)
+rect(g, 35, 24, 39, 24, 'S')
+L['arm_shrug_r'] = rows(g)
+L['arm_r_down'] = rows(arm_r(30, 29, 32, 36, 31, 40, 2.0))   # o braço direito sem caneca, parado
+L['arm_r_wave'] = rows(arm_r(30, 29, 34, 22, 36, 14, 2.0))   # o direito acenando (dança)
+for i, (ly, ry) in enumerate(((40, 41), (41, 40))):   # digitando no notebook: as mãos alternam
+    g = hand_arm(10, 29, 9, 37, 15, ly, 1.9)
+    g2 = arm_r(30, 29, 31, 37, 25, ry, 1.9)
+    for y in range(H):
+        for x in range(W):
+            if g2[y][x] != '.': g[y][x] = g2[y][x]
+    L['arm_type%d' % (i + 1)] = rows(g)
+
+for k, fn in {
+    # rindo: > <
+    'laugh': lambda g: (rect(g, 14, 12, 15, 12, 'E'), rect(g, 16, 13, 17, 13, 'E'), rect(g, 14, 14, 15, 14, 'E'),
+                        rect(g, 25, 12, 26, 12, 'E'), rect(g, 23, 13, 24, 13, 'E'), rect(g, 25, 14, 26, 14, 'E'),
+                        rect(g, 14, 9, 17, 9, 'H'), rect(g, 23, 9, 26, 9, 'H')),
+    # tonto: espiral nas lentes
+    'spiral': lambda g: ([put(g, x, y, 'E') for cx in (15, 24) for x, y in ((cx, 12), (cx + 1, 12), (cx + 2, 13), (cx + 1, 14), (cx, 14), (cx - 1, 13), (cx + 1, 13))],
+                         rect(g, 14, 9, 17, 9, 'H'), rect(g, 23, 9, 26, 9, 'H')),
+    # triste: sobrancelhas caídas para fora
+    'sad': lambda g: (rect(g, 15, 13, 16, 14, 'E'), rect(g, 24, 13, 25, 14, 'E'),
+                      line(g, 13.5, 9.6, 17.5, 7.6, 1.2, 'H'), line(g, 26.5, 9.6, 22.5, 7.6, 1.2, 'H')),
+}.items():
+    g = blank(); fn(g); L['eyes_' + k] = rows(g)
+
+g = blank(); rect(g, 18, 20, 21, 20, 'M'); put(g, 17, 21, 'M'); put(g, 22, 21, 'M')   # boca triste
+L['mouth_sad'] = rows(g)
+g = blank(); rect(g, 17, 19, 22, 22, 'M'); rect(g, 18, 19, 21, 19, 'T'); rect(g, 18, 21, 21, 22, 't')  # gargalhada
+L['mouth_laugh'] = rows(g)
+g = blank(); rect(g, 11, 16, 13, 17, 'Q'); rect(g, 26, 16, 28, 17, 'Q')   # vermelho na bochecha
+L['blush'] = rows(g)
+for i, dy in enumerate((0, 2)):                        # lágrimas de rir
+    g = blank(); rect(g, 12, 16 + dy, 12, 17 + dy, 'v'); rect(g, 27, 16 + dy, 27, 17 + dy, 'v')
+    L['tears%d' % (i + 1)] = rows(g)
+
 # ---------- o container de entrada ----------
 def box(open_doors=False, part='all'):
     g = blank()
@@ -417,7 +466,7 @@ L['dust'] = rows(g)
 PALETTE = {
     'S': '#f2bd8f', 's': '#d4935f', 'H': '#3a2414', 'h': '#6b4a2e', 'B': '#4b2d18', 'b': '#2b190c',
     'E': '#120c08', 'w': '#ffffff', 'l': '#cfeaff', 'F': '#17120f', 'M': '#7a1e1e', 't': '#d65a5a',
-    'T': '#ffffff', 'r': '#c0392b', 'u': '#0b4fd8', 'v': '#9fd3ff',
+    'T': '#ffffff', 'r': '#c0392b', 'u': '#0b4fd8', 'v': '#9fd3ff', 'Q': '#ef8a8a',
     'R': '#e0262a', 'g': '#d9d9d9', 'O': '#e07a1f', 'o': '#a8540f', 'k': '#2a1a10',
     'X': '#ffffff', 'x': '#c0392b', 'P': '#2b2f36', 'p': '#555b66',
 }
@@ -461,9 +510,23 @@ if __name__ == '__main__':
             ('moletom', ['box_open', 'body', 'badge', 'mug', 'arm_wave1', 'head', 'hair', 'beard', 'eyes_happy', 'glasses', 'mouth_big', 'box_front']),
             ('astronauta', ['body', 'patch', 'mug', 'arm_point', 'head', 'hair', 'beard', 'eyes_wide', 'glasses', 'mouth_open', 'helmet']),
         ]
+        if '--rodada' in sys.argv:
+            face = lambda e, m: ['head', 'hair', 'beard', 'glasses', 'eyes_' + e, 'mouth_' + m]
+            b = ['body', 'badge']
+            combos = [
+                ('moletom', b + ['mug', 'arm_thumb'] + face('happy', 'smirk')),
+                ('moletom', b + ['arm_shrug', 'arm_shrug_r'] + face('up', 'flat')),
+                ('moletom', b + ['mug', 'arm_down'] + face('laugh', 'laugh') + ['tears1']),
+                ('moletom', b + ['mug', 'arm_down'] + face('spiral', 'o')),
+                ('moletom', b + ['arm_wave1', 'arm_r_down'] + face('happy', 'big')),
+                ('moletom', b + ['arm_down', 'arm_r_wave'] + face('happy', 'big')),
+                ('moletom', b + ['arm_type1'] + face('down', 'flat')),
+                ('moletom', b + ['mug', 'arm_down'] + face('happy', 'smirk') + ['blush']),
+                ('moletom', b + ['mug', 'arm_down'] + face('sad', 'sad')),
+            ]
         if '--novos' in sys.argv:
             base = ['body', 'badge']
-            face = lambda e, m: ['head', 'hair', 'beard', 'eyes_' + e, 'glasses', 'mouth_' + m]
+            face = lambda e, m: ['head', 'hair', 'beard', 'glasses', 'eyes_' + e, 'mouth_' + m]
             combos = [
                 ('moletom', base + ['mug'] + face('left', 'smirk') + ['arm_glasses']),
                 ('moletom', base + ['mug'] + face('down', 'flat') + ['arm_scratch1']),

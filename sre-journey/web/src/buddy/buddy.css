@@ -128,3 +128,44 @@
 .ch-atender { background: linear-gradient(#4c4, #282); }
 .ch-recusar { background: linear-gradient(#e55, #a22); }
 .ch-toast:hover { animation-play-state: paused; }
+
+/* ---------- efeitos das poses novas ---------- */
+.bd-fx.hearts { left: 6px; right: 6px; top: 6px; display: flex; justify-content: space-between; color: #ff5a7a; font-size: 14px; }
+.bd-fx.hearts i { font-style: normal; animation: bd-sobe 1.2s ease-out infinite; }
+.bd-fx.hearts i:nth-child(2) { animation-delay: .35s; font-size: 18px; }
+.bd-fx.hearts i:nth-child(3) { animation-delay: .7s; }
+@keyframes bd-sobe { from { transform: translateY(18px) scale(.6); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-14px) scale(1); opacity: 0; } }
+.bd-fx.orbita { left: 50%; top: 4px; width: 0; height: 0; }
+.bd-fx.orbita i { position: absolute; font-style: normal; color: #ffd400; font-size: 13px; animation: bd-orbita 1s linear infinite; }
+.bd-fx.orbita i:nth-child(2) { animation-delay: -.33s; color: #fff; }
+.bd-fx.orbita i:nth-child(3) { animation-delay: -.66s; }
+@keyframes bd-orbita {
+  0% { transform: translate(-36px, 0) scale(.8); } 25% { transform: translate(-4px, 8px) scale(1.2); z-index: 3; }
+  50% { transform: translate(28px, 0) scale(.8); } 75% { transform: translate(-4px, -8px) scale(.6); opacity: .6; } 100% { transform: translate(-36px, 0) scale(.8); } }
+.bd-fx.kkk { right: -4px; top: 8px; color: #ffd400; font-size: 13px; transform: rotate(12deg); animation: bd-hop .22s steps(2) infinite; }
+.bd-fx.brilho { left: 4px; top: 30px; color: #fff6a0; font-size: 18px; animation: bd-pisca .6s steps(2) infinite; }
+@keyframes bd-pisca { 50% { transform: scale(1.5) rotate(45deg); opacity: .4; } }
+.bd-fx.chuva { left: 50%; top: -8px; transform: translateX(-50%); color: #b8c4d6; font-size: 22px; text-align: center; }
+.bd-fx.chuva i { position: absolute; top: 20px; font-style: normal; color: #7fb6ff; font-size: 12px; animation: bd-pinga .6s linear infinite; }
+.bd-fx.chuva i:nth-of-type(1) { left: 2px; } .bd-fx.chuva i:nth-of-type(2) { left: 10px; animation-delay: .2s; } .bd-fx.chuva i:nth-of-type(3) { left: 18px; animation-delay: .4s; }
+@keyframes bd-pinga { from { transform: translateY(0); opacity: 1; } to { transform: translateY(18px); opacity: 0; } }
+.bd-confete { position: absolute; left: 50%; top: 40%; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.bd-confete i { position: absolute; height: 6px; border-radius: 1px; opacity: 0; animation: bd-confete 1.5s cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes bd-confete {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  45% { transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * .5)); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.2), 90px) rotate(var(--r)); opacity: 0; } }
+.bd-char.pousou .px-marcao { animation: bd-quica .45s ease-out; transform-origin: 50% 100%; }
+@keyframes bd-quica { 0% { scale: 1.12 .82; } 35% { scale: .94 1.08; } 65% { scale: 1.03 .97; } 100% { scale: 1 1; } }
+.bd-fx.poeira { left: 0; right: 0; bottom: 0; height: 12px; }
+.bd-fx.poeira i { position: absolute; bottom: 0; width: 10px; height: 8px; border-radius: 50%; background: #d9d9d9cc; animation: bd-poeira .45s ease-out forwards; }
+.bd-fx.poeira i:nth-child(1) { left: 20%; --dx: -22px; } .bd-fx.poeira i:nth-child(2) { left: 32%; --dx: -10px; }
+.bd-fx.poeira i:nth-child(3) { right: 32%; --dx: 10px; } .bd-fx.poeira i:nth-child(4) { right: 20%; --dx: 22px; }
+@keyframes bd-poeira { from { transform: translateX(0) scale(.5); opacity: 1; } to { transform: translateX(var(--dx)) translateY(-6px) scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bd-confete, .bd-fx.poeira { display: none; }
+  .bd-char.pousou .px-marcao { animation: none; }
+}
+/* digitando: o notebook dele acende linha a linha */
+.bd-char.st-typing ~ .bd-note::after { content: '▍'; color: #3ad29f; animation: bd-fade .3s steps(2) infinite alternate; }
+.bd-char.st-typing ~ .bd-note { background: linear-gradient(#c9ccd2, #9da2ab); box-shadow: inset 0 -2px 0 #777, 0 -4px 14px #3ad29f55; }

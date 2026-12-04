@@ -157,7 +157,8 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       const relief = soothe(buddy.s.anger - 35);
       const lines: Line[] = [];
       if (relief) lines.push(relief);
-      lines.push({ text: says, mood: 'celebrate' });
+      const ultimo = lv.objetivos.filter((x) => !x.done).length <= 1;
+      lines.push({ text: says, mood: ultimo ? 'dance' : Math.random() < 0.5 ? 'thumbs' : 'celebrate' });
       // dois objetivos seguidos em segundos, sem nenhum erro: tem coisa aí
       if (fastStreak.current >= 2 && errors.current === 0 && !suspected.current && !lv.objetivos.every((x) => x.done)) {
         suspected.current = true;
