@@ -51,6 +51,9 @@ phases:
   - number: 3
     title: Who may talk to whom
     line: ACLs, management by SSH, and Wi-Fi security.
+  - number: 4
+    title: Sharing the pipe
+    line: How TCP finds the speed of a path it cannot see, and how much the receiver can take.
 
 articles:
   - id: a-vlan-is-a-separate-room
@@ -72,6 +75,10 @@ labs:
     status: available
     phase: 1
     href: labs/telecentro-network
+  - id: how-a-switch-learns
+    title: How a switch learns where everyone is
+    status: coming
+    phase: 1
   - id: subnetting-by-need
     title: Splitting a /24 by how many people need it
     status: coming
@@ -80,7 +87,28 @@ labs:
     title: One public address, many conversations
     status: coming
     phase: 2
+  - id: too-big-for-the-next-link
+    title: Too big for the next link — fragmentation and path MTU discovery
+    status: coming
+    phase: 2
+  - id: every-router-draws-the-same-map
+    title: Every router draws the same map — link-state routing
+    status: coming
+    phase: 2
+  - id: daemon-or-container
+    title: A daemon and a container behind the same public address
+    status: coming
+    phase: 2
   - id: acl-order
     title: Move one ACL line and watch what breaks
     status: coming
     phase: 3
+  - id: congestion-window
+    title: Why TCP slows down on purpose
+    status: available
+    phase: 4
+    href: labs/congestion-window
+  - id: the-receivers-window
+    title: The receiver's window — flow control and the sliding window
+    status: coming
+    phase: 4
