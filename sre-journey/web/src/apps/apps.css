@@ -410,3 +410,11 @@
 .lv-esperando h3::after { content: '🔒 depois da entrevista'; margin-left: 8px; font-size: 11px; font-weight: normal; color: #9a7a2a; }
 .fc-pedido { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid #d9a640; background: #fff8dc; font-style: italic; color: #3e3a2a; }
 .fc-pedido b { display: block; font-style: normal; color: #6b4a00; font-size: 12px; margin-bottom: 2px; }
+
+/* PDI: o mesmo livro, mas a agenda corporativa do gerente (capa azul-marinho) */
+.fc-modo-pdi .fc-topo { background: linear-gradient(#1f3b5c, #142a44); }
+.fc-modo-pdi .fc-selo { background: #7fd1ff; color: #08263f; }
+.fc-modo-pdi .fc-livro { background: radial-gradient(ellipse at 50% 0%, #2b4a6e, #142a44 70%), #142a44; }
+.fc-modo-pdi .fc-livro::before { box-shadow: inset 0 0 0 2px #9fc3e655, inset 0 0 30px #0008; }
+.fc-modo-pdi .fc-livro .fc-caderno::before { background: linear-gradient(90deg, #0c1a2b, #2e5079 45%, #0c1a2b); }
+.fc-modo-pdi .fc-pagina h2 { color: #1f3b5c; }

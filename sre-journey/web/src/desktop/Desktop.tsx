@@ -65,6 +65,8 @@ type Shell = {
   open: (app: AppId, arg?: string) => void;
   close: (app: AppId) => void;
   balloon: (title: string, body: ReactNode, alerta?: boolean) => void;
+  /** o app troca o próprio título/ícone (a aula é Faculdade no tutorial, PDI depois) */
+  rotular: (app: AppId, r: Partial<{ title: string; icon: string; short: string }> | null) => void;
 };
 const ShellCtx = createContext<Shell>(null!);
 export const useShell = () => useContext(ShellCtx);
@@ -128,7 +130,11 @@ export function Desktop() {
     clearTimeout(balloonT.current);
     balloonT.current = window.setTimeout(() => setBal(null), alerta ? 9000 : 5500);
   }, []);
-  const shell: Shell = { open, close, balloon };
+  const [rotulos, setRotulos] = useState<Partial<Record<AppId, Partial<{ title: string; icon: string; short: string }>>>>({});
+  const rotular = useCallback((app: AppId, r: Partial<{ title: string; icon: string; short: string }> | null) =>
+    setRotulos((x) => { const n = { ...x }; if (r) n[app] = r; else delete n[app]; return n; }), []);
+  const rot = (app: AppId) => ({ ...APPS[app], ...rotulos[app] });
+  const shell: Shell = { open, close, balloon, rotular };
 
   // papel de parede da pessoa (-papel-de-parede na engine), se houver
   useEffect(() => {
@@ -212,7 +218,7 @@ export function Desktop() {
         {order.map((app) => {
           const w = wins[app];
           if (!w) return null;
-          const a = APPS[app];
+          const a = rot(app);
           return (
             <Window key={app} title={a.title} icon={a.icon} geom={w.geom} z={w.z} min={w.min} max={w.max} dialog={a.dialog}
               active={focus === app}
@@ -286,7 +292,7 @@ export function Desktop() {
             return (
               <button key={app} className={`tbtn${on ? ' on' : ''}`}
                 onClick={() => (on ? (patch(app, { min: true }), setFocus(null)) : open(app))}>
-                <span>{APPS[app].icon}</span><span className="tl">{APPS[app].short}</span>
+                <span>{rot(app).icon}</span><span className="tl">{rot(app).short}</span>
               </button>
             );
           })}

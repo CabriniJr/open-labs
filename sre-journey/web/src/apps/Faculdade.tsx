@@ -1,4 +1,6 @@
-// A Faculdade: antes de cada desafio, a aula. O Marcão explica página por
+// A Faculdade (no tutorial) e o PDI (depois de contratado): antes de cada
+// desafio, a aula. Mesma metodologia nos dois: no PDI é o Marcão gerente, num
+// 1:1, ensinando o conceito que o pedido do trabalho exige. O Marcão explica página por
 // página do capítulo e diz o que anotar no seu caderno, o de papel, da vida
 // real. Não tem relógio (a engine para o tempo do jogo enquanto a aula está
 // aberta). Quando você começa o desafio, as máquinas sobem e o Livro fecha:
@@ -11,15 +13,17 @@ import { PaginaConteudo, inline } from './Livro';
 import { Demonstracao } from './demo/Demonstracao';
 
 /** O que o Marcão diz numa página: a fala escrita na fase, ou os termos em negrito. */
-export function falaDaPagina(p: Pagina, primeira: boolean): string {
-  if (p.marcao) return p.marcao;
+const ABRE_PDI = '1:1 de PDI. Fecha a porta. O pedido que chegou pede uma coisa que você ainda não sabe, então antes eu te ensino. Caderno na mão, sem relógio. ';
+
+export function falaDaPagina(p: Pagina, primeira: boolean, pdi = false): string {
+  if (p.marcao) return primeira && pdi ? ABRE_PDI + p.marcao : p.marcao;
   if (p.anotar?.length) {
-    const abre = primeira ? 'Hora da faculdade. Pega um caderno de verdade e uma caneta: aqui não tem relógio. ' : '';
+    const abre = !primeira ? '' : pdi ? ABRE_PDI : 'Hora da faculdade. Pega um caderno de verdade e uma caneta: aqui não tem relógio. ';
     return `${abre}**${p.titulo}**. Lê a página e anota à mão o que está no quadro à direita${p.anotar.length > 2 ? `, principalmente isto: ${p.anotar[0]}` : ''}. No desafio o Livro fecha e fica só o seu caderno.`;
   }
   const termos = [...new Set([...p.texto.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]))].slice(0, 4);
   const lista = termos.length > 1 ? `${termos.slice(0, -1).map((t) => `**${t}**`).join(', ')} e **${termos.at(-1)}**` : termos[0] ? `**${termos[0]}**` : '';
-  const abre = primeira ? 'Hora da faculdade. Aqui não tem relógio: lê, anota, pergunta. ' : '';
+  const abre = !primeira ? '' : pdi ? ABRE_PDI : 'Hora da faculdade. Aqui não tem relógio: lê, anota, pergunta. ';
   return lista ? `${abre}**${p.titulo}**. O que importa nesta página: ${lista}. Anota com as suas palavras, que no desafio o Livro fecha.` : `${abre}**${p.titulo}**. Lê com calma e olha a saída de exemplo: no desafio ela vai ser a sua.`;
 }
 
@@ -43,6 +47,14 @@ export function Faculdade({ fase }: { fase?: string }) {
     return () => { if (!comecou.current) void api.faculdade(''); };
   }, [fase]);
 
+  // depois do tutorial a aula é o PDI: o mesmo livro, num 1:1 com o gerente
+  const pdi = !!lv && !lv.tutorial;
+  useEffect(() => {
+    if (!lv) return;
+    shell.rotular('faculdade', pdi ? { title: `PDI — 1:1 com o Marcão · ${lv.titulo}`, icon: '📈', short: 'PDI' } : null);
+    return () => shell.rotular('faculdade', null);
+  }, [lv, pdi]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const paginas: (Pagina | 'desafio')[] = useMemo(() => (lv?.manual ? [...lv.manual, 'desafio'] : []), [lv]);
   const p = paginas[Math.min(pag, paginas.length - 1)];
 
@@ -50,8 +62,8 @@ export function Faculdade({ fase }: { fase?: string }) {
   useEffect(() => {
     if (!p) return;
     if (p === 'desafio') buddy.say([{ text: lv?.pedido ? `${lv.pedido.de === 'Marcão' ? 'Esse pedido é meu' : `Pedido de ${lv.pedido.de}`}. Lê com calma, confere se o seu caderno dá conta. Começou, o Livro fecha.` : 'Última coisa antes do desafio: lê o que ele pede e confere se o seu caderno dá conta. Começou, o Livro fecha.', mood: 'point' }], { interrupt: true });
-    else buddy.say([{ text: falaDaPagina(p, pag === 0), mood: 'point' }], { interrupt: true });
-  }, [p, pag]);
+    else buddy.say([{ text: falaDaPagina(p, pag === 0, pdi), mood: 'point' }], { interrupt: true });
+  }, [p, pag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const marcar = (k: string) => setAnotei((a) => { const n = new Set(a); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // passar de página sem marcar nada: o Marcão cobra (uma vez por aula)
@@ -77,15 +89,16 @@ export function Faculdade({ fase }: { fase?: string }) {
 
   if (!lv) return <div className="fc-app">carregando a aula…</div>;
   return (
-    <div className="fc-app" onKeyDown={(e) => {
+    <div className={`fc-app${pdi ? ' fc-modo-pdi' : ''}`} onKeyDown={(e) => {
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLButtonElement) return;
       if (e.key === 'ArrowRight') proxima();
       if (e.key === 'ArrowLeft') irPara(Math.max(0, pag - 1));
     }} tabIndex={0}>
       <header className="fc-topo">
-        <span className="fc-selo">🎓 Hora da faculdade</span>
+        <span className="fc-selo">{pdi ? '📈 PDI · 1:1 com o Marcão' : '🎓 Hora da faculdade'}</span>
         <b>{lv.titulo}</b>
         <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>
+        {pdi && <span className="fc-semrelogio" title="As estrelas dos desafios contam para a promoção pelo PDI">★ conta pra promoção</span>}
         <ol className="fc-passos">
           {paginas.map((x, i) => (
             <li key={i} className={`${i === pag ? 'on' : ''}${i < pag ? ' feito' : ''}`} onClick={() => irPara(i)} title={x === 'desafio' ? 'O desafio' : x.titulo}>

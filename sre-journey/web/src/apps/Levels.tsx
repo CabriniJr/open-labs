@@ -33,7 +33,7 @@ export function Levels() {
 
   useEffect(() => { api.levels().then(setLevels).catch((e) => setErr(String(e))); }, [completedKey]);
 
-  // Jogar = ir para a Faculdade: a aula vem antes, sem relógio; as máquinas
+  // Jogar = ir para a Faculdade (no tutorial) ou o PDI (desafio): a aula vem antes, sem relógio; as máquinas
   // só sobem quando você começa o desafio (lá na última página da aula)
   async function play(id: string) {
     setErr('');

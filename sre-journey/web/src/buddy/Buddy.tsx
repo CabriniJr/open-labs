@@ -75,6 +75,8 @@ const loadPos = (): Pos => { try { return JSON.parse(localStorage.getItem('sj-bu
 export function Buddy() {
   const st = useBuddy();
   const snap = useWorld();
+  // contratado, o Marcão vira o seu gerente (o PDI é com ele)
+  const papel = ((snap.eco as { cargo?: number } | undefined)?.cargo ?? 0) > 0 ? 'seu gerente' : 'dev sênior';
   const shell = useShell();
   const md = useMedals();
   const pokes = useRef<number[]>([]);
@@ -290,7 +292,7 @@ export function Buddy() {
       {open && (
         <div className="bd-bubble" key={st.panel ?? st.seq} onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
           onClick={() => { if (typing) setN(total); }}>
-          <div className="bd-who">Marcão<span> · dev sênior</span>
+          <div className="bd-who">Marcão<span> · {papel}</span>
             <span className={`bd-anger a${lvl}`} title={`Paciência do Marcão: ${100 - st.anger}%`}><i style={{ width: `${st.anger}%` }} /><b>{ANGER_NAME[lvl]}</b></span>
             <button className="bd-x" title="fechar" onClick={(e) => { e.stopPropagation(); buddy.dismiss(); }}>✕</button>
           </div>
@@ -393,7 +395,7 @@ export function Buddy() {
             <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}${pousou ? ' pousou' : ''}${boing ? ` fx-${boing}` : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
               onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(e); }} onPointerUp={onUp}
               onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
-              title="Marcão, dev sênior. Clique para conversar, arraste para mudar de lugar.">
+              title={`Marcão, ${papel}. Clique para conversar, arraste para mudar de lugar.`}>
               <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
                 onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
                 outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />

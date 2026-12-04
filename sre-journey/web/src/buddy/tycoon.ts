@@ -65,7 +65,8 @@ export function useBuddyTycoon() {
         else if (once('contratado')) chama([
           { text: 'Contratado! Crachá, salário, avaliação a cada 30 dias. Eu sou seu gerente, prazer. Acabou o tutorial.', mood: 'celebrate' },
           { text: 'Daqui pra frente o trabalho chega como **desafio**: alguém pede (eu, o cliente, o financeiro), você aceita, resolve, e isso vira dinheiro, prod e **aura**.', mood: 'point' },
-          { text: 'Cada desafio traz um conceito novo e a aula dele vem antes, na Faculdade. O primeiro já está na fila: tem incidente no checkout.', mood: 'smug', actions: [{ label: 'Ver os desafios', primary: true, run: () => abrirApp('niveis') }] },
+          { text: 'E a Faculdade acabou: agora é **PDI**, 1:1 comigo. Mesmo esquema: antes de cada desafio eu te ensino o conceito novo, página por página, você anota no caderno e me vê fazendo na prática.' , mood: 'point' },
+          { text: 'O primeiro pedido já está na fila: tem incidente no checkout. Aceita que a gente marca o PDI.', mood: 'smug', actions: [{ label: 'Ver os desafios', primary: true, run: () => abrirApp('niveis') }] },
         ], true);
         else chama([{ text: 'Contratado! Crachá novo, régua nova. Eu continuo de olho.', mood: 'celebrate' }], true);
       } else if (/open to work/.test(t)) {

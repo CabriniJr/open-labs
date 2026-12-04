@@ -18,6 +18,16 @@ a fase nunca pede algo que o capítulo não mostrou.
   botão da barra vira "Livro 🔒". A consulta é o caderno de papel. Terminada a
   fase, o Livro abre de novo, com os capítulos de todas as fases destrancadas.
 
+### Faculdade no tutorial, PDI depois
+
+No tutorial a aula é a **Faculdade**. Contratado, ela vira o **PDI**: um 1:1
+com o Marcão, agora seu gerente, antes de cada desafio. A metodologia é a
+mesma (páginas, caderno de papel, sem relógio, a demonstração na call); muda
+a moldura: título e ícone da janela (📈 PDI), capa azul-marinho de agenda
+corporativa, a abertura dele ("1:1 de PDI. Fecha a porta…") e o pedido do
+trabalho na página do desafio. As estrelas dos desafios contam para a
+promoção pelo PDI.
+
 ### O livro aberto e a demonstração
 
 A Faculdade se desenha como um livro aberto: capa de couro, lombada no meio,

@@ -81,7 +81,7 @@ export function Livro({ inicial }: { inicial?: string }) {
       <div className="lb-trancado">
         <b>📕</b>
         <p><strong>Livro fechado durante o desafio.</strong></p>
-        <p>Consulte o seu caderno, o de papel, com o que você anotou na Faculdade. Termine a fase e o Livro abre de novo.</p>
+        <p>Consulte o seu caderno, o de papel, com o que você anotou na Faculdade ou no PDI. Termine a fase e o Livro abre de novo.</p>
       </div>
     );
   }
@@ -119,7 +119,7 @@ export function Livro({ inicial }: { inicial?: string }) {
             <div className="lb-acoes">
               {naFase
                 ? <button className="xpbtn lb-vai" onClick={() => { shell.open('workspace'); shell.close('livro'); buddy.say('Leu? Ótimo. Agora digita. Ler não sobe servidor nenhum.'); }}>Começar a fase ▶</button>
-                : atual.unlocked && <button className="xpbtn lb-vai" onClick={() => { shell.close('livro'); shell.open('faculdade', atual.id); }}>Ir para a aula ▶</button>}
+                : atual.unlocked && <button className="xpbtn lb-vai" onClick={() => { shell.close('livro'); shell.open('faculdade', atual.id); }}>{atual.tutorial ? 'Ir para a aula ▶' : 'Ir para o PDI ▶'}</button>}
             </div>
           </>
         )}
