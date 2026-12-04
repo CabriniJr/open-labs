@@ -7,6 +7,7 @@ import { acordeDeLigar, plim, tocarMusica } from '../som/som';
 import { setEstadoMusica } from '../som/estado';
 import { trilhaLigada } from '../som/Player';
 import { useOnline, useWorld } from '../world';
+import { diagAuto } from '../diag';
 
 type Etapa = 'desligado' | 'bios' | 'logo' | 'creditos' | 'usuarios' | 'bemvindo' | 'fim';
 type Usuario = { id: string; nome: string; avatar: string; estrelas: number; fases: number; ultimo: number };
@@ -74,6 +75,9 @@ export function Boot({ onLogin, onFim }: { onLogin: () => void; onFim: () => voi
     depois(4700 + CREDITOS.length * 650 + 200, telaUsuarios);
   };
 
+  // diagnóstico sem ninguém na janela: liga e entra sozinho
+  useEffect(() => { if (diagAuto) { localStorage.setItem(INTRO_KEY, 'curta'); ligar(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const u = diagAuto && usuarios?.find((x) => x.id === diagAuto); if (u && etapa === 'usuarios') void entrar(u); }, [usuarios, etapa]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && (etapa === 'bios' || etapa === 'logo' || etapa === 'creditos')) telaUsuarios(); };
     addEventListener('keydown', k);

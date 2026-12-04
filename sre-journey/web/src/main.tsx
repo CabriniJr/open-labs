@@ -4,6 +4,7 @@ import { Desktop } from './desktop/Desktop';
 import { Boot } from './desktop/Boot';
 import './desktop/desktop.css';
 import './apps/apps.css';
+import './diag';
 
 // Liga → escolhe o usuário (o save) → o desktop monta embaixo da intro, já
 // com o save certo carregado pela engine → a intro some.

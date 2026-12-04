@@ -7,6 +7,7 @@ import { Levels } from '../apps/Levels';
 import { Livro } from '../apps/Livro';
 import { ColasApp } from '../apps/Colas';
 import { Chamada } from './Chamada';
+import { diagAuto } from '../diag';
 import { bipeChamada } from '../som/som';
 import './boot.css';
 import '../som/som.css';
@@ -87,6 +88,7 @@ export function Desktop() {
     [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => setTimeout(() => plim((i % 4) * 2), 200 + i * 150));
     const a = setTimeout(() => setMontando(false), 2600);
     const b = setTimeout(() => setChamada('tocando'), 3200);
+    if (diagAuto) setTimeout(() => { setChamada('atendida'); open('workspace'); }, 3600);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
   const atender = () => { bipeChamada(true); if (buddy.s.hidden) buddy.show(); setChamada('atendida'); };

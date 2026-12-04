@@ -53,3 +53,20 @@ API: `GET /api/player`, `POST /api/player/{play-pause,next,previous}`,
 `make desktop` gera `bin/sre-journey-desktop` (janela própria, UI e fases
 embutidas). Copiado para `~/SRE-Journey`, com atalho em
 `~/.local/share/applications/sre-journey.desktop`.
+
+## Desempenho da janela nativa
+
+A janela é WebKitGTK. Medido com `-diag auto:<usuario>` (a página pula a intro
+sozinha, abre o Workspace e escreve os quadros por segundo no log da engine),
+na fase Cliente e servidor, Intel Iris Xe, Wayland, 1366×820:
+
+| renderização | qps | pior quadro |
+|---|---|---|
+| DMA-BUF desligado (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) | 6–30 | 320 ms |
+| DMA-BUF ligado (padrão agora) | 54–104 | 20–90 ms |
+| DMA-BUF + `GDK_BACKEND=x11` | 67–102 | ~50 ms |
+| DMA-BUF + `WEBKIT_DMABUF_RENDERER_DISABLE_GBM=1` | 67–98 | ~22 ms |
+
+O viewport 3D desenha só quando algo muda e no máximo a ~60 qps (o WebKitGTK
+pede quadros sem esperar a tela). Se o 3D piscar numa GPU, as alternativas estão
+na tabela, por variável de ambiente.

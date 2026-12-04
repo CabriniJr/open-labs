@@ -36,6 +36,7 @@ func main() {
 	wall := flag.String("papel-de-parede", "", "imagem sua para o fundo do desktop (fica só na sua máquina)")
 	window := flag.Bool("janela", hasWindow, "abre o jogo numa janela própria (só no binário make desktop)")
 	devtools := flag.Bool("devtools", false, "com -janela: liga o inspetor do WebKit")
+	diagFlag := flag.String("diag", "", "mede o desempenho da UI e escreve no log (auto:<usuario> pula a intro)")
 	clean := flag.Bool("limpar", false, "remove as máquinas e a rede do jogo e sai")
 	flag.Parse()
 
@@ -118,7 +119,11 @@ func main() {
 		}
 	}()
 	log.Printf("SRE Journey na janela (%d fases)", len(levels))
-	openWindow("http://"+ln.Addr().String()+"/", *devtools)
+	u := "http://" + ln.Addr().String() + "/"
+	if *diagFlag != "" {
+		u += "?diag=" + *diagFlag
+	}
+	openWindow(u, *devtools)
 	shutdown()
 }
 

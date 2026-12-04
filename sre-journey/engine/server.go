@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -166,6 +167,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/diag" && r.Method == "POST":
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 2048))
+		log.Printf("diag %s", b)
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/api/player" && r.Method == "GET":
 		writeJSON(w, TocandoAgora(r.Context()))

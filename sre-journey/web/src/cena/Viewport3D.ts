@@ -737,6 +737,7 @@ export class Viewport3D {
     this.anims.push({ t0: performance.now(), dur, step, done });
   }
 
+  private ultimoQuadro = 0;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     const moving = this.controls.update();
@@ -758,6 +759,10 @@ export class Viewport3D {
       this.dirty = true;
     }
     if (!this.dirty && !moving) return;
+    // teto de ~60 qps: o WebKitGTK pede quadros sem esperar a tela (90+ por
+    // segundo); desenhar a mais só gasta GPU e briga com o compositor
+    if (now - this.ultimoQuadro < 15) { this.dirty = true; return; }
+    this.ultimoQuadro = now;
     this.dirty = false;
     this.composer.render();
     this.labels.render(this.scene, this.cam);
