@@ -1,0 +1,269 @@
+id: otp1-03-juridico
+ato: 90
+ato_titulo: 'Certificação OTP-1'
+ordem: 3
+certificacao: otp-1
+pedido:
+  de: Jurídico e FinOps
+  texto: 'Assunto: URGENTE, LGPD. Achamos CPF de cliente nos traces e nos logs, e token de sessão na URL. Até o fim do dia: nada de CPF nem token saindo do Collector. P.S. do FinOps: metade do que a gente paga de trace é o /saude do balanceador e log DEBUG. Corta.'
+titulo: 'O e-mail do jurídico'
+briefing: >
+  O Collector da loja funciona (traces, métricas e logs chegando). Agora ele
+  tem que limpar o que passa: tirar o atributo cliente.cpf dos spans,
+  mascarar o token da url.full e o CPF no corpo dos logs, jogar fora os spans
+  do /saude e os logs DEBUG. E tem um memory_limiter declarado que não
+  protege nada. Tudo no Collector: a aplicação não muda.
+viewport: rede
+nos:
+  - { nome: coletor, ip: 10.77.0.21, memoria_mb: 640 }
+  - { nome: loja, ip: 10.77.0.22, memoria_mb: 160 }
+baixar:
+  coletor:
+    - url: https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.166.0/otelcol-contrib_0.166.0_linux_amd64.tar.gz
+      sha256: 928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391
+anexos:
+  coletor:
+    /usr/local/bin/coletor: otel/coletor
+  loja:
+    /opt/loja/emissor.py: otel/emissor.py
+    /usr/local/bin/loja: otel/loja
+arquivos:
+  coletor:
+    /etc/otelcol/config.yaml: |
+      # O Collector da loja, funcionando. Agora é deixar ele limpar o que passa.
+      receivers:
+        otlp:
+          protocols:
+            http:
+              endpoint: 0.0.0.0:4318
+      processors:
+        batch:
+          timeout: 1s
+        memory_limiter:
+          check_interval: 1s
+          limit_mib: 200
+      exporters:
+        file/traces:
+          path: /var/log/otel/traces.json
+        file/logs:
+          path: /var/log/otel/logs.json
+        prometheus:
+          endpoint: 0.0.0.0:8889
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [file/traces]
+          logs:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [file/logs]
+          metrics:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [prometheus]
+  loja:
+    /etc/loja/otel.env: |
+      OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4318
+      OTEL_SERVICE_NAME=checkout
+      LOJA_SINAIS=traces,metrics,logs
+preparo:
+  coletor:
+    - 'chmod +x /usr/local/bin/coletor; tar xzf /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz -C /usr/local/bin otelcol-contrib'
+    - 'coletor start'
+  loja:
+    - 'chmod +x /usr/local/bin/loja; loja start'
+objetivos:
+  - id: cpf
+    texto: Nenhum span sai com o atributo cliente.cpf
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: 'POST /checkout', sem: 'cliente\.cpf' }
+  - id: token
+    texto: O token da url.full sai mascarado (token=***)
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: 'token=\*\*\*', sem: 'token=[0-9a-f]' }
+  - id: saude
+    texto: Os spans do /saude não saem mais
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: 'POST /checkout', sem: 'GET /saude' }
+  - id: logcpf
+    texto: O CPF no corpo dos logs sai mascarado (cpf=***)
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/logs.json, ultimas: 5, regex: 'pedido criado|pagamento recusado', sem: 'cpf=\d' }
+  - id: debug
+    texto: Os logs DEBUG não saem mais
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/logs.json, ultimas: 3, regex: '"severityText":"(INFO|ERROR)"', sem: '"severityText":"DEBUG"' }
+  - id: limitador
+    texto: O memory_limiter é o primeiro processor dos pipelines
+    check: { tipo: arquivo, no: coletor, caminho: /etc/otelcol/config.yaml, regex: 'processors:\s*\[\s*memory_limiter' }
+  - id: vivo
+    texto: O Collector continua rodando com a config nova
+    check: { tipo: processo, no: coletor, regex: 'otelcol-contrib\s+--config', depois: limitador }
+dicas:
+  - 'São três processors do contrib: attributes (apaga atributo), transform (reescreve com OTTL, o replace_pattern) e filter (descarta o que bater numa condição OTTL).'
+  - 'Declarar não liga: cada processor novo tem que entrar na lista do pipeline certo. E a ordem conta: o memory_limiter vem primeiro, o batch por último.'
+  - "filter/saude: traces: span: ['attributes[\"http.route\"] == \"/saude\"'] · filter/debug: logs: log_record: ['severity_number < SEVERITY_NUMBER_INFO']"
+  - "attributes/pii: actions: [{key: cliente.cpf, action: delete}] · transform: trace_statements com replace_pattern(attributes[\"url.full\"], \"token=[^&]+\", \"token=***\") e log_statements com replace_pattern(body, \"cpf=[0-9.\\\\-]+\", \"cpf=***\")"
+tempo_max: 900
+conclusao: >
+  O Collector virou o lugar da política: o atributo some, o token e o CPF
+  saem mascarados, o barulho caro fica para trás e o memory_limiter protege
+  na frente de tudo. Ninguém precisou mexer na aplicação, e a próxima
+  aplicação já nasce protegida.
+desbloqueia: 'Prova da OTP-1'
+mentor:
+  intro:
+    - 'Caso de treino, o mais comprido da trilha. Esse é o dia a dia de quem cuida de Collector: política no caminho do dado.'
+    - 'Um pedido de cada vez: escreve o processor, põe no pipeline, valida, restart, confere no arquivo. Depois o próximo.'
+  objetivos:
+    cpf: 'O atributo sumiu dos spans. O attributes processor é o bisturi: apaga, renomeia, copia, faz hash.'
+    token: 'Mascarado. O replace_pattern troca só o pedaço que bate na regex e deixa o resto da URL.'
+    saude: 'O /saude era quatro spans por segundo por réplica. Em produção é a maior parte da conta, e ninguém olha.'
+    logcpf: 'O corpo do log também passa pelo OTTL: o mesmo replace_pattern, no contexto de log.'
+    debug: 'DEBUG fica na máquina, não viaja. Se precisar num incidente, você liga por um tempo e desliga.'
+    limitador: 'Primeiro da fila: se a memória passar do limite, ele recusa dado novo antes de o Collector ser morto pelo OOM.'
+    vivo: 'Collector de pé com a política nova. O jurídico pode dormir.'
+  perguntas:
+    - pergunta: 'Por que não pedir para o time tirar o CPF do código?'
+      resposta:
+        - 'Pede também! Mas o Collector é a rede de segurança: pega o que escapou de qualquer serviço, inclusive o que ainda vai ser escrito.'
+        - 'E é uma mudança só, num lugar, em vez de um deploy por aplicação.'
+    - pergunta: 'Por que o memory_limiter tem que ser o primeiro?'
+      resposta:
+        - 'Ele recusa dado quando a memória enche. Se viesse depois do batch, o dado já teria ocupado a memória.'
+        - 'A documentação recomenda: memory_limiter primeiro, batch por último (depois dos que filtram, para não juntar o que vai ser jogado fora).'
+  armadilhas:
+    - saida: "unknown type"
+      fala: ['Nome de componente errado. O erro lista os que existem: procura o seu ali (attributes, transform, filter).']
+    - saida: "references processor .* which is not configured"
+      fala: ['O pipeline cita um processor que não foi declarado em processors (ou o nome está diferente, com a barra).']
+    - saida: "não subiu"
+      fala: ['Não subiu. A primeira linha de erro do `tail /var/log/otel/coletor.log` diz o porquê. Valida antes do restart.']
+manual:
+  - titulo: 'attributes: o bisturi'
+    links:
+      - titulo: 'GitHub: attributes processor'
+        url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/attributesprocessor/README.md
+      - titulo: 'opentelemetry.io: lidar com dados sensíveis'
+        url: https://opentelemetry.io/docs/security/handling-sensitive-data/
+    anotar:
+      - '`attributes/<nome>` com actions: delete, insert, update, upsert, hash'
+      - 'cada processor declarado tem que entrar na lista do pipeline'
+      - '`grep -c cliente.cpf` no arquivo confere que sumiu'
+    texto: |
+      O `attributes` mexe nos atributos de spans, logs e métricas, um de cada vez. Para LGPD, o comum é **delete** (some) ou **hash** (vira um código que ainda agrupa, mas não revela).
+
+      O nome depois da barra (`attributes/pii`) deixa você ter vários do mesmo tipo, cada um com a sua função.
+    destaques:
+      - linha: 'attributes/pii: { actions: [ { key: cliente.cpf, action: delete } ] }'
+        partes:
+          - trecho: 'attributes/pii'
+            nota: 'o tipo (attributes) e um nome seu (pii)'
+          - trecho: 'key: cliente.cpf'
+            nota: 'qual atributo'
+          - trecho: 'action: delete'
+            nota: 'o que fazer: aqui, apagar'
+    snippets:
+      - cmd: 'tail -n 3 /var/log/otel/traces.json | grep -c cliente.cpf'
+        no: coletor
+        saida: '0'
+        nota: 'nenhuma das últimas linhas tem o atributo: o processor está no pipeline'
+  - titulo: 'transform: reescrever com OTTL'
+    links:
+      - titulo: 'GitHub: transform processor'
+        url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/transformprocessor/README.md
+      - titulo: 'GitHub: funções do OTTL (replace_pattern)'
+        url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/ottl/ottlfuncs/README.md
+    anotar:
+      - 'OTTL: a linguagem de regras do Collector'
+      - '`replace_pattern(attributes["url.full"], "token=[^&]+", "token=***")` mascara só o pedaço'
+      - 'contexto `span` para trace_statements, `log` para log_statements (o corpo é `body`)'
+      - "`grep -o 'token=[^\"&]*'` no arquivo confere a máscara"
+    texto: |
+      O `transform` roda frases de **OTTL** em cada dado. A mais usada em privacidade é o `replace_pattern`: troca o que bate na regex e deixa o resto.
+
+      Cada sinal tem a sua lista (`trace_statements`, `log_statements`) e cada frase roda num **contexto**: `span`, `log`, `resource`...
+    destaques:
+      - linha: 'replace_pattern(attributes["url.full"], "token=[^&]+", "token=***")'
+        partes:
+          - trecho: 'attributes["url.full"]'
+            nota: 'onde: o atributo url.full do span'
+          - trecho: '"token=[^&]+"'
+            nota: 'o que procurar (regex): token= e tudo até o próximo &'
+          - trecho: '"token=***"'
+            nota: 'pelo que trocar'
+    snippets:
+      - cmd: "tail -n 1 /var/log/otel/traces.json | grep -o 'token=[^\"&]*' | sort | uniq -c"
+        no: coletor
+        saida: '      3 token=***'
+        nota: 'o token continua lá, mascarado: dá para ver que existia, não qual era'
+      - cmd: "tail -n 1 /var/log/otel/logs.json | grep -o 'cpf=[^\"]*' | sort | uniq -c"
+        no: coletor
+        saida: '      2 cpf=***'
+        nota: 'no log, o mesmo replace_pattern sobre o body'
+  - titulo: 'filter: o que nem deveria viajar'
+    links:
+      - titulo: 'GitHub: filter processor'
+        url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/filterprocessor/README.md
+    anotar:
+      - '`filter` descarta o dado quando a condição OTTL é verdadeira'
+      - "spans: `attributes[\"http.route\"] == \"/saude\"`"
+      - "logs: `severity_number < SEVERITY_NUMBER_INFO` (DEBUG e TRACE)"
+      - '`grep -o` + `sort | uniq -c` conta o que está saindo'
+    texto: |
+      O `filter` é o contrário de um filtro de busca: a condição diz o que **sai fora**. Se qualquer condição da lista bater, o dado é descartado.
+
+      Health check e log DEBUG são os campeões de custo: muito volume e quase nenhum valor.
+    snippets:
+      - cmd: "tail -n 3 /var/log/otel/traces.json | grep -o '\"name\":\"[^\"]*\"' | sort | uniq -c"
+        no: coletor
+        saida: |
+                3 "name":"POST /checkout"
+                3 "name":"loja.checkout"
+                3 "name":"pagamento.autorizar"
+        nota: 'nenhum GET /saude: só o que importa viaja'
+  - titulo: 'A ordem do pipeline'
+    links:
+      - titulo: 'GitHub: memory_limiter processor'
+        url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
+      - titulo: 'GitHub: processors recomendados (ordem)'
+        url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/README.md
+    anotar:
+      - 'processors rodam **na ordem da lista**'
+      - '`memory_limiter` primeiro · filtros e máscaras no meio · `batch` por último'
+      - '`otelcol-contrib validate` e depois `coletor restart`'
+    texto: |
+      O pipeline é uma esteira: cada processor recebe o que o anterior entregou.
+
+      - **memory_limiter** primeiro: recusa dado novo quando a memória enche, antes de o kernel matar o Collector
+      - **filter** cedo: não gaste CPU mascarando o que vai para o lixo
+      - **batch** por último: junta só o que vai sair
+    snippets:
+      - cmd: 'otelcol-contrib validate --config /etc/otelcol/config.yaml && coletor restart'
+        no: coletor
+        saida: |
+          parou
+          subiu (PID 52); log em /var/log/otel/coletor.log
+        nota: 'valida primeiro: config ruim não derruba o que está funcionando'
+  - titulo: Em produção
+    links:
+      - titulo: 'opentelemetry.io: dados sensíveis'
+        url: https://opentelemetry.io/docs/security/handling-sensitive-data/
+      - titulo: 'GitHub: redaction processor'
+        url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/redactionprocessor/README.md
+    anotar:
+      - 'a política mora no gateway: uma mudança protege todos os serviços'
+      - 'o `redaction` inverte a lógica: só passa o atributo que está na lista'
+      - '`grep -c` no destino é o teste: o que tem que sumir sumiu?'
+    texto: |
+      O que você fez aqui é uma **lista de bloqueio**: some o que você sabe que é sensível. Funciona até alguém inventar `cliente.documento`.
+
+      Em ambiente regulado, o comum é a **lista de permissão**, com o `redaction` processor: só os atributos aprovados passam, o resto é mascarado. E a política fica no gateway, não em cada aplicação.
+    demo:
+      - cmd: 'tail -n 5 /var/log/otel/logs.json | grep -c "cpf=[0-9]"'
+        no: coletor
+        saida: '0'
+        nota: 'o teste que o jurídico quer ver: zero CPF saindo'
+cola:
+  - { cmd: 'otelcol-contrib validate --config /etc/otelcol/config.yaml && coletor restart', faz: 'aplica sem derrubar à toa' }
+  - { cmd: 'tail -n 3 /var/log/otel/traces.json | grep -c cliente.cpf', faz: 'ainda tem CPF nos spans?' }
+  - { cmd: "tail -n 3 /var/log/otel/traces.json | grep -o '\"name\":\"[^\"]*\"' | sort | uniq -c", faz: 'que spans estão saindo' }
+  - { cmd: "tail -n 3 /var/log/otel/logs.json | grep -o '\"severityText\":\"[A-Z]*\"' | sort | uniq -c", faz: 'que níveis de log estão saindo' }
+  - { cmd: 'tail /var/log/otel/coletor.log', faz: 'por que não subiu' }

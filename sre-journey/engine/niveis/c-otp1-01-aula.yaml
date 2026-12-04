@@ -1,0 +1,341 @@
+id: otp1-01-aula
+ato: 90
+ato_titulo: 'Certificação OTP-1'
+ordem: 1
+modo: par
+certificacao: otp-1
+pedido:
+  de: Marcão
+  texto: 'PDI de certificação, agora de OpenTelemetry. Na iFomi você usou Prometheus pronto. Hoje a gente monta o carteiro: o Collector, que recebe trace, métrica e log de todo mundo e entrega onde precisa. Do download conferido até o primeiro trace da loja chegando.'
+titulo: 'O Collector por dentro (aula)'
+briefing: >
+  Aula em par para a OTP-1. Duas máquinas: o coletor (onde o Collector do
+  OpenTelemetry vai rodar) e a loja (um serviço instrumentado que manda
+  traces em OTLP). Você confere o download pelo sha256, instala, valida a
+  config, conserta o que impede a loja de entregar e vê o primeiro trace
+  chegar.
+viewport: rede
+nos:
+  - { nome: coletor, ip: 10.77.0.21, memoria_mb: 640 }
+  - { nome: loja, ip: 10.77.0.22, memoria_mb: 160 }
+baixar:
+  coletor:
+    - url: https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.166.0/otelcol-contrib_0.166.0_linux_amd64.tar.gz
+      sha256: 928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391
+anexos:
+  coletor:
+    /usr/local/bin/coletor: otel/coletor
+  loja:
+    /opt/loja/emissor.py: otel/emissor.py
+    /usr/local/bin/loja: otel/loja
+    /root/span.json: otel/span.json
+arquivos:
+  coletor:
+    # do jeito que o GitHub publica: só o hash, sem o nome do arquivo
+    otelcol-contrib_0.166.0_linux_amd64.tar.gz.sha256: |
+      928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391
+    /etc/otelcol/config.yaml: |
+      # O Collector da loja: três blocos de componentes e o service, que liga tudo.
+      receivers:
+        otlp:
+          protocols:
+            http:
+              # TODO 1: assim ele só escuta em localhost (o padrão desde a v0.104).
+              # A loja roda em OUTRA máquina: escute em todas as interfaces.
+              endpoint: localhost:4318
+      processors:
+        batch:
+          timeout: 1s
+      exporters:
+        debug:
+          verbosity: basic
+        file:
+          path: /var/log/otel/traces.json
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [batch]
+            # TODO 2: o file está declarado lá em cima, mas componente que não
+            # está num pipeline não roda. Mande os traces para ele também.
+            exporters: [debug]
+  loja:
+    /etc/loja/otel.env: |
+      # lido só quando o emissor nasce (loja restart depois de mudar)
+      OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+      OTEL_SERVICE_NAME=checkout
+      LOJA_SINAIS=traces
+preparo:
+  coletor:
+    - 'chmod +x /usr/local/bin/coletor; mkdir -p /var/log/otel'
+  loja:
+    - 'chmod +x /usr/local/bin/loja; loja start'
+objetivos:
+  - id: confere
+    texto: Confira o download pelo sha256 publicado
+    fala: 'O tar do Collector já está no cache, em `/var/cache/sj`. Antes de instalar binário baixado da internet, confere: o GitHub publica o sha256 do lado. Repara que o arquivo `.sha256` que está no seu /root só tem o hash, sem o nome: monta a linha que o `sha256sum -c` espera.'
+    dica: 'echo "$(cat otelcol-contrib_0.166.0_linux_amd64.tar.gz.sha256)  /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz" | sha256sum -c'
+    check: { tipo: historico, no: coletor, regex: 'sha256sum\s+(.*\s)?(-c|--check)' }
+  - id: instala
+    texto: Instale o otelcol-contrib em /usr/local/bin
+    fala: 'Bateu OK? Agora extrai só o binário, direto para o `/usr/local/bin`. O tar aceita o nome do arquivo que você quer de dentro dele.'
+    dica: 'tar xzf /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz -C /usr/local/bin otelcol-contrib'
+    check: { tipo: arquivo, no: coletor, caminho: /usr/local/bin/otelcol-contrib, modo: '755' }
+  - id: valida
+    texto: Valide a config antes de subir
+    fala: 'Antes de subir, valida. O próprio Collector lê a config e diz se ela faz sentido, sem abrir porta nenhuma. Ela passa, mas passar não quer dizer que funciona: lê os dois TODO do arquivo.'
+    dica: 'otelcol-contrib validate --config /etc/otelcol/config.yaml'
+    check: { tipo: historico, no: coletor, regex: 'otelcol-contrib\s+validate' }
+  - id: escuta
+    texto: Faça o receiver escutar em todas as interfaces (TODO 1)
+    fala: 'TODO 1. `localhost:4318` só aceita quem está na mesma máquina. A loja está em outra: troca para `0.0.0.0:4318`.'
+    dica: 'No /etc/otelcol/config.yaml: endpoint: 0.0.0.0:4318 (dá para usar sed -i ''s/localhost:4318/0.0.0.0:4318/'' /etc/otelcol/config.yaml)'
+    check: { tipo: arquivo, no: coletor, caminho: /etc/otelcol/config.yaml, regex: 'endpoint:\s*["'']?0\.0\.0\.0:4318' }
+  - id: pipeline
+    texto: Ponha o exporter file no pipeline de traces (TODO 2)
+    fala: 'TODO 2. O `file` está declarado, mas o pipeline só manda para o `debug`. Componente declarado e fora do pipeline é ignorado (o validate nem reclama). Põe o file na lista.'
+    dica: 'exporters: [debug, file] (sed -i ''s/exporters: \[debug\]/exporters: [debug, file]/'' /etc/otelcol/config.yaml)'
+    check: { tipo: arquivo, no: coletor, caminho: /etc/otelcol/config.yaml, regex: 'exporters:\s*\[[^\]]*\bfile\b[^\]]*\]' }
+  - id: sobe
+    texto: Suba o Collector
+    fala: 'Valida de novo e sobe. O `coletor` é um "systemctl de bolso" desta máquina: `coletor start`, `stop`, `restart`, `status`. Depois confere com o `ss` em que endereço ele escuta.'
+    dica: 'otelcol-contrib validate --config /etc/otelcol/config.yaml && coletor start; ss -ltnp | grep 4318'
+    check: { tipo: processo, no: coletor, regex: 'otelcol-contrib\s+--config', depois: pipeline }
+  - id: span
+    texto: Mande um span na mão, da loja, com curl
+    fala: 'Antes de culpar a aplicação, testa o caminho com a mão. Na aba da **loja**, manda o `span.json` (um trace pronto) em OTLP/HTTP para o coletor. Resposta 200 com `partialSuccess` vazio é "recebi tudo".'
+    dica: 'Na loja: curl -X POST http://coletor:4318/v1/traces -H ''Content-Type: application/json'' -d @span.json'
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, regex: 'POST /pedido' }
+  - id: loja
+    texto: Faça a loja entregar os traces dela
+    fala: 'O caminho funciona. E a loja? `loja status` e o `/var/log/emissor.log` contam para onde ela está mandando. Conserta o endpoint no `/etc/loja/otel.env` e reinicia, porque a config só é lida quando ele nasce.'
+    dica: 'Na loja: sed -i ''s#localhost:4318#coletor:4318#'' /etc/loja/otel.env && loja restart'
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: '"stringValue":"checkout"', depois: span }
+dicas: []
+tempo_max: 0
+conclusao: >
+  O Collector é receivers → processors → exporters, e só roda o que está num
+  pipeline. Conferiu o binário pelo sha256, validou antes de subir, abriu o
+  receiver para a rede e provou o caminho com curl antes de mexer na
+  aplicação. No desafio, o Collector "está verde" e nada chega.
+desbloqueia: 'Desafio: Tá tudo verde'
+mentor:
+  intro:
+    - 'Aula de certificação: é mais fundo que a campanha, e a prova não tem dica. Hoje é aula, sem relógio.'
+    - 'São duas máquinas, cada uma com a sua aba no terminal: o coletor e a loja. Começa no coletor, conferindo o que você baixou.'
+  objetivos:
+    confere: 'OK. Se viesse FAILED, você não instalava: ou o download veio pela metade, ou não é o arquivo que o projeto publicou.'
+    instala: 'Um binário só, uns 400 MB: o contrib traz todos os componentes da comunidade. Em produção a gente monta uma distribuição só com o que usa (o builder, ocb).'
+    valida: 'Passou. O validate pega erro de sintaxe e componente com nome errado. O que ele não pega: endereço errado e componente esquecido fora do pipeline.'
+    escuta: 'Isso. Desde a v0.104 o padrão é localhost, por segurança. Muita gente sobe o Collector "verde" e nada chega por causa disso.'
+    pipeline: 'Agora o file entra. O debug continua: ele imprime no log do Collector, útil para ver se está chegando.'
+    sobe: 'Repara no `ss`: `*:4318` é todas as interfaces. Se aparecesse `127.0.0.1:4318`, a loja batia na porta e ninguém atendia.'
+    span: 'Chegou. Esse curl é o teste de fumaça de OTel: se ele passa, o problema está na aplicação; se não passa, está no caminho ou no Collector.'
+    loja: 'Os traces do checkout chegando, com service.name e tudo. Do binário ao dado: é isso que a banca cobra.'
+  perguntas:
+    - pergunta: 'Por que 4318 e não 4317?'
+      resposta:
+        - '4317 é OTLP por gRPC, 4318 é OTLP por HTTP (JSON ou protobuf). A loja manda HTTP.'
+        - 'Mandar HTTP para a 4317 (ou gRPC para a 4318) dá erro de protocolo, ou conexão recusada se nada escuta lá.'
+    - pergunta: 'Para que serve o batch?'
+      resposta:
+        - 'Ele junta os dados e manda em lotes (aqui, a cada 1 s). Menos requisições, menos CPU, mais compressão.'
+        - 'Por isso o trace leva até um segundo para aparecer no arquivo.'
+  armadilhas:
+    - cmd: ':4317'
+      fala: ['4317 é o OTLP por gRPC. O curl e a loja falam OTLP por HTTP, que é a 4318.']
+    - saida: 'Connection refused'
+      fala: ['Conexão recusada: ninguém escuta nesse endereço e porta. Confere no coletor com `ss -ltnp`: está rodando? Em `*:4318` ou em `127.0.0.1:4318`?']
+    - saida: '404 page not found'
+      fala: ['404 do Collector: ele está de pé, mas não tem pipeline para esse sinal (ou o caminho não é /v1/traces).']
+    - cmd: '^otelcol\s'
+      fala: ['O binário daqui é o `otelcol-contrib` (a distribuição com os componentes da comunidade). O `otelcol` é a distribuição core, que não está instalada.']
+manual:
+  - titulo: 'O Collector: recebe, processa, exporta'
+    links:
+      - titulo: 'opentelemetry.io: Collector'
+        url: https://opentelemetry.io/docs/collector/
+      - titulo: 'opentelemetry.io: Configuration'
+        url: https://opentelemetry.io/docs/collector/configuration/
+    anotar:
+      - '**receivers** recebem · **processors** mexem · **exporters** entregam'
+      - '`service.pipelines` liga tudo: componente fora de pipeline não roda'
+      - '`otelcol-contrib validate --config <arquivo>` antes de subir'
+    texto: |
+      O Collector é o carteiro da observabilidade: as aplicações mandam para ele, e ele entrega onde precisa.
+
+      - **receivers**: por onde os dados entram (aqui, `otlp`)
+      - **processors**: o que se faz no caminho (juntar em lotes, filtrar, mascarar)
+      - **exporters**: para onde vão (arquivo, Prometheus, um backend)
+
+      Declarar um componente **não liga** ele. Quem liga é o `service.pipelines`: um pipeline por sinal (traces, metrics, logs), com a lista de cada etapa.
+    destaques:
+      - linha: 'traces: { receivers: [otlp], processors: [batch], exporters: [debug, file] }'
+        partes:
+          - trecho: 'traces:'
+            nota: 'o sinal: cada pipeline cuida de um (traces, metrics ou logs)'
+          - trecho: 'receivers: [otlp]'
+            nota: 'de onde entra'
+          - trecho: 'processors: [batch]'
+            nota: 'o que acontece no caminho, **na ordem da lista**'
+          - trecho: 'exporters: [debug, file]'
+            nota: 'para onde sai; um dado pode ir para vários'
+    snippets:
+      - cmd: 'otelcol-contrib validate --config /etc/otelcol/config.yaml && echo valido'
+        no: coletor
+        saida: 'valido'
+        nota: 'validar não abre porta nenhuma: só lê a config e confere os nomes'
+      - cmd: "sed -i 's/batch:/batchh:/' ruim.yaml; otelcol-contrib validate --config ruim.yaml"
+        no: coletor
+        saida: |
+          Error: failed to get config: cannot unmarshal the configuration: decoding failed due to the following error(s):
+
+          'processors' unknown type: "batchh" for id: "batchh" (valid values: [... batch ...])
+        nota: 'nome errado ele pega na hora, e ainda lista os que existem'
+  - titulo: 'Binário da internet: confira antes'
+    links:
+      - titulo: 'GitHub: releases do Collector'
+        url: https://github.com/open-telemetry/opentelemetry-collector-releases/releases
+      - titulo: 'opentelemetry.io: instalar no Linux'
+        url: https://opentelemetry.io/docs/collector/installation/
+    anotar:
+      - 'o projeto publica o `.sha256` junto do arquivo'
+      - '`sha256sum -c` espera `<hash><dois espaços><arquivo>`'
+      - '`tar xzf <tar.gz> -C /usr/local/bin otelcol-contrib` extrai só o binário'
+    texto: |
+      Todo release publica o **hash** de cada arquivo. Conferir é a garantia de que o download veio inteiro e é o mesmo que o projeto publicou.
+
+      O `.sha256` do Collector traz só o hash, sem o nome. O `sha256sum -c` quer a linha completa, então você monta: o hash, **dois espaços** e o caminho.
+
+      Se der `FAILED`, não instale: baixe de novo.
+    snippets:
+      - cmd: 'echo "$(cat otelcol-contrib_0.166.0_linux_amd64.tar.gz.sha256)  /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz" | sha256sum -c'
+        no: coletor
+        saida: '/var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz: OK'
+        nota: 'OK: é o arquivo publicado, byte a byte'
+      - cmd: 'tar xzf /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz -C /usr/local/bin otelcol-contrib; otelcol-contrib --version'
+        no: coletor
+        saida: 'otelcol-contrib version 0.166.0'
+        nota: 'só o binário, direto no PATH'
+  - titulo: 'Escutar onde? localhost x 0.0.0.0'
+    links:
+      - titulo: 'opentelemetry.io: OTLP receiver (endpoint)'
+        url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/receiver/otlpreceiver/README.md
+    anotar:
+      - '`localhost:4318` só aceita a própria máquina (o padrão)'
+      - '`0.0.0.0:4318` aceita de qualquer interface'
+      - '`ss -ltnp` mostra onde cada processo escuta'
+    texto: |
+      O endereço do receiver decide **quem consegue entregar**. Desde a v0.104, o padrão é `localhost`, para ninguém expor o Collector sem querer.
+
+      Se a aplicação roda em outra máquina, ela bate na porta e ninguém atende: o Collector está "verde" e nada chega.
+    destaques:
+      - linha: 'LISTEN 0  4096  127.0.0.1:4318  0.0.0.0:*  users:(("otelcol-contrib",pid=31,fd=7))'
+        partes:
+          - trecho: '127.0.0.1:4318'
+            nota: 'escutando **só** em localhost: de outra máquina, conexão recusada'
+          - trecho: '"otelcol-contrib"'
+            nota: 'quem está escutando'
+    snippets:
+      - cmd: 'ss -ltnp | grep 4318'
+        no: coletor
+        saida: 'LISTEN 0      4096       127.0.0.1:4318       0.0.0.0:*    users:(("otelcol-contrib",pid=31,fd=7))'
+        nota: 'com o padrão: só localhost'
+      - cmd: 'ss -ltnp | grep 4318'
+        no: coletor
+        saida: 'LISTEN 0      4096               *:4318             *:*    users:(("otelcol-contrib",pid=48,fd=10))'
+        nota: 'com 0.0.0.0: o * quer dizer todas as interfaces'
+  - titulo: 'OTLP na mão: um span com curl'
+    links:
+      - titulo: 'opentelemetry.io: OTLP (HTTP)'
+        url: https://opentelemetry.io/docs/specs/otlp/#otlphttp
+      - titulo: 'opentelemetry.io: Traces'
+        url: https://opentelemetry.io/docs/concepts/signals/traces/
+    anotar:
+      - '`curl -X POST http://coletor:4318/v1/traces -H ''Content-Type: application/json'' -d @span.json`'
+      - '200 com `{"partialSuccess":{}}` = recebi tudo'
+      - '4318 é OTLP/HTTP; 4317 é OTLP/gRPC'
+    texto: |
+      OTLP é o protocolo do OpenTelemetry. Por HTTP, cada sinal tem o seu caminho: `/v1/traces`, `/v1/metrics`, `/v1/logs`.
+
+      Mandar um span com curl é o **teste de fumaça**: se ele chega, o caminho e o Collector estão bons e o problema está na aplicação. Se não chega, nem adianta olhar a aplicação.
+    destaques:
+      - linha: '{"traceId":"5b8efff7...","spanId":"eee19b7e...","name":"POST /pedido","kind":2}'
+        partes:
+          - trecho: '"traceId":"5b8efff7..."'
+            nota: 'o id da viagem inteira: todos os spans de uma requisição dividem o mesmo'
+          - trecho: '"spanId":"eee19b7e..."'
+            nota: 'o id deste pedaço'
+          - trecho: '"name":"POST /pedido"'
+            nota: 'o nome da operação'
+          - trecho: '"kind":2'
+            nota: '2 = SERVER: alguém chamou este serviço'
+    snippets:
+      - cmd: "curl -X POST http://coletor:4318/v1/traces -H 'Content-Type: application/json' -d @span.json"
+        no: loja
+        saida: '{"partialSuccess":{}}'
+        nota: 'partialSuccess vazio: nada foi recusado'
+      - cmd: "curl -X POST http://coletor:4318/v1/logs -H 'Content-Type: application/json' -d '{}'"
+        no: loja
+        saida: '404 page not found'
+        nota: 'sem pipeline de logs, o caminho /v1/logs nem existe'
+  - titulo: 'A aplicação: endpoint e service.name'
+    links:
+      - titulo: 'opentelemetry.io: variáveis do SDK'
+        url: https://opentelemetry.io/docs/languages/sdk-configuration/general/
+      - titulo: 'opentelemetry.io: OTLP exporter (variáveis)'
+        url: https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/
+    anotar:
+      - '`OTEL_EXPORTER_OTLP_ENDPOINT` = para onde a aplicação manda'
+      - '`OTEL_SERVICE_NAME` = o nome que aparece em todo dado dela'
+      - '`cat /etc/loja/otel.env` e `loja restart`: a config só vale quando o processo nasce'
+    texto: |
+      Os SDKs do OpenTelemetry leem as mesmas variáveis em qualquer linguagem. As duas que você mais mexe:
+
+      - `OTEL_EXPORTER_OTLP_ENDPOINT`: o Collector (sem o `/v1/...`: o SDK completa)
+      - `OTEL_SERVICE_NAME`: sem ele, o serviço aparece como `unknown_service` e ninguém acha nada
+
+      Variável de ambiente é lida **quando o processo nasce**. Mudou o arquivo, reinicie a aplicação.
+    snippets:
+      - cmd: 'cat /etc/loja/otel.env; tail -1 /var/log/emissor.log'
+        no: loja
+        saida: |
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+          OTEL_SERVICE_NAME=checkout
+          LOJA_SINAIS=traces
+          19:09:34 falha ao enviar traces para http://localhost:4318: <urlopen error [Errno 111] Connection refused>
+        nota: 'localhost, na loja, é a própria loja: não tem Collector aqui'
+      - cmd: "sed -i 's#localhost:4318#coletor:4318#' /etc/loja/otel.env && loja restart"
+        no: loja
+        saida: |
+          parou
+          subiu (PID 41); falhas de envio em /var/log/emissor.log
+        nota: 'endereço certo e processo novo, que lê o arquivo de novo'
+  - titulo: Em produção
+    links:
+      - titulo: 'opentelemetry.io: padrões de deploy (agent e gateway)'
+        url: https://opentelemetry.io/docs/collector/deployment/
+      - titulo: 'opentelemetry.io: builder (ocb)'
+        url: https://opentelemetry.io/docs/collector/custom-collector/
+    anotar:
+      - 'agent (um por máquina) + gateway (central) é o desenho comum'
+      - 'o contrib tem tudo; em produção, monte a sua distribuição com o `ocb`'
+      - '`otelcol-contrib --version` em todo lugar: versão igual evita surpresa'
+    texto: |
+      Em produção o Collector costuma rodar em dois papéis: um **agent** perto de cada aplicação (recebe local, junta e manda) e um **gateway** central (aplica a política e entrega aos backends).
+
+      O `otelcol-contrib` traz centenas de componentes e pesa 400 MB. Empresas montam a própria distribuição com o **builder** (`ocb`), só com o que usam: binário menor e menos superfície de ataque.
+    demo:
+      - cmd: 'otelcol-contrib --version; ls -lh /usr/local/bin/otelcol-contrib'
+        no: coletor
+        saida: |
+          otelcol-contrib version 0.166.0
+          -rwxr-xr-x. 1 root root 394M Nov 24 21:01 /usr/local/bin/otelcol-contrib
+        nota: '394 MB de componentes: a maioria você nunca vai usar'
+cola:
+  - { cmd: 'otelcol-contrib validate --config /etc/otelcol/config.yaml', faz: 'confere a config sem subir' }
+  - { cmd: 'coletor start|stop|restart|status', faz: 'liga e desliga o Collector' }
+  - { cmd: 'tail -f /var/log/otel/coletor.log', faz: 'o log do Collector (erros na subida)' }
+  - { cmd: 'ss -ltnp', faz: 'quem escuta em que endereço' }
+  - { cmd: "curl -X POST http://coletor:4318/v1/traces -H 'Content-Type: application/json' -d @span.json", faz: 'teste de fumaça do OTLP' }
+  - { cmd: 'loja status ; loja restart', faz: 'o emissor da loja' }

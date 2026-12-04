@@ -218,4 +218,5 @@ pela UI é `sre-journey/e2e/campanha.cjs`.
 
 | sigla | trilha | aula · desafio · prova |
 |---|---|---|
-| LPP-1 | Linux de Plantão: processos por dentro | `/proc` (status, fd, `(deleted)`, STOP/CONT) · Disco cheio, e o du não acha · prova: serviço congelado + log apagado, sem reiniciar |
+| LPP-1 | Linux de Plantão: processos por dentro | `/proc` (status, fd, `(deleted)`, STOP/CONT) · Disco cheio, e o du não acha · A porta ocupada por um fantasma · prova: serviço congelado + log apagado + porta com fantasma |
+| OTP-1 | Observabilidade de Plantão: o Collector por dentro | Collector do zero (sha256, validate, receiver, pipeline, OTLP com curl) · Tá tudo verde · O e-mail do jurídico (attributes, transform/OTTL, filter, memory_limiter) · prova: Collector que não sobe + sinais sem pipeline + privacidade |

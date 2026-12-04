@@ -58,7 +58,7 @@ conclusao: >
   Disco devolvido sem derrubar ninguém: o arquivo apagado continuava aberto,
   e o fd foi o caminho até ele. Na prova vem isso de novo, junto com um
   serviço que parece travado.
-desbloqueia: 'Prova da LPP-1'
+desbloqueia: 'Desafio: A porta ocupada por um fantasma'
 mentor:
   intro:
     - 'Caso de treino da banca. Esse vale estrela, tem relógio e tem dica, mas dica custa estrela.'

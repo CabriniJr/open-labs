@@ -1,0 +1,14 @@
+#!/bin/bash
+# loja: liga e desliga o emissor da loja. A config (/etc/loja/otel.env) é lida
+# só quando ele nasce: mudou o arquivo, restart.
+pid() { pgrep -f '^python3 /opt/loja/emissor.py' | head -1; }
+case "$1" in
+  start)
+    [ -n "$(pid)" ] && { echo "já está rodando (PID $(pid))"; exit 0; }
+    setsid python3 /opt/loja/emissor.py > /dev/null 2>&1 < /dev/null &
+    sleep 1; echo "subiu (PID $(pid)); falhas de envio em /var/log/emissor.log" ;;
+  stop) p=$(pid); [ -n "$p" ] && kill "$p"; sleep 1; echo "parou" ;;
+  restart) "$0" stop; "$0" start ;;
+  status) p=$(pid); if [ -n "$p" ]; then echo "rodando (PID $p): $(cat /run/emissor.status 2>/dev/null)"; else echo "parado"; exit 3; fi ;;
+  *) echo "uso: loja start|stop|restart|status"; exit 2 ;;
+esac

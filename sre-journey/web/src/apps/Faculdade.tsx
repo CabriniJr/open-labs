@@ -63,7 +63,8 @@ export function Faculdade({ fase }: { fase?: string }) {
   const pdi = !!lv && !lv.tutorial;
   useEffect(() => {
     if (!lv) return;
-    shell.rotular('faculdade', pdi ? { title: `PDI — 1:1 com o Marcão · ${lv.titulo}`, icon: '📈', short: 'PDI' } : null);
+    shell.rotular('faculdade', lv.certificacao ? { title: `Certificação · ${lv.titulo}`, icon: '🎓', short: 'Certificação' }
+      : pdi ? { title: `PDI — 1:1 com o Marcão · ${lv.titulo}`, icon: '📈', short: 'PDI' } : null);
     return () => shell.rotular('faculdade', null);
   }, [lv, pdi]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -107,11 +108,14 @@ export function Faculdade({ fase }: { fase?: string }) {
       if (e.key === 'ArrowLeft') irPara(Math.max(0, pag - 1));
     }} tabIndex={0}>
       <header className="fc-topo">
-        <span className="fc-selo">{pdi ? '📈 PDI · 1:1 com o Marcão' : '🎓 Hora da faculdade'}</span>
+        <span className="fc-selo">{lv.certificacao ? `🎓 Certificação ${lv.atoTitulo.replace(/^Certificação\s*/, '')}` : pdi ? '📈 PDI · 1:1 com o Marcão' : '🎓 Hora da faculdade'}</span>
         <b>{lv.titulo}</b>
-        <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>
+        {lv.prova
+          ? <span className="fc-semrelogio" title="A prova tem tempo: passa quem termina dentro dele, sem dica">⏱ {Math.round((lv.tempoMax ?? 0) / 60)} min · sem dica</span>
+          : <span className="fc-semrelogio" title="Enquanto a aula está aberta, o relógio do jogo fica parado">⏸ sem relógio</span>}
         {pdi && projeto && <span className="fc-semrelogio" title={projeto.case}>📁 {projeto.titulo}</span>}
-        {pdi && <span className="fc-semrelogio" title="As estrelas dos desafios contam para a promoção pelo PDI">★ conta pra promoção</span>}
+        {pdi && !lv.certificacao && <span className="fc-semrelogio" title="As estrelas dos desafios contam para a promoção pelo PDI">★ conta pra promoção</span>}
+        {lv.certificacao && <span className="fc-semrelogio" title="Certificação é estudo: não paga, não gasta horas do emprego e não conta para cargo">🎓 conta pra aura</span>}
         <ol className="fc-passos">
           {paginas.map((x, i) => (
             <li key={i} className={`${i === pag ? 'on' : ''}${i < pag ? ' feito' : ''}`} onClick={() => irPara(i)} title={x === 'desafio' ? 'O desafio' : x.titulo}>

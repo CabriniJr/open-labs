@@ -47,6 +47,11 @@ func TestCertificacaoForaDoTycoon(t *testing.T) {
 	prog["lpp1-01-aula"] = 1
 	prog["lpp1-02-disco-fantasma"] = 2
 	tv = destravasNa(ls, prog, 0, false, "")
+	if got := travaDe(ls, tv, "lpp1-03-prova"); got != TravaAnterior {
+		t.Fatalf("prova antes do último desafio: trava %q", got)
+	}
+	prog["lpp1-03-porta-fantasma"] = 2
+	tv = destravasNa(ls, prog, 0, false, "")
 	if got := travaDe(ls, tv, "lpp1-03-prova"); got != "" {
 		t.Fatalf("prova depois da trilha: trava %q", got)
 	}

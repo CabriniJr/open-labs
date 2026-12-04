@@ -1,0 +1,136 @@
+id: otp1-04-prova
+ato: 90
+ato_titulo: 'Certificação OTP-1'
+ordem: 4
+certificacao: otp-1
+prova: true
+pedido:
+  de: Banca da OTP-1
+  texto: 'Prova prática. Plantão de domingo: o Collector da loja caiu na madrugada depois de uma "melhoria" e não volta. O painel de pedidos está vazio, os logs sumiram e o jurídico já mandou e-mail. Sem dica, sem cola, com o Livro fechado.'
+titulo: 'Prova da OTP-1'
+briefing: >
+  O Collector do coletor não sobe. Quando subir, a loja tem que entregar os
+  três sinais: as métricas de pedidos no Prometheus (coletor:8889), os traces
+  sem o atributo cliente.cpf e os logs com o CPF do corpo mascarado
+  (cpf=***). Passa quem termina dentro do tempo.
+viewport: rede
+nos:
+  - { nome: coletor, ip: 10.77.0.21, memoria_mb: 640 }
+  - { nome: loja, ip: 10.77.0.22, memoria_mb: 160 }
+baixar:
+  coletor:
+    - url: https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.166.0/otelcol-contrib_0.166.0_linux_amd64.tar.gz
+      sha256: 928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391
+anexos:
+  coletor:
+    /usr/local/bin/coletor: otel/coletor
+  loja:
+    /opt/loja/emissor.py: otel/emissor.py
+    /usr/local/bin/loja: otel/loja
+    /root/span.json: otel/span.json
+arquivos:
+  coletor:
+    /etc/otelcol/config.yaml: |
+      # "Melhoria" de sábado: Prometheus na porta padrão e o receiver "mais seguro".
+      receivers:
+        otlp:
+          protocols:
+            http:
+              endpoint: 127.0.0.1:4318
+      processors:
+        batch:
+          timeout: 1s
+      exporters:
+        file/traces:
+          path: /var/log/otel/traces.json
+        file/logs:
+          path: /var/log/otel/logs.json
+        prometheus:
+          endpoint: 0.0.0.0:8888
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [file/traces]
+          metrics:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [prometheus]
+  loja:
+    /etc/loja/otel.env: |
+      OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4318
+      OTEL_SERVICE_NAME=checkout
+      LOJA_SINAIS=traces,metrics
+preparo:
+  coletor:
+    - 'chmod +x /usr/local/bin/coletor; tar xzf /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz -C /usr/local/bin otelcol-contrib'
+    - 'coletor start || true'
+  loja:
+    - 'chmod +x /usr/local/bin/loja; loja start'
+objetivos:
+  - id: metricas
+    texto: Da loja, as métricas pedidos_total aparecem em http://coletor:8889/metrics
+    check: { tipo: http, de: loja, url: 'http://coletor:8889/metrics', contem: pedidos_total }
+  - id: traces
+    texto: Os traces do checkout chegam sem o atributo cliente.cpf
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: 'POST /checkout', sem: 'cliente\.cpf' }
+  - id: logs
+    texto: Os logs chegam no logs.json com o CPF mascarado
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/logs.json, ultimas: 5, regex: 'pagamento recusado cpf=\*\*\*', sem: 'cpf=\d' }
+  - id: vivo
+    texto: O Collector está rodando
+    check: { tipo: processo, no: coletor, regex: 'otelcol-contrib\s+--config', depois: logs }
+dicas: []
+tempo_max: 900
+conclusao: >
+  A trilha inteira num plantão: o Collector que não sobe por causa da própria
+  porta de telemetria, o receiver que só escuta em localhost, o sinal sem
+  pipeline, a aplicação que nem mandava logs e a política de privacidade no
+  caminho. É isso que a OTP-1 certifica.
+mentor:
+  intro:
+    - 'Prova. Eu fico quieto: sem dica, sem cola e com o Livro fechado.'
+    - 'Lembra do método: o log do Collector diz por que não sobe, o curl divide o caminho, e cada sinal precisa de pipeline nos dois lados.'
+  armadilhas:
+    - cmd: '^(pkill|killall)\s|^kill\s+-9'
+      fala: ['Na prova também vale: `coletor restart` para direito e espera o lote sair.']
+    - saida: 'address already in use'
+      fala: ['Porta ocupada. Mas quem ocupa, se o Collector nem subiu? Pensa no que o próprio Collector abre quando nasce.']
+manual:
+  - titulo: O que a prova cobra
+    anotar:
+      - '`tail /var/log/otel/coletor.log`: por que não sobe'
+      - '`curl` da loja divide o caminho; `ss -ltnp` no coletor diz onde escuta'
+      - 'cada sinal precisa de pipeline no Collector **e** de a aplicação mandar'
+    texto: |
+      A prova junta a trilha num plantão só, sem nada novo:
+
+      - o Collector não sobe e o log diz por quê
+      - o receiver precisa ser alcançável pela loja
+      - cada sinal (métricas, traces, logs) tem o seu pipeline, e a loja precisa mandar
+      - a privacidade é feita no Collector (attributes e transform)
+    snippets:
+      - cmd: 'tail -1 /var/log/otel/coletor.log'
+        no: coletor
+        saida: |
+          'processors' unknown type: "batchh" for id: "batchh" (valid values: [... batch ...])
+        nota: 'o log do Collector sempre diz qual componente e o que deu errado: comece por ele'
+  - titulo: Em produção
+    anotar:
+      - 'mudança de config passa por `otelcol-contrib validate` e por um teste de ponta a ponta'
+      - 'porta 8888 é da telemetria interna: o exporter prometheus usa outra (8889 é o costume)'
+    texto: |
+      O plantão da prova é real: "melhoria" de config sem teste de ponta a ponta derruba o Collector, e sem Collector não tem painel, nem log, nem trace.
+
+      Em produção a config vai num repositório, passa pelo `validate` no CI e sobe primeiro num ambiente de teste com um span de fumaça.
+    demo:
+      - cmd: 'otelcol-contrib validate --config config.yaml && echo valido'
+        no: notebook
+        saida: 'valido'
+        nota: 'válido não é funcionando: a config da prova também passava aqui'
+cola:
+  - { cmd: 'tail /var/log/otel/coletor.log', faz: 'por que não sobe' }
+  - { cmd: 'ss -ltnp', faz: 'quem escuta onde' }
+  - { cmd: 'coletor restart', faz: 'aplica a config' }
+  - { cmd: 'loja restart', faz: 'aplica o otel.env' }

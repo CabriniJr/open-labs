@@ -62,5 +62,43 @@ nada novo.
 3. **Prova:** um serviço congelado (State T) e outro segurando um log apagado,
    com relógio, sem dica e com o Livro fechado.
 
-Próximas trilhas (fora desta fatia): rede por dentro (`ss`, `tcpdump`, `dig`)
-e Kubernetes a fundo.
+   Antes da prova entra um segundo desafio, "A porta ocupada por um
+   fantasma": um processo disfarçado de `[kworker]` segura a 8080 e um pai
+   disfarçado o ressuscita (`ss -ltnp`, `/proc/<pid>/exe`, PPid, matar o pai
+   antes do filho). A prova passa a juntar os três casos, em 15 min.
+
+## A segunda: OTP-1 · Observabilidade de Plantão: o Collector por dentro
+
+Pedido de 2026-12-04: casos mais enrolados, no estilo das provas de
+certificação, com foco em duas trilhas (Linux e OpenTelemetry). Emissor
+inventado: Academia do Sinal Aberto. Duas máquinas: `coletor` (o Collector
+oficial, `otelcol-contrib` v0.166.0) e `loja` (um emissor OTLP/HTTP em
+Python que manda traces, métricas e logs, com CPF e token de propósito).
+
+1. **Aula:** conferir o download pelo `.sha256` publicado (que só traz o
+   hash), instalar, `validate`, abrir o receiver para a rede (o padrão é
+   localhost), pôr o exporter no pipeline, teste de fumaça com curl, apontar
+   a loja para o Collector.
+2. **Desafio "Tá tudo verde":** quatro defeitos em fila (porta gRPC na loja,
+   receiver em localhost, exporter fora do pipeline, serviço sem nome).
+3. **Desafio "O e-mail do jurídico":** LGPD e custo no Collector:
+   `attributes` (apaga cliente.cpf), `transform` com OTTL (mascara token e
+   CPF), `filter` (/saude e DEBUG), `memory_limiter` primeiro da fila.
+4. **Prova:** o Collector não sobe (o exporter prometheus na 8888, a porta
+   da telemetria interna dele), receiver em 127.0.0.1, logs sem pipeline e
+   a loja sem mandar logs, mais a política de privacidade. 15 min.
+
+## O que a engine ganhou para isso
+
+- `baixar:` numa fase: um arquivo oficial (https) com sha256, baixado uma
+  vez para o volume `sj-cache` (montado em `/var/cache/sj` em toda máquina)
+  e conferido antes de usar. Download pela metade nunca vira cache.
+- `anexos:` arquivos compartilhados entre fases, em `engine/anexos/`
+  (o emissor da loja, os "systemctl de bolso" `coletor` e `loja`).
+- O check `arquivo` aceita `ultimas: N` (só as N últimas linhas, o que chegou
+  depois da correção) e `sem:` (uma regex que não pode aparecer).
+- Estrela de certificação não conta para cargo; na prova o Marcão só fala as
+  armadilhas da própria fase (as genéricas ensinam o caminho).
+
+Próximas trilhas: rede por dentro (`ss`, `tcpdump`, `dig`) e Kubernetes a
+fundo.

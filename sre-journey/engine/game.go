@@ -41,6 +41,11 @@ type Level struct {
 	// comandos que preparam a máquina antes do desafio (depois dos arquivos):
 	// um processo comendo CPU, um disco cheio, um serviço velho na porta
 	Preparo     map[string][]string `yaml:"preparo" json:"-"`
+	// downloads grandes (máquina → arquivos), feitos uma vez só e guardados
+	// no volume sj-cache (/var/cache/sj), conferidos pelo sha256 (baixar.go)
+	Baixar map[string][]Download `yaml:"baixar" json:"-"`
+	// máquina → destino → anexo (engine/anexos), ver anexos.go
+	Anexos map[string]map[string]string `yaml:"anexos" json:"-"`
 	Objetivos   []Objective         `yaml:"objetivos" json:"objetivos"`
 	Dicas       []string            `yaml:"dicas" json:"-"`
 	TempoMax    int                 `yaml:"tempo_max" json:"tempoMax"`
@@ -258,6 +263,21 @@ type Check struct {
 	Modo string `yaml:"modo"`
 	// logs: os Pods com este rótulo (app=web)
 	Seletor string `yaml:"seletor"`
+	// arquivo: só as N últimas linhas contam (o que chegou depois da correção)
+	Ultimas int `yaml:"ultimas"`
+	// arquivo: esta regex NÃO pode aparecer (o CPF que tinha que sumir)
+	Sem string `yaml:"sem"`
+}
+
+// conteudoConfere: tem o que precisa (regex) e não tem o que não pode (sem).
+func conteudoConfere(out, regex, sem string) bool {
+	if strings.TrimSpace(out) == "" {
+		return false
+	}
+	if regex != "" && !regexp.MustCompile(regex).MatchString(out) {
+		return false
+	}
+	return sem == "" || !regexp.MustCompile(sem).MatchString(out)
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -296,6 +316,27 @@ func (l *Level) validate() error {
 	if l.ID == "" || len(l.Nos) == 0 || len(l.Objetivos) == 0 {
 		return fmt.Errorf("fase precisa de id, nos e objetivos")
 	}
+	for no, m := range l.Anexos {
+		for _, nome := range m {
+			if _, err := anexo(nome); err != nil {
+				return fmt.Errorf("máquina %s: %w", no, err)
+			}
+		}
+	}
+	for no, ds := range l.Baixar {
+		achou := false
+		for _, n := range l.Nos {
+			achou = achou || n.Nome == no
+		}
+		if !achou {
+			return fmt.Errorf("baixar: a máquina %s não existe na fase", no)
+		}
+		for _, d := range ds {
+			if err := d.validar(); err != nil {
+				return err
+			}
+		}
+	}
 	if err := validarPar(l); err != nil {
 		return err
 	}
@@ -329,6 +370,9 @@ func (l *Level) validate() error {
 		case "historico", "arquivo":
 			if _, err := regexp.Compile(c.Regex); err != nil {
 				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
+			}
+			if _, err := regexp.Compile(c.Sem); err != nil {
+				return fmt.Errorf("objetivo %s: sem: %w", o.ID, err)
 			}
 		case "porta", "navegador":
 		case "processo":
@@ -797,8 +841,11 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 					return fmt.Errorf("baixando o k3s: %w", err)
 				}
 			}
-		} else if g.kube != nil {
-			spec.Binds = []string{kubeVolume + ":" + kubeBinDir + ":ro"}
+		} else {
+			spec.Binds = []string{cacheVolume + ":" + cacheDir}
+			if g.kube != nil {
+				spec.Binds = append(spec.Binds, kubeVolume+":"+kubeBinDir+":ro")
+			}
 		}
 		id, err := g.docker.CreateNode(c, spec)
 		if err != nil {
@@ -816,6 +863,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			if err := g.docker.PutFile(c, id, path.Dir(full), path.Base(full), []byte(content)); err != nil {
 				return fmt.Errorf("semeando %s em %s: %w", p, ln.Nome, err)
 			}
+		}
+		if err := g.baixar(ctx, id, ln.Nome, l.Baixar[ln.Nome]); err != nil {
+			return err
 		}
 		for _, cmd := range l.Preparo[ln.Nome] {
 			if _, _, err := g.docker.Run(c, id, "bash", "-c", cmd); err != nil {
@@ -1089,8 +1139,12 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 				return true
 			}
 		}
-		out, code, err := g.docker.Run(cctx, n.id, "cat", p)
-		return err == nil && code == 0 && regexp.MustCompile(c.Regex).MatchString(out)
+		ler := []string{"cat", p}
+		if c.Ultimas > 0 {
+			ler = []string{"tail", "-n", fmt.Sprint(c.Ultimas), p}
+		}
+		out, code, err := g.docker.Run(cctx, n.id, ler...)
+		return err == nil && code == 0 && conteudoConfere(out, c.Regex, c.Sem)
 	case "http":
 		return g.checkHTTP(cctx, c)
 	case "kube":

@@ -193,7 +193,18 @@ as fases em `engine/niveis/c-<sigla>-<ordem>-<slug>.yaml` com
   cada página usa pelo menos um comando que a própria página manda anotar.
   Nas certificações é obrigatório; na campanha o teste só conta as páginas
   que ainda não cumprem (`SJ_COERENCIA=1` lista quais são).
-- Jogue a trilha inteira no e2e próprio: `e2e/certificacoes.cjs`.
+- **Casos de certificação são enrolados:** vários defeitos em fila, um
+  escondendo o outro, e o "verde" enganando (processo de pé, dado não
+  chegando). Cada defeito tem que ser reproduzido de verdade antes de virar
+  fase (subir o cenário num container e ver o erro real).
+- Software de fora (o Collector do OTel) entra por `baixar:` com o sha256
+  oficial e fica no volume `sj-cache`. Arquivo usado por várias fases vai em
+  `engine/anexos/` e entra com `anexos:`.
+- Para "o que chegou depois da correção", use o check `arquivo` com
+  `ultimas: N`; para "isso não pode sair", `sem: <regex>`.
+- Jogue a trilha inteira no e2e próprio:
+  `SJ_TRILHA=LPP-1|OTP-1 node e2e/certificacoes.cjs` (cada comando diz em
+  que máquina é digitado).
 
 ## 4. O Marcão (mentor)
 

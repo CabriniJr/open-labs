@@ -1,18 +1,18 @@
 id: lpp1-03-prova
 ato: 90
 ato_titulo: 'Certificação LPP-1'
-ordem: 3
+ordem: 4
 certificacao: lpp-1
 prova: true
 pedido:
   de: Banca da LPP-1
-  texto: 'Prova da LPP-1. O node-1 tem dois problemas: o estoque parou de responder e o disco está enchendo. Resolva os dois sem reiniciar nenhum serviço. Sem dica, sem cola, Livro fechado. Só você e o seu caderno.'
+  texto: 'Prova da LPP-1. Segunda-feira, node-1: o estoque parou de responder, o disco está enchendo e a vitrine não sobe depois do deploy. Resolva os três sem reiniciar nenhum serviço que estava funcionando. Sem dica, sem cola, Livro fechado. Só você e o seu caderno.'
 titulo: 'Prova da LPP-1'
 briefing: >
-  Dois serviços no node-1. O estoque está de pé mas não faz nada. O
-  relatorios segura um log que alguém apagou. Ponha o estoque para rodar de
-  novo e devolva o disco, sem reiniciar nenhum dos dois. Passa quem termina
-  dentro do tempo.
+  Três problemas no node-1. O estoque está de pé mas não faz nada. O
+  relatorios segura um log que alguém apagou. A vitrine não consegue a porta
+  8080. Ponha o estoque para rodar de novo e devolva o disco sem reiniciar
+  nenhum dos dois, e suba a vitrine. Passa quem termina dentro do tempo.
 nos:
   - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
 arquivos:
@@ -32,12 +32,38 @@ arquivos:
           with open(f"/run/{nome}.batida", "w") as b:
               b.write("ok\n")
           time.sleep(1)
+    /opt/servicos/vitrine.py: |
+      # a vitrine da loja: responde na 8080. Se a porta estiver ocupada, anota no
+      # log e desiste (como quase todo serviço de verdade).
+      import http.server, socketserver, sys, time
+      class H(http.server.BaseHTTPRequestHandler):
+          def do_GET(self):
+              self.send_response(200); self.end_headers(); self.wfile.write(b"vitrine ok\n")
+          def log_message(self, *a): pass
+      try:
+          srv = socketserver.TCPServer(("0.0.0.0", 8080), H)
+      except OSError as e:
+          open("/var/log/vitrine.log", "a").write(time.strftime("%H:%M:%S ") + f"vitrine: não deu para abrir a 8080: {e}\n")
+          sys.exit(1)
+      open("/var/log/vitrine.log", "a").write(time.strftime("%H:%M:%S ") + "vitrine: no ar na 8080\n")
+      srv.serve_forever()
+    /usr/local/bin/vitrine: |
+      #!/bin/bash
+      # vitrine start: sobe a vitrine em segundo plano e mostra a última linha do log
+      setsid python3 /opt/servicos/vitrine.py > /dev/null 2>&1 < /dev/null &
+      sleep 1; tail -1 /var/log/vitrine.log
+    /usr/local/lib/.cache/k.sh: |
+      while true; do
+        bash -c "exec -a '[kworker/u4:2]' python3 -m http.server 8080" > /dev/null 2>&1
+        sleep 2
+      done
 preparo:
   node-1:
     - 'mkdir -p /opt/servicos && cp /root/servicos/app.py /opt/servicos/app.py'
     - 'setsid python3 /opt/servicos/app.py relatorios > /dev/null 2>&1 < /dev/null &'
     - 'setsid python3 /opt/servicos/app.py estoque > /dev/null 2>&1 < /dev/null &'
-    - 'sleep 3; rm -f /var/log/relatorios.log; kill -STOP $(pgrep -f "^python3 /opt/servicos/app.py estoque"); sleep 1; rm -f /run/estoque.batida'
+    - 'chmod +x /usr/local/bin/vitrine; setsid bash -c "exec -a \"[kthreadd/2]\" bash /usr/local/lib/.cache/k.sh" > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 3; rm -f /var/log/relatorios.log; kill -STOP $(pgrep -f "^python3 /opt/servicos/app.py estoque"); sleep 1; rm -f /run/estoque.batida; vitrine > /dev/null'
 objetivos:
   - id: acordou
     texto: O estoque voltou a trabalhar
@@ -51,12 +77,19 @@ objetivos:
   - id: relatorios-vivo
     texto: O relatorios continua rodando (sem reiniciar)
     check: { tipo: processo, no: node-1, regex: 'app\.py relatorios', depois: disco }
+  - id: fantasma
+    texto: Quem ocupava a 8080 (e quem o ressuscitava) saiu do ar
+    check: { tipo: processo, no: node-1, regex: 'k\.sh|http\.server 8080', ausente: true }
+  - id: vitrine
+    texto: A vitrine está no ar na 8080
+    check: { tipo: porta, no: node-1, porta: 8080, depois: fantasma }
 dicas:
   - 'Na prova não tem dica.'
-tempo_max: 600
+tempo_max: 900
 conclusao: >
-  Você leu os dois processos por dentro e resolveu sem reiniciar nada: um
-  estava congelado (T) e o outro segurava um arquivo sem nome. É isso que a
+  Você leu os processos por dentro e resolveu sem reiniciar quem não devia:
+  um estava congelado (T), outro segurava um arquivo sem nome, e o dono da
+  porta era um disfarce com um pai que o ressuscitava. É isso que a
   LPP-1 certifica.
 desbloqueia: 'Certificado LPP-1'
 mentor:
@@ -68,9 +101,11 @@ mentor:
     estoque-vivo: 'Mesmo PID de antes: ninguém reiniciou.'
     disco: 'Disco devolvido pelo fd.'
     relatorios-vivo: 'E o relatorios nem percebeu.'
+    fantasma: 'Pai e filho fora. Ninguém mais ressuscita nada na 8080.'
+    vitrine: 'Vitrine no ar.'
   armadilhas:
     - cmd: '^(pkill|killall)\s|^kill\s+(-9\s+|-KILL\s+|-TERM\s+|-15\s+)?\d+\s*$'
-      fala: ['Matar não é resolver: o pedido é sem reiniciar. Olha o State antes.']
+      fala: ['Antes de matar, confere quem é (`ls -l /proc/<pid>/exe`, o PPid). Estoque e relatorios não podem reiniciar.']
     - cmd: '^:?\s*>\s*/var/log/relatorios\.log'
       fala: ['Esse arquivo é novo. O relatorios escreve no antigo, o (deleted).']
 manual:
@@ -78,6 +113,7 @@ manual:
     anotar:
       - 'serviço que não responde: `ps -o pid,stat,cmd -p <pid>` ou `grep State /proc/<pid>/status` (T = parado, acorda com `kill -CONT`)'
       - 'disco que o du não acha: find nos fd, stat -L, esvazia pelo fd'
+      - 'porta ocupada: `ss -ltnp`, `/proc/<pid>/exe`, PPid; mata o pai e depois o filho'
     texto: |
       A prova junta a trilha inteira: **ler o estado** de um processo e **ler os arquivos que ele segura**, e resolver sem reiniciar.
 

@@ -88,6 +88,11 @@ func (g *Game) itemDoKit(id string) (ItemDoKit, bool) {
 // componentes do kit que ela usa por cima (a sua versão ganha).
 func (g *Game) arquivosDo(l *Level, no string) map[string]string {
 	out := map[string]string{}
+	for p, nome := range l.Anexos[no] {
+		if c, err := anexo(nome); err == nil {
+			out[p] = c
+		}
+	}
 	for p, c := range l.Arquivos[no] {
 		out[p] = c
 	}

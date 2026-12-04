@@ -1,0 +1,201 @@
+id: lpp1-03-porta-fantasma
+ato: 90
+ato_titulo: 'Certificação LPP-1'
+ordem: 3
+certificacao: lpp-1
+pedido:
+  de: Banca da LPP-1
+  texto: 'Caso de treino: depois do deploy, a vitrine da loja não sobe ("Address already in use"). Alguém já matou "o processo da porta" duas vezes e ele voltou. No ps só aparece coisa com cara de kernel.'
+titulo: 'A porta ocupada por um fantasma'
+briefing: >
+  A vitrine precisa da porta 8080 no node-1, e alguma coisa está segurando a
+  porta. Quem segura se disfarça de thread do kernel e volta sempre que
+  morre. Descubra quem é de verdade, quem o ressuscita, tire os dois do
+  caminho e suba a vitrine.
+viewport: rede
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    /opt/servicos/vitrine.py: |
+      # a vitrine da loja: responde na 8080. Se a porta estiver ocupada, anota no
+      # log e desiste (como quase todo serviço de verdade).
+      import http.server, socketserver, sys, time
+      class H(http.server.BaseHTTPRequestHandler):
+          def do_GET(self):
+              self.send_response(200); self.end_headers(); self.wfile.write(b"vitrine ok\n")
+          def log_message(self, *a): pass
+      try:
+          srv = socketserver.TCPServer(("0.0.0.0", 8080), H)
+      except OSError as e:
+          open("/var/log/vitrine.log", "a").write(time.strftime("%H:%M:%S ") + f"vitrine: não deu para abrir a 8080: {e}\n")
+          sys.exit(1)
+      open("/var/log/vitrine.log", "a").write(time.strftime("%H:%M:%S ") + "vitrine: no ar na 8080\n")
+      srv.serve_forever()
+    /usr/local/bin/vitrine: |
+      #!/bin/bash
+      # vitrine start: sobe a vitrine em segundo plano e mostra a última linha do log
+      setsid python3 /opt/servicos/vitrine.py > /dev/null 2>&1 < /dev/null &
+      sleep 1; tail -1 /var/log/vitrine.log
+    /usr/local/lib/.cache/k.sh: |
+      while true; do
+        bash -c "exec -a '[kworker/u4:2]' python3 -m http.server 8080" > /dev/null 2>&1
+        sleep 2
+      done
+preparo:
+  node-1:
+    - 'chmod +x /usr/local/bin/vitrine'
+    - 'setsid bash -c "exec -a \"[kthreadd/2]\" bash /usr/local/lib/.cache/k.sh" > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 2; vitrine > /dev/null'
+objetivos:
+  - id: achou
+    texto: Descubra que processo segura a porta 8080
+    check: { tipo: historico, no: node-1, regex: 'ss\s+-\S*p|lsof\s|fuser\s' }
+  - id: exe
+    texto: Veja que programa ele é de verdade
+    check: { tipo: historico, no: node-1, regex: '/proc/\S+/(exe|comm)|ps\s.*\bcomm\b' }
+  - id: pai
+    texto: Tire do ar quem ressuscita o fantasma
+    check: { tipo: processo, no: node-1, regex: 'k\.sh', ausente: true, depois: achou }
+  - id: fantasma
+    texto: A porta 8080 fica livre do fantasma
+    check: { tipo: processo, no: node-1, regex: 'http\.server 8080', ausente: true, depois: pai }
+  - id: vitrine
+    texto: A vitrine sobe e escuta na 8080
+    check: { tipo: processo, no: node-1, regex: 'vitrine\.py', depois: fantasma }
+  - id: porta
+    texto: E a 8080 é dela
+    check: { tipo: porta, no: node-1, porta: 8080, depois: vitrine }
+dicas:
+  - 'O ps mostra o nome que o processo diz ter. O ss -ltnp mostra o PID dono da porta, e o /proc/<pid>/exe mostra o binário de verdade.'
+  - 'Matou e voltou com outro PID? Alguém está subindo de novo. Olha o PPid no /proc/<pid>/status.'
+  - 'ps -o pid,ppid,stat,cmd -p <pid>,<ppid> mostra os dois. Mate o pai primeiro, senão ele ressuscita o filho.'
+  - 'kill <ppid>; kill <pid>; depois vitrine (o comando) e ss -ltnp | grep 8080.'
+tempo_max: 600
+conclusao: >
+  O nome no ps é o que o processo diz ser; o /proc/<pid>/exe é o que ele é.
+  E quem volta depois de morto tem um pai cuidando dele: tira o pai, depois o
+  filho. Na prova vem isso, junto com o serviço congelado e o log apagado.
+desbloqueia: 'Prova da LPP-1'
+mentor:
+  intro:
+    - 'Caso de treino da banca: relógio, estrela e dica que custa estrela.'
+    - 'Dica de graça: o nome que aparece no ps é escolhido pelo próprio processo. A porta não mente.'
+  objetivos:
+    achou: 'O ss mostra "python3" segurando a 8080. E o ps chama esse mesmo PID de kworker. Um dos dois está mentindo.'
+    exe: 'O exe é um link para o binário que o kernel carregou. Esse não dá para disfarçar: é python3, não thread do kernel.'
+    pai: 'Sem o vigia, ninguém mais ressuscita. Repara que ele também estava disfarçado de kthreadd.'
+    fantasma: 'Porta livre. Agora é a vez de quem tinha direito a ela.'
+    vitrine: 'A vitrine subiu e dessa vez o log diz "no ar na 8080".'
+    porta: 'A 8080 é da vitrine. Num servidor de verdade, o próximo passo é descobrir como esse vigia foi parar ali.'
+  perguntas:
+    - pergunta: 'Thread do kernel de verdade aparece como?'
+      resposta:
+        - 'Entre colchetes no ps, sim, mas sem cmdline nenhuma (o /proc/<pid>/cmdline vem vazio), com PPid 2 (o kthreadd) e sem exe.'
+        - 'Processo com nome de kworker, PPid de um bash e exe apontando para python3 é disfarce.'
+  armadilhas:
+    - cmd: '^kill\s+-9\s+1\s*$|^kill\s+1\s*$'
+      fala: ['O PID 1 é o init da máquina. Matar ele derruba tudo. O alvo é o dono da porta e o pai dele.']
+    - saida: 'Address already in use'
+      fala: ['A porta ainda está ocupada. Confere com `ss -ltnp | grep 8080`: o PID mudou? Então alguém subiu de novo.']
+manual:
+  - titulo: 'Quem segura a porta'
+    links:
+      - titulo: "man7.org: ss(8)"
+        url: https://man7.org/linux/man-pages/man8/ss.8.html
+    anotar:
+      - '`ss -ltnp`: porta, endereço e o PID dono (users:)'
+      - '"Address already in use" = alguém já está na porta'
+      - 'o PID dono da porta é a pista que não mente'
+    texto: |
+      Dois processos não abrem a mesma porta. O segundo recebe **Address already in use** e, quase sempre, desiste.
+
+      O `ss -ltnp` lista as portas em LISTEN e, com o `-p`, quem é o dono: o nome que ele usa e o **PID**.
+    destaques:
+      - linha: 'LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*    users:(("python3",pid=11,fd=3))'
+        partes:
+          - trecho: '0.0.0.0:8080'
+            nota: 'a porta, em todas as interfaces'
+          - trecho: '"python3"'
+            nota: 'o nome do programa (o comm)'
+          - trecho: 'pid=11'
+            nota: 'o PID: daqui você vai para /proc/11'
+          - trecho: 'fd=3'
+            nota: 'a porta é um arquivo aberto também: o fd 3 dele'
+    snippets:
+      - cmd: 'tail -1 /var/log/vitrine.log; ss -ltnp | grep 8080'
+        no: node-1
+        saida: |
+          19:19:51 vitrine: não deu para abrir a 8080: [Errno 98] Address already in use
+          LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*    users:(("python3",pid=11,fd=3))
+        nota: 'a vitrine desistiu; o dono da porta é o PID 11'
+  - titulo: 'O nome mente, o exe não'
+    links:
+      - titulo: "man7.org: proc_pid_exe(5)"
+        url: https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html
+      - titulo: "man7.org: proc_pid_cmdline(5)"
+        url: https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html
+    anotar:
+      - '`/proc/<pid>/cmdline` é o que o processo diz (dá para trocar com `exec -a`)'
+      - '`ls -l /proc/<pid>/exe` aponta para o binário de verdade'
+      - '`grep PPid /proc/<pid>/status`: quem é o pai'
+    texto: |
+      O nome que o `ps` mostra vem da linha de comando, e o processo escolhe o primeiro pedaço dela (o `exec -a` do bash faz isso). Malware e gambiarra adoram se chamar `[kworker]`.
+
+      O `exe` não dá para escolher: é o link para o arquivo que o kernel carregou. E o `PPid` diz quem criou o processo.
+    snippets:
+      - cmd: 'ps -o pid,ppid,stat,cmd -p 11; ls -l /proc/11/exe; grep PPid /proc/11/status'
+        no: node-1
+        saida: |2
+              PID    PPID STAT CMD
+               11       9 S    [kworker/u4:2] -m http.server 8080
+          lrwxrwxrwx. 1 root root 0 Dec  4 19:19 /proc/11/exe -> /usr/bin/python3.12
+          PPid:	9
+        nota: 'cara de kworker, corpo de python3, e filho do PID 9'
+  - titulo: 'Quem ressuscita'
+    links:
+      - titulo: "man7.org: kill(1)"
+        url: https://man7.org/linux/man-pages/man1/kill.1.html
+    anotar:
+      - 'matou e voltou com **outro PID** = tem um pai subindo de novo'
+      - '`kill <ppid>` primeiro, depois `kill <pid>`'
+      - '`ss -ltnp | grep 8080` confere que a porta ficou livre'
+    texto: |
+      Processo que volta sozinho tem quem cuide dele: um loop num script, um supervisor, o systemd com `Restart=always`. Matar só o filho não adianta: o pai sobe outro.
+
+      A ordem é: tira o **pai** (ninguém mais ressuscita), depois o **filho** (a porta fica livre).
+    snippets:
+      - cmd: 'kill 11; sleep 3; ss -ltnp | grep 8080'
+        no: node-1
+        saida: 'LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*    users:(("python3",pid=30,fd=3))'
+        nota: 'voltou, agora PID 30: o pai subiu outro'
+      - cmd: 'kill 9; kill 30; sleep 3; ss -ltnp | grep 8080 || echo porta livre'
+        no: node-1
+        saida: 'porta livre'
+        nota: 'pai primeiro, filho depois'
+  - titulo: Em produção
+    links:
+      - titulo: "systemd.service: Restart="
+        url: https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html
+    anotar:
+      - 'em servidor com systemd, o "pai" costuma ser uma unit com `Restart=always`'
+      - '`systemctl status <pid>` diz de que unit o processo é'
+      - 'o `ss -ltnp` + `/proc/<pid>/exe` é o começo de toda investigação de segurança'
+    texto: |
+      Na vida real, quem ressuscita é o **systemd**: uma unit com `Restart=always`. O `systemctl status <PID>` diz a que unit o processo pertence, e o certo é parar a unit, não o processo.
+
+      Processo disfarçado de thread do kernel é sinal clássico de máquina comprometida: depois de liberar a porta, o trabalho é descobrir como ele chegou ali.
+    demo:
+      - cmd: 'ss -ltnp | grep 8080; ls -l /proc/30/exe'
+        no: notebook
+        saida: |
+          LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*    users:(("python3",pid=30,fd=3))
+          lrwxrwxrwx. 1 root root 0 Dec  4 19:19 /proc/30/exe -> /usr/bin/python3.12
+        nota: 'porta e exe: as duas pistas que não mentem'
+cola:
+  - { cmd: 'ss -ltnp', faz: 'quem escuta e o PID dono' }
+  - { cmd: 'ls -l /proc/<pid>/exe', faz: 'o binário de verdade' }
+  - { cmd: "tr '\\0' ' ' < /proc/<pid>/cmdline", faz: 'a linha de comando (o que ele diz)' }
+  - { cmd: 'grep PPid /proc/<pid>/status', faz: 'quem é o pai' }
+  - { cmd: 'ps -o pid,ppid,stat,cmd -p <pid>', faz: 'o processo em uma linha' }
+  - { cmd: 'vitrine', faz: 'sobe a vitrine' }

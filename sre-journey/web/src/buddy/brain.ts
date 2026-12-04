@@ -246,6 +246,8 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       const daFase = lv.mentor?.armadilhas ?? [];
       const a = armadilhaPara(g, daFase);
       if (!a) return;
+      // na prova o Marcão só avisa o que a banca escreveu: a armadilha genérica ensina o caminho
+      if (lv.prova && !daFase.includes(a)) return;
       if (daFase.includes(a)) { clearTimeout(pendente); falar(a); return; }
       clearTimeout(pendente);
       pendente = window.setTimeout(() => falar(a), 800);

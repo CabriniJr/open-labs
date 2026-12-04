@@ -88,10 +88,19 @@ func (g *Game) salvarEco() {
 	_ = os.WriteFile(g.ecoPath(), b, 0o644)
 }
 
+// estrelas: as da campanha. Certificação é estudo e não conta para cargo.
 func (g *Game) estrelas() int {
+	cert := map[string]bool{}
+	for _, l := range g.levels {
+		if l.Certificacao != "" {
+			cert[l.ID] = true
+		}
+	}
 	n := 0
-	for _, s := range g.progress {
-		n += s
+	for id, s := range g.progress {
+		if !cert[id] {
+			n += s
+		}
 	}
 	return n
 }
