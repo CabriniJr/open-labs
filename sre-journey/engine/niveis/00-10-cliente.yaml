@@ -2,6 +2,9 @@ id: linux-cliente
 ato: 0
 ato_titulo: Linux
 ordem: 10
+pedido:
+  de: Cliente da cooperativa
+  texto: 'Oi, a página de vocês só abre no computador de vocês? Aqui de fora não aparece nada.'
 titulo: Cliente e servidor
 briefing: >
   O servidor que você escreveu está no node-1. Agora ele precisa atender
@@ -67,7 +70,7 @@ conclusao: >
   atravessa a rede, com um código de status na volta. Todo serviço que você
   vai subir neste jogo, até um Pod no Kubernetes, é isso, com mais camadas por
   cima. E a página da cooperativa agora está em produção: abra a Nuvenzinha.
-desbloqueia: 'Fase 11: O container por dentro'
+desbloqueia: 'Desafio: O container por dentro'
 mentor:
   intro:
     - 'O servidor é o seu, da fase anterior. Agora quem pede é outra máquina: o **node-2**.'

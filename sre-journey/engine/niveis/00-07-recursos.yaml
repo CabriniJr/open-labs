@@ -2,6 +2,9 @@ id: linux-recursos
 ato: 0
 ato_titulo: Linux
 ordem: 7
+pedido:
+  de: Financeiro
+  texto: 'A conta de luz do datacenter subiu e o node-1 está uma carroça. Alguém está gastando o que não devia. Acha e corta.'
 titulo: Memória, CPU e disco
 briefing: >
   O node-1 está lento e a conta de luz do datacenter subiu. Veja quanta
@@ -45,7 +48,7 @@ conclusao: >
   fatia deles e tem um teto; passar do teto de memória mata o processo, e
   disco cheio derruba a máquina inteira. Na fase 11 você vai ver de onde vem
   esse teto.
-desbloqueia: 'Fase 8: Endereço e nome'
+desbloqueia: 'Desafio: Endereço e nome'
 mentor:
   intro:
     - 'Reclamação do financeiro: a conta subiu e o node-1 está lerdo. Máquina parada não deveria esquentar.'

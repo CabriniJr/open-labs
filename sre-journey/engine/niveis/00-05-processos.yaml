@@ -2,6 +2,7 @@ id: linux-processos
 ato: 0
 ato_titulo: Linux
 ordem: 5
+tutorial: 3
 titulo: Processos
 briefing: >
   Um programa parado no disco não faz nada. Quando roda, vira um processo:
@@ -34,7 +35,7 @@ conclusao: >
   `kill` não "mata", ele manda um sinal (o TERM, por padrão) e o processo
   decide como sair. Um servidor é só um processo que não termina: é o que
   você vai escrever daqui a pouco.
-desbloqueia: 'Fase 6: Variáveis de ambiente'
+desbloqueia: 'Tutorial 4: O primeiro servidor (em Go)'
 mentor:
   intro:
     - 'Lembra das luzinhas no rack? Cada uma é um **processo**. Hoje você vai criar uma e apagar ela. Com as próprias mãos.'

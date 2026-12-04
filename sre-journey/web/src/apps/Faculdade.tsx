@@ -49,7 +49,7 @@ export function Faculdade({ fase }: { fase?: string }) {
   // o Marcão dá a aula: uma fala por página
   useEffect(() => {
     if (!p) return;
-    if (p === 'desafio') buddy.say([{ text: 'Última coisa antes do desafio: lê o que ele pede e confere se o seu caderno dá conta. Começou, o Livro fecha.', mood: 'point' }], { interrupt: true });
+    if (p === 'desafio') buddy.say([{ text: lv?.pedido ? `${lv.pedido.de === 'Marcão' ? 'Esse pedido é meu' : `Pedido de ${lv.pedido.de}`}. Lê com calma, confere se o seu caderno dá conta. Começou, o Livro fecha.` : 'Última coisa antes do desafio: lê o que ele pede e confere se o seu caderno dá conta. Começou, o Livro fecha.', mood: 'point' }], { interrupt: true });
     else buddy.say([{ text: falaDaPagina(p, pag === 0), mood: 'point' }], { interrupt: true });
   }, [p, pag]);
 
@@ -106,6 +106,7 @@ export function Faculdade({ fase }: { fase?: string }) {
             <>
               <header><small>Capítulo {lv.ordem} · {lv.titulo}</small><h2>O desafio</h2></header>
               <div className="lb-texto">
+                {lv.pedido && <blockquote className="fc-pedido"><b>📨 {lv.pedido.de}</b>{lv.pedido.texto}</blockquote>}
                 <p>{lv.briefing}</p>
                 <ol className="lb-objs">{lv.objetivos?.map((o) => <li key={o}>{o}</li>)}</ol>
                 <p className="lb-dim">Quando você começar: as máquinas sobem, o relógio conta para as estrelas, e o Livro fica trancado até você terminar. A consulta é o seu caderno de papel.</p>

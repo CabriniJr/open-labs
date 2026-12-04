@@ -2,6 +2,9 @@ id: k8s-07-limites
 ato: 1
 ato_titulo: Kubernetes
 ordem: 5
+pedido:
+  de: Financeiro
+  texto: 'O relatório do mês não sai: o Pod vive morrendo. E o Kubernetes diz que não tem memória reservada pra ele. Arruma isso que eu preciso fechar o mês.'
 titulo: Limites de memória
 briefing: >
   O relatório do mês carrega 100 MB de pedidos na memória antes de começar a

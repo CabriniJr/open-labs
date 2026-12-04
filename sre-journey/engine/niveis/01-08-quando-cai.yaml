@@ -2,6 +2,9 @@ id: k8s-05-quando-cai
 ato: 1
 ato_titulo: Kubernetes
 ordem: 8
+pedido:
+  de: Plantão
+  texto: 'Alguém aplicou um app.yaml e nada sobe. O STATUS está gritando. Quem descobrir primeiro o porquê ganha café.'
 titulo: Quando uma peça cai
 briefing: >
   Alguém da cooperativa deixou um app.yaml com dois Deployments, e nenhum dos

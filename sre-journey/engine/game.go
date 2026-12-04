@@ -46,8 +46,12 @@ type Level struct {
 	TempoMax    int                 `yaml:"tempo_max" json:"tempoMax"`
 	Conclusao   string              `yaml:"conclusao" json:"conclusao"`
 	Desbloqueia string              `yaml:"desbloqueia" json:"desbloqueia"`
-	Mentor      Mentor              `yaml:"mentor" json:"mentor"`
-	Coletaveis  []Coletavel         `yaml:"coletaveis" json:"-"`
+	// posição no tutorial (1..6; 0 = desafio do trabalho, que só abre depois
+	// do tutorial e da entrevista de Estagiário) e quem pede o desafio
+	Tutorial   int         `yaml:"tutorial" json:"tutorial,omitempty"`
+	Pedido     *Pedido     `yaml:"pedido" json:"pedido,omitempty"`
+	Mentor     Mentor      `yaml:"mentor" json:"mentor"`
+	Coletaveis []Coletavel `yaml:"coletaveis" json:"-"`
 	// lente com que o viewport abre a fase: fisico (padrão) ou rede
 	Viewport string `yaml:"viewport" json:"viewport"`
 	// lentes das dimensões do cluster que a fase libera: nome → objetivo que
@@ -489,6 +493,12 @@ func (g *Game) findLevel(id string) *Level {
 	return nil
 }
 
+// Pedido: o desafio chega como trabalho. Quem pede e por quê, na voz de quem pede.
+type Pedido struct {
+	De    string `yaml:"de" json:"de"`
+	Texto string `yaml:"texto" json:"texto"`
+}
+
 type LevelInfo struct {
 	ID        string `json:"id"`
 	Ato       int    `json:"ato"`
@@ -504,17 +514,79 @@ type LevelInfo struct {
 	// para a Faculdade mostrar o que o desafio vai pedir antes de começar
 	Briefing  string   `json:"briefing,omitempty"`
 	Objetivos []string `json:"objetivos,omitempty"`
+	Tutorial  int      `json:"tutorial,omitempty"`
+	Pedido    *Pedido  `json:"pedido,omitempty"`
+	// por que está trancada, quando está: tutorial | entrevista | anterior
+	Trava string `json:"trava,omitempty"`
+}
+
+// TRAVA_*: por que uma fase ainda não abriu.
+const (
+	TravaTutorial   = "tutorial"   // o desafio espera o tutorial acabar
+	TravaEntrevista = "entrevista" // tutorial feito, falta passar na entrevista de Estagiário
+	TravaAnterior   = "anterior"   // a fase anterior (do tutorial ou dos desafios) não foi feita
+)
+
+// destravas: quem está aberto. O tutorial anda em ordem; os desafios do
+// trabalho só depois do tutorial e de estar empregado, também em ordem.
+// Fase já feita nunca tranca (fase nova no meio não tira nada de ninguém).
+func destravas(levels []*Level, progress map[string]int, empregado, tudo bool) []string {
+	trava := make([]string, len(levels))
+	tutorialFeito := true
+	for _, l := range levels {
+		if l.Tutorial > 0 && progress[l.ID] == 0 {
+			tutorialFeito = false
+		}
+	}
+	prevTut, prevDes := true, true
+	for i, l := range levels {
+		feita := progress[l.ID] > 0
+		switch {
+		case tudo || feita:
+		case l.Tutorial > 0 && !prevTut:
+			trava[i] = TravaAnterior
+		case l.Tutorial == 0 && !tutorialFeito:
+			trava[i] = TravaTutorial
+		case l.Tutorial == 0 && !empregado:
+			trava[i] = TravaEntrevista
+		case l.Tutorial == 0 && !prevDes:
+			trava[i] = TravaAnterior
+		}
+		if l.Tutorial > 0 {
+			prevTut = feita
+		} else {
+			prevDes = feita
+		}
+	}
+	return trava
+}
+
+// TutorialFeito: todas as fases do tutorial com estrela.
+func (g *Game) TutorialFeito() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.tutorialFeito()
+}
+
+func (g *Game) tutorialFeito() bool {
+	for _, l := range g.levels {
+		if l.Tutorial > 0 && g.progress[l.ID] == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (g *Game) Levels() []LevelInfo {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var out []LevelInfo
-	prevDone := true
-	for _, l := range g.levels {
+	travas := destravas(g.levels, g.progress, g.eco == nil || g.eco.Cargo > 0, g.unlockAll)
+	for i, l := range g.levels {
 		s := g.progress[l.ID]
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
-			Stars: s, Unlocked: g.unlockAll || prevDone || s > 0, Current: g.level != nil && g.level.ID == l.ID}
+			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
+			Tutorial: l.Tutorial, Pedido: l.Pedido}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -524,7 +596,6 @@ func (g *Game) Levels() []LevelInfo {
 		}
 		li.TemCola = len(l.Cola) > 0
 		out = append(out, li)
-		prevDone = s > 0
 	}
 	return out
 }

@@ -2,6 +2,7 @@ id: linux-01-ola-maquina
 ato: 0
 ato_titulo: Linux
 ordem: 1
+tutorial: 1
 titulo: Olá, máquina
 briefing: >
   A cooperativa de entregas acabou de ganhar um datacenter vazio, e você é a
@@ -38,7 +39,7 @@ conclusao: >
   Máquina, usuário, pasta: as três perguntas antes de qualquer comando. E
   quando não souber o que um comando faz, `--help`. Repare que você é o root:
   pode tudo aqui, o que vai ser um problema mais adiante.
-desbloqueia: 'Fase 2: Arquivos e pastas'
+desbloqueia: 'Tutorial 2: Arquivos e pastas'
 mentor:
   intro:
     - 'E aí, novato. Eu sou o Marcão, sênior aqui da cooperativa. Me colocaram pra te acompanhar. Ninguém me perguntou se eu queria.'

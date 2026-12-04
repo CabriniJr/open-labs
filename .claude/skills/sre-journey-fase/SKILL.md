@@ -30,13 +30,23 @@ na engine. O roteiro da campanha (o que cada fase ensina, em ordem) está em
 - Não copie conteúdo de outros jogos (Turing Complete é inspiração de formato,
   nunca de texto). Personagens e assets são originais.
 
+Tutorial × desafios: as 6 fases com `tutorial:` abrem em ordem e terminam na
+entrevista de Estagiário; o resto é **desafio do trabalho**, que só abre com o
+jogador contratado, em ordem de arquivo, e chega como um `pedido`. Fase nova
+de conceito novo é desafio (com pedido), não tutorial. `desbloqueia` diz
+`Tutorial N: …` ou `Desafio: …`.
+
 ## 2. A anatomia do YAML (nesta ordem)
 
 ```yaml
 id: linux-processos        # estável para sempre: é a chave do save (progresso, colas)
 ato: 0
 ato_titulo: Linux
-ordem: 3                   # destrava em ordem (ato, ordem); a anterior precisa estar feita
+ordem: 3                   # posição no ato (a ordem do arquivo é a ordem dos desafios)
+tutorial: 3                # só nas 6 do tutorial (1..6, em ordem); as outras são desafios
+pedido:                    # obrigatório em desafio: quem pede e por quê, na voz de quem pede
+  de: Financeiro           # Marcão, cliente, plantão, um time da cooperativa…
+  texto: 'A conta de luz subiu e o node-1 está uma carroça. Acha e corta.'
 titulo: Processos
 briefing: >                # 2–4 frases: a situação e o que fazer, sem comandos
 nos:                       # máquinas reais (containers); memoria_mb pesa no teto do jogo

@@ -2,6 +2,9 @@ id: linux-permissoes
 ato: 0
 ato_titulo: Linux
 ordem: 4
+pedido:
+  de: Segurança da cooperativa
+  texto: 'Auditoria: o deploy roda como root e o arquivo de senhas está aberto para qualquer um ler. Até sexta, por favor, antes que vire notícia.'
 titulo: Usuários e permissões
 briefing: >
   Até agora você fez tudo como root, o usuário que pode tudo. A cooperativa
@@ -48,7 +51,7 @@ conclusao: >
   chave de tudo: se o programa for invadido, o invasor também tem. Em
   plataforma o padrão é o contrário: cada coisa roda com o mínimo de poder que
   precisa.
-desbloqueia: 'Fase 5: Processos'
+desbloqueia: 'Desafio: Variáveis de ambiente'
 mentor:
   intro:
     - 'Confissão: até agora você foi **root** o tempo todo. Pode tudo. Apagar o sistema inteiro, inclusive.'

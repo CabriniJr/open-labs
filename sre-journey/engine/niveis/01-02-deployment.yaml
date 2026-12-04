@@ -2,6 +2,9 @@ id: k8s-03-deployment
 ato: 1
 ato_titulo: Kubernetes
 ordem: 2
+pedido:
+  de: Marcão
+  texto: 'A loja caiu porque um processo morreu e ninguém viu. No cluster isso não pode acontecer: três cópias, e quero ver uma morrer e voltar sozinha.'
 titulo: Deployment e réplicas
 briefing: >
   No Linux você subia um processo e, se ele morria, ficava morto. No
@@ -36,7 +39,7 @@ dicas:
   - '`kubectl get deploy,rs,pods` mostra os três níveis. `kubectl scale deployment web --replicas=3`.'
   - 'Copie o nome de um Pod do `kubectl get pods` e rode `kubectl delete pod <nome>`. Depois, `kubectl get pods` de novo.'
 tempo_max: 600
-desbloqueia: 'Fase 3: Service'
+desbloqueia: 'Desafio: Configuração e segredos'
 conclusao: >
   Você não subiu processo nenhum: você declarou quantos queria, e um
   controller fechou a diferença, até quando você apagou um Pod. Isso é o

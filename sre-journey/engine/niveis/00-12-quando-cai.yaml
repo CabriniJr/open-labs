@@ -2,6 +2,9 @@ id: linux-quando-cai
 ato: 0
 ato_titulo: Linux
 ordem: 12
+pedido:
+  de: Plantão
+  texto: 'Faltou luz e a loja não voltou. O script oficial está lá, o log também. Cliente ligando. Sobe em modo prod.'
 titulo: Quando o serviço não sobe
 briefing: >
   Faltou luz no datacenter e a loja da cooperativa não voltou. O jeito oficial
@@ -75,7 +78,7 @@ conclusao: >
   faltando, porta ocupada, recurso acabando. O método é sempre o mesmo: ler o
   log, consertar um problema, tentar de novo. Você acabou de fazer, numa
   máquina, o que vai fazer mil vezes com Pods em CrashLoopBackOff.
-desbloqueia: 'Ato 1: Kubernetes'
+desbloqueia: 'Desafio: Deployment e réplicas'
 mentor:
   intro:
     - 'Teste final do Linux, novato. A loja não voltou depois da queda de energia, e hoje eu não vou te dizer o porquê.'

@@ -2,6 +2,9 @@ id: linux-ambiente
 ato: 0
 ato_titulo: Linux
 ordem: 6
+pedido:
+  de: Time de produto
+  texto: 'A vitrine precisa trocar de nome e de cor sem ninguém mexer no código. E queremos testar a versão vermelha antes de decidir.'
 titulo: Variáveis de ambiente
 briefing: >
   O programa da vitrine da cooperativa lê o nome e a cor da loja de variáveis
@@ -50,7 +53,7 @@ conclusao: >
   O mesmo programa, sem mudar uma linha, vira a loja verde ou a vermelha. Em
   plataforma, é assim que a mesma imagem roda em teste e em produção: o código
   é igual, o ambiente muda.
-desbloqueia: 'Fase 7: Memória, CPU e disco'
+desbloqueia: 'Desafio: Memória, CPU e disco'
 mentor:
   intro:
     - 'Pergunta de entrevista: como a mesma imagem roda em teste e em produção com banco diferente? Resposta: **variável de ambiente**.'

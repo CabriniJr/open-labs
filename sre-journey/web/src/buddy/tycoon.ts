@@ -61,7 +61,13 @@ export function useBuddyTycoon() {
       } else if (/^O Marcão defendeu/.test(t)) {
         chama([{ text: 'Defendi no comitê e passou. Parabéns, de verdade. Agora a régua sobe junto.', mood: 'celebrate' }], false);
       } else if (/te contratou/.test(t)) {
-        chama([{ text: /pediu as contas/.test(t) ? 'Vai mesmo, né? Tá certo, salário é salário. Me manda o LinkedIn novo. (Eu vou junto, o jogo precisa de mim.)' : 'Contratado! Agora é crachá, avaliação a cada 30 dias e prod que é seu. Eu sou seu gerente, prazer.', mood: 'celebrate' }], true);
+        if (/pediu as contas/.test(t)) chama([{ text: 'Vai mesmo, né? Tá certo, salário é salário. Me manda o LinkedIn novo. (Eu vou junto, o jogo precisa de mim.)', mood: 'celebrate' }], true);
+        else if (once('contratado')) chama([
+          { text: 'Contratado! Crachá, salário, avaliação a cada 30 dias. Eu sou seu gerente, prazer. Acabou o tutorial.', mood: 'celebrate' },
+          { text: 'Daqui pra frente o trabalho chega como **desafio**: alguém pede (eu, o cliente, o financeiro), você aceita, resolve, e isso vira dinheiro, prod e **aura**.', mood: 'point' },
+          { text: 'Cada desafio traz um conceito novo e a aula dele vem antes, na Faculdade. O primeiro já está na fila: tem incidente no checkout.', mood: 'smug', actions: [{ label: 'Ver os desafios', primary: true, run: () => abrirApp('niveis') }] },
+        ], true);
+        else chama([{ text: 'Contratado! Crachá novo, régua nova. Eu continuo de olho.', mood: 'celebrate' }], true);
       } else if (/open to work/.test(t)) {
         chama([{ text: 'Vi seu "open to work". Não é pessoal, mas reprovou lá e ficou sem os dois. Freela até a próxima.', mood: 'annoyed' }], true);
       } else if (/demitido/i.test(t)) {

@@ -2,6 +2,9 @@ id: linux-texto
 ato: 0
 ato_titulo: Linux
 ordem: 3
+pedido:
+  de: Marcão
+  texto: 'Bem-vindo ao primeiro dia. Já tem incidente: o checkout deu erro a manhã toda. O log está aí, 240 linhas. Quero número, não achismo: quantos erros e de quem.'
 titulo: Texto e pipes
 briefing: >
   O checkout da cooperativa deu erro a manhã toda e ninguém sabe por quê. O
@@ -282,7 +285,7 @@ conclusao: >
   (uniq -c, wc -l). É assim que se faz a triagem de um incidente: o
   `kubectl logs api | grep ERROR` que você vai digitar no Kubernetes é este
   mesmo pipe.
-desbloqueia: 'Fase 4: Usuários e permissões'
+desbloqueia: 'Desafio: Usuários e permissões'
 mentor:
   intro:
     - 'Incidente de verdade, novato: o checkout passou a manhã dando erro. O que sobrou foi o **log**. 240 linhas.'

@@ -2,6 +2,9 @@ id: k8s-08-probes
 ato: 1
 ato_titulo: Kubernetes
 ordem: 6
+pedido:
+  de: Cliente da cooperativa
+  texto: 'A API de pedidos travou de novo e ficou parada a madrugada toda. O processo estava vivo, mas não respondia ninguém. Isso não pode se repetir.'
 titulo: Saúde (probes)
 briefing: >
   A API de pedidos tem um defeito: um pedido para /travar faz ela parar de

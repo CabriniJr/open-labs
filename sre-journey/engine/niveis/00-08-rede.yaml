@@ -2,6 +2,9 @@ id: linux-rede
 ato: 0
 ato_titulo: Linux
 ordem: 8
+pedido:
+  de: Marcão
+  texto: 'Chegou a segunda máquina. Antes de pendurar serviço nelas, quero ver você provar que uma acha a outra, pelo nome e pelo número.'
 titulo: Endereço e nome
 briefing: >
   Agora são duas máquinas no mesmo cabo. Antes de uma conversar com a outra,
@@ -36,7 +39,7 @@ conclusao: >
   aqui é o DNS do Docker. No Kubernetes, o nome de um Service vira endereço do
   mesmo jeito, pelo CoreDNS. Quando um nome não resolve, nada funciona, e é
   por aí que se começa a investigar.
-desbloqueia: 'Fase 9: O primeiro servidor (em Go)'
+desbloqueia: 'Desafio: Cliente e servidor'
 mentor:
   intro:
     - 'Duas máquinas agora. Repara no viewport: a lente **Rede** mostra a bridge, os IPs e quem fala com quem.'

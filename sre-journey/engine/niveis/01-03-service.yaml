@@ -2,7 +2,8 @@ id: k8s-04-service
 ato: 1
 ato_titulo: Kubernetes
 ordem: 3
-titulo: Service
+tutorial: 6
+titulo: Deployment e Service
 briefing: >
   Os Pods do web mudam de nome e de IP toda vez que morrem. Quem quer falar
   com eles precisa de um endereço que não muda: um Service. Aplique o web
@@ -67,17 +68,20 @@ dicas:
   - '`kubectl expose deployment web --port 80` cria o Service com o mesmo seletor. `kubectl get endpoints web` lista os Pods.'
   - '`kubectl port-forward svc/web 8080:80 &` e depois `curl localhost:8080`.'
 tempo_max: 600
-desbloqueia: 'Fase 4: Configuração e segredos'
+desbloqueia: 'A entrevista de Estagiário'
 conclusao: >
   O Service não conhece Pod nenhum pelo nome: ele procura pelo rótulo e
   entrega para quem estiver pronto. Pod morre, Pod nasce, o endereço do
   Service fica. Endpoint vazio é o primeiro lugar para olhar quando "o
-  Service não responde". Falta ensinar o app a receber configuração: é a próxima fase.
+  Service não responde". E com isso acabou o tutorial: você sabe entrar
+  numa máquina, mexer em arquivo, cuidar de processo, subir um servidor e
+  entregar ele num cluster. Próximo passo: a entrevista de Estagiário. Passou,
+  o trabalho começa a chegar como desafio.
 mentor:
   intro:
-    - 'Fase passada você viu: Pod morre e volta com **outro IP**. Então como alguém fala com ele?'
-    - 'Com um **Service**: um nome e um IP fixos na frente dos Pods. Hoje você cria um e manda tráfego por ele.'
-    - 'E dessa vez o web vem num arquivo, o `web.yaml`. Abre no editor antes de aplicar: é a mesma coisa que o `create deployment`, escrita.'
+    - 'Última fase do tutorial. Fecha esta e eu te indico pra vaga de **Estagiário**. Sem pressão. Muita pressão.'
+    - 'O web vem num arquivo, o `web.yaml`: um **Deployment**, "quero cópias deste programa". Abre no editor antes de aplicar.'
+    - 'Só que Pod morre e volta com **outro IP**. Quem fala com ele precisa de um **Service**: nome e IP fixos na frente dos Pods. Hoje você cria um.'
   objetivos:
     aplica: 'O `apply` leu o arquivo e criou o que faltava. Roda de novo e ele diz `unchanged`: aplicar é idempotente.'
     fixa: 'Na loja. O viewport também.'
@@ -109,6 +113,29 @@ mentor:
         - 'O kubectl abre a 8080 na estação e manda cada conexão pela API do Kubernetes até um Pod do Service.'
         - 'É ferramenta de depuração, não de produção. Para expor de verdade existem Service do tipo LoadBalancer e Ingress, assunto do Ato 4.'
 manual:
+  - titulo: Deployment em um minuto
+    anotar:
+      - 'Pod = o programa rodando (1+ containers, 1 IP); ninguém cria Pod na mão'
+      - 'Deployment → ReplicaSet → Pod: você pede N cópias, o cluster mantém N'
+      - '`kubectl apply -f arquivo.yaml` cria ou atualiza o que o arquivo descreve'
+    marcao: 'Última fase do tutorial. Primeiro o **Deployment**: você não roda o programa, você pede "quero N cópias" e o cluster corre atrás. Depois o Service, que dá endereço para elas.'
+    texto: |
+      O programa roda num **Pod**: um ou mais containers juntos, com um IP. Mas Pod sozinho, se morre, morre.
+
+      Por isso você descreve um **Deployment**: "quero N cópias deste container". Ele cria um **ReplicaSet**, que mantém exatamente N **Pods** vivos. Mata um e ele sobe outro, com **nome e IP novos**.
+
+      O jeito de produção é escrever isso num arquivo (manifesto) e mandar o cluster aplicar com `kubectl apply -f`. Rodar de novo o mesmo arquivo não duplica nada: o cluster compara o que está escrito com o que existe.
+    snippets:
+      - cmd: kubectl get deploy,rs,pods
+        no: estacao
+        saida: |
+          NAME                  READY   UP-TO-DATE   AVAILABLE
+          deployment.apps/ola   1/1     1            1
+          NAME                            DESIRED   CURRENT   READY
+          replicaset.apps/ola-6d8f9c7b5   1         1         1
+          NAME                      READY   STATUS    RESTARTS
+          pod/ola-6d8f9c7b5-x2kqp   1/1     Running   0
+        nota: 'o Pod carrega o nome do ReplicaSet, que carrega o do Deployment: dono → filho'
   - titulo: Service, um endereço fixo para Pods que mudam
     anotar:
       - 'Service = nome e IP fixos na frente de Pods que mudam'

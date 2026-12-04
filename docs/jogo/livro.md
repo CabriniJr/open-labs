@@ -66,31 +66,39 @@ na área de trabalho acompanha (digitando, apontando, joinha no fim).
 Cada fase ensina **um** conceito, e a seguinte usa o que a anterior ensinou.
 Nenhuma pede o que o Livro ainda não explicou.
 
-| # | fase | conceito | a prática |
-|---|---|---|---|
-| 0.1 | Olá, máquina | prompt, comando, `--help` | `hostname`, `whoami`, `pwd` |
-| 0.2 | Arquivos e pastas | a árvore, caminho absoluto e relativo, ocultos | `ls -a`, `cat /etc/os-release`, `mkdir`, editor + `cat` |
-| 0.3 | Texto e pipes | tudo é texto, filtrar sem se enganar, pipe | `wc -l`, `grep '" 500 '`, `cut \| sort \| uniq -c \| sort -rn`, `>` |
-| 0.4 | Usuários e permissões | uid, root, `rwx`, menor privilégio | `id`, `useradd`, `chmod +x`, `chmod 600`, `su deploy -c` |
-| 0.5 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
-| 0.6 | Variáveis de ambiente | ambiente herdado, `export`, PATH, config fora do código | `env`, `echo $PATH`, `export`, `VAR=x cmd` |
-| 0.7 | Memória, CPU e disco | os três recursos que acabam | `free -m`, `top`/`ps --sort`, matar o minerador, `df -h`, `du -sh`, `rm` |
-| 0.8 | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
-| 0.9 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
-| 0.10 | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
-| 0.11 | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |
-| 0.12 | Quando o serviço não sobe | o método: ler, consertar uma coisa, repetir | `./iniciar.sh` sem `x`, `LOJA_MODO`, porta ocupada (`ss -ltnp`, `kill`), `curl` |
-| 1.1 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
-| 1.2 | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
-| 1.3 | Service | rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
-| 1.4 | Configuração e segredos | ConfigMap, Secret, base64 não é cifra, env lido no nascimento | CreateContainerConfigError, `create configmap/secret`, `base64 -d`, `rollout restart` |
-| 1.5 | Limites de memória | `limits` = memory.max, OOMKilled 137, `requests` = reserva | `describe` (Last State), limite que cabe o trabalho, `requests` |
-| 1.6 | Saúde (probes) | Running ≠ funcionando, liveness reinicia, readiness tira do tráfego | travar por `port-forward`, livenessProbe, RESTARTS sobe, readinessProbe |
-| 1.7 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
-| 1.8 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+**Tutorial e desafios.** Seis fases formam o tutorial (campo `tutorial: 1..6`
+no YAML, coluna T abaixo): o básico de Linux e o básico de entregar em Pods,
+em ordem. Ele termina na **entrevista de Estagiário** (que a engine só abre com
+o tutorial feito); as contas fixas do tycoon chegam junto. Contratado, o resto
+vira **desafio do trabalho**: cada um tem um `pedido` (quem pede e por quê, na
+voz de quem pede), aparece nos Níveis como um pedido a aceitar e abre em ordem
+de ato. Os ids nunca mudam (são a chave do save).
 
-As contas fixas do tycoon só chegam depois de quatro fases pagas (`FasesTutorial`):
-o básico de Linux é estudo, não emprego.
+| # | T | fase | conceito | a prática |
+|---|---|---|---|---|
+| 0.1 | 1 | Olá, máquina | prompt, comando, `--help` | `hostname`, `whoami`, `pwd` |
+| 0.2 | 2 | Arquivos e pastas | a árvore, caminho absoluto e relativo, ocultos | `ls -a`, `cat /etc/os-release`, `mkdir`, editor + `cat` |
+| 0.3 |  | Texto e pipes | tudo é texto, filtrar sem se enganar, pipe | `wc -l`, `grep '" 500 '`, `cut \| sort \| uniq -c \| sort -rn`, `>` |
+| 0.4 |  | Usuários e permissões | uid, root, `rwx`, menor privilégio | `id`, `useradd`, `chmod +x`, `chmod 600`, `su deploy -c` |
+| 0.5 | 3 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
+| 0.6 |  | Variáveis de ambiente | ambiente herdado, `export`, PATH, config fora do código | `env`, `echo $PATH`, `export`, `VAR=x cmd` |
+| 0.7 |  | Memória, CPU e disco | os três recursos que acabam | `free -m`, `top`/`ps --sort`, matar o minerador, `df -h`, `du -sh`, `rm` |
+| 0.8 |  | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
+| 0.9 | 4 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
+| 0.10 |  | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
+| 0.11 |  | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |
+| 0.12 |  | Quando o serviço não sobe | o método: ler, consertar uma coisa, repetir | `./iniciar.sh` sem `x`, `LOJA_MODO`, porta ocupada (`ss -ltnp`, `kill`), `curl` |
+| 1.1 | 5 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
+| 1.2 |  | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
+| 1.3 | 6 | Deployment e Service | Deployment em um minuto, rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
+| 1.4 |  | Configuração e segredos | ConfigMap, Secret, base64 não é cifra, env lido no nascimento | CreateContainerConfigError, `create configmap/secret`, `base64 -d`, `rollout restart` |
+| 1.5 |  | Limites de memória | `limits` = memory.max, OOMKilled 137, `requests` = reserva | `describe` (Last State), limite que cabe o trabalho, `requests` |
+| 1.6 |  | Saúde (probes) | Running ≠ funcionando, liveness reinicia, readiness tira do tráfego | travar por `port-forward`, livenessProbe, RESTARTS sobe, readinessProbe |
+| 1.7 |  | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
+| 1.8 |  | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+
+As contas fixas do tycoon só chegam quando o tutorial acaba: o básico é
+estudo, não emprego.
 
 ## Armadilhas: a dica na hora do erro
 

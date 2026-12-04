@@ -41,7 +41,7 @@ export type Snapshot = {
 };
 export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
 export type Pagina = { titulo: string; texto: string; snippets?: Snippet[]; marcao?: string; anotar?: string[] };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[] };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; trava?: 'tutorial' | 'entrevista' | 'anterior' };
 export type ItemCola = { cmd: string; faz: string };
 export type Colas = { pontos: number; gastos: number; preco: number; tem: Record<string, ItemCola[]>; aVenda: string[] };
 

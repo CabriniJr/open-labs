@@ -2,6 +2,9 @@ id: linux-container
 ato: 0
 ato_titulo: Linux
 ordem: 11
+pedido:
+  de: Marcão
+  texto: 'Antes de te dar mais cluster, uma conversa séria: o node-1 nunca foi uma máquina. Quero que você prove isso pra mim, com arquivo do kernel.'
 titulo: O container por dentro
 briefing: >
   Antes do Kubernetes, uma verdade: o node-1 nunca foi uma máquina. É um
@@ -49,7 +52,7 @@ conclusao: >
   vê os próprios processos, rede e nome) e cgroups (um teto de memória e CPU).
   Passou do teto, o kernel mata, e o código de saída é 137. No Kubernetes isso
   tem nome: OOMKilled. Agora você sabe o que um Pod é por baixo.
-desbloqueia: 'Fase 12: Quando o serviço não sobe'
+desbloqueia: 'Desafio: Quando o serviço não sobe'
 mentor:
   intro:
     - 'Vou te contar um segredo que deveria estar no começo: o **node-1 não é uma máquina**.'

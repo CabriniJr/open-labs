@@ -2,6 +2,7 @@ id: linux-arquivos
 ato: 0
 ato_titulo: Linux
 ordem: 2
+tutorial: 2
 titulo: Arquivos e pastas
 briefing: >
   No Linux quase tudo é arquivo: configuração, log, até informação do
@@ -43,7 +44,7 @@ conclusao: >
   onde você está. Oculto é só convenção do ponto. E editor e terminal são duas
   portas para a mesma máquina, do mesmo jeito que um arquivo de configuração
   aparece dentro de um container, mais adiante.
-desbloqueia: 'Fase 3: Texto e pipes'
+desbloqueia: 'Tutorial 3: Processos'
 mentor:
   intro:
     - 'Arquivos. Parece chato, eu sei. Mas no Linux é tudo arquivo, então quem não anda na árvore não acha nada.'

@@ -329,3 +329,47 @@ func TestFaseFeitaContinuaAberta(t *testing.T) {
 		t.Errorf("destravadas: %v (nova, b e c deveriam estar abertas)", ab)
 	}
 }
+
+// O tutorial anda em ordem; desafio só depois do tutorial e do emprego.
+func TestTutorialDepoisEntrevistaDepoisDesafios(t *testing.T) {
+	lv := []*Level{{ID: "t1", Tutorial: 1}, {ID: "d1"}, {ID: "t2", Tutorial: 2}, {ID: "d2"}}
+	tr := destravas(lv, map[string]int{}, false, false)
+	if tr[0] != "" || tr[2] != TravaAnterior || tr[1] != TravaTutorial {
+		t.Fatalf("começo: %v", tr)
+	}
+	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, false, false)
+	if tr[1] != TravaEntrevista || tr[3] != TravaEntrevista {
+		t.Fatalf("tutorial feito, desempregado: %v", tr)
+	}
+	tr = destravas(lv, map[string]int{"t1": 1, "t2": 3}, true, false)
+	if tr[1] != "" || tr[3] != TravaAnterior {
+		t.Fatalf("empregado: %v", tr)
+	}
+	if tr = destravas(lv, map[string]int{}, false, true); tr[3] != "" {
+		t.Fatalf("tudo liberado: %v", tr)
+	}
+}
+
+// As fases do tutorial são seis, numeradas 1..6 sem buraco.
+func TestTutorialTemSeisFases(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	vistos := map[int]string{}
+	for _, l := range ls {
+		if l.Tutorial > 0 {
+			if o, ok := vistos[l.Tutorial]; ok {
+				t.Errorf("tutorial %d repetido: %s e %s", l.Tutorial, o, l.ID)
+			}
+			vistos[l.Tutorial] = l.ID
+		} else if l.Pedido == nil {
+			t.Errorf("%s é desafio e não tem pedido (quem pede e por quê)", l.ID)
+		}
+	}
+	for i := 1; i <= 6; i++ {
+		if vistos[i] == "" {
+			t.Errorf("falta a fase %d do tutorial", i)
+		}
+	}
+}

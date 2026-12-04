@@ -151,7 +151,14 @@ func (g *Game) relogio() {
 func (g *Game) pagarEntrega(l *Level, estrelas int) Entrega {
 	tinha := g.eco.Contas
 	en := g.eco.Entrega(l, estrelas)
-	if !tinha && len(g.eco.Pago) >= FasesTutorial {
+	// o tutorial é estudo, não emprego: as contas fixas chegam quando ele acaba
+	fimTutorial := true
+	for _, x := range g.levels {
+		if x.Tutorial > 0 && g.progress[x.ID] == 0 && x.ID != l.ID {
+			fimTutorial = false
+		}
+	}
+	if !tinha && fimTutorial {
 		g.eco.Contas = true
 		g.eco.lanca("Acabou a moleza: você saiu de casa", 0)
 		msg := fmt.Sprintf("Acabou a moleza: você saiu de casa. Agora tem aluguel, internet e celular todo mês (%s) e o mercado é por sua conta.", brl(g.eco.TotalContas()))
@@ -250,6 +257,10 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 	case "reservar":
 		err = g.eco.Reservar(body.Produto)
 	case "entrevista":
+		if g.eco.Cargo == 0 && !g.tutorialFeito() && !g.unlockAll {
+			err = fmt.Errorf("a vaga de Estagiário pede o tutorial inteiro: termine as fases do tutorial primeiro")
+			break
+		}
 		res, err = g.eco.ComecaEntrevista(body.Tipo, g.estrelas(), g.banco, rng())
 	case "entrevista/responder":
 		var r ResultadoEntrevista
