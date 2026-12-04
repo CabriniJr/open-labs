@@ -25,7 +25,7 @@ export const MEDALS: Medal[] = [
   { id: 'auditado', nome: 'Auditado e absolvido', desc: 'Fase sem nenhum erro, sem dica e em um terço do tempo. Ele achou que você estava roubando.', glyph: '🔍', tier: 'ouro', secreta: true },
   { id: 'plantao', nome: 'Plantão da madrugada', desc: 'Jogou entre meia-noite e cinco da manhã.', glyph: '03:00', tier: 'prata', roupa: 'plantao' },
   { id: 'jaqueta-dourada', nome: 'Jaqueta Dourada', desc: 'Três estrelas em todas as fases do Ato 0.', glyph: 'Au', tier: 'ouro', roupa: 'dourada' },
-  { id: 'astronauta', nome: 'Astronauta', desc: 'Subiu o primeiro cluster Kubernetes, do zero.', glyph: 'k8s', tier: 'ouro', roupa: 'astronauta', futura: 'Ato 3' },
+  { id: 'astronauta', nome: 'Astronauta', desc: 'Subiu o primeiro cluster Kubernetes, do zero.', glyph: 'k8s', tier: 'ouro', roupa: 'astronauta', futura: 'Ato 2' },
 ];
 
 export const OUTFIT_INFO: Record<OutfitId, { nome: string; desc: string; medal?: string }> = {

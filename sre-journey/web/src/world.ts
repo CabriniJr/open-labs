@@ -6,7 +6,7 @@ export type Socket = { port: number; pid?: number; proc?: string };
 export type NodeState = { name: string; ip: string; up: boolean; procs: Proc[]; listen: number[]; sockets?: Socket[] | null; memMB: number; memMaxMB: number };
 export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number };
 export type Objective = { id: string; texto: string; done: boolean };
-export type Armadilha = { cmd?: string; saida?: string; fala: string[] };
+export type Armadilha = { cmd?: string; saida?: string; fala: string[]; boa?: boolean };
 export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null; armadilhas?: Armadilha[] };
 export type LevelState = {
   id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; briefing: string;

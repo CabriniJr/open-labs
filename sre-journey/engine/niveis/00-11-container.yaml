@@ -1,0 +1,167 @@
+id: linux-container
+ato: 0
+ato_titulo: Linux
+ordem: 11
+titulo: O container por dentro
+briefing: >
+  Antes do Kubernetes, uma verdade: o node-1 nunca foi uma máquina. É um
+  processo da sua máquina, com uma visão isolada do sistema e um teto de
+  memória. Prove isso: veja quem é o PID 1, liste os isolamentos, leia o teto
+  de memória no arquivo do kernel e anote em limite.txt (em MB). Depois rode o
+  comilão, veja o kernel matar ele, e anote em codigo.txt o código de saída.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    comilao.py: |
+      # o comilão: pede memória de 20 em 20 MB e não devolve
+      import time
+
+      pedacos = []
+      while True:
+          pedacos.append(b"x" * (20 * 1024 * 1024))
+          print(f"já comi {len(pedacos) * 20} MB", flush=True)
+          time.sleep(0.15)
+objetivos:
+  - id: pid1
+    texto: Descubra quem é o PID 1 desta "máquina"
+    check: { tipo: historico, no: node-1, regex: '/proc/1/|\bps\s+(-p\s*1|-o\s.*-p\s*1)\b' }
+  - id: ns
+    texto: Liste os namespaces (os isolamentos) do container
+    check: { tipo: historico, no: node-1, regex: '^\s*lsns\b|/proc/(self|1|\$\$)/ns' }
+  - id: cgroup
+    texto: Leia o teto de memória no cgroup
+    check: { tipo: historico, no: node-1, regex: '/sys/fs/cgroup/memory\.max' }
+  - id: limite
+    texto: Escreva em limite.txt o teto de memória em MB
+    check: { tipo: arquivo, no: node-1, caminho: limite.txt, regex: '^\s*256\s*(M|MB|Mi|MiB)?\s*$' }
+  - id: oom
+    texto: Rode o comilão até ele morrer e escreva em codigo.txt o código de saída
+    check: { tipo: arquivo, no: node-1, caminho: codigo.txt, regex: '^\s*137\s*$' }
+dicas:
+  - '`cat /proc/1/cmdline` ou `ps -p 1` mostram o primeiro processo.'
+  - '`lsns` lista os namespaces. `cat /sys/fs/cgroup/memory.max` dá o teto em bytes.'
+  - 'Bytes para MB: divida por 1024 duas vezes. `echo $((268435456/1024/1024))`.'
+  - '`python3 comilao.py`, espere o Killed e logo depois `echo $? > codigo.txt`.'
+tempo_max: 360
+conclusao: >
+  Um container é um processo comum com duas coisas do kernel: namespaces (ele
+  vê os próprios processos, rede e nome) e cgroups (um teto de memória e CPU).
+  Passou do teto, o kernel mata, e o código de saída é 137. No Kubernetes isso
+  tem nome: OOMKilled. Agora você sabe o que um Pod é por baixo.
+desbloqueia: 'Fase 12: Quando o serviço não sobe'
+mentor:
+  intro:
+    - 'Vou te contar um segredo que deveria estar no começo: o **node-1 não é uma máquina**.'
+    - 'É um processo da sua máquina, isolado e com teto de memória. Isso se chama **container**. Hoje você abre a caixa. Começa pelo PID 1.'
+  objetivos:
+    pid1: 'O PID 1 é um init minúsculo que só segura o `sleep infinity`. Numa máquina de verdade seria o systemd. Aqui o "sistema" inteiro tem meia dúzia de processos.'
+    ns: 'Cada linha é um isolamento: **pid** (só vê os próprios processos), **net** (rede própria), **uts** (nome próprio, o node-1), **mnt** (arquivos próprios). Tudo isso é o kernel da sua máquina fingindo.'
+    cgroup: '268435456 bytes. Esse é o teto. Não está no `free`, está aqui: o **cgroup** é como o kernel limita um grupo de processos.'
+    limite: '256 MB, o `memoria_mb: 256` com que o jogo criou o node-1. O Kubernetes escreve o `limits.memory` do Pod exatamente nesse arquivo.'
+    oom: '137 = 128 + 9: morreu pelo sinal 9, o KILL, mandado pelo kernel (o OOM killer). Quando um Pod mostrar **OOMKilled** e Exit Code 137, você já sabe o filme inteiro.'
+  armadilhas:
+    - saida: '^Killed\s*$|Killed\s+python3'
+      boa: true
+      fala: ['Morreu! Ninguém digitou kill: foi o **kernel**, porque o comilão passou do teto do cgroup.', 'O código de saída fica no `$?`, mas só o do **último** comando. Lê ele logo agora.']
+    - cmd: '^\s*free\b'
+      fala: ['O `free` mostra a sua máquina inteira, lembra? O teto do container não está nele. Está em `/sys/fs/cgroup/memory.max`.']
+  perguntas:
+    - pergunta: 'Então container é uma máquina virtual pequena?'
+      resposta:
+        - 'Não. Máquina virtual tem kernel próprio, simulado em cima de hardware falso. Container usa o **mesmo kernel** da máquina, só com visão isolada e limites.'
+        - 'Por isso container sobe em milissegundos e é leve: é só um processo. E por isso um container como root e uma falha no kernel é perigoso: o kernel é compartilhado.'
+    - pergunta: 'Por que 137?'
+      resposta:
+        - 'Quando um processo morre por sinal, o shell dá a ele o código 128 + o número do sinal. KILL é o 9: 128 + 9 = 137.'
+        - 'TERM é 15, então quem morre por TERM sai com 143. Você vai ver esses dois números muito no Kubernetes.'
+manual:
+  - titulo: Um container é um processo
+    anotar:
+      - 'container = processo comum + namespaces + cgroups'
+      - 'mesmo kernel da máquina (não é máquina virtual)'
+      - 'PID 1 do container: `cat /proc/1/cmdline` ou `ps -p 1`'
+    texto: |
+      O node-1 parece uma máquina: tem nome, IP, processos, disco. Mas ele é um **processo** da sua máquina, criado pelo Docker com duas ferramentas do kernel:
+
+      - **namespaces**: cada um isola uma visão. O container só vê os próprios processos, a própria rede, o próprio nome.
+      - **cgroups**: põem teto no que o grupo de processos pode usar (memória, CPU).
+
+      Não existe kernel próprio: é o **mesmo kernel** da sua máquina. Por isso container sobe em milissegundos. O primeiro processo lá dentro vira o PID 1, e se ele morre, o container acaba.
+    snippets:
+      - cmd: cat /proc/1/cmdline | tr '\0' ' '
+        no: node-1
+        saida: '/sbin/docker-init -- sleep infinity'
+        nota: 'o `/proc` é o kernel mostrando os processos como arquivos; o `tr` troca os separadores invisíveis por espaço'
+  - titulo: Namespaces, a visão isolada
+    anotar:
+      - '`lsns` lista: pid, net, uts (nome), mnt (arquivos), ipc, user'
+      - 'pid: só vê os próprios processos · net: rede própria · uts: hostname próprio'
+    texto: |
+      O `lsns` lista os namespaces em que o processo vive. Cada tipo isola uma coisa:
+
+      - **pid** → numeração de processos própria (por isso tem um PID 1 aqui dentro)
+      - **net** → interfaces, IP e portas próprios (o 10.77.0.11 só existe aqui)
+      - **uts** → o nome da máquina (node-1)
+      - **mnt** → a árvore de arquivos
+    snippets:
+      - cmd: lsns
+        no: node-1
+        saida: |2
+                  NS TYPE   NPROCS PID USER COMMAND
+          4026532296 mnt         4   1 root /sbin/docker-init -- sleep infinity
+          4026532297 uts         4   1 root /sbin/docker-init -- sleep infinity
+          4026532307 ipc         4   1 root /sbin/docker-init -- sleep infinity
+          4026532308 pid         4   1 root /sbin/docker-init -- sleep infinity
+          4026532318 cgroup      4   1 root /sbin/docker-init -- sleep infinity
+          4026532319 net         4   1 root /sbin/docker-init -- sleep infinity
+  - titulo: Cgroups, o teto
+    anotar:
+      - 'teto de memória: `cat /sys/fs/cgroup/memory.max` (bytes)'
+      - 'bytes → MB: ÷ 1024 ÷ 1024 · `echo $((N/1024/1024))`'
+      - 'passou do teto → o kernel mata (OOM killer), sinal 9'
+      - '`echo $?` logo depois: código de saída · 137 = 128 + 9 (KILL)'
+    texto: |
+      O teto de memória do container não aparece no `free`. Ele está num arquivo do cgroup: `/sys/fs/cgroup/memory.max`, em bytes. Divida por 1024 duas vezes para ter MB (o shell faz a conta com `$(( ))`).
+
+      Quando os processos do grupo tentam passar do teto, o kernel escolhe um e mata com o sinal **KILL**: é o **OOM killer** (OOM = out of memory). O shell avisa com `Killed`, e o código de saída fica em `$?`: quem morre por sinal sai com **128 + o número do sinal**. KILL é 9, então **137**.
+
+      O `$?` guarda só o código do **último** comando. Leia logo depois.
+    snippets:
+      - cmd: cat /sys/fs/cgroup/memory.max
+        no: node-1
+        saida: '268435456'
+      - cmd: echo $((268435456/1024/1024))
+        no: node-1
+        saida: '256'
+      - cmd: python3 comilao.py
+        no: node-1
+        saida: |
+          já comi 20 MB
+          ...
+          já comi 240 MB
+          Killed
+        nota: 'ninguém digitou kill: foi o kernel'
+  - titulo: Na nuvem
+    anotar:
+      - 'Pod = um ou mais containers (processos com namespaces + cgroups)'
+      - '`limits.memory` do Pod vira o memory.max do cgroup'
+      - '`OOMKilled` + Exit Code 137 = passou do limite de memória'
+      - '143 = morreu por TERM (desligamento normal)'
+    texto: |
+      Tudo o que o Kubernetes faz com containers é isto, em escala:
+
+      - O **Pod** é um ou mais containers, ou seja, processos com namespaces e cgroups num nó.
+      - O `resources.limits.memory: 256Mi` que você vai escrever no YAML do Pod vira, literalmente, o `memory.max` de hoje.
+      - Quando o `kubectl describe pod` mostrar **OOMKilled** com **Exit Code 137**, é o comilão: o app passou do limite e o kernel matou. O conserto é dar mais memória ou descobrir quem está vazando.
+
+      Você não precisa de uma máquina virtual para entender um Pod. Precisa deste capítulo.
+cola:
+  - { cmd: 'cat /proc/1/cmdline | tr ''\0'' '' ''', faz: 'quem é o PID 1' }
+  - { cmd: 'lsns', faz: 'os namespaces (isolamentos)' }
+  - { cmd: 'cat /sys/fs/cgroup/memory.max', faz: 'teto de memória do container (bytes)' }
+  - { cmd: 'cat /sys/fs/cgroup/memory.current', faz: 'quanto está usando agora' }
+  - { cmd: 'grep oom_kill /sys/fs/cgroup/memory.events', faz: 'quantas mortes por falta de memória' }
+  - { cmd: 'echo $((N/1024/1024))', faz: 'bytes para MB' }
+  - { cmd: 'echo $?', faz: 'código de saída do último comando' }
+  - { cmd: '137 / 143', faz: 'morto por KILL (OOM) / por TERM' }

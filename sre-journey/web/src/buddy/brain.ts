@@ -224,6 +224,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       const n = st.vezes.get(k) ?? 0;
       if (n >= 2 || Date.now() - st.ultima < 12_000) return;
       st.vezes.set(k, n + 1); st.ultima = Date.now();
+      if (a.boa) { buddy.say(a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'smug' as const } : t)), { interrupt: true }); return; }
       errors.current++;
       hurt(5);
       buddy.say(n === 0 ? a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'point' as const } : t)) : [{ text: `De novo: ${a.fala[0].charAt(0).toLowerCase()}${a.fala[0].slice(1)}`, mood: 'shock' as const }], { interrupt: true });

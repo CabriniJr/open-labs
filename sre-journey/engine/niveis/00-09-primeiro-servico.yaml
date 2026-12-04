@@ -1,7 +1,7 @@
 id: linux-02-primeiro-servico
 ato: 0
 ato_titulo: Linux
-ordem: 5
+ordem: 9
 titulo: O primeiro servidor (em Go)
 briefing: >
   Um servidor é só um processo que não termina e fica ouvindo numa porta. O
@@ -62,7 +62,7 @@ conclusao: >
   servidor. O seu tem 15 linhas de Go e faz o mesmo que o Nginx faz, com menos
   cuidado. Ele ainda só foi testado de dentro; na próxima fase, outra máquina
   vai pedir a página.
-desbloqueia: 'Fase 6: Cliente e servidor'
+desbloqueia: 'Fase 10: Cliente e servidor'
 mentor:
   intro:
     - 'Hoje você escreve código. Pouco, prometo. O esqueleto está em `site/main.go`, com três buracos marcados TODO.'
@@ -176,6 +176,15 @@ manual:
         no: node-1
         saida: '2026/12/03 21:10:04 servidor da cooperativa subindo na :8080'
         nota: 'o ciclo de desenvolvimento: para o velho, roda o novo'
+  - titulo: Na nuvem
+    anotar:
+      - 'microsserviço = um processo ouvindo numa porta, em container'
+      - 'ouvir em `:8080` (todas as interfaces), não só em localhost'
+      - 'k8s: `containerPort` é a porta que o processo ouve'
+    texto: |
+      Cada **microsserviço** de uma empresa é isto: um processo ouvindo numa porta, empacotado num container. O seu servidor em Go, com uma imagem em volta, já é um serviço que o Kubernetes sabe rodar.
+
+      Um detalhe que derruba muita gente: o servidor tem que ouvir em **todas as interfaces** (`:8080`), não só em `localhost:8080`. Ouvindo só no localhost, ele funciona no teste de dentro e fica invisível para o resto da rede, inclusive para o Kubernetes. No YAML do Pod, o `containerPort` é a porta que o processo ouve, a mesma do `ListenAndServe`.
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'go run main.go', faz: 'compila e roda (& para o fundo)' }

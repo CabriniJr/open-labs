@@ -22,6 +22,9 @@ na engine. O roteiro da campanha (o que cada fase ensina, em ordem) está em
   fase precisa de dois conceitos novos, são duas fases.
 - Curva: a primeira fase de um ato é curta (3–4 objetivos); a última junta
   tudo (a "stack") e uma depois dela ensina a **diagnosticar** quando quebra.
+- A ordem dos atos está em `docs/jogo/design.md` §7 (usar o Kubernetes antes
+  de instalar; a instalação abre a caixa do k3s). Siga as regras de ritmo de lá:
+  recompensa visível a cada 2–3 fases e um gancho no fim de cada ato.
 - Cada fase tem um "porquê de produção": onde isso derruba sistema de
   verdade. Ele abre o capítulo e a conclusão.
 - Não copie conteúdo de outros jogos (Turing Complete é inspiração de formato,
@@ -40,6 +43,9 @@ nos:                       # máquinas reais (containers); memoria_mb pesa no te
   - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
   # k3s: { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
 arquivos: { node-1: { caminho/relativo/a/root: "conteúdo" } }
+preparo:                   # opcional: comandos (bash -c) depois dos arquivos; o que fica
+  node-1:                  #   rodando precisa de setsid ... > /dev/null 2>&1 < /dev/null &
+    - 'setsid bash -c "exec -a minerador yes" > /dev/null 2>&1 < /dev/null &'
 objetivos: [...]           # ver §3
 dicas: [...]               # 3–4, da mais vaga à quase-resposta; cada uma custa estrela
 tempo_max: 300             # segundos para a 3ª estrela (conta só no desafio)
@@ -62,7 +68,7 @@ imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 | tipo | confere | campos |
 |---|---|---|
 | `historico` | um comando digitado no nó | `no`, `regex` |
-| `arquivo` | conteúdo de um arquivo | `no`, `caminho`, `regex` |
+| `arquivo` | conteúdo de um arquivo; ou que sumiu; ou a permissão exata | `no`, `caminho`, `regex`, `ausente: true`, `modo: '600'` |
 | `porta` | algo em LISTEN | `no`, `porta` |
 | `processo` | processo rodando (ou não, com `ausente: true`) | `no`, `regex` (na linha de comando) |
 | `http` | o juiz repete a requisição | `de`, `url`, `status`, `contem` |
@@ -103,6 +109,13 @@ humilha. Ele **explica o que acabou de acontecer**, não o que fazer a seguir.
   `cat etc/os-release` sem a barra.) Erros genéricos (`command not found`,
   `No such file`, `Permission denied`, `address already in use`, kubectl sem
   contexto) já estão em `web/src/buddy/armadilhas.ts`; não repita.
+- **Armadilha conta como erro** (tira estrela de "zero erro" e irrita o Marcão).
+  Nunca escreva uma que dispara quando o jogador faz o certo (`top`, `uniq -c`
+  depois de `sort`). Quando a fase *quer* que ele veja um erro (o `Killed` do
+  OOM, o `Permission denied` que prova a tranca, o problema que o log revela),
+  use `boa: true`: o Marcão comenta e não conta erro. E ponha uma `boa` também
+  quando o erro esperado bateria numa genérica (o `Permission denied` genérico
+  ganharia da fase sem ela).
 
 ## 5. O capítulo (Livro e Faculdade)
 
@@ -120,7 +133,13 @@ humilha. Ele **explica o que acabou de acontecer**, não o que fazer a seguir.
 ```
 
 - Ordem do texto: **o conceito → por que importa em produção → o comando**.
-- `saida` é a de verdade: rode na imagem do jogo antes de escrever.
+- `saida` é a de verdade: rode na imagem do jogo antes de escrever
+  (`docker run --rm --init --memory 256m --memory-swap 256m --hostname node-1
+  sre-journey/node:0.1 bash -c '...'`, igual ao nó do jogo: sem swap).
+  Saída que começa com espaço (tabela do `free`, do `lsns`) pede `saida: |2`.
+- A última página é **Na nuvem**: onde o conceito aparece em plataforma (Pod,
+  VPC, `limits`, `securityContext`, ConfigMap/Secret, CrashLoopBackOff), com
+  `anotar` próprio.
 - `nota` diz **o que olhar** na saída, não repete o comando.
 - `anotar`: 2–4 itens do tamanho de uma linha de caderno; é o que o jogador
   precisa ter na mão para fazer o desafio sem o Livro. Releia os objetivos e

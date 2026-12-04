@@ -1,7 +1,7 @@
 id: linux-cliente
 ato: 0
 ato_titulo: Linux
-ordem: 6
+ordem: 10
 titulo: Cliente e servidor
 briefing: >
   O servidor que você escreveu está no node-1. Agora ele precisa atender
@@ -67,7 +67,7 @@ conclusao: >
   atravessa a rede, com um código de status na volta. Todo serviço que você
   vai subir neste jogo, até um Pod no Kubernetes, é isso, com mais camadas por
   cima. E a página da cooperativa agora está em produção: abra a Nuvenzinha.
-desbloqueia: 'Ato 3: Kubernetes'
+desbloqueia: 'Fase 11: O container por dentro'
 mentor:
   intro:
     - 'O servidor é o seu, da fase anterior. Agora quem pede é outra máquina: o **node-2**.'
@@ -151,7 +151,7 @@ manual:
 
       - `Connection refused` (rápido): a máquina existe e respondeu "não tem ninguém nessa porta". O servidor não subiu, caiu, ou está em outra porta.
       - Fica parado até dar **timeout** (lento): ninguém respondeu nada. A máquina está fora do ar, a rota está errada ou um firewall engoliu o pacote.
-      - `Could not resolve host`: o nome nem virou endereço. É DNS (lembra da fase 4?).
+      - `Could not resolve host`: o nome nem virou endereço. É DNS (lembra da fase 8?).
 
       Diferenciar esses três é metade do diagnóstico de qualquer serviço fora do ar.
     snippets:
@@ -170,6 +170,15 @@ manual:
       O **Navegador** da área de trabalho roda no seu computador, fora da rede das máquinas. Para chegar no node-1, o pedido entra pelo **gateway** (`10.77.0.1`), a porta de entrada da rede do jogo.
 
       É o mesmo HTTP do `curl`, só que o navegador desenha o HTML em vez de mostrar o texto. Quando o navegador mostra uma página em branco e você não sabe por quê, o `curl -i` mostra o que veio de verdade.
+  - titulo: Na nuvem
+    anotar:
+      - 'serviços conversam por HTTP: um é o cliente do outro'
+      - 'status 5xx em cadeia: o erro sobe de quem quebrou até o usuário'
+      - 'health check = um cliente que pergunta "está vivo?" o tempo todo'
+    texto: |
+      Numa empresa, os serviços conversam por HTTP o tempo todo: a loja pede ao carrinho, que pede ao estoque, que pede ao banco. Cada um é **cliente** do próximo. Quando um quebra, o erro sobe pela cadeia: o estoque dá 500, o carrinho devolve 502, o usuário vê a página de erro.
+
+      É por isso que o status importa tanto: é ele que os sistemas de monitoração contam para saber se um serviço está saudável (os seus SLOs vão ser feitos disso). E o Kubernetes também é um cliente: o **health check** pergunta a cada poucos segundos se o seu servidor responde, e tira de circulação quem não responde.
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'curl http://host:porta/', faz: 'pede a página' }

@@ -65,7 +65,7 @@ export function Boot({ onLogin, onFim }: { onLogin: () => void; onFim: () => voi
       'SRE Journey BIOS v0.1 — (sem copyright, só café)',
       `Memória para as máquinas do jogo: ${snap.memMaxMB || 6144} MB ... OK`,
       `Docker: ${online ? 'respondendo' : 'procurando'} ... OK`,
-      'k3s: em espera (chega no Ato 3)',
+      'k3s: em espera (chega no Ato 1)',
       'Marcão: acordando ... relutante',
     ];
     linhas.forEach((l, i) => depois(180 + i * 230, () => setBios((b) => [...b, l])));

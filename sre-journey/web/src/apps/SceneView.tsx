@@ -30,7 +30,7 @@ type LenteNs = (typeof LENTES_NS)[number]['id'];
 const LEGENDA: Record<Lente, string> = {
   fisico: 'rack com servidores   ·   switch no topo   ·   ● processo (LED)   ▭ porta em LISTEN (RJ45)   • conexão TCP',
   rede: 'L2 a bridge   ·   L3 um IP por máquina   ·   L4 as portas e quem ouve nelas   ·   • conexão TCP',
-  k8s: 'Node = máquina   ·   Pod = programa rodando   ·   ◯ containerPort   ·   - - - control plane (Ato 3)',
+  k8s: 'Node = máquina   ·   Pod = programa rodando   ·   ◯ containerPort   ·   - - - control plane (Ato 2)',
 };
 
 // preferências do viewport, guardadas entre sessões
@@ -148,7 +148,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
             const trava = quando ? snap.level?.objetivos.find((o) => o.id === quando)?.texto : undefined;
             return (
               <button key={x.id} role="tab" aria-selected={lenteAtiva === x.id} className={lenteAtiva === x.id ? 'on' : ''} disabled={!ok}
-                title={ok ? x.dica : trava ? `Desbloqueia em: ${trava}` : 'Desbloqueia mais adiante no Ato 3'} onClick={() => escolher(x.id)}>
+                title={ok ? x.dica : trava ? `Desbloqueia em: ${trava}` : 'Desbloqueia mais adiante no Ato 1'} onClick={() => escolher(x.id)}>
                 <Ic n={x.icone} />{x.nome}{!ok && ' 🔒'}
                 {ok && !vistas.has(x.id) && <span className="novo">NOVO</span>}
               </button>

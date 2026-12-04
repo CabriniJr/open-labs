@@ -30,21 +30,24 @@ const (
 // ---------- fases ----------
 
 type Level struct {
-	ID          string                       `yaml:"id" json:"id"`
-	Ato         int                          `yaml:"ato" json:"ato"`
-	AtoTitulo   string                       `yaml:"ato_titulo" json:"atoTitulo"`
-	Ordem       int                          `yaml:"ordem" json:"ordem"`
-	Titulo      string                       `yaml:"titulo" json:"titulo"`
-	Briefing    string                       `yaml:"briefing" json:"briefing"`
-	Nos         []LevelNode                  `yaml:"nos" json:"nos"`
-	Arquivos    map[string]map[string]string `yaml:"arquivos" json:"-"`
-	Objetivos   []Objective                  `yaml:"objetivos" json:"objetivos"`
-	Dicas       []string                     `yaml:"dicas" json:"-"`
-	TempoMax    int                          `yaml:"tempo_max" json:"tempoMax"`
-	Conclusao   string                       `yaml:"conclusao" json:"conclusao"`
-	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
-	Mentor      Mentor                       `yaml:"mentor" json:"mentor"`
-	Coletaveis  []Coletavel                  `yaml:"coletaveis" json:"-"`
+	ID        string                       `yaml:"id" json:"id"`
+	Ato       int                          `yaml:"ato" json:"ato"`
+	AtoTitulo string                       `yaml:"ato_titulo" json:"atoTitulo"`
+	Ordem     int                          `yaml:"ordem" json:"ordem"`
+	Titulo    string                       `yaml:"titulo" json:"titulo"`
+	Briefing  string                       `yaml:"briefing" json:"briefing"`
+	Nos       []LevelNode                  `yaml:"nos" json:"nos"`
+	Arquivos  map[string]map[string]string `yaml:"arquivos" json:"-"`
+	// comandos que preparam a máquina antes do desafio (depois dos arquivos):
+	// um processo comendo CPU, um disco cheio, um serviço velho na porta
+	Preparo     map[string][]string `yaml:"preparo" json:"-"`
+	Objetivos   []Objective         `yaml:"objetivos" json:"objetivos"`
+	Dicas       []string            `yaml:"dicas" json:"-"`
+	TempoMax    int                 `yaml:"tempo_max" json:"tempoMax"`
+	Conclusao   string              `yaml:"conclusao" json:"conclusao"`
+	Desbloqueia string              `yaml:"desbloqueia" json:"desbloqueia"`
+	Mentor      Mentor              `yaml:"mentor" json:"mentor"`
+	Coletaveis  []Coletavel         `yaml:"coletaveis" json:"-"`
 	// lente com que o viewport abre a fase: fisico (padrão) ou rede
 	Viewport string `yaml:"viewport" json:"viewport"`
 	// lentes das dimensões do cluster que a fase libera: nome → objetivo que
@@ -124,6 +127,9 @@ type Armadilha struct {
 	Cmd   string   `yaml:"cmd" json:"cmd,omitempty"`     // regex no comando digitado
 	Saida string   `yaml:"saida" json:"saida,omitempty"` // regex no que o terminal mostrou
 	Fala  []string `yaml:"fala" json:"fala"`
+	// boa: o jogador fez o certo e viu o que devia ver (um Killed, um
+	// Permission denied de propósito). O Marcão comenta, mas não conta erro.
+	Boa bool `yaml:"boa" json:"boa,omitempty"`
 }
 
 type Pergunta struct {
@@ -200,6 +206,8 @@ type Check struct {
 	// processo: algum processo da máquina com a linha de comando batendo na
 	// regex; com ausente, nenhum (subiu → matou)
 	Ausente bool `yaml:"ausente"`
+	// arquivo: as permissões em octal ("600"), conferidas com stat
+	Modo string `yaml:"modo"`
 }
 
 func LoadLevels(fsys fs.FS) ([]*Level, error) {
@@ -274,6 +282,16 @@ func (l *Level) validate() error {
 		}
 		if !names[c.No] {
 			return fmt.Errorf("objetivo %s: nó %q não existe", o.ID, c.No)
+		}
+	}
+	for no := range l.Preparo {
+		if !names[no] {
+			return fmt.Errorf("preparo: nó %q não existe", no)
+		}
+	}
+	for _, o := range l.Objetivos {
+		if m := o.Check.Modo; m != "" && !regexp.MustCompile(`^[0-7]{3,4}$`).MatchString(m) {
+			return fmt.Errorf("objetivo %s: modo %q: use octal, ex. 600", o.ID, m)
 		}
 	}
 	for i, a := range l.Mentor.Armadilhas {
@@ -480,7 +498,7 @@ func (g *Game) Levels() []LevelInfo {
 	for _, l := range g.levels {
 		s := g.progress[l.ID]
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
-			Stars: s, Unlocked: g.unlockAll || prevDone, Current: g.level != nil && g.level.ID == l.ID}
+			Stars: s, Unlocked: g.unlockAll || prevDone || s > 0, Current: g.level != nil && g.level.ID == l.ID}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -592,6 +610,11 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			}
 			if err := g.docker.PutFile(c, id, path.Dir(full), path.Base(full), []byte(content)); err != nil {
 				return fmt.Errorf("semeando %s em %s: %w", p, ln.Nome, err)
+			}
+		}
+		for _, cmd := range l.Preparo[ln.Nome] {
+			if _, _, err := g.docker.Run(c, id, "bash", "-c", cmd); err != nil {
+				return fmt.Errorf("preparando %s: %w", ln.Nome, err)
 			}
 		}
 		g.mu.Lock()
@@ -813,6 +836,19 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		p := c.Caminho
 		if !path.IsAbs(p) {
 			p = path.Join("/root", p)
+		}
+		if c.Ausente { // o arquivo tem que ter sumido
+			_, code, err := g.docker.Run(cctx, n.id, "test", "-e", p)
+			return err == nil && code == 1
+		}
+		if c.Modo != "" {
+			out, code, err := g.docker.Run(cctx, n.id, "stat", "-c", "%a", p)
+			if err != nil || code != 0 || strings.TrimSpace(out) != c.Modo {
+				return false
+			}
+			if c.Regex == "" {
+				return true
+			}
 		}
 		out, code, err := g.docker.Run(cctx, n.id, "cat", p)
 		return err == nil && code == 0 && regexp.MustCompile(c.Regex).MatchString(out)

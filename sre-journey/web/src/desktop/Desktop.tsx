@@ -264,7 +264,7 @@ export function Desktop() {
               <MenuItem ico="☁️" label="Nuvenzinha" sub="o que você pôs em prod" onClick={() => open('nuvem')} />
             </div>
             <div className="mc2">
-              <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 3" disabled />
+              <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 2" disabled />
               <MenuItem ico="📦" label="Repositório Git" sub="Ato 5" disabled />
               <MenuItem ico="🐙" label="Argo CD" sub="Ato 6" disabled />
               <MenuItem ico="📈" label="Observabilidade" sub="Ato 7" disabled />
@@ -272,7 +272,7 @@ export function Desktop() {
           </div>
           <div className="mfoot">
             {snap.level && <MenuItem ico="🔄" label="Reiniciar fase" onClick={() => { setMenu(false); api.start(snap.level!.id).catch((e) => balloon('Erro', String(e))); }} />}
-            <MenuItem ico="⏻" label="Desligar o cluster" onClick={() => { setMenu(false); balloon('⏻ Desligar o cluster?', 'Você ainda nem montou um. Volte no Ato 3. 😄'); }} />
+            <MenuItem ico="⏻" label="Desligar o cluster" onClick={() => { setMenu(false); balloon('⏻ Desligar o cluster?', 'Você ainda nem montou um. Volte no Ato 2. 😄'); }} />
           </div>
         </div>
       )}

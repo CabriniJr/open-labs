@@ -53,15 +53,21 @@ Nenhuma pede o que o Livro ainda não explicou.
 |---|---|---|---|
 | 0.1 | Olá, máquina | prompt, comando, `--help` | `hostname`, `whoami`, `pwd` |
 | 0.2 | Arquivos e pastas | a árvore, caminho absoluto e relativo, ocultos | `ls -a`, `cat /etc/os-release`, `mkdir`, editor + `cat` |
-| 0.3 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
-| 0.4 | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
-| 0.5 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
-| 0.6 | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
-| 3.1 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
-| 3.2 | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
-| 3.3 | Service | rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
-| 3.4 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
-| 3.5 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
+| 0.3 | Texto e pipes | tudo é texto, filtrar sem se enganar, pipe | `wc -l`, `grep '" 500 '`, `cut \| sort \| uniq -c \| sort -rn`, `>` |
+| 0.4 | Usuários e permissões | uid, root, `rwx`, menor privilégio | `id`, `useradd`, `chmod +x`, `chmod 600`, `su deploy -c` |
+| 0.5 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
+| 0.6 | Variáveis de ambiente | ambiente herdado, `export`, PATH, config fora do código | `env`, `echo $PATH`, `export`, `VAR=x cmd` |
+| 0.7 | Memória, CPU e disco | os três recursos que acabam | `free -m`, `top`/`ps --sort`, matar o minerador, `df -h`, `du -sh`, `rm` |
+| 0.8 | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
+| 0.9 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
+| 0.10 | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
+| 0.11 | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |
+| 0.12 | Quando o serviço não sobe | o método: ler, consertar uma coisa, repetir | `./iniciar.sh` sem `x`, `LOJA_MODO`, porta ocupada (`ss -ltnp`, `kill`), `curl` |
+| 1.1 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
+| 1.2 | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
+| 1.3 | Service | rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward` |
+| 1.4 | Sua primeira stack | a stack inteira e o tráfego | três Deployments, cliente, derrubar e consertar |
+| 1.5 | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
 
 As contas fixas do tycoon só chegam depois de quatro fases pagas (`FasesTutorial`):
 o básico de Linux é estudo, não emprego.
@@ -99,6 +105,19 @@ A cola é o resumo de bolso da fase: um comando por linha, com o que ele faz
   lado do terminal. Comando completo ganha o botão ⧉, que cola no terminal sem Enter.
 - O diálogo de fase concluída avisa que a cola daquela fase está à venda.
 - API: `GET /api/colas` (saldo, as que você tem, as à venda) e `POST /api/colas/<fase>`.
+
+## O porquê na nuvem
+
+Todo capítulo do Ato Linux termina na página **Na nuvem**: onde aquele conceito
+aparece em plataforma (VPC, Pods, `requests`/`limits`, `securityContext`,
+ConfigMap e Secret, OOMKilled, CrashLoopBackOff). A ideia é que o jogador chegue ao
+Kubernetes sabendo o que cada peça é por baixo.
+
+Fases que precisam de máquina "com problema" usam `preparo:` (comandos rodados
+depois dos arquivos: o minerador comendo CPU, a loja velha na 8080). O check
+`arquivo` aceita `ausente: true` (o arquivo sumiu) e `modo: '600'` (permissão
+exata). Armadilha com `boa: true` é reação a algo esperado: o Marcão comenta e
+não conta erro.
 
 ## Página: o que anotar
 

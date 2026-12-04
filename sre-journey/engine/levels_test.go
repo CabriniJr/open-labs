@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -214,6 +215,12 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		"linux-rede":           {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
 		"linux-arquivos":       {"cat /etc/os-release"},
 		"linux-01-ola-maquina": {"hostname", "whoami", "pwd", "ls --help"},
+		"linux-texto":          {"wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
+		"linux-permissoes":     {"id", `su deploy -c "cat /root/segredo.env"`},
+		"linux-ambiente":       {"env", "echo $PATH", "which python3"},
+		"linux-recursos":       {"free -m", "ps aux --sort=-%cpu | head -3", "df -h /", "du -sh dados/*"},
+		"linux-container":      {"cat /proc/1/cmdline | tr '\\0' ' '", "lsns", "cat /sys/fs/cgroup/memory.max"},
+		"linux-quando-cai":     {"tail -4 loja/loja.log", "ss -ltnp"},
 	}
 	for _, l := range ls {
 		for _, cmd := range casos[l.ID] {
@@ -241,5 +248,84 @@ func TestTodaPaginaDizOQueAnotar(t *testing.T) {
 				t.Errorf("%s / %s: a página precisa dizer o que anotar (≥ 2 itens)", l.ID, p.Titulo)
 			}
 		}
+	}
+}
+
+// As respostas da fase de texto (erros.txt e culpado.txt) têm que bater com o
+// log que a fase entrega: se alguém mexer no log, o teste avisa.
+func TestRespostasDoLogDeAcesso(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if l.ID != "linux-texto" {
+			continue
+		}
+		log := l.Arquivos["node-1"]["logs/acesso.log"]
+		erros, por := 0, map[string]int{}
+		for _, ln := range strings.Split(strings.TrimSpace(log), "\n") {
+			if strings.Contains(ln, `" 500 `) {
+				erros++
+				por[strings.Fields(ln)[0]]++
+			}
+		}
+		top, n := "", 0
+		for ip, c := range por {
+			if c > n {
+				top, n = ip, c
+			}
+		}
+		for _, o := range l.Objetivos {
+			re := regexp.MustCompile(o.Check.Regex)
+			switch o.ID {
+			case "erros":
+				if !re.MatchString(fmt.Sprint(erros)) {
+					t.Errorf("erros.txt: o log tem %d linhas com 500 e a regex é %s", erros, o.Check.Regex)
+				}
+			case "culpado":
+				if !re.MatchString(top) {
+					t.Errorf("culpado.txt: o IP com mais 500 é %s e a regex é %s", top, o.Check.Regex)
+				}
+			}
+		}
+		if strings.Count(log, "500") == erros {
+			t.Error("o log precisa da pegadinha: 500 também no tamanho da resposta")
+		}
+		return
+	}
+	t.Fatal("fase linux-texto não encontrada")
+}
+
+func TestPreparoEModoValidados(t *testing.T) {
+	base := func() *Level {
+		return &Level{ID: "x", Nos: []LevelNode{{Nome: "node-1"}}, Objetivos: []Objective{{ID: "a", Check: Check{Tipo: "arquivo", No: "node-1", Caminho: "a"}}}}
+	}
+	l := base()
+	l.Preparo = map[string][]string{"node-9": {"true"}}
+	if l.validate() == nil {
+		t.Error("preparo num nó que não existe deveria falhar")
+	}
+	l = base()
+	l.Objetivos[0].Check.Modo = "rw-"
+	if l.validate() == nil {
+		t.Error("modo que não é octal deveria falhar")
+	}
+	l = base()
+	l.Objetivos[0].Check.Modo = "600"
+	if err := l.validate(); err != nil {
+		t.Errorf("modo 600 deveria valer: %v", err)
+	}
+}
+
+// Fase nova entrando no meio da campanha não tranca o que o jogador já fez.
+func TestFaseFeitaContinuaAberta(t *testing.T) {
+	g := &Game{levels: []*Level{{ID: "a"}, {ID: "nova"}, {ID: "b"}, {ID: "c"}}, progress: map[string]int{"a": 3, "b": 2}}
+	ab := map[string]bool{}
+	for _, li := range g.Levels() {
+		ab[li.ID] = li.Unlocked
+	}
+	if !ab["nova"] || !ab["b"] || !ab["c"] {
+		t.Errorf("destravadas: %v (nova, b e c deveriam estar abertas)", ab)
 	}
 }

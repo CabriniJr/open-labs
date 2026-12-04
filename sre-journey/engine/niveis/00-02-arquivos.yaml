@@ -43,7 +43,7 @@ conclusao: >
   onde você está. Oculto é só convenção do ponto. E editor e terminal são duas
   portas para a mesma máquina, do mesmo jeito que um arquivo de configuração
   aparece dentro de um container, mais adiante.
-desbloqueia: 'Fase 3: Processos'
+desbloqueia: 'Fase 3: Texto e pipes'
 mentor:
   intro:
     - 'Arquivos. Parece chato, eu sei. Mas no Linux é tudo arquivo, então quem não anda na árvore não acha nada.'
@@ -152,6 +152,14 @@ manual:
       - **Ctrl+S** grava.
 
       Crie no editor, leia pelo terminal. Parece bobo agora, mas é exatamente assim que um arquivo de configuração aparece dentro de um container no Kubernetes.
+  - titulo: Na nuvem
+    anotar:
+      - 'config em `/etc`, logs em `/var/log`: igual em toda máquina'
+      - 'disco do container é descartável: o que importa vai num volume'
+    texto: |
+      A árvore de pastas é igual em qualquer Linux, e isso é ouro em plataforma: entrou numa máquina que nunca viu, a configuração está em `/etc` e os logs em `/var/log`.
+
+      Uma diferença importante na nuvem: o disco de um **container** é descartável. Quando o container é recriado (e no Kubernetes isso acontece o tempo todo), tudo o que foi gravado lá dentro some. O que precisa sobreviver (banco de dados, arquivos enviados) vai num **volume**, um disco montado numa pasta. E arquivos de configuração entram montados também, vindos de um ConfigMap. Por baixo, é sempre um arquivo numa pasta.
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'ls -a', faz: 'lista tudo, até o que começa com ponto' }

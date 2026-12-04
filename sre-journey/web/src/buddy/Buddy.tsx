@@ -34,7 +34,7 @@ const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
     { text: 'Lente **Kubernetes**: é o jeito que o `kubectl` vai te mostrar o mundo. Cada máquina vira um **Node**, a base onde as coisas rodam.', mood: 'point' },
     'Em cima do Node ficam os **Pods**: cada programa que você sobe (menos o seu shell) vira um. O shell é você entrando, tipo `kubectl exec`.',
     'A argolinha em cima do Pod é a **containerPort**: a mesma porta do `ss`, agora dita do jeito do manifesto.',
-    'Embaixo corre a **rede dos Pods** (CNI). E à esquerda, tracejado, o **control plane**: apiserver, etcd, scheduler. Hoje tá vazio porque quem monta é você, no Ato 3.',
+    'Embaixo corre a **rede dos Pods** (CNI). E à esquerda, tracejado, o **control plane**: apiserver, etcd, scheduler. Hoje tá vazio porque quem monta é você, no Ato 2.',
     'Aperta **1** pra voltar pro rack. O servidor é o Node, o processo é o Pod: nada mágico, é Linux por baixo.',
   ],
 };

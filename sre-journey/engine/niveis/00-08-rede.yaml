@@ -1,7 +1,7 @@
 id: linux-rede
 ato: 0
 ato_titulo: Linux
-ordem: 4
+ordem: 8
 titulo: Endereço e nome
 briefing: >
   Agora são duas máquinas no mesmo cabo. Antes de uma conversar com a outra,
@@ -36,7 +36,7 @@ conclusao: >
   aqui é o DNS do Docker. No Kubernetes, o nome de um Service vira endereço do
   mesmo jeito, pelo CoreDNS. Quando um nome não resolve, nada funciona, e é
   por aí que se começa a investigar.
-desbloqueia: 'Fase 5: O primeiro servidor (em Go)'
+desbloqueia: 'Fase 9: O primeiro servidor (em Go)'
 mentor:
   intro:
     - 'Duas máquinas agora. Repara no viewport: a lente **Rede** mostra a bridge, os IPs e quem fala com quem.'
@@ -136,6 +136,15 @@ manual:
         no: node-1
         saida: ''
         nota: 'nome que não existe: nenhuma linha, e o comando sai com erro. É o "não resolveu"'
+  - titulo: Na nuvem
+    anotar:
+      - 'na nuvem tudo tem IP privado numa rede virtual (VPC)'
+      - 'k8s: cada Pod tem IP próprio; Service dá um nome fixo (DNS)'
+      - 'não conecta? 1) o nome resolve? 2) o IP responde? 3) a porta?'
+    texto: |
+      Na nuvem, as máquinas ficam numa **rede virtual** (a VPC, na AWS e no Google) com IPs privados, iguais aos 10.77.0.x daqui. Ninguém de fora alcança esses IPs sem passar por algo na borda.
+
+      No Kubernetes, cada Pod ganha um IP próprio, que muda quando o Pod é recriado. Por isso ninguém usa IP de Pod: usa um **nome**, que o DNS do cluster traduz (o `getent hosts` de hoje, em escala). Quando um serviço não fala com outro, a investigação é a desta fase, em ordem: o nome resolve? O IP responde? A porta está aberta?
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'ip a', faz: 'interfaces e IPs (procure inet na eth0)' }

@@ -33,7 +33,7 @@ export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab:
         <button role="tab" aria-selected={cur === 'eventos'} className={`xp-tab${cur === 'eventos' ? ' on' : ''}`} onClick={() => onTab('eventos')}>
           <IList s={14} />Eventos{events.length > 0 && <span className="xp-count">{events.length}</span>}
         </button>
-        <span className="xp-tab lock" title="chega no Ato 3"><ILock s={14} />control-plane</span>
+        <span className="xp-tab lock" title="chega no Ato 2, quando você instalar o Kubernetes"><ILock s={14} />control-plane</span>
       </div>
       <div className="xp-tabpage">
         {nodes.map((n) => <Term key={n} node={n} visible={n === cur} />)}

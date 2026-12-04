@@ -1,5 +1,5 @@
 id: k8s-03-deployment
-ato: 3
+ato: 1
 ato_titulo: Kubernetes
 ordem: 2
 titulo: Deployment e réplicas

@@ -65,7 +65,7 @@ describe('layoutDe', () => {
     expect(pod[1]).toBe(K8S.pod); expect(node[1]).toBe(K8S.base);
     expect(Math.abs(pod[0] - node[0])).toBeLessThan(K8S.passo / 2);
     expect(porta[0]).toBe(pod[0]); expect(porta[1]).toBe(K8S.porta);
-    expect(k.pos[CONTROL_PLANE][0]).toBeLessThan(node[0]); // o control plane, à esquerda (chega no Ato 3)
+    expect(k.pos[CONTROL_PLANE][0]).toBeLessThan(node[0]); // o control plane, à esquerda (chega no Ato 2)
   });
 
   it('no Físico é o padrão de datacenter: servidores no rack, de cima para baixo, e o switch no topo', () => {

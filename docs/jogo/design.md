@@ -231,20 +231,37 @@ estrelas:
 desbloqueia: [systemd-unit]
 ```
 
-## 7. Campanha (rascunho)
+## 7. Campanha
 
-| ato | tema | fases (exemplos) | destrava |
+Decidido em dezembro de 2026: **usar o Kubernetes antes de instalar**. Montar o
+cluster peça por peça logo depois do Linux era um paredão de fases de
+infraestrutura antes do primeiro Pod; usando primeiro, cada fase de instalação
+responde uma pergunta que o jogador já fez. A instalação **abre a caixa do k3s**
+(desliga e religa uma peça por fase), em vez de montar do zero.
+
+| ato | tema | fases | estado |
 |---|---|---|---|
-| 0 | **Linux** | shell e arquivos · processos e sinais · primeiro serviço · systemd · logs com journalctl | unit files |
-| 1 | **Rede** | IP e rotas · bridge entre máquinas · DNS · iptables (o portão) · NAT | o cabo programável |
-| 2 | **Container na mão** | namespaces com `unshare` · cgroups · rootfs · `runc` · containerd e `crictl` | o runtime |
-| 3 | **Control plane do zero** | PKI e certificados · etcd · kube-apiserver · scheduler · controller-manager | o cérebro |
-| 4 | **Workers** | kubelet · CNI · kube-proxy · CoreDNS · o primeiro Pod agendado de verdade | o cluster |
-| 5 | **Apps e microsserviços** | Deployment · Service · probes · Ingress · fila entre serviços · carga e HPA | o tráfego |
-| 6 | **Plataforma** | Git local + Argo CD · drift e self-heal · Helm/Kustomize · canary | GitOps |
-| 7 | **Observabilidade** | métricas RED · traces com OTel · SLO e error budget | o painel |
-| 8 | **Operators em Go** | CRD · reconcile · status · finalizers · o seu operator sobe as fases seguintes | a automação |
-| 9 | **Incidentes** | plantão: algo quebrou e você só tem telemetria · postmortem | — |
+| 0 | **Linux** | terminal · arquivos · texto e pipes · permissões · processos · ambiente · recursos · rede · primeiro servidor · cliente · o container por dentro · quando o serviço não sobe | jogável (12) |
+| 1 | **Kubernetes por fora** | entrando no cluster · Deployment · Service · a stack · quando cai · ConfigMap e Secret · limits e OOMKilled · probes | 5 jogáveis + 3 |
+| 2 | **Instalar o Kubernetes** | um comando, um cluster · o que tem dentro · etcd (backup e restore) · sem scheduler · sem controller-manager · um worker entra · o nó que some · DNS do cluster · certificado vencido | a escrever |
+| 3 | **Apps e microsserviços** | probes · Ingress · fila entre serviços · carga e HPA | |
+| 4 | **Plataforma** | Git local + Argo CD · drift e self-heal · Helm/Kustomize · canary | |
+| 5 | **Observabilidade** | métricas RED · traces com OTel · SLO e error budget | |
+| 6 | **Operators em Go** | CRD · reconcile · status · finalizers | |
+| 7 | **Incidentes** | plantão: algo quebrou e você só tem telemetria · postmortem | |
+
+**Ritmo** (vale para todo ato):
+
+- Abre curto (3–4 objetivos) e com recompensa visível; no meio, uma peça nova
+  por fase; perto do fim, "junta tudo"; por último, "quando quebra".
+- A cada 2–3 fases aparece algo: produto em produção, rack ou lente no 3D, app
+  novo no desktop.
+- Todo ato termina com a pergunta que o próximo responde (o Linux termina em
+  "container é um processo"; o Ato 1, em "quem decide onde o Pod roda?").
+- 5–10 minutos por fase, perto de uma hora por ato.
+
+As máquinas não têm internet: imagem que uma fase reinstala (o CoreDNS, por
+exemplo) precisa estar carregada antes. Com dois nós k3s, uma fase gasta 2–3 GB.
 
 O fio da história é ficcional: você é a primeira pessoa de plataforma de uma
 cooperativa de entregas que acabou de ganhar um datacenter vazio. Cada ato é um

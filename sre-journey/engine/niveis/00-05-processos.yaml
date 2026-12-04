@@ -1,7 +1,7 @@
 id: linux-processos
 ato: 0
 ato_titulo: Linux
-ordem: 3
+ordem: 5
 titulo: Processos
 briefing: >
   Um programa parado no disco não faz nada. Quando roda, vira um processo:
@@ -34,7 +34,7 @@ conclusao: >
   `kill` não "mata", ele manda um sinal (o TERM, por padrão) e o processo
   decide como sair. Um servidor é só um processo que não termina: é o que
   você vai escrever daqui a pouco.
-desbloqueia: 'Fase 4: Endereço e nome'
+desbloqueia: 'Fase 6: Variáveis de ambiente'
 mentor:
   intro:
     - 'Lembra das luzinhas no rack? Cada uma é um **processo**. Hoje você vai criar uma e apagar ela. Com as próprias mãos.'
@@ -129,6 +129,15 @@ manual:
           root   7  0.0  0.0  2788 1532 ?     S  19:51 0:00 sleep infinity
           root  52  0.0  0.0  3956 2048 pts/0 S+ 19:58 0:00 grep sleep
         nota: 'o `|` (pipe) passa a saída do `ps` para o `grep`, que filtra as linhas. O sleep 300 sumiu; o `sleep infinity` é o que segura a máquina e fica'
+  - titulo: Na nuvem
+    anotar:
+      - 'container = um processo principal (o PID 1 dele)'
+      - 'k8s desliga com TERM, espera ~30 s, depois KILL'
+      - 'app que ignora TERM perde requisições no deploy'
+    texto: |
+      Um container é, no fundo, **um processo principal**: quando ele termina, o container acaba. Por isso servidor em container roda em primeiro plano, não com `&`: se o processo principal sair, o container morre.
+
+      O Kubernetes usa os sinais que você acabou de ver. Em todo deploy, ele manda **TERM** para os Pods velhos, espera um tempo (30 segundos, por padrão) e manda **KILL** se não saíram. App que trata o TERM termina as requisições em andamento e sai limpo; app que ignora perde requisições a cada deploy. É uma das diferenças entre "funciona" e "funciona em produção".
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'ps aux', faz: 'todos os processos, com PID, memória e comando' }

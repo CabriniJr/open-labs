@@ -1,0 +1,163 @@
+id: linux-recursos
+ato: 0
+ato_titulo: Linux
+ordem: 7
+titulo: Memória, CPU e disco
+briefing: >
+  O node-1 está lento e a conta de luz do datacenter subiu. Veja quanta
+  memória a máquina tem, ache o processo que está comendo a CPU e acabe com
+  ele, veja quanto disco sobra e descubra o que está ocupando a pasta dados.
+  Apague o lixo.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'setsid bash -c "exec -a minerador yes" > /dev/null 2>&1 < /dev/null &'
+    - 'mkdir -p /root/dados/fotos /root/dados/logs /root/dados/tmp && fallocate -l 40M /root/dados/tmp/core.dump && head -c 2500000 /dev/urandom | base64 > /root/dados/logs/app.log'
+objetivos:
+  - id: memoria
+    texto: Veja quanta memória a máquina tem e usa
+    check: { tipo: historico, no: node-1, regex: '^\s*free\b' }
+  - id: cpu
+    texto: Liste os processos por uso de CPU
+    check: { tipo: historico, no: node-1, regex: '^\s*(top|htop)\b|\bps\b.*(--sort|sort\s)' }
+  - id: minerador
+    texto: Mate o processo que come a CPU
+    check: { tipo: processo, no: node-1, regex: '^minerador', ausente: true, depois: cpu }
+  - id: disco
+    texto: Veja quanto espaço sobra no disco
+    check: { tipo: historico, no: node-1, regex: '^\s*df\b' }
+  - id: grande
+    texto: Descubra o que ocupa mais espaço em dados
+    check: { tipo: historico, no: node-1, regex: '^\s*du\b' }
+  - id: limpa
+    texto: Apague o arquivo gigante que não serve para nada
+    check: { tipo: arquivo, no: node-1, caminho: dados/tmp/core.dump, ausente: true }
+dicas:
+  - '`free -m` mostra a memória em MB. `df -h` mostra o disco em tamanhos legíveis.'
+  - '`top` (q sai) mostra quem mais usa CPU no alto. `ps aux --sort=-%cpu | head` faz o mesmo numa foto só.'
+  - 'Achou o PID do minerador? `kill PID`.'
+  - '`du -sh dados/*` mostra o tamanho de cada pasta. O core.dump está em dados/tmp: `rm dados/tmp/core.dump`.'
+tempo_max: 420
+conclusao: >
+  Uma máquina tem três recursos que acabam: memória, CPU e disco. `free`,
+  `top` e `df`/`du` mostram cada um. Em plataforma, cada container pede uma
+  fatia deles e tem um teto; passar do teto de memória mata o processo, e
+  disco cheio derruba a máquina inteira. Na fase 11 você vai ver de onde vem
+  esse teto.
+desbloqueia: 'Fase 8: Endereço e nome'
+mentor:
+  intro:
+    - 'Reclamação do financeiro: a conta subiu e o node-1 está lerdo. Máquina parada não deveria esquentar.'
+    - 'Três coisas acabam numa máquina: **memória**, **CPU** e **disco**. Olha cada uma. Começa pela memória.'
+  objetivos:
+    memoria: 'Repara num detalhe: esse total é da **sua** máquina inteira, não do node-1. Dentro de container o `free` não sabe do limite. Guarda isso pra fase 11.'
+    cpu: 'Olha lá em cima: um tal de **minerador** com 100% de CPU. Alguém deixou um minerador de cripto rodando no nosso datacenter. Clássico.'
+    minerador: 'Morreu. CPU de volta, conta de luz de volta. Em nuvem isso é literal: CPU parada a 100% é dinheiro saindo.'
+    disco: 'O `df` mostra o disco onde o node-1 mora. Disco cheio é dos incidentes mais bobos e mais comuns: nada consegue gravar, nem log.'
+    grande: 'O `du` desce nas pastas e soma. 40 MB num core.dump em tmp: lixo de um programa que caiu.'
+    limpa: 'Limpou. Em produção você ia guardar o core dump para investigar antes, mas aqui era lixo mesmo.'
+  armadilhas:
+    - cmd: '^\s*kill\s+(-9\s+)?(1|7)\s*$'
+      fala: ['Opa, esse PID é da própria máquina (o init ou o sleep que segura o container). Mata ele e a máquina cai.', 'O minerador é o que aparece no topo do `top`, com quase 100% de CPU. Usa o PID dele.']
+    - cmd: '^\s*rm\s+-rf\s+(/|/root|~|\*|dados)\s*$'
+      fala: ['Calma! `rm -rf` não tem lixeira nem "desfazer". Apaga só o arquivo que você confirmou com o `du`.']
+    - saida: 'Device or resource busy|No space left on device'
+      fala: ['Disco cheio: é exatamente o tipo de coisa que esta fase quer que você saiba achar. `df -h` e depois `du -sh` pasta por pasta.']
+  perguntas:
+    - pergunta: 'Por que o free mostra tanta memória se o node-1 tem 256 MB?'
+      resposta:
+        - 'Porque o `free` lê a memória do kernel, e o kernel é um só: o da sua máquina. O limite do container é aplicado por fora.'
+        - 'Esse limite existe e mata quem passa dele. Na fase 11 você vai ler ele direto num arquivo do kernel e ver alguém morrer por isso.'
+    - pergunta: 'O que é load average?'
+      resposta:
+        - 'É a fila média de processos querendo CPU no último 1, 5 e 15 minutos. Load 1 numa máquina de 1 CPU: lotada, sem fila. Load 4 em 1 CPU: três esperando.'
+        - 'Compare sempre com o número de CPUs (`nproc`). Load 8 numa máquina de 8 núcleos está ok.'
+manual:
+  - titulo: Memória
+    anotar:
+      - '`free -m`: total, usado, livre, buff/cache (MB)'
+      - '"available" é o que dá para usar de verdade (cache se libera)'
+      - 'no container, o `free` mostra a máquina toda, não o limite'
+    texto: |
+      A **memória** (RAM) é onde os processos guardam o que estão usando. Quando acaba, o sistema começa a matar processos.
+
+      O `free -m` mostra em MB: o **total**, o **usado**, o **livre** e o **buff/cache** (o que o kernel usa de cache de disco e devolve se alguém precisar). A coluna que importa é **available**: quanto dá para usar de verdade.
+
+      Pegadinha de container: o `free` mostra a memória da máquina inteira (o kernel é um só), não o limite do container.
+    snippets:
+      - cmd: free -m
+        no: node-1
+        saida: |2
+                         total        used        free      shared  buff/cache   available
+          Mem:           15682        7467        1045        1416        8881        8214
+          Swap:           8191        2790        5401
+        nota: 'esses números são da sua máquina, não dos 256 MB do node-1'
+  - titulo: CPU
+    anotar:
+      - '`top`: processos por CPU, ao vivo (q sai)'
+      - '`ps aux --sort=-%cpu | head` = foto dos que mais usam'
+      - 'load average: fila de CPU (compare com `nproc`)'
+    texto: |
+      A **CPU** é quem executa. Um processo em laço infinito usa um núcleo inteiro (100%) para sempre, e quem está do lado fica lento.
+
+      - `top` → lista ao vivo, quem mais usa CPU em cima. **q** sai.
+      - `ps aux --sort=-%cpu | head` → a mesma coisa numa foto só.
+
+      Achou o culpado? O `kill PID` que você já conhece.
+    snippets:
+      - cmd: ps aux --sort=-%cpu | head -3
+        no: node-1
+        saida: |
+          USER  PID %CPU %MEM  VSZ  RSS TTY STAT START TIME COMMAND
+          root  103 99.0  0.0 2708 1536 ?   Rs   03:38 0:12 minerador
+          root   12  0.4  0.0 4336 3428 pts/0 Ss 03:38 0:00 bash
+        nota: '99% de CPU: o culpado está em cima'
+  - titulo: Disco
+    anotar:
+      - '`df -h`: tamanho, usado, livre de cada disco'
+      - '`du -sh pasta/*`: quanto cada coisa ocupa (desce e soma)'
+      - '`rm` não tem lixeira: confirme antes de apagar'
+    texto: |
+      O **disco** guarda arquivos. Cheio, nada mais grava: nem o log que explicaria o problema.
+
+      - `df -h` → quanto cada disco tem, usa e tem livre (`-h` = tamanhos legíveis: K, M, G)
+      - `du -sh pasta/*` → quanto ocupa cada coisa dentro da pasta
+
+      O `df` diz **se** acabou; o `du` diz **onde**.
+    snippets:
+      - cmd: df -h /
+        no: node-1
+        saida: |
+          Filesystem      Size  Used Avail Use% Mounted on
+          overlay         287G  259G   26G  91% /
+        nota: 'Use% é o que importa: perto de 100%, problema'
+      - cmd: du -sh dados/*
+        no: node-1
+        saida: |
+          0	dados/fotos
+          3.3M	dados/logs
+          40M	dados/tmp
+        nota: 'a tmp ocupa 40 MB: desce nela'
+  - titulo: Na nuvem
+    anotar:
+      - 'k8s: `requests` (o que o Pod reserva) e `limits` (o teto)'
+      - 'passou do limite de memória → OOMKilled · de CPU → fica lento'
+      - 'nó com disco cheio (DiskPressure) despeja Pods'
+      - 'CPU a 100% sem motivo = dinheiro saindo'
+    texto: |
+      Em plataforma, os três recursos viram contrato. Cada container no Kubernetes declara:
+
+      - **requests**: quanto ele precisa (o scheduler só põe o Pod numa máquina que tenha isso livre)
+      - **limits**: o teto. Passou do limite de **memória**, o kernel mata o processo (**OOMKilled**). Passou do de **CPU**, ele fica mais lento, mas não morre.
+
+      Disco cheio num nó faz o Kubernetes despejar Pods (**DiskPressure**). E na nuvem tudo isso tem preço por hora: uma CPU a 100% à toa, como o minerador de hoje, aparece na fatura.
+cola:
+  - { cmd: 'free -m', faz: 'memória em MB (olhe o available)' }
+  - { cmd: 'top', faz: 'processos por CPU ao vivo (q sai)' }
+  - { cmd: 'ps aux --sort=-%cpu | head', faz: 'quem mais usa CPU' }
+  - { cmd: 'ps aux --sort=-rss | head', faz: 'quem mais usa memória' }
+  - { cmd: 'nproc / uptime', faz: 'núcleos / load average' }
+  - { cmd: 'df -h', faz: 'espaço de cada disco' }
+  - { cmd: 'du -sh pasta/*', faz: 'quanto ocupa cada coisa' }
+  - { cmd: 'du -h pasta | sort -h | tail', faz: 'as maiores pastas' }

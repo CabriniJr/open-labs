@@ -127,6 +127,14 @@ manual:
             -l                         use a long listing format
           ...
         nota: '"Usage" é o formato; entre colchetes, o que é opcional. Cada opção tem a forma curta e a longa'
+  - titulo: Na nuvem
+    anotar:
+      - 'nuvem = máquinas Linux de outra pessoa, alugadas por hora'
+      - 'antes de agir: qual máquina? qual conta/contexto? qual usuário?'
+    texto: |
+      Quase toda a nuvem roda **Linux**: as máquinas virtuais da AWS, do Google e da Azure, os nós do Kubernetes, os containers. "Nuvem" é, na prática, um monte de máquinas Linux de outra pessoa, alugadas por hora e controladas por API.
+
+      E a pergunta desta fase não some, ela cresce. Em plataforma você vai ter dezenas de máquinas, vários clusters e contas de nuvem. O incidente clássico é rodar o comando certo **no lugar errado**: apagar algo em produção achando que era teste. Por isso o hábito de olhar o prompt (máquina, usuário, pasta) vira, mais adiante, olhar o contexto do kubectl e a conta da nuvem antes de cada comando.
 # a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
 cola:
   - { cmd: 'hostname', faz: 'nome da máquina' }

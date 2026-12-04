@@ -1,5 +1,5 @@
 id: k8s-01-entrando-no-cluster
-ato: 3
+ato: 1
 ato_titulo: Kubernetes
 ordem: 1
 titulo: Entrando no cluster
@@ -40,7 +40,7 @@ conclusao: >
   viewport é um objeto que a API devolveu.
 mentor:
   intro:
-    - 'Bem-vindo ao Ato 3. O **cluster-1** é um k3s de verdade: control plane, kubelet, containerd. Tudo num container só, que é pra caber no seu notebook.'
+    - 'Bem-vindo ao Ato 1. O **cluster-1** é um k3s de verdade: control plane, kubelet, containerd. Tudo num container só, que é pra caber no seu notebook.'
     - 'O seu kubectl já conhece o cluster, mas não está apontando pra ele. Escolher o contexto é dizer "agora eu falo com esse".'
     - 'Repara no viewport quando você escolher: a gente entra na máquina e cai dentro do cluster.'
   objetivos:

@@ -1,0 +1,182 @@
+id: linux-quando-cai
+ato: 0
+ato_titulo: Linux
+ordem: 12
+titulo: Quando o serviço não sobe
+briefing: >
+  Faltou luz no datacenter e a loja da cooperativa não voltou. O jeito oficial
+  de subir é o ./iniciar.sh, na pasta loja, que roda a loja em segundo plano e
+  guarda tudo em loja.log. Faça a loja voltar em modo prod. Não tem dica
+  escondida: o log diz o que está errado, um problema de cada vez.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    loja/iniciar.sh: |
+      #!/bin/bash
+      # sobe a loja em segundo plano e mostra o fim do log
+      cd /root/loja
+      python3 loja.py >> loja.log 2>&1 &
+      sleep 1
+      echo "--- fim do loja.log:"
+      tail -4 loja.log
+    loja/loja.py: |
+      # a loja da cooperativa: modo vem do ambiente, porta é a 8080
+      import os, sys
+      from http.server import BaseHTTPRequestHandler, HTTPServer
+
+      modo = os.environ.get("LOJA_MODO")
+      if modo not in ("dev", "prod"):
+          sys.exit(f"erro: LOJA_MODO precisa ser dev ou prod (está: {modo!r})")
+
+      class Loja(BaseHTTPRequestHandler):
+          def do_GET(self):
+              corpo = f"loja da cooperativa no ar (modo {modo})\n".encode()
+              self.send_response(200)
+              self.send_header("Content-Type", "text/plain; charset=utf-8")
+              self.end_headers()
+              self.wfile.write(corpo)
+
+      print(f"loja subindo na :8080 (modo {modo})", flush=True)
+      HTTPServer(("", 8080), Loja).serve_forever()
+    loja/loja.log: |
+      [ontem 22:14] loja no ar desde segunda (modo prod)
+      [queda de energia: a máquina reiniciou]
+preparo:
+  node-1:
+    - 'cd /tmp && setsid bash -c "exec -a loja-velha python3 -m http.server 8080" > /dev/null 2>&1 < /dev/null &'
+objetivos:
+  - id: log
+    texto: Leia o loja.log
+    check: { tipo: historico, no: node-1, regex: '\b(cat|tail|less|head|grep)\b.*loja\.log' }
+  - id: executa
+    texto: Deixe o iniciar.sh executável
+    check: { tipo: historico, no: node-1, regex: '^\s*chmod\s+\S+\s+.*iniciar\.sh' }
+  - id: porta
+    texto: Descubra quem está ocupando a porta 8080
+    check: { tipo: historico, no: node-1, regex: '^\s*(ss|netstat)\s+-\w*l' }
+  - id: velha
+    texto: Tire da porta o processo que não é a loja
+    check: { tipo: processo, no: node-1, regex: '^loja-velha', ausente: true }
+  - id: noar
+    texto: Suba a loja em modo prod pelo iniciar.sh
+    check: { tipo: arquivo, no: node-1, caminho: loja/loja.log, regex: 'loja subindo na :8080 \(modo prod\)' }
+  - id: prova
+    texto: Prove com curl que a loja responde na 8080
+    check: { tipo: historico, no: node-1, regex: '^\s*curl\b.*(localhost|127\.0\.0\.1|10\.77\.0\.11|node-1):8080', depois: noar }
+dicas:
+  - 'Comece pelo `./iniciar.sh` e leia o que ele diz. Depois o `loja.log`.'
+  - 'Permission denied no iniciar.sh: falta o `x`. Erro de LOJA_MODO: é variável de ambiente, `export`.'
+  - '"Address already in use": alguém já está na 8080. `ss -ltnp` mostra o PID.'
+  - 'Mate o processo da porta (`kill PID`) e rode o `./iniciar.sh` de novo. Teste com `curl localhost:8080`.'
+tempo_max: 600
+conclusao: >
+  Serviço que não sobe quase sempre é uma destas: sem permissão, configuração
+  faltando, porta ocupada, recurso acabando. O método é sempre o mesmo: ler o
+  log, consertar um problema, tentar de novo. Você acabou de fazer, numa
+  máquina, o que vai fazer mil vezes com Pods em CrashLoopBackOff.
+desbloqueia: 'Ato 1: Kubernetes'
+mentor:
+  intro:
+    - 'Teste final do Linux, novato. A loja não voltou depois da queda de energia, e hoje eu não vou te dizer o porquê.'
+    - 'Regra de ouro: **não chuta**. Tenta subir, lê o que deu errado, conserta **uma** coisa, tenta de novo. O log é seu melhor amigo.'
+  objetivos:
+    log: 'Isso. Antes de mexer, ler. Metade dos incidentes se resolve lendo a última linha do log com calma.'
+    executa: 'Primeiro problema: permissão. Fase 4 mandou lembranças.'
+    porta: 'Achou o intruso: tem um servidor velho sentado na 8080. Dois processos não ouvem na mesma porta.'
+    velha: 'Porta livre. Era uma loja antiga que alguém deixou de pé. Acontece mais do que você imagina.'
+    noar: 'Subiu, e o log diz modo prod. Mas serviço no ar é serviço respondendo: prova.'
+    prova: 'Respondeu. Permissão, ambiente, porta: três fases do Linux num incidente só. Isso é plataforma, novato. Agora sim você está pronto para o Kubernetes.'
+  armadilhas:
+    - saida: 'iniciar\.sh: Permission denied'
+      boa: true
+      fala: ['Primeiro problema, e o terminal já disse qual: sem permissão de execução. Você conhece esse.']
+    - saida: 'LOJA_MODO precisa ser dev ou prod'
+      boa: true
+      fala: ['O log falou: falta a variável de ambiente LOJA_MODO. Lembra da vitrine?', '`export LOJA_MODO=prod` e roda o iniciar de novo.']
+    - saida: 'Address already in use'
+      boa: true
+      fala: ['A loja tentou ouvir na 8080 e alguém já estava lá. Quem? O `ss -ltnp` mostra o processo e o PID.']
+    - cmd: '^\s*python3?\s+(loja/)?loja\.py\s*$'
+      fala: ['Assim funciona, mas foge do jeito oficial: preso no seu terminal e sem log. O que a equipe usa é o `./iniciar.sh`.']
+    - cmd: 'LOJA_MODO=(Prod|PROD|producao|produção|production)\b|LOJA_MODO=\s*$'
+      fala: ['O programa aceita exatamente `dev` ou `prod`, minúsculo. Configuração é texto exato.']
+  perguntas:
+    - pergunta: 'Como eu sei o que olhar primeiro?'
+      resposta:
+        - 'O que o programa disse por último. Erro de verdade costuma estar nas últimas linhas do log ou da saída.'
+        - 'Depois as perguntas da campanha: tenho permissão? A configuração chegou? A porta está livre? Sobrou memória e disco?'
+    - pergunta: 'E se o log não diz nada?'
+      resposta:
+        - 'Aí o problema é antes do programa começar a escrever: permissão para executar, binário que não existe, máquina sem recurso.'
+        - 'No Kubernetes, quando o `logs` está vazio, é a vez do `describe` e dos eventos. Você vai ver isso no Ato 1.'
+manual:
+  - titulo: O método
+    anotar:
+      - 'tenta subir → lê o erro → conserta UMA coisa → tenta de novo'
+      - 'o erro de verdade costuma estar nas últimas linhas'
+      - '`tail -20 arq.log` / `grep -i erro arq.log`'
+    texto: |
+      Quando um serviço não sobe, a tentação é mudar várias coisas ao mesmo tempo. Não faça: você não vai saber o que resolveu (nem o que piorou).
+
+      O método é um laço:
+
+      - **tenta** subir do jeito oficial
+      - **lê** o que deu errado (a saída e o log, de baixo para cima)
+      - **conserta uma coisa**
+      - tenta de novo
+
+      Cada volta tira um problema. Incidente de verdade raramente tem uma causa só.
+    snippets:
+      - cmd: tail -4 loja/loja.log
+        no: node-1
+        saida: |
+          [ontem 22:14] loja no ar desde segunda (modo prod)
+          [queda de energia: a máquina reiniciou]
+        nota: 'o log de antes da queda: a loja rodava em modo prod'
+  - titulo: As causas de sempre
+    anotar:
+      - 'Permission denied ao rodar → falta `chmod +x`'
+      - 'erro de configuração → variável de ambiente (`export`)'
+      - 'Address already in use → `ss -ltnp`, `kill PID`'
+      - 'Killed / sem espaço → memória (`free`) ou disco (`df`)'
+    marcao: 'Esta página é o resumo do ato inteiro. Se for anotar uma página só na vida, anota esta.'
+    texto: |
+      Quase todo serviço que não sobe cai numa destas, e você já viu todas neste ato:
+
+      - **Permissão** (fase 4): `Permission denied` ao rodar um script → falta o `x`.
+      - **Configuração** (fase 6): o programa reclama de uma variável → ela não chegou no ambiente dele.
+      - **Porta ocupada** (fases 5 e 9): `Address already in use` → outro processo está ouvindo. O `ss -ltnp` mostra quem; o `kill` tira.
+      - **Recurso** (fases 7 e 11): `Killed` sem ninguém pedir é falta de memória; `No space left on device` é disco.
+    snippets:
+      - cmd: ss -ltnp
+        no: node-1
+        saida: |
+          State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+          LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*     users:(("python3",pid=9,fd=3))
+        nota: 'quem ouve na 8080 e o PID dele'
+      - cmd: ps aux | grep 8080
+        no: node-1
+        saida: |
+          root   9  0.0  0.4 25404 18348 ? S 10:02 0:00 loja-velha -m http.server 8080
+        nota: 'o nome que ele usa na lista de processos'
+  - titulo: Na nuvem
+    anotar:
+      - 'CrashLoopBackOff = o container sobe, morre, o k8s tenta de novo'
+      - 'mesmas causas: permissão, config, porta, memória (OOMKilled)'
+      - '`kubectl logs pod --previous` = o loja.log da execução que morreu'
+    texto: |
+      No Kubernetes, um container que não sobe vira um Pod em **CrashLoopBackOff**: ele inicia, morre, o Kubernetes espera um pouco e tenta de novo, esperando cada vez mais.
+
+      As causas são as de hoje: script sem permissão ou rodando com usuário errado, um ConfigMap ou Secret que não virou variável, duas coisas querendo a mesma porta, memória acima do limite (OOMKilled). E o método também: `kubectl logs pod --previous` é o `loja.log` da tentativa que morreu, e você conserta uma coisa por vez.
+
+      Você terminou o Linux. Tudo o que vem agora é isso, com mais máquinas.
+cola:
+  - { cmd: 'tail -20 arq.log', faz: 'o fim do log, onde está o erro' }
+  - { cmd: 'grep -i erro arq.log', faz: 'só as linhas de erro' }
+  - { cmd: 'chmod +x script.sh', faz: 'Permission denied ao rodar' }
+  - { cmd: 'export VAR=valor', faz: 'configuração que faltou' }
+  - { cmd: 'ss -ltnp', faz: 'quem ouve em cada porta (com PID)' }
+  - { cmd: 'kill PID', faz: 'tira o processo da porta' }
+  - { cmd: 'free -m / df -h', faz: 'memória / disco acabando' }
+  - { cmd: 'curl -i localhost:PORTA', faz: 'prova que voltou' }

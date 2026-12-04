@@ -255,12 +255,12 @@ export class Viewport3D {
     return e;
   }
 
-  /** Só no Kubernetes: o lugar do control plane, tracejado até o Ato 3. */
+  /** Só no Kubernetes: o lugar do control plane, tracejado até o Ato 2. */
   private montarControlPlane() {
     const e = this.ent(CONTROL_PLANE, 'cp', { k8s: [0, 1.75, 0] });
     e.forma.k8s.add(this.tracejada(2.0, 0.24, 1.7, TOM.controller));
     for (let i = 0; i < 3; i++) { const p = this.tracejada(0.5, 0.5, 0.5, TOM.controller); p.position.set(-0.6 + i * 0.6, 0.4, 0); e.forma.k8s.add(p); }
-    html(e.label!.el, `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 3</small>`);
+    html(e.label!.el, `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 2</small>`);
     return e;
   }
 
