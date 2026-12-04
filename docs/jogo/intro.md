@@ -67,6 +67,6 @@ na fase Cliente e servidor, Intel Iris Xe, Wayland, 1366×820:
 | DMA-BUF + `GDK_BACKEND=x11` | 67–102 | ~50 ms |
 | DMA-BUF + `WEBKIT_DMABUF_RENDERER_DISABLE_GBM=1` | 67–98 | ~22 ms |
 
-O viewport 3D desenha só quando algo muda e no máximo a ~60 qps (o WebKitGTK
-pede quadros sem esperar a tela). Se o 3D piscar numa GPU, as alternativas estão
+Os 90–100 qps são a taxa do monitor (165 Hz): o viewport 3D acompanha a tela,
+sem teto, e desenha só quando algo muda. Se o 3D piscar numa GPU, as alternativas estão
 na tabela, por variável de ambiente.
