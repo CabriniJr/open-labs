@@ -7,7 +7,7 @@ import { Terminals } from './Terminals';
 import { SceneView } from './SceneView';
 import { TaskPane } from './TaskPane';
 import { MenuBar, Progress, StatusBar, StatusPane, ToolButton, ToolSep, Toolbar } from './xp/widgets';
-import { IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
+import { IBook, IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
 import './xp/xp.css';
 
 export type LoggedEv = Ev & { id: number };
@@ -94,6 +94,7 @@ export function Workspace() {
         <ToolButton icon={<ISave s={20} />} label="Gravar" title="Gravar (Ctrl+S)" onClick={() => cmd.current?.save()} disabled={!running} />
         <ToolSep />
         <ToolButton icon={<IFlag s={20} />} label="Tarefas" pressed={pane} onClick={() => setPane((p) => !p)} />
+        <ToolButton icon={<IBook s={20} />} label="Livro" title="O capítulo desta fase" onClick={() => shell.open('livro', l.id)} />
         <ToolButton icon={<IBulb s={20} />} label="Dica" onClick={hint} disabled={l.completed || l.dicas.length >= l.dicasTotal} />
         <ToolButton icon={<IGlobe s={20} />} label="Navegador" onClick={() => shell.open('navegador')} />
         <ToolSep />

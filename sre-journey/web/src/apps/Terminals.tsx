@@ -11,6 +11,12 @@ import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
   const snap = useWorld();
   const cur = tab ?? nodes[0];
+  // snippet do Livro para a máquina dele: troca para a aba certa antes de colar
+  useEffect(() => {
+    const f = (e: Event) => { const no = (e as CustomEvent<{ no?: string }>).detail.no; if (no && nodes.includes(no) && no !== cur) onTab(no); };
+    window.addEventListener('sj-digitar', f);
+    return () => window.removeEventListener('sj-digitar', f);
+  }, [nodes, cur, onTab]);
   return (
     <div className="xp-tabctl">
       <div className="xp-tabs" role="tablist">
@@ -98,8 +104,16 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
     const ro = new ResizeObserver(() => safeFit());
     ro.observe(host.current!);
     api.current = { fit: safeFit, focus: () => term.focus() };
+    // o Livro cola o comando (sem Enter: quem roda é você)
+    const colar = (e: Event) => {
+      const { cmd, no } = (e as CustomEvent<{ cmd: string; no?: string }>).detail;
+      const meu = no ? no === node : host.current?.style.display !== 'none';
+      if (!meu) return;
+      setTimeout(() => { term.paste(cmd); term.focus(); }, 60);
+    };
+    window.addEventListener('sj-digitar', colar);
     connect();
-    return () => { closed = true; ro.disconnect(); ws?.close(); term.dispose(); };
+    return () => { closed = true; window.removeEventListener('sj-digitar', colar); ro.disconnect(); ws?.close(); term.dispose(); };
   }, [node]);
 
   useEffect(() => { if (visible) { api.current?.fit(); api.current?.focus(); } }, [visible]);

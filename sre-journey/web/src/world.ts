@@ -38,7 +38,9 @@ export type Snapshot = {
   /** a economia (game/eco.ts): caixa, cargo, prod; o tipo mora lá */
   eco?: unknown;
 };
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean };
+export type Snippet = { cmd: string; no?: string; saida?: string; nota?: string };
+export type Pagina = { titulo: string; texto: string; snippets?: Snippet[] };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[] };
 
 const EMPTY: Snapshot = { type: 'state', status: 'idle', level: null, nodes: [], gateway: '', memMaxMB: 0 };
 

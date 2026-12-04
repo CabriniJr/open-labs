@@ -43,6 +43,12 @@ export const ISave = ({ s = 16 }: P) => svg(s, <>
   <path d="M5 10.4h6M5 12.2h6" stroke="#b9c6dc" strokeWidth=".8" />
 </>);
 
+export const IBook = ({ s = 16 }: P) => svg(s, <>
+  <path d="M2 2.6c2-.6 4-.4 6 .9v10.6c-2-1.3-4-1.5-6-.9z" fill="#fff" stroke="#1d3b84" strokeWidth=".8" />
+  <path d="M14 2.6c-2-.6-4-.4-6 .9v10.6c2-1.3 4-1.5 6-.9z" fill="#e9eef7" stroke="#1d3b84" strokeWidth=".8" />
+  <path d="M3.4 5.2c1.2-.2 2.4 0 3.4.5M3.4 7.2c1.2-.2 2.4 0 3.4.5M9.2 5.7c1-.5 2.2-.7 3.4-.5" stroke="#7d9ad8" strokeWidth=".7" fill="none" />
+</>);
+
 export const IBulb = ({ s = 16 }: P) => svg(s, <>
   <path d="M8 1.3a4.6 4.6 0 0 0-2.7 8.3c.6.5.9 1.1.9 1.8h3.6c0-.7.3-1.3.9-1.8A4.6 4.6 0 0 0 8 1.3z" fill="#fff07a" stroke="#a67c00" strokeWidth=".9" />
   <path d="M6.6 3.4a2.8 2.8 0 0 0-1.4 2.4" stroke="#fff" strokeWidth="1" fill="none" />

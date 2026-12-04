@@ -62,3 +62,96 @@ mentor:
     - pergunta: 'Onde estão os containers de verdade?'
       resposta:
         - 'Dentro do cluster-1. O kubelet pede pro containerd, que roda os processos lá dentro. Aperta 1 e volta pro datacenter pra ver a máquina.'
+
+# o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
+manual:
+  - titulo: Um cluster é uma API
+    texto: |
+      O Kubernetes junta várias máquinas (os **nós**) e esconde elas atrás de uma **API**. Você não entra mais em cada máquina para subir programas: você **descreve o que quer** para a API, e ela faz acontecer, e continua fazendo (se um programa morre, ela sobe outro).
+
+      O `kubectl` é o cliente dessa API. Para saber com qual cluster falar e com qual credencial, ele lê o **kubeconfig** (`~/.kube/config`). Dentro dele há **contextos**: cada contexto é um "cluster + usuário + namespace" com um nome.
+
+      Sua estação já tem o kubeconfig, mas nenhum contexto escolhido: o kubectl ainda não sabe com quem falar. O viewport também não: ele segue o seu kubeconfig. Escolheu o contexto, a câmera entra no cluster.
+    snippets:
+      - cmd: kubectl config get-contexts
+        no: estacao
+        saida: |
+          CURRENT   NAME   CLUSTER   AUTHINFO   NAMESPACE
+                    sj     sj-k3s    admin
+        nota: '`CURRENT` vazio: nenhum contexto escolhido ainda'
+      - cmd: kubectl config use-context sj
+        no: estacao
+        saida: Switched to context "sj".
+      - cmd: kubectl get nodes
+        no: estacao
+        saida: |
+          NAME        STATUS   ROLES                  AGE   VERSION
+          cluster-1   Ready    control-plane,master   3m    v1.31.4+k3s1
+        nota: as máquinas do cluster. Aqui só uma, que também é o control plane
+  - titulo: Namespaces são as pastas do cluster
+    texto: |
+      Um cluster tem vários times e vários sistemas. **Namespaces** separam os objetos em grupos com nome: o `kube-system` guarda as peças do próprio Kubernetes (o DNS, por exemplo), o `default` é onde as coisas caem se você não disser nada.
+
+      Você pode passar o namespace em cada comando (`-n loja`) ou **fixar** ele no contexto, e aí todo comando vai para lá. Fixar também move o viewport: a câmera mergulha no namespace.
+    snippets:
+      - cmd: kubectl get namespaces
+        no: estacao
+        saida: |
+          NAME              STATUS   AGE
+          default           Active   3m
+          kube-node-lease   Active   3m
+          kube-public       Active   3m
+          kube-system       Active   3m
+      - cmd: kubectl create namespace testes
+        no: estacao
+        saida: namespace/testes created
+      - cmd: kubectl config set-context --current --namespace=testes
+        no: estacao
+        saida: Context "sj" modified.
+        nota: '`--current` mexe no contexto em uso. `--namespace=` vazio desfixa'
+  - titulo: Deployment, ReplicaSet e Pod
+    texto: |
+      O programa roda num **Pod** (um ou mais containers juntos, com um IP). Mas ninguém cria Pod na mão: se ele morre, morre.
+
+      Você cria um **Deployment**, que diz "quero N cópias deste container". Ele cria um **ReplicaSet**, que cuida de manter exatamente N **Pods** vivos. Mata um Pod e o ReplicaSet sobe outro. Muda a imagem e o Deployment cria um ReplicaSet novo e troca os Pods aos poucos.
+
+      Na árvore do viewport isso aparece da esquerda para a direita: dono → filho.
+
+      O cluster do jogo **não tem internet**: a imagem `docker.io/sre-journey/node:0.1` já está no nó. Tudo depois do `--` é o comando que o container roda.
+    snippets:
+      - cmd: kubectl create deployment ola --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80
+        no: estacao
+        saida: deployment.apps/ola created
+      - cmd: kubectl get deploy,rs,pods
+        no: estacao
+        saida: |
+          NAME                  READY   UP-TO-DATE   AVAILABLE
+          deployment.apps/ola   1/1     1            1
+          NAME                            DESIRED   CURRENT   READY
+          replicaset.apps/ola-6d8f9c7b5   1         1         1
+          NAME                      READY   STATUS    RESTARTS
+          pod/ola-6d8f9c7b5-x2kqp   1/1     Running   0
+        nota: 'repare nos nomes: o Pod carrega o nome do ReplicaSet, que carrega o do Deployment'
+      - cmd: kubectl scale deployment ola --replicas=3
+        no: estacao
+        saida: deployment.apps/ola scaled
+        nota: 'só muda o número desejado; o ReplicaSet corre atrás. `kubectl get pods -w` mostra eles nascendo'
+  - titulo: Service, um endereço fixo para Pods que mudam
+    texto: |
+      Pods nascem e morrem, e cada um ganha um IP novo. Quem quer falar com o seu programa não pode correr atrás disso.
+
+      Um **Service** dá um nome e um IP fixos e entrega o tráfego para os Pods que têm um certo **rótulo** (label). O `kubectl expose` cria o Service já com o rótulo do Deployment.
+
+      Dentro do cluster, o nome do Service vira endereço pelo DNS: outro Pod pode chamar `http://ola/` (ou `http://ola.testes` de outro namespace).
+    snippets:
+      - cmd: kubectl expose deployment ola --port 80
+        no: estacao
+        saida: service/ola exposed
+      - cmd: kubectl get service,endpoints ola
+        no: estacao
+        saida: |
+          NAME          TYPE        CLUSTER-IP     PORT(S)
+          service/ola   ClusterIP   10.43.112.7    80/TCP
+          NAME            ENDPOINTS
+          endpoints/ola   10.42.0.9:80,10.42.0.10:80,10.42.0.11:80
+        nota: 'os **endpoints** são os Pods que o Service encontrou. Vazio quer dizer que o rótulo não bate com nenhum Pod pronto'

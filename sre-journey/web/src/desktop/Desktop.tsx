@@ -4,6 +4,7 @@ import { api, useOnline, useWorld, world } from '../world';
 // o Workspace traz three.js, o editor e o xterm: carrega só quando abre
 const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default: m.Workspace })));
 import { Levels } from '../apps/Levels';
+import { Livro } from '../apps/Livro';
 import { Browser } from '../apps/Browser';
 import { LevelDone } from '../apps/LevelDone';
 import { Conquistas, MedalToast } from '../apps/Conquistas';
@@ -18,11 +19,12 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
+export type AppId = 'workspace' | 'niveis' | 'livro' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
+  livro: { title: 'Livro do SRE', icon: '📖', short: 'Livro' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
   conquistas: { title: 'Conquistas', icon: '🏆', short: 'Conquistas' },
   grana: { title: 'Carreira & Grana — Banco Bão', icon: '💰', short: 'Grana' },
@@ -36,6 +38,7 @@ function defaultGeom(app: AppId): Geom {
   const W = innerWidth, H = innerHeight - 34;
   switch (app) {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
+    case 'livro': { const w = Math.min(980, W - 140), h = Math.min(700, H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
     case 'niveis': { const w = Math.min(720, W - 40), h = Math.min(560, H - 40); return { x: (W - w) / 2, y: Math.max(10, (H - h) / 2), w, h }; }
     case 'navegador': { const w = Math.min(960, W - 140), h = Math.min(640, H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(820, W - 140), h = Math.min(620, H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
@@ -159,6 +162,7 @@ export function Desktop() {
         <div className="icons">
           <DeskIcon ico="🧊" label="SRE Journey" onOpen={() => open('workspace')} />
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
+          <DeskIcon ico="📖" label="Livro" onOpen={() => open('livro')} />
           <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
           <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
           <DeskIcon ico="💰" label="Grana" onOpen={() => open('grana')} />
@@ -180,6 +184,7 @@ export function Desktop() {
               onClose={() => close(app)}>
               {app === 'workspace' && <Suspense fallback={<div className="ws-loading">carregando o workspace…</div>}><Workspace /></Suspense>}
               {app === 'niveis' && <Levels />}
+              {app === 'livro' && <Livro inicial={w.arg} />}
               {app === 'navegador' && <Browser initial={w.arg} />}
               {app === 'conquistas' && <Conquistas />}
               {app === 'grana' && <Grana />}
@@ -209,6 +214,7 @@ export function Desktop() {
             <div className="mc1">
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
               <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
+              <MenuItem ico="📖" label="Livro do SRE" sub="o que você já aprendeu" onClick={() => open('livro')} />
               <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
               <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
               <MenuItem ico="💰" label="Carreira & Grana" sub="saldo, entrevistas, extrato" onClick={() => open('grana')} />

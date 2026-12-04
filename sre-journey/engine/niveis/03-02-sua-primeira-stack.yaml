@@ -308,3 +308,108 @@ arquivos:
             volumes:
               - name: app
                 configMap: { name: app }
+
+# o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
+manual:
+  - titulo: O manifesto é o estado desejado
+    texto: |
+      Na fase anterior você criou tudo com comandos. Em produção ninguém faz assim: os objetos ficam em arquivos **YAML** (os **manifestos**), versionados no git, e você manda o arquivo inteiro para a API.
+
+      - `kubectl apply -f arquivo.yaml` cria o que não existe e **atualiza** o que mudou. Pode rodar de novo à vontade: se nada mudou, nada acontece.
+      - Um arquivo pode ter vários objetos separados por `---`.
+
+      A anatomia de um Deployment (abra `stack/estoque.yaml` no editor):
+
+      - `kind` e `metadata.name`: o que é e como se chama.
+      - `spec.replicas`: quantos Pods você quer.
+      - `spec.selector`: quais Pods são dele (pelo rótulo).
+      - `spec.template`: o molde de cada Pod: rótulos, imagem, comando, variáveis de ambiente (`env`), portas.
+      - `readinessProbe`: como o Kubernetes sabe que o Pod está **pronto** para receber tráfego (aqui, um GET em `/saude`). Pod não pronto não entra no Service.
+    snippets:
+      - cmd: cat stack/estoque.yaml
+        no: estacao
+        saida: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: estoque
+          spec:
+            replicas: 1
+            ...
+          ---
+          apiVersion: v1
+          kind: Service
+      - cmd: kubectl apply -f stack/00-base.yaml
+        no: estacao
+        saida: |
+          namespace/loja created
+          configmap/app created
+        nota: 'o ConfigMap guarda o código dos três serviços; os Pods montam ele como arquivo em `/app`'
+  - titulo: Uma stack depende de baixo para cima
+    texto: |
+      A loja tem três peças, e cada uma chama a de baixo pelo **nome do Service**:
+
+      - o **site** (`loja`) chama `http://api/produtos`
+      - a **api** chama `http://estoque/itens`
+      - o **estoque** não chama ninguém
+
+      Se você sobe a loja antes do estoque, ela sobe, mas cada pedido falha até a peça de baixo existir. Por isso a ordem: estoque, api, loja. E por último o **cliente**, um Pod que compra sem parar e faz o tráfego aparecer.
+
+      O `-w` (watch) deixa o comando aberto mostrando cada mudança. **Ctrl+C** sai.
+    snippets:
+      - cmd: kubectl apply -f stack/estoque.yaml
+        no: estacao
+        saida: |
+          deployment.apps/estoque created
+          service/estoque created
+      - cmd: kubectl get pods -w
+        no: estacao
+        saida: |
+          NAME                       READY   STATUS              RESTARTS
+          estoque-656469677d-7dz8t   0/1     ContainerCreating   0
+          estoque-656469677d-7dz8t   0/1     Running             0
+          estoque-656469677d-7dz8t   1/1     Running             0
+        nota: '`0/1 Running` é o container de pé mas a readinessProbe ainda não passou; `1/1` é pronto'
+  - titulo: Lendo o que acontece (logs e eventos)
+    texto: |
+      Quando algo não funciona, duas fontes respondem quase tudo:
+
+      - **Logs**: o que o próprio programa escreveu. `kubectl logs deploy/api` pega os de um Pod daquele Deployment; `-f` acompanha ao vivo.
+      - **Eventos**: o que o Kubernetes fez e por que (agendou, baixou imagem, a probe falhou, matou por falta de memória). Aparecem no `kubectl describe` e no `kubectl get events`.
+
+      No viewport, cada bolinha na lente **Planos** é uma linha de log de acesso de verdade, e as fichas que voam na árvore são os eventos da API.
+    snippets:
+      - cmd: kubectl logs deploy/cliente --tail=3
+        no: estacao
+        saida: |
+          cliente: HTTP Error 502: Bad Gateway
+        nota: 'o cliente só escreve quando dá erro. Sem linhas novas = tudo certo'
+      - cmd: kubectl get events --sort-by=.lastTimestamp
+        no: estacao
+        saida: |
+          LAST SEEN   TYPE      REASON              OBJECT
+          20s         Normal    Scheduled           pod/api-68c79c679d-ms9v2
+          18s         Normal    Started             pod/api-68c79c679d-ms9v2
+          5s          Warning   Unhealthy           pod/estoque-656469677d-7dz8t
+  - titulo: Quebrar de propósito
+    texto: |
+      O melhor jeito de entender uma stack é desligar uma peça e ver o que acontece com as outras.
+
+      Com **zero réplicas** o Deployment continua existindo, mas não há Pod nenhum: o Service do estoque fica **sem endpoints**. A api tenta chamar o estoque, não consegue, e responde erro para a loja, que responde erro para o cliente. Um erro lá embaixo **sobe a stack inteira**.
+
+      Os códigos que você vai ver:
+
+      - `502 Bad Gateway`: "eu estou de pé, mas quem está atrás de mim falhou".
+      - `503 Service Unavailable`: "não tenho ninguém para atender agora".
+
+      Volte para 1 réplica e os pedidos voltam a passar sozinhos. Nada foi "consertado" na mão: você mudou o estado desejado e o Kubernetes correu atrás.
+    snippets:
+      - cmd: kubectl scale deployment estoque --replicas=0
+        no: estacao
+        saida: deployment.apps/estoque scaled
+      - cmd: kubectl get endpoints estoque
+        no: estacao
+        saida: |
+          NAME      ENDPOINTS   AGE
+          estoque   <none>      6m
+        nota: 'o Service existe, mas não tem para onde mandar o tráfego'

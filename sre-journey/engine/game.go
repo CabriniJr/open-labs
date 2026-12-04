@@ -59,6 +59,23 @@ type Level struct {
 	Produto *ProdutoSpec `yaml:"produto" json:"produto,omitempty"`
 	// o que a fase te ensina a pôr em prod (ex.: observabilidade)
 	Habilita []string `yaml:"habilita" json:"habilita,omitempty"`
+	// o capítulo do Livro: abre antes da fase e fica no Livro para sempre
+	Manual []Pagina `yaml:"manual" json:"manual,omitempty"`
+}
+
+// Pagina é uma página do Livro: o conceito, o porquê e os comandos de exemplo.
+type Pagina struct {
+	Titulo   string    `yaml:"titulo" json:"titulo"`
+	Texto    string    `yaml:"texto" json:"texto"`
+	Snippets []Snippet `yaml:"snippets" json:"snippets,omitempty"`
+}
+
+// Snippet é um comando de exemplo com a saída que ele costuma dar e o que olhar nela.
+type Snippet struct {
+	Cmd   string `yaml:"cmd" json:"cmd"`
+	No    string `yaml:"no" json:"no,omitempty"`
+	Saida string `yaml:"saida" json:"saida,omitempty"`
+	Nota  string `yaml:"nota" json:"nota,omitempty"`
 }
 
 // Coletavel é um arquivo escondido numa máquina da fase (um ponto no começo do
@@ -408,6 +425,8 @@ type LevelInfo struct {
 	Stars     int    `json:"stars"`
 	Unlocked  bool   `json:"unlocked"`
 	Current   bool   `json:"current"`
+	// o capítulo do Livro: só das fases destrancadas (o Livro cresce com você)
+	Manual []Pagina `json:"manual,omitempty"`
 }
 
 func (g *Game) Levels() []LevelInfo {
@@ -417,8 +436,12 @@ func (g *Game) Levels() []LevelInfo {
 	prevDone := true
 	for _, l := range g.levels {
 		s := g.progress[l.ID]
-		out = append(out, LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
-			Stars: s, Unlocked: g.unlockAll || prevDone, Current: g.level != nil && g.level.ID == l.ID})
+		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
+			Stars: s, Unlocked: g.unlockAll || prevDone, Current: g.level != nil && g.level.ID == l.ID}
+		if li.Unlocked {
+			li.Manual = l.Manual
+		}
+		out = append(out, li)
 		prevDone = s > 0
 	}
 	return out

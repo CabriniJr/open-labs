@@ -82,3 +82,59 @@ coletaveis:
       Caneca esquecida no rack desde 2019. O dono pediu demissão.
       Ninguém teve coragem de lavar. Agora ela é sua.
       (o Marcão já está com ela na mão: clique nele e vá em "Trocar de roupa…")
+
+# o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
+manual:
+  - titulo: Onde você está
+    texto: |
+      Isto aqui é uma **máquina Linux de verdade** (um Ubuntu, rodando num container no seu computador). Você conversa com ela pelo **terminal**: digita um comando, aperta Enter, ela responde.
+
+      Quem lê o que você digita é o **shell** (aqui, o `bash`). Antes de cada comando ele mostra o **prompt**, que já responde três perguntas:
+
+      - `aluno@node-1` → o nome da máquina é **node-1**
+      - `~` → você está na sua pasta pessoal (para o root, `/root`)
+      - `#` no fim → você é o **root**, o usuário que pode tudo. Um usuário comum vê `$`.
+
+      Em plataforma, a primeira pergunta de qualquer incidente é "em qual máquina eu estou, e com qual usuário?". Rodar o comando certo na máquina errada é como derrubam produção.
+    snippets:
+      - cmd: hostname
+        saida: node-1
+        nota: o nome que a máquina dá a si mesma (o mesmo que aparece no prompt)
+      - cmd: whoami
+        saida: root
+        nota: com qual usuário você está logado. `id` mostra o mesmo, com os grupos
+      - cmd: pwd
+        saida: /root
+        nota: '"print working directory": em qual pasta você está agora'
+  - titulo: Arquivos (no Linux, quase tudo é arquivo)
+    texto: |
+      Pastas e arquivos formam uma árvore que começa em `/`. Configuração, logs, até informações do hardware: tudo aparece como arquivo em algum lugar dessa árvore.
+
+      Os comandos do dia a dia:
+
+      - `ls` lista o que tem na pasta. `ls -a` mostra também os **ocultos**, que são os que começam com ponto (`.bashrc`, por exemplo). Não é segredo, é só convenção para não poluir a tela.
+      - `cat arquivo` despeja o conteúdo do arquivo na tela.
+      - `echo "texto" > arquivo` escreve num arquivo, apagando o que tinha. `>>` acrescenta no fim.
+      - `cd pasta` entra numa pasta; `cd` sozinho volta para a sua.
+    snippets:
+      - cmd: ls
+        saida: LEIA-ME.md
+      - cmd: ls -a
+        saida: '.  ..  .bashrc  .profile  LEIA-ME.md'
+        nota: '`.` é a pasta atual, `..` é a pasta de cima; o resto com ponto é oculto'
+      - cmd: cat LEIA-ME.md
+        saida: |
+          # Bem-vindo ao node-1
+          Esta é uma máquina Ubuntu de verdade...
+      - cmd: echo "teste" > rascunho.txt && cat rascunho.txt
+        saida: teste
+        nota: '`&&` roda o segundo comando só se o primeiro deu certo'
+  - titulo: Editor e terminal são a mesma máquina
+    texto: |
+      O **editor** à esquerda do Workspace não grava nada no seu computador: ele abre e salva arquivos **dentro** da máquina, igual ao terminal. São duas portas para o mesmo lugar.
+
+      - **Novo** (na barra de ferramentas) cria um arquivo na pasta aberta.
+      - **Ctrl+S** grava.
+      - O painel **Pastas e arquivos** mostra a mesma árvore que o `ls` mostra.
+
+      Crie um arquivo no editor e leia pelo terminal, ou o contrário. Isso parece bobo agora, mas é exatamente como um arquivo de configuração aparece dentro de um container no Kubernetes, mais adiante.

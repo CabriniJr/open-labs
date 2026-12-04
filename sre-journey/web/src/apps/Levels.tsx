@@ -27,7 +27,12 @@ export function Levels() {
 
   async function play(id: string) {
     setBusy(id); setErr('');
-    try { await api.start(id); shell.open('workspace'); shell.close('niveis'); }
+    try {
+      await api.start(id);
+      shell.open('workspace'); shell.close('niveis');
+      // o capítulo abre por cima enquanto as máquinas sobem: a espera vira leitura
+      if (levels.find((l) => l.id === id)?.manual?.length) shell.open('livro', id);
+    }
     catch (e) { setErr(String((e as Error).message || e)); }
     finally { setBusy(null); }
   }

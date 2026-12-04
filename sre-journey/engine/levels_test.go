@@ -56,3 +56,39 @@ func TestColetavelSemeiaArquivo(t *testing.T) {
 		t.Fatal("coletável em nó inexistente passou")
 	}
 }
+
+// Toda fase embutida tem o seu capítulo no Livro: nada de fase que pede o que
+// ninguém ensinou.
+func TestTodaFaseTemCapitulo(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if len(l.Manual) < 2 {
+			t.Errorf("%s: o capítulo do Livro precisa de pelo menos 2 páginas, tem %d", l.ID, len(l.Manual))
+		}
+		for i, p := range l.Manual {
+			if p.Titulo == "" || p.Texto == "" {
+				t.Errorf("%s: página %d sem título ou texto", l.ID, i+1)
+			}
+			for _, s := range p.Snippets {
+				if s.Cmd == "" {
+					t.Errorf("%s: página %q tem snippet sem comando", l.ID, p.Titulo)
+				}
+				if s.No != "" && !temNo(l, s.No) {
+					t.Errorf("%s: snippet %q aponta para a máquina %q, que a fase não tem", l.ID, s.Cmd, s.No)
+				}
+			}
+		}
+	}
+}
+
+func temNo(l *Level, nome string) bool {
+	for _, n := range l.Nos {
+		if n.Nome == nome {
+			return true
+		}
+	}
+	return false
+}
