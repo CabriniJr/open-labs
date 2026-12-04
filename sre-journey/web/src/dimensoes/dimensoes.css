@@ -100,7 +100,8 @@
 .ficha .rastro { fill: none !important; }
 
 /* ---------- letreiro e inspetor (HTML por cima) ---------- */
-.k8s-letreiro { position: absolute; right: 10px; bottom: 26px; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 2px; pointer-events: none;
+.k8s-letreiro { position: absolute; right: 10px; top: 10px; bottom: auto; flex-direction: column !important; padding: 6px 10px; border: 1px solid #1d3150; border-radius: 8px;
+  background: #07101cd9; backdrop-filter: blur(4px); box-shadow: 0 6px 18px #0007; max-width: 340px; z-index: 3; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 2px; pointer-events: none;
   font: 11px 'JetBrains Mono', Consolas, monospace; color: #8ea6c8; z-index: 1; }
 .k8s-letreiro div { animation: k8s-chega .4s ease-out both; text-shadow: 0 1px 2px #000; }
 .k8s-letreiro div:nth-child(n+2) { opacity: .6; }
@@ -266,3 +267,23 @@
 .voando.nivel-namespace .k8s-tile:not(.foco) { opacity: .55; }
 .voando.nivel-namespace .k8s-tile .tile-cab { opacity: 1; }
 .voando.nivel-namespace .k8s-plano, .voando.nivel-namespace .k8s-nos, .voando .banda-sistema { opacity: .5; }
+
+/* letreiro no alto: some quando não há eventos, o mais novo em cima */
+.k8s-letreiro:empty { display: none; }
+.k8s-letreiro div:nth-child(n+2) { opacity: .55; }
+.k8s-letreiro div:nth-child(n+4) { display: none; }
+.k8s-letreiro::before { content: 'API · eventos'; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: #5f7392; margin-bottom: 2px; }
+/* pontos de Pod no rodapé do namespace (só de longe) */
+.tile-pods { transition: opacity .4s; }
+.nivel-namespace .tile-pods { opacity: 0; }
+.pod-pip { fill: var(--k-progressing); stroke: #07101c; stroke-width: 1.5; }
+.pod-pip.s-healthy { fill: var(--k-healthy); } .pod-pip.s-degraded { fill: var(--k-degraded); } .pod-pip.s-missing { fill: var(--k-missing); }
+.pod-pip.s-terminating, .pod-pip.s-old { fill: #4a5a72; }
+.pod-pip.s-progressing { animation: k8s-pip .9s ease-in-out infinite alternate; }
+@keyframes k8s-pip { from { opacity: .35; } }
+.tile-pulso { fill: none; stroke: var(--k-healthy); stroke-width: 3; pointer-events: none; animation: k8s-pulso .9s ease-out forwards; }
+@keyframes k8s-pulso { from { opacity: .9; stroke-width: 6; } to { opacity: 0; stroke-width: 1; } }
+@media (prefers-reduced-motion: reduce) { .tile-pulso, .pod-pip { animation: none !important; } }
+/* o letreiro aparece quando a API mexe e sai da frente depois de uns segundos */
+.k8s-letreiro { animation: k8s-letreiro 7s ease-in forwards; will-change: opacity; }
+@keyframes k8s-letreiro { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

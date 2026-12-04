@@ -116,12 +116,18 @@ function contagemTexto(c: Record<string, number>) {
   return [p(c.Deployment, 'deploy', 'deploys'), p(c.Pod, 'pod', 'pods'), p(c.Service, 'svc', 'svcs')].filter(Boolean).join(' · ') || 'vazio';
 }
 
-const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, onPick, onEntrar }: {
-  t: Tile; foco: boolean; sel: string | null; flashes: Map<string, number>; onPick: (o: KubeObj) => void; onEntrar: (ns: string) => void;
+const TileSVG = memo(function TileSVG({ t, foco, sel, flashes, pulso, onPick, onEntrar }: {
+  t: Tile; foco: boolean; sel: string | null; flashes: Map<string, number>; pulso: number; onPick: (o: KubeObj) => void; onEntrar: (ns: string) => void;
 }) {
+  // de longe a árvore vira miniatura: um ponto por Pod, na cor da saúde, diz mais
+  const pods = t.arvore.cartoes.filter((c) => c.obj.kind === 'Pod').slice(0, Math.max(1, Math.floor((t.w - 40) / 15)));
   return (
     <g className={`k8s-tile s-${t.saude}${t.sistema ? ' sistema' : ''}${foco ? ' foco' : ''}`} onClick={() => onEntrar(t.ns)}>
       <rect className="tile-fundo" x={t.x} y={t.y} width={t.w} height={t.h} rx={14} />
+      {pulso > 0 && <rect key={pulso} className="tile-pulso" x={t.x} y={t.y} width={t.w} height={t.h} rx={14} />}
+      <g className="tile-pods">
+        {pods.map((c, i) => <circle key={c.id} className={`pod-pip s-${c.saude}`} cx={t.x + 22 + i * 15} cy={t.y + t.h - 15} r={5}><title>{c.obj.name}: {c.obj.status}</title></circle>)}
+      </g>
       <g className="tile-cab">
         <Glifo nome="namespace" x={t.x + 20} y={t.y + 16} s={15} />
         <text className="tile-nome" x={t.x + 34} y={t.y + 20}>{t.ns}</text>
@@ -175,6 +181,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
   const [fichas, setFichas] = useState<Ficha[]>([]);
   const [flashes, setFlashes] = useState(new Map<string, number>());
   const [eventos, setEventos] = useState<KubeEvent[]>([]);
+  const [pulsos, setPulsos] = useState(new Map<string, number>());   // o namespace onde a API mexeu acende
   const cam = useRef<Retangulo>(cameraPara(mundo, dim, aspecto));
   const ajuste = useRef({ z: 1, dx: 0, dy: 0 });
   const vistos = useRef<Set<string> | null>(null);
@@ -246,6 +253,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
     if (!novos.length) return;
     novos.forEach((e) => vistos.current!.add(k(e)));
     setEventos(kube.eventos.slice(0, 4));
+    setPulsos((m) => { const n = new Map(m); novos.forEach((e) => e.ns && n.set(e.ns, (n.get(e.ns) ?? 0) + 1)); return n; });
     const pos = new Map(chips(mundo).map((c) => [c.id, [c.x + c.w / 2, c.y + c.h] as [number, number]]));
     const nf: Ficha[] = [];
     const fl = new Map(flashes);
@@ -310,7 +318,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
         </g>
         {mundo.ySistema >= 0 && <text className="banda banda-sistema" x={0} y={mundo.ySistema - 7}>sistema e default</text>}
         {mundo.tiles.map((t) => (
-          <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} onPick={setSel} onEntrar={onEntrar} />
+          <TileSVG key={t.ns} t={t} foco={noNs && dim.ns === t.ns} sel={sel?.uid ?? null} flashes={flashes} pulso={pulsos.get(t.ns) ?? 0} onPick={setSel} onEntrar={onEntrar} />
         ))}
         <g className="k8s-nos">
           {mundo.nos.map((n) => (
@@ -342,7 +350,7 @@ export function ClusterView({ kube, dim, onEntrar }: { kube: KubeState; dim: Dim
           </div>
         );
       })()}
-      <div className="k8s-letreiro" aria-live="polite">
+      <div key={eventos[0] ? `${eventos[0].t}${eventos[0].reason}${eventos[0].name}` : 'nada'} className="k8s-letreiro" aria-live="polite">
         {eventos.map((e) => (
           <div key={`${e.t}${e.reason}${e.name}`} className={e.type === 'Warning' ? 'quente' : ''}>
             <b>{e.reason}</b> {e.kind.toLowerCase()}/{curto(e.name, 22)}
