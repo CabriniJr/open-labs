@@ -90,6 +90,62 @@ export function plim(alto = 0) {
   o.connect(g).connect(mestre!); o.start(t); o.stop(t + 0.3);
 }
 
+// ---------- o terminal retrô: tecla mecânica, botão e o tubo ligando ----------
+
+const RETRO_KEY = 'sj-retro-som';
+export const somRetroLigado = () => localStorage.getItem(RETRO_KEY) !== '0';
+export const setSomRetro = (on: boolean) => localStorage.setItem(RETRO_KEY, on ? '1' : '0');
+
+let ruidoBuf: AudioBuffer | null = null;
+function ruido(a: AudioContext): AudioBuffer {
+  if (!ruidoBuf) {
+    ruidoBuf = a.createBuffer(1, Math.floor(a.sampleRate * 0.4), a.sampleRate);
+    const d = ruidoBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return ruidoBuf;
+}
+
+/** Um estalo de ruído filtrado: a base da tecla e do botão. */
+function estalo(t: number, freq: number, q: number, dur: number, vol: number) {
+  const a = audio();
+  const s = a.createBufferSource(); s.buffer = ruido(a); s.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(mestre!); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.01);
+}
+
+/** Tecla de teclado mecânico antigo: o clique em cima e o baque da tecla no fundo. */
+export function tecla(forte = false) {
+  if (!somRetroLigado()) return;
+  const a = audio(); const t = a.currentTime; const v = volumes().efeitos;
+  estalo(t, 2600 + Math.random() * 1400, 3, 0.018, (forte ? 0.5 : 0.32) * v);
+  estalo(t + 0.012, 380 + Math.random() * 120, 2, forte ? 0.07 : 0.045, (forte ? 0.4 : 0.22) * v);
+}
+
+/** Botão de plástico do monitor. */
+export function cliqueRetro() {
+  if (!somRetroLigado()) return;
+  const a = audio(); const t = a.currentTime; const v = volumes().efeitos;
+  estalo(t, 1800, 6, 0.012, 0.45 * v);
+  estalo(t + 0.05, 1200, 6, 0.012, 0.3 * v);
+}
+
+/** O tubo ligando: o estalo do relé, o zumbido de alta tensão subindo e assentando. */
+export function tuboLigando() {
+  if (!somRetroLigado()) return;
+  const a = audio(); const t = a.currentTime + 0.02; const v = volumes().efeitos;
+  estalo(t, 900, 1.5, 0.08, 0.6 * v);
+  const o = a.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(60, t); o.frequency.exponentialRampToValueAtTime(15700, t + 0.9);
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 16000;
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012 * v, t + 0.3); g.gain.exponentialRampToValueAtTime(0.003 * v, t + 1.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  o.connect(lp).connect(g).connect(mestre!); o.start(t); o.stop(t + 2.5);
+  const h = a.createOscillator(); h.type = 'sine'; h.frequency.value = 60;
+  const gh = a.createGain(); gh.gain.setValueAtTime(0.0001, t); gh.gain.exponentialRampToValueAtTime(0.05 * v, t + 0.15); gh.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+  h.connect(gh).connect(mestre!); h.start(t); h.stop(t + 1.3);
+}
+
 // ---------- a trilha: lo-fi gerado ----------
 
 // progressões (graus em Ré): ii–V–I–vi e parentes, com sétimas e nonas

@@ -1,0 +1,85 @@
+/* A parte 1 do tutorial: o monitor de fósforo verde, numa mesa. */
+.retro { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 18px 22px;
+  background: radial-gradient(ellipse at 45% 25%, #3b342a 0%, #1a1611 62%, #0d0b08 100%); }
+.rt-mesa { display: flex; gap: 26px; align-items: stretch; width: 100%; max-width: 1560px; height: 100%; min-height: 0; }
+
+.rt-monitor { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 26px 30px 0; border-radius: 28px 28px 16px 16px;
+  background: linear-gradient(170deg, #e4dcc6 0%, #cfc6ad 55%, #b8af95 100%);
+  box-shadow: inset 0 2px 0 #fff9, inset 0 -8px 14px #0003, 0 40px 70px #000c, 0 6px 0 #8f876f; }
+.rt-tela { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 34px / 26px; background: #021006;
+  box-shadow: 0 0 0 12px #34322c, 0 0 0 14px #1d1c18, inset 0 0 70px #000; margin: 14px; }
+.rt-vidro { position: absolute; inset: 26px 34px; animation: rt-liga 1.1s cubic-bezier(.2, .7, .2, 1) both, rt-cintila .13s steps(2) infinite 1.1s; }
+.rt-vidro .xp-term { width: 100%; height: 100%; }
+.rt-vidro .xterm, .rt-vidro .xterm-viewport, .rt-vidro .xterm-screen { background: transparent !important; }
+.rt-vidro .xterm-rows { text-shadow: 0 0 3px #5dff8bcc, 0 0 10px #2bff6a66, 0 0 22px #2bff6a26; }
+.rt-vidro .xterm-cursor-block, .rt-vidro .xterm-cursor { box-shadow: 0 0 10px #5dff8b; }
+.rt-boot { margin: 0; color: #5dff8b; font: 500 17px/1.25 "DejaVu Sans Mono", "Courier New", monospace; white-space: pre-wrap;
+  text-shadow: 0 0 3px #5dff8bcc, 0 0 12px #2bff6a66; }
+.rt-cursor { animation: rt-pisca 1s steps(1) infinite; }
+
+/* as linhas do tubo, a faixa que rola, o vinhedo e o reflexo do vidro */
+.rt-scan { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, #0000 0 2px, #0007 2px 3px); }
+.rt-scan::after { content: ''; position: absolute; left: 0; right: 0; height: 18%; top: -20%;
+  background: linear-gradient(#5dff8b00, #5dff8b0d 50%, #5dff8b00); animation: rt-rola 7s linear infinite; }
+.rt-brilho { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 48%, #2bff6a12 0%, #0000 50%, #0009 100%),
+    linear-gradient(140deg, #ffffff14 0%, #ffffff05 22%, #0000 40%);
+  box-shadow: inset 0 0 90px #000d, inset 0 0 12px #000; }
+
+.rt-queixo { display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 8px; }
+.rt-marca { font: bold 13px Tahoma, sans-serif; letter-spacing: .32em; color: #6f6753; text-shadow: 0 1px 0 #fff8; }
+.rt-marca small { font-size: 9px; letter-spacing: .2em; margin-left: 6px; color: #8a826c; }
+.rt-led { width: 9px; height: 9px; border-radius: 50%; background: #3b4a2c; box-shadow: inset 0 1px 2px #0008; }
+.rt-led.on { background: #57ff7a; box-shadow: 0 0 8px #57ff7a, inset 0 -1px 2px #0004; }
+.rt-botoes { margin-left: auto; display: flex; gap: 8px; }
+.rt-botoes button { font: 12px Tahoma, sans-serif; color: #3c372b; padding: 6px 11px; border: 1px solid #8d8571; border-radius: 5px; cursor: pointer;
+  background: linear-gradient(#f0ead8, #c9c1aa); box-shadow: 0 3px 0 #8d8571, 0 5px 7px #0004; transition: transform .05s, box-shadow .05s; }
+.rt-botoes button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8d8571, 0 2px 3px #0004; }
+.rt-botoes button:disabled { opacity: .5; cursor: default; }
+
+/* a folha do caderno, ao lado do monitor */
+.rt-papel { flex: none; width: 310px; align-self: flex-start; max-height: 100%; overflow: auto; padding: 18px 18px 22px 40px; transform: rotate(1.3deg);
+  color: #1f2b3a; font: 15px/26px "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", cursive;
+  background: linear-gradient(90deg, #0000 28px, #e58b8b 28px 29px, #0000 29px), repeating-linear-gradient(#fbf6e2 0 25px, #9bb7d6 25px 26px);
+  box-shadow: 0 14px 30px #0009, 0 1px 0 #fff inset; border-radius: 2px; }
+.rt-papel h3 { margin: 0 0 2px; font-size: 18px; line-height: 26px; }
+.rt-meta { margin: 0 0 4px; font-size: 12px; color: #5b6676; }
+.rt-papel ol { margin: 0 0 6px; padding-left: 20px; }
+.rt-papel li.feito { color: #6a7a6a; text-decoration: line-through; text-decoration-color: #2a8a3e; }
+.rt-papel li.feito::marker { content: '✓ '; color: #2a8a3e; }
+.rt-papel li.vez { font-weight: bold; }
+.rt-papel li.depois { color: #9aa3ad; }
+.rt-papel code { font: 13px "DejaVu Sans Mono", monospace; background: #0000000d; padding: 0 3px; border-radius: 2px; }
+.rt-fala p { margin: 6px 0; }
+.rt-dica { margin: 6px 0; padding: 0 4px; background: linear-gradient(#0000 30%, #fff38a 30% 85%, #0000 85%); }
+.rt-link { border: 0; background: none; padding: 0; font: inherit; color: #1d4fa0; text-decoration: underline; cursor: pointer; }
+.rt-ok { color: #2a8a3e; font-weight: bold; }
+
+@keyframes rt-liga {
+  0% { transform: scale(1, .003); filter: brightness(8); opacity: 1; }
+  35% { transform: scale(1, .003); filter: brightness(8); }
+  60% { transform: scale(1, 1.02); filter: brightness(2.2); }
+  100% { transform: none; filter: none; }
+}
+@keyframes rt-cintila { 0% { opacity: .965; } 100% { opacity: 1; } }
+@keyframes rt-pisca { 50% { opacity: 0; } }
+@keyframes rt-rola { to { top: 110%; } }
+
+/* O Livro na parte 1: não é janela, é um livro aberto por cima da tela. */
+/* z 6: acima do monitor retrô (5), abaixo das janelas: o navegador com a doc abre por cima do livro */
+.livro-aberto { position: fixed; inset: 0 0 var(--task-h, 30px) 0; z-index: 6; display: grid; place-items: center;
+  background: #0b0906b8; backdrop-filter: blur(2px); animation: la-fundo .25s ease-out both; }
+.la-livro { position: relative; width: min(1200px, 94vw); height: min(880px, calc(100% - 40px)); padding: 16px 16px 16px 22px; border-radius: 8px 14px 14px 8px;
+  background: radial-gradient(ellipse at 30% 20%, #8a4b26, #5b2e15 70%); box-shadow: 0 34px 80px #000d, inset 0 0 0 2px #9b5a32, inset 0 0 30px #0007;
+  animation: la-abre .55s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 0 50%; }
+.la-papel { height: 100%; overflow: hidden; border-radius: 3px 6px 6px 3px; background: #f4ecd6;
+  box-shadow: 2px 2px 0 #e6dcc1, 4px 4px 0 #d8cdaf, 6px 6px 0 #c9bd9e, inset 12px 0 18px -10px #0006; }
+.la-papel .livro, .la-papel .fc-app { height: 100%; background: #f4ecd6; }
+.la-papel .lb-indice { background: linear-gradient(#6a3a1e, #4a2611); border-right: 3px double #2c170a; }
+.la-fita { position: absolute; bottom: -46px; right: 64px; width: 34px; height: 60px; border: 0; padding: 0 0 14px; cursor: pointer; z-index: 2;
+  color: #fff; font: bold 15px Tahoma, sans-serif; display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(#b3262b, #8e1a1f); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); box-shadow: 0 4px 8px #0006; }
+.la-fita:hover { background: linear-gradient(#c8333a, #a2222a); }
+@keyframes la-fundo { from { opacity: 0; } }
+@keyframes la-abre { from { transform: perspective(1600px) rotateY(-28deg) scale(.92); opacity: 0; } }

@@ -1,7 +1,7 @@
 id: linux-cliente
 ato: 0
 ato_titulo: Linux
-ordem: 10
+ordem: 14
 projeto: plantao-coop
 pedido:
   de: Cliente da cooperativa

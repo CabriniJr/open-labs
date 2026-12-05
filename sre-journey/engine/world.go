@@ -55,8 +55,9 @@ type Event struct {
 // Portas de origem reservadas ao juiz: o tráfego dele não vira partícula.
 const judgePortLo, judgePortHi = 39990, 39999
 
-// Processos que as próprias sondas criam (exec com PPID 0) e que não são do jogador.
-var probeComms = map[string]bool{"ps": true, "ss": true, "tcpdump": true, "curl": true, "cat": true, "ls": true, "find": true, "stat": true}
+// Processos que as próprias sondas criam (exec com PPID 0) e que não são do
+// jogador. O gopls também: é o editor do jogo, não um processo da fase.
+var probeComms = map[string]bool{"gopls": true, "ps": true, "ss": true, "tcpdump": true, "curl": true, "cat": true, "ls": true, "find": true, "stat": true}
 
 type node struct {
 	spec NodeSpec

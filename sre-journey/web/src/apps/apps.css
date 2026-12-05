@@ -511,3 +511,7 @@
 .ol-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .ol-grade .ol-card { margin-bottom: 0; }
 .ol-dica { margin-top: 14px; }
+.lb-link { display: flex; align-items: center; gap: 4px; }
+.lb-link a { flex: 1; }
+.lb-fora { border: 0; background: none; color: #7a8aa3; cursor: pointer; font-size: 12px; padding: 0 4px; }
+.lb-fora:hover { color: #1d4f9a; }

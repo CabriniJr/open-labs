@@ -29,7 +29,7 @@ var levelsFS embed.FS
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7777", "onde a UI fica disponível (só local por padrão)")
 	sock := flag.String("docker", "/var/run/docker.sock", "socket do Docker")
-	image := flag.String("imagem", "sre-journey/node:0.1", "imagem das máquinas")
+	image := flag.String("imagem", "sre-journey/node:0.2", "imagem das máquinas")
 	niveis := flag.String("niveis", "", "pasta com fases .yaml (padrão: as embutidas)")
 	unlock := flag.Bool("tudo-liberado", false, "destranca todas as fases (para autores de fase)")
 	memMax := flag.Int("memoria-max-mb", 6144, "teto de RAM para as máquinas do jogo (padrão cabe num notebook de 16 GB)")

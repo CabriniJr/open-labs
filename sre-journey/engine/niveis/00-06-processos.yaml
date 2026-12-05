@@ -1,8 +1,9 @@
 id: linux-processos
 ato: 0
 ato_titulo: Linux
-ordem: 5
-tutorial: 3
+ordem: 6
+interface: terminal
+tutorial: 4
 titulo: Processos
 briefing: >
   Um programa parado no disco não faz nada. Quando roda, vira um processo:
@@ -35,18 +36,18 @@ conclusao: >
   `kill` não "mata", ele manda um sinal (o TERM, por padrão) e o processo
   decide como sair. Um servidor é só um processo que não termina: é o que
   você vai escrever daqui a pouco.
-desbloqueia: 'Tutorial 4: O primeiro servidor (em Go)'
+desbloqueia: 'Tutorial 5: Um tour por Go (1): o programa'
 mentor:
   intro:
-    - 'Lembra das luzinhas no rack? Cada uma é um **processo**. Hoje você vai criar uma e apagar ela. Com as próprias mãos.'
+    - 'Todo comando que você rodou até agora virou um **processo**: nasceu, trabalhou e morreu. Hoje você vai criar um que fica vivo, e depois apagar ele. Com as próprias mãos.'
     - 'Começa vendo quem já está rodando. Spoiler: quase nada. Máquina de container é enxuta.'
   objetivos:
     lista: 'Pouca coisa: o `sleep infinity` que segura a máquina ligada, o seu `bash` e o próprio `ps`. Cada um com o seu PID.'
-    fundo: 'LED novo no rack! O `&` mandou o sleep pro fundo e o terminal voltou pra você.'
+    fundo: 'O `&` mandou o sleep pro fundo e o terminal voltou pra você. Ele continua lá, vivo, sem tela.'
     jobs: 'O `jobs` só enxerga o que **este** terminal criou. O `ps` enxerga a máquina inteira. Guarda essa diferença.'
-    mata: 'LED apagado. O `kill` mandou o sinal TERM e o sleep saiu educadamente. Processo bom é processo que sabe morrer.'
+    mata: 'Sumiu do `ps`. O `kill` mandou o sinal TERM e o sleep saiu educadamente. Processo bom é processo que sabe morrer.'
   eventos:
-    processo: 'Olha o LED novo no {no}: isso é o processo que você acabou de criar.'
+    processo: 'Processo novo no {no}: é o que você acabou de criar. O `ps` mostra.'
   armadilhas:
     - cmd: '^\s*sleep\s+\d+\s*$'
       fala: ['Sem o `&` no fim, o sleep segura o terminal até acabar. **Ctrl+C** interrompe.', 'Roda de novo com `&` no final pra ele ir pro segundo plano.']
@@ -83,6 +84,14 @@ manual:
 
       - `ps` sozinho → só os processos deste terminal
       - `ps aux` → todos da máquina, com dono, CPU, memória e o comando
+    destaques:
+      - linha: 'root   12  0.0  0.1   4588  3856 pts/0 Ss   19:52 0:00 bash'
+        partes:
+          - { trecho: 'root', nota: 'o dono: quem rodou' }
+          - { trecho: '12', nota: 'o PID: o número do processo, é com ele que você fala' }
+          - { trecho: '3856', nota: 'RSS: a memória de verdade, em KB' }
+          - { trecho: 'pts/0', nota: 'o terminal dele (? = nenhum: roda solto)' }
+          - { trecho: 'bash', nota: 'o comando que virou processo' }
     snippets:
       - cmd: ps aux
         saida: |
@@ -93,6 +102,8 @@ manual:
           root   31  0.0  0.1   7064  3020 pts/0 R+   19:53 0:00 ps aux
         nota: 'o PID é a segunda coluna; RSS é a memória que ele usa de verdade (em KB). O próprio `ps` aparece na lista'
   - titulo: Primeiro e segundo plano
+    figura: processo-fundo
+    legenda: 'Com `&` o processo vai para o fundo e o prompt volta. O `jobs` vê os deste terminal; o `ps`, a máquina toda.'
     links:
       - titulo: "Bash Reference Manual: Job Control"
         url: https://www.gnu.org/software/bash/manual/html_node/Job-Control-Basics.html
@@ -132,6 +143,12 @@ manual:
       - Ctrl+C manda o **INT** (2) para o processo em primeiro plano.
 
       O Kubernetes desliga containers do mesmo jeito: TERM, espera um pouco, e KILL se não saiu.
+    destaques:
+      - linha: 'kill -TERM %1'
+        partes:
+          - { trecho: 'kill', nota: 'manda um sinal (não necessariamente mata)' }
+          - { trecho: '-TERM', nota: 'qual sinal: o pedido educado (é o padrão, pode omitir)' }
+          - { trecho: '%1', nota: 'para quem: o job 1 deste terminal (ou um PID)' }
     snippets:
       - cmd: kill %1
         nota: '`Terminated` = morreu pelo TERM, o pedido educado. `%1` é o número do `jobs`, não o PID'

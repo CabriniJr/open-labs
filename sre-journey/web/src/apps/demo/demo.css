@@ -90,3 +90,9 @@
 .dm-fim p { margin: 0 0 6px; color: #b8b8c8; }
 .dm-fim div { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .dm-cursor { transition: none; } .dm-pacote, .dm-cartao, .dm-porta { animation: none; } }
+/* o quadro: a figura da página, que o Marcão aponta antes de digitar */
+.dm-quadro { position: relative; z-index: 1; margin: 12px 14px 0; padding: 8px; border-radius: 6px; background: #fdfdf8;
+  border: 6px solid #b8b2a2; box-shadow: 0 6px 14px #0007, inset 0 0 0 1px #0002; animation: dm-quadro-entra .5s ease-out both; }
+.dm-quadro img { display: block; width: 100%; max-height: 34vh; object-fit: contain; }
+.dm-vp.com-quadro .dm-maqs { padding-top: 10px; }
+@keyframes dm-quadro-entra { from { transform: translateY(-8px) scale(.97); opacity: 0; } }

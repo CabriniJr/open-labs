@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useWorld } from '../world';
+import { tecla } from '../som/som';
 import type { LoggedEv } from './Workspace';
 import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 
@@ -69,12 +70,22 @@ function Events({ events }: { events: LoggedEv[] }) {
 
 const KIND: Record<string, string> = { conn: 'conexão', listen: 'porta', unlisten: 'porta', proc: 'processo', exit: 'processo', objective: 'objetivo', level: 'fase', info: 'editor' };
 
-function Term({ node, visible }: { node: string; visible: boolean }) {
+// Fósforo verde: tudo é tom de verde, como num monitor monocromático (as cores
+// do bash viram brilho, não matiz).
+const VERDE = { background: '#00000000', foreground: '#5dff8b', cursor: '#7dffa4', cursorAccent: '#031a08', selectionBackground: '#5dff8b55',
+  black: '#0b3d18', red: '#9dffb8', green: '#5dff8b', yellow: '#b8ffcc', blue: '#3fd46c', magenta: '#8affaa', cyan: '#7dffa4', white: '#5dff8b',
+  brightBlack: '#2f8f4c', brightRed: '#c8ffd8', brightGreen: '#a8ffc0', brightYellow: '#e0ffe8', brightBlue: '#6cff98', brightMagenta: '#b0ffc6', brightCyan: '#a8ffc0', brightWhite: '#d8ffe4' };
+
+/** Um bash de verdade numa máquina. `retro`: o monitor de fósforo da parte 1 do tutorial. */
+export function Term({ node, visible, retro = false }: { node: string; visible: boolean; retro?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ fit: () => void; focus: () => void } | null>(null);
 
   useEffect(() => {
-    const term = new Terminal({
+    const term = retro ? new Terminal({
+      fontFamily: '"DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace', fontSize: 17, fontWeight: '500', lineHeight: 1.12,
+      cursorBlink: true, cursorStyle: 'block', allowTransparency: true, theme: VERDE, scrollback: 5000, allowProposedApi: false,
+    }) : new Terminal({
       // console clássico: fundo preto, texto cinza, cursor em bloco
       fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', fontSize: 13, cursorBlink: true, cursorStyle: 'block',
       theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#c0c0c0', cursorAccent: '#000000', selectionBackground: '#c0c0c066',
@@ -104,6 +115,7 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
       };
       ws.onclose = () => { if (!closed) term.write('\r\n\x1b[2m[sessão encerrada: Enter para abrir outra]\x1b[0m\r\n'); ws = null; };
     };
+    if (retro) term.onKey(({ domEvent }) => tecla(domEvent.key === 'Enter'));
     term.onData((d) => {
       if (!ws) { if (d === '\r') connect(); return; }
       if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d));
@@ -122,7 +134,7 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
     window.addEventListener('sj-digitar', colar);
     connect();
     return () => { closed = true; window.removeEventListener('sj-digitar', colar); ro.disconnect(); ws?.close(); term.dispose(); };
-  }, [node]);
+  }, [node, retro]);
 
   useEffect(() => { if (visible) { api.current?.fit(); api.current?.focus(); } }, [visible]);
 

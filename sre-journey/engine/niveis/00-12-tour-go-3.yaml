@@ -1,0 +1,342 @@
+id: tour-go-3-rotas
+ato: 0
+ato_titulo: Linux
+ordem: 12
+tutorial: 7
+modo: par
+viewport: rede
+titulo: 'Um tour por Go (3): responder de verdade'
+briefing: >
+  O servidor do tour 2 responde "oi" para qualquer coisa. Servidor de verdade
+  olha o pedido: qual caminho, quais parâmetros. E responde com o status
+  certo: 200 quando deu, 404 quando não existe, 400 quando faltou coisa. Um
+  passo pequeno de cada vez.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 512 }
+arquivos:
+  node-1:
+    tour/rotas.go: |
+      // O servidor do tour 2. Agora ele vai olhar o pedido (o r).
+      // Compila e sobe com:  go build -o rotas rotas.go && ./rotas &
+      package main
+
+      import (
+      	"fmt"
+      	"log"
+      	"net/http"
+      )
+
+      func inicio(w http.ResponseWriter, r *http.Request) {
+      	fmt.Fprintln(w, "oi")
+      }
+
+      func main() {
+      	http.HandleFunc("/", inicio)
+      	log.Println("subindo na :8080")
+      	log.Fatal(http.ListenAndServe(":8080", nil))
+      }
+objetivos:
+  - id: caminho
+    texto: Responda com o caminho pedido (r.URL.Path)
+    fala: 'Abre o `tour/rotas.go`. Até agora o `r` estava lá parado. Ele é o **pedido**, e `r.URL.Path` é o caminho que a pessoa pediu. Troca o "oi" por `fmt.Fprintln(w, "você pediu", r.URL.Path)`. Repara no editor: se errar um nome, o gopls sublinha antes de você compilar.'
+    dica: 'fmt.Fprintln(w, "você pediu", r.URL.Path)'
+    check: { tipo: arquivo, no: node-1, caminho: tour/rotas.go, regex: 'Fprint\w*\(\s*w\s*,[^\n]*r\.URL\.Path' }
+  - id: sobe
+    texto: Compile e suba o servidor no fundo
+    fala: 'Do jeito do tour 2: compila e roda o binário no fundo. Mas entra na pasta **antes**, num comando só seu (`cd ~/tour`): o `&` manda a linha inteira pro fundo, e um `cd` dentro dela não muda o seu terminal.'
+    dica: 'cd ~/tour e depois: go build -o rotas rotas.go && ./rotas &'
+    check: { tipo: porta, no: node-1, porta: 8080, depois: caminho }
+  - id: pede
+    texto: Peça um caminho inventado com curl
+    fala: 'Pede um caminho que você inventar, tipo `/qualquer/coisa`. Ele responde com o que você pediu.'
+    dica: 'curl localhost:8080/qualquer/coisa'
+    check: { tipo: historico, no: node-1, regex: 'curl\s+(-\S+\s+)*\S*:8080/\S+', depois: sobe }
+  - id: saude
+    texto: Crie a rota /saude, que responde ok
+    fala: 'Toda aplicação de verdade tem um caminho que só diz "estou viva": o **/saude**. Escreve uma função `saude` que escreve "ok" no w e registra ela no main com `http.HandleFunc("/saude", saude)`.'
+    dica: |
+      func saude(w http.ResponseWriter, r *http.Request) {
+          fmt.Fprintln(w, "ok")
+      }
+      e no main: http.HandleFunc("/saude", saude)
+    check: { tipo: arquivo, no: node-1, caminho: tour/rotas.go, regex: 'HandleFunc\(\s*"/saude"\s*,\s*\w+\s*\)', depois: pede }
+  - id: naoacha
+    texto: No inicio, responda 404 para o que não for "/"
+    fala: 'O "/" pega **tudo** que nenhuma outra rota pegou, até `/nada`. Isso engana: quem pede uma página que não existe recebe 200. No começo do `inicio`, se o caminho não for "/", responde 404 com `http.NotFound(w, r)` e sai da função com `return`.'
+    dica: |
+      if r.URL.Path != "/" {
+          http.NotFound(w, r)
+          return
+      }
+    check: { tipo: arquivo, no: node-1, caminho: tour/rotas.go, regex: '(?s)r\.URL\.Path\s*!=\s*"/".*(http\.NotFound\(\s*w\s*,\s*r\s*\)|WriteHeader\(\s*(404|http\.StatusNotFound)\s*\))', depois: saude }
+  - id: troca
+    texto: Pare o servidor velho e suba o novo
+    fala: 'O processo que está rodando é o binário velho. Para ele (`kill %%` acerta o último que foi pro fundo; o `jobs` mostra os números), compila de novo e sobe.'
+    dica: 'kill %% (o último que foi pro fundo) · go build -o rotas rotas.go && ./rotas &'
+    check: { tipo: historico, no: node-1, regex: '\./rotas\b.*&\s*$', depois: naoacha }
+  - id: status
+    texto: Veja o 200 e o 404 com curl -i
+    fala: 'O `-i` mostra a primeira linha da resposta: o **status**. Pede `/saude` e depois `/nada` com `-i` e compara as duas primeiras linhas.'
+    dica: 'curl -i localhost:8080/saude e curl -i localhost:8080/nada'
+    check: { tipo: historico, no: node-1, regex: 'curl\s+(-\S+\s+)*-i\b.*:8080/nada|curl\s+-i\s+\S*:8080/nada', depois: troca }
+  - id: parametro
+    texto: Crie /ola, que lê o parâmetro nome
+    fala: 'Último. Depois do `?` vêm os **parâmetros**: em `/ola?nome=Ana`, o nome vale Ana. `r.URL.Query().Get("nome")` pega o valor. Cria a rota `/ola` que responde "olá," e o nome. Se vier vazio, `http.Error(w, "faltou o nome", http.StatusBadRequest)` responde 400.'
+    dica: |
+      func ola(w http.ResponseWriter, r *http.Request) {
+          nome := r.URL.Query().Get("nome")
+          fmt.Fprintln(w, "olá,", nome)
+      }
+      e no main: http.HandleFunc("/ola", ola)
+    check: { tipo: arquivo, no: node-1, caminho: tour/rotas.go, regex: 'r\.URL\.Query\(\)\.Get\(\s*"nome"\s*\)', depois: status }
+  - id: chama
+    texto: Suba de novo e chame /ola?nome=SeuNome
+    fala: 'Troca o servidor (kill, build, sobe) e chama. Põe o endereço entre aspas: o `?` e o `&` querem dizer outra coisa para o bash.'
+    dica: "kill %% · go build -o rotas rotas.go && ./rotas & · curl 'localhost:8080/ola?nome=Ana'"
+    check: { tipo: historico, no: node-1, regex: 'curl\s.*:8080/ola\?nome=\w', depois: parametro }
+dicas: []
+tempo_max: 0
+conclusao: >
+  O r é o pedido: r.URL.Path diz o caminho e r.URL.Query() os parâmetros. O
+  HandleFunc escolhe quem atende cada caminho, e o "/" pega o resto, por isso
+  ele mesmo devolve 404 para o que não conhece. E o status (200, 404, 400) é a
+  primeira coisa que quem pediu lê. O servidor da cooperativa é isso, com uma
+  página de verdade.
+desbloqueia: 'Tutorial 8: O primeiro servidor (em Go)'
+mentor:
+  intro:
+    - 'Terceiro tour. O servidor do tour 2 diz "oi" pra tudo, até pra página que não existe. Hoje ele aprende a olhar o pedido.'
+    - 'Usa o editor: ele já sabe Go. Se o nome estiver errado, sublinha em vermelho antes de você compilar. Ctrl+Espaço completa.'
+  objetivos:
+    caminho: 'O `r` deixou de ser enfeite. `r.URL.Path` é o pedaço do endereço depois da porta.'
+    sobe: 'No ar. Binário no fundo, como no tour 2.'
+    pede: 'Qualquer caminho cai no "/", e ele te devolve o que você pediu. Guarda isso: o "/" pega tudo.'
+    saude: 'Rota nova. Load balancer e Kubernetes vivem perguntando /saude pra saber se a aplicação está viva.'
+    naoacha: 'Agora o "/" sabe dizer "não conheço": 404. Sem isso, um link quebrado parece que funcionou.'
+    troca: 'Servidor novo no ar. Lembra: código mudou, binário velho não sabe.'
+    status: 'HTTP/1.1 200 OK e HTTP/1.1 404 Not Found. É a primeira linha que todo cliente olha, e a primeira que você olha num plantão.'
+    parametro: 'O Query() desmonta o que vem depois do `?`. Get devolve vazio se não veio: por isso vale conferir.'
+    chama: 'Servidor que lê caminho, parâmetro e responde status. É o esqueleto de toda API. Bora pro da cooperativa.'
+  perguntas:
+    - pergunta: 'Por que o "/" pega tudo?'
+      resposta:
+        - 'No `http.HandleFunc`, padrão que termina em `/` vale para tudo que começa com ele. E todo caminho começa com `/`.'
+        - 'Rotas mais compridas ganham: `/saude` vence o `/` para o pedido /saude. O resto cai no `/`.'
+    - pergunta: 'Qual a diferença entre http.Error e http.NotFound?'
+      resposta:
+        - '`http.NotFound(w, r)` é o atalho do 404 com a mensagem padrão.'
+        - '`http.Error(w, "mensagem", código)` escolhe as duas coisas: 400, 500, o que for.'
+  armadilhas:
+    - saida: 'no required module provides package \S+\.go|no such file or directory'
+      fala: ['O arquivo não está na pasta onde você está. `pwd` mostra onde; `cd ~/tour` sozinho, sem `&`: um `cd` numa linha que vai pro fundo não muda o seu terminal.']
+    - cmd: '^\s*cd\s+\S+\s*&&.*&\s*$'
+      fala: ['Repara: o `&` no fim manda a linha **inteira** pro fundo, `cd` incluído. Ele muda de pasta lá no fundo, e o seu terminal fica onde estava. Faz o `cd` antes, sozinho.']
+    - saida: 'address already in use'
+      fala: ['A porta ainda é do servidor velho. `jobs` mostra ele; `kill %%` (ou `kill %N`) antes de subir o novo. Se o jobs não mostra nada, `ss -ltnp` diz o PID do dono.']
+    - saida: 'kill: %\d+: no such job'
+      fala: ['Esse job não existe mais. O `jobs` mostra os vivos e os números; `kill %%` acerta o último que foi pro fundo.']
+    - saida: 'missing return|declared and not used|imported and not used'
+      fala: ['O compilador do Go é chato de propósito. A mensagem diz a linha: olha ali. Variável e import sem uso não passam.']
+    - saida: 'undefined: '
+      fala: ['"undefined": o Go não conhece esse nome. Confere se a função está escrita igual no HandleFunc e na declaração (maiúscula conta).']
+    - cmd: 'curl\s+[^''"]*\?\S*&'
+      fala: ['Sem aspas, o `&` no endereço manda o curl para o fundo no meio do caminho. Põe o endereço entre aspas simples.']
+manual:
+  - titulo: 'O pedido: o que tem no r'
+    figura: http-pedido-resposta
+    legenda: 'O pedido chega pela porta, o HandleFunc escolhe a função, e ela lê o r e escreve no w.'
+    links:
+      - titulo: 'pkg.go.dev: http.Request'
+        url: https://pkg.go.dev/net/http#Request
+      - titulo: 'pkg.go.dev: url.URL'
+        url: https://pkg.go.dev/net/url#URL
+    anotar:
+      - '`r` é o pedido; `w` é a resposta'
+      - '`r.URL.Path` = o caminho (depois da porta, antes do `?`)'
+      - '`r.URL.Query().Get("x")` = o parâmetro x (vazio se não veio)'
+    texto: |
+      Toda função que atende pedidos recebe duas coisas: o **w**, onde ela escreve a resposta, e o **r**, o pedido. Até agora o `r` estava parado. Ele traz tudo o que a pessoa mandou:
+
+      - `r.URL.Path` → o **caminho**: `/ola`
+      - `r.URL.Query()` → os **parâmetros**, o que vem depois do `?`: `nome=Ana`
+      - `r.Method` → GET, POST… (o curl manda GET)
+
+      Um endereço inteiro se desmonta assim:
+    destaques:
+      - linha: 'http://localhost:8080/ola?nome=Ana'
+        partes:
+          - { trecho: 'http://', nota: 'o protocolo' }
+          - { trecho: 'localhost', nota: 'a máquina (esta mesma)' }
+          - { trecho: ':8080', nota: 'a porta: o seu ListenAndServe' }
+          - { trecho: '/ola', nota: 'r.URL.Path: o caminho, que escolhe a rota' }
+          - { trecho: '?nome=Ana', nota: 'r.URL.Query(): os parâmetros. Get("nome") devolve "Ana"' }
+    snippets:
+      - cmd: 'curl localhost:8080/qualquer/coisa'
+        no: node-1
+        saida: 'você pediu /qualquer/coisa'
+        nota: 'o `inicio` escreveu o `r.URL.Path` no `w`'
+    demo:
+      - cmd: 'curl localhost:8080/qualquer/coisa'
+        no: node-1
+        saida: 'você pediu /qualquer/coisa'
+        nota: 'o caminho que eu pedi voltou na resposta: o programa leu o `r`'
+      - cmd: 'curl localhost:8080/favicon.ico'
+        no: node-1
+        saida: 'você pediu /favicon.ico'
+        nota: 'até o ícone que o navegador pede sozinho cai no "/". Guarda isso'
+  - titulo: 'Rotas: quem atende cada caminho'
+    figura: rotas
+    legenda: 'Cada caminho tem a sua função; o "/" fica com o que sobrou e decide sozinho o que é 404.'
+    links:
+      - titulo: 'pkg.go.dev: http.HandleFunc'
+        url: https://pkg.go.dev/net/http#HandleFunc
+      - titulo: 'pkg.go.dev: http.NotFound'
+        url: https://pkg.go.dev/net/http#NotFound
+    anotar:
+      - '`http.HandleFunc("/saude", saude)` = uma rota'
+      - 'o "/" pega tudo que nenhuma rota pegou'
+      - 'no "/": `if r.URL.Path != "/" { http.NotFound(w, r); return }`'
+    texto: |
+      Cada `http.HandleFunc` liga um **caminho** a uma **função**. O caminho mais comprido ganha: o pedido `/saude` vai para a função `saude`, mesmo existindo o `/`.
+
+      O `/` é especial: ele pega **tudo** o que nenhuma outra rota pegou. Por isso, sem cuidado, `/nada` responde 200 com a página inicial, e quem errou o endereço nunca descobre.
+
+      O conserto é o `inicio` conferir o caminho: se não for exatamente "/", responde 404 com `http.NotFound(w, r)` e **sai da função** com `return` (senão ela continua e escreve a página também).
+    destaques:
+      - linha: '	http.HandleFunc("/saude", saude)'
+        partes:
+          - { trecho: 'http.HandleFunc', nota: 'registra uma rota' }
+          - { trecho: '"/saude"', nota: 'o caminho que ela atende' }
+          - { trecho: 'saude', nota: 'a função que vai escrever a resposta' }
+    snippets:
+      - cmd: 'curl localhost:8080/saude'
+        no: node-1
+        saida: 'ok'
+        nota: 'a rota mais comprida ganhou do "/"'
+    demo:
+      - cmd: 'curl localhost:8080/saude'
+        no: node-1
+        saida: 'ok'
+        nota: 'o /saude tem dono: a função saude'
+      - cmd: 'curl localhost:8080/nada'
+        no: node-1
+        saida: '404 page not found'
+        nota: 'e o que não tem dono, o "/" agora recusa com 404'
+  - titulo: 'O status: a primeira linha da resposta'
+    links:
+      - titulo: 'MDN: HTTP response status codes'
+        url: https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Status
+      - titulo: 'pkg.go.dev: http.Error'
+        url: https://pkg.go.dev/net/http#Error
+    anotar:
+      - '`curl -i` mostra o status e os cabeçalhos'
+      - '2xx deu certo · 4xx o pedido está errado · 5xx o servidor falhou'
+      - '`http.Error(w, "msg", http.StatusBadRequest)` = 400 com mensagem'
+    texto: |
+      Toda resposta HTTP começa com um **status**, um número de três dígitos:
+
+      - **200** OK: deu certo
+      - **404** Not Found: esse caminho não existe
+      - **400** Bad Request: o pedido veio errado (faltou parâmetro, por exemplo)
+      - **500** Internal Server Error: o servidor quebrou
+
+      A regra de bolso: 2xx deu certo, 4xx a culpa é de quem pediu, 5xx a culpa é do servidor. O `curl -i` mostra essa primeira linha, e é ela que alertas, load balancers e o Kubernetes olham.
+    destaques:
+      - linha: 'HTTP/1.1 404 Not Found'
+        partes:
+          - { trecho: 'HTTP/1.1', nota: 'a versão do protocolo' }
+          - { trecho: '404', nota: 'o status: o que os programas leem' }
+          - { trecho: 'Not Found', nota: 'o mesmo, por extenso, para gente' }
+    snippets:
+      - cmd: 'curl -i localhost:8080/nada'
+        no: node-1
+        saida: |
+          HTTP/1.1 404 Not Found
+          Content-Type: text/plain; charset=utf-8
+          X-Content-Type-Options: nosniff
+          Content-Length: 19
+
+          404 page not found
+        nota: 'a primeira linha é o status; depois os cabeçalhos; depois de uma linha em branco, o corpo'
+    demo:
+      - cmd: 'curl -i localhost:8080/'
+        no: node-1
+        saida: |
+          HTTP/1.1 200 OK
+          Content-Length: 14
+          Content-Type: text/plain; charset=utf-8
+
+          você pediu /
+        nota: 'a raiz: 200, deu certo'
+      - cmd: 'curl -i localhost:8080/nada'
+        no: node-1
+        saida: |
+          HTTP/1.1 404 Not Found
+          Content-Type: text/plain; charset=utf-8
+          Content-Length: 19
+
+          404 page not found
+        nota: 'o caminho que não existe: 404, a culpa é de quem pediu'
+  - titulo: 'Parâmetros: o que vem depois do ?'
+    links:
+      - titulo: 'pkg.go.dev: url.Values.Get'
+        url: https://pkg.go.dev/net/url#Values.Get
+    anotar:
+      - '`nome := r.URL.Query().Get("nome")`'
+      - 'não veio? Get devolve "" (texto vazio)'
+      - "no curl, endereço com `?` ou `&` vai entre aspas: `curl 'localhost:8080/ola?nome=Ana'`"
+    texto: |
+      Depois do `?` vêm os **parâmetros**, no formato `chave=valor`, separados por `&`: `/ola?nome=Ana&cor=verde`.
+
+      Em Go, `r.URL.Query()` desmonta essa parte e o `.Get("nome")` devolve o valor. Se o parâmetro não veio, devolve texto vazio (`""`), e aí vale responder 400 dizendo o que faltou.
+
+      No terminal, ponha o endereço entre **aspas simples**: para o bash, `&` quer dizer "manda pro fundo" e `?` é coringa de nome de arquivo.
+    destaques:
+      - linha: '	nome := r.URL.Query().Get("nome")'
+        partes:
+          - { trecho: 'nome :=', nota: 'cria a variável com o que vier' }
+          - { trecho: 'r.URL.Query()', nota: 'os parâmetros do pedido' }
+          - { trecho: '.Get("nome")', nota: 'o valor de nome, ou "" se não veio' }
+    snippets:
+      - cmd: "curl 'localhost:8080/ola?nome=Ana'"
+        no: node-1
+        saida: 'olá, Ana'
+        nota: 'o parâmetro chegou pelo Query().Get'
+    demo:
+      - cmd: "curl 'localhost:8080/ola?nome=Ana'"
+        no: node-1
+        saida: 'olá, Ana'
+        nota: 'com o parâmetro: 200 e a saudação'
+      - cmd: 'curl -i localhost:8080/ola'
+        no: node-1
+        saida: |
+          HTTP/1.1 400 Bad Request
+          Content-Type: text/plain; charset=utf-8
+          Content-Length: 29
+
+          faltou o nome: /ola?nome=Ana
+        nota: 'sem o parâmetro: 400, e a mensagem diz o que faltou'
+  - titulo: Na nuvem
+    anotar:
+      - 'load balancer e Kubernetes perguntam /saude o tempo todo'
+      - 'alerta de verdade olha a taxa de 5xx, não a de 404'
+    texto: |
+      Na nuvem, ninguém olha o seu servidor com os olhos. Quem olha são programas:
+
+      - O **load balancer** e o **Kubernetes** perguntam `/saude` a cada poucos segundos. Respondeu 200, recebe tráfego; parou de responder, sai da roda (no Ato 1 isso vira a probe).
+      - O **monitoramento** conta os status. Muito 5xx é o servidor quebrando: acorda alguém. Muito 404 costuma ser link quebrado ou robô procurando falha: olha de dia.
+
+      Por isso responder o status certo não é capricho: é o que deixa as máquinas cuidarem do seu servidor.
+    demo:
+      - cmd: 'kubectl get pod web-7c9f -o jsonpath={.spec.containers[0].readinessProbe.httpGet}'
+        no: notebook
+        saida: '{"path":"/saude","port":8080,"scheme":"HTTP"}'
+        nota: 'no cluster da firma, o Kubernetes pergunta exatamente isto: GET /saude na 8080'
+cola:
+  - { cmd: 'r.URL.Path', faz: 'o caminho pedido' }
+  - { cmd: 'r.URL.Query().Get("x")', faz: 'o parâmetro x (ou "")' }
+  - { cmd: 'http.HandleFunc("/c", f)', faz: 'a função f atende o caminho /c' }
+  - { cmd: 'http.NotFound(w, r)', faz: 'responde 404' }
+  - { cmd: 'http.Error(w, "msg", 400)', faz: 'responde o status com uma mensagem' }
+  - { cmd: 'curl -i URL', faz: 'mostra o status e os cabeçalhos' }
+  - { cmd: "curl 'URL?a=1&b=2'", faz: 'endereço com parâmetros, entre aspas' }

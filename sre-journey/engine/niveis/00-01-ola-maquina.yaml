@@ -2,6 +2,7 @@ id: linux-01-ola-maquina
 ato: 0
 ato_titulo: Linux
 ordem: 1
+interface: terminal
 tutorial: 1
 titulo: Olá, máquina
 briefing: >
@@ -43,15 +44,15 @@ desbloqueia: 'Tutorial 2: Arquivos e pastas'
 mentor:
   intro:
     - 'E aí, novato. Eu sou o Marcão, sênior aqui da cooperativa. Me colocaram pra te acompanhar. Ninguém me perguntou se eu queria.'
-    - 'Aquele rack brilhando no 3D é o **node-1**. Não é desenho: é um container Ubuntu rodando na sua máquina agora.'
-    - 'Primeira regra de plataforma: antes de sair digitando, descubra onde você está. O terminal é lá embaixo. A parte preta. Isso.'
+    - 'Essa tela preta é o **node-1**. Não é desenho: é um container Ubuntu rodando na sua máquina agora. Por enquanto é só você e o terminal, do jeito que a gente aprendeu.'
+    - 'Primeira regra de plataforma: antes de sair digitando, descubra onde você está. O cursor piscando é todo seu.'
   objetivos:
     hostname: '`node-1`. Parabéns, você sabe ler. Num cluster de 300 máquinas, rodar comando na errada é o esporte oficial de sexta-feira.'
     whoami: '`root`. Você pode tudo aqui dentro. Guarda essa sensação, porque mais pra frente a gente vai tirar isso de você. Pelo seu bem.'
     pwd: '`/root`: a casa do root. O `~` no prompt é apelido dela. Agora você sabe onde está, quem é e em que máquina.'
     ajuda: 'Isso. Ninguém decora flag. Sênior é quem sabe onde procurar: `--help` primeiro, `man` quando precisar do livro inteiro.'
   eventos:
-    processo: 'Viu o LED novo no rack do {no}? Cada luzinha é um processo rodando de verdade. Eu leio isso do `ps` a cada segundo.'
+    processo: 'Tem processo novo rodando no {no}. Eu vejo pelo `ps`, que leio a cada segundo. Daqui a pouco você aprende a ver também.'
   armadilhas:
     - cmd: '^\s*hostname\s+-\S'
       fala: ['Cuidado com flag no `hostname`: algumas **mudam** o nome da máquina em vez de mostrar.', 'Pra só ver, é `hostname` puro.']

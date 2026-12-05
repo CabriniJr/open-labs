@@ -123,6 +123,9 @@ type NodeSpec struct {
 	Binds      []string // volumes nomeados, "nome:/caminho"
 	// arquivos gravados entre criar e iniciar (caminho absoluto → conteúdo)
 	Antes map[string]string
+	// rótulos no lugar dos de sempre (a sandbox não pode ter o "sre-journey":
+	// o começo de cada fase remove tudo o que tem esse rótulo)
+	Labels map[string]string
 }
 
 func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
@@ -145,20 +148,27 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	if s.Privileged {
 		host["Tmpfs"] = map[string]string{"/run": "", "/var/run": ""}
 	}
+	labels := s.Labels
+	if labels == nil {
+		labels = map[string]string{"sre-journey": "1", "sre-journey.node": s.Name}
+	}
 	body := map[string]any{
 		"Image":      s.Image,
 		"Hostname":   s.Name,
-		"Labels":     map[string]string{"sre-journey": "1", "sre-journey.node": s.Name},
+		"Labels":     labels,
 		"Env":        []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
 		"HostConfig": host,
-		"NetworkingConfig": map[string]any{
+	}
+	// sem IP: a rede padrão do Docker (bridge), que não aceita IP nem apelido
+	if s.IP != "" {
+		body["NetworkingConfig"] = map[string]any{
 			"EndpointsConfig": map[string]any{
 				s.Network: map[string]any{
 					"IPAMConfig": map[string]string{"IPv4Address": s.IP},
 					"Aliases":    []string{s.Name},
 				},
 			},
-		},
+		}
 	}
 	if len(s.Cmd) > 0 {
 		body["Cmd"] = s.Cmd
@@ -219,6 +229,46 @@ func (d *Docker) RemoveLabeled(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// IPDe: o IP do container na primeira rede dele ("" se não tiver).
+func (d *Docker) IPDe(ctx context.Context, id string) string {
+	var out struct {
+		NetworkSettings struct {
+			IPAddress string
+			Networks  map[string]struct{ IPAddress string }
+		}
+	}
+	if d.do(ctx, "GET", "/containers/"+id+"/json", nil, &out) != nil {
+		return ""
+	}
+	if ip := out.NetworkSettings.IPAddress; ip != "" {
+		return ip
+	}
+	for _, n := range out.NetworkSettings.Networks {
+		if n.IPAddress != "" {
+			return n.IPAddress
+		}
+	}
+	return ""
+}
+
+// RemoveNamed remove o container sj-<nome>, se existir.
+func (d *Docker) RemoveNamed(ctx context.Context, name string) error {
+	err := d.do(ctx, "DELETE", "/containers/sj-"+name+"?force=1", nil, nil)
+	if isStatus(err, 404) {
+		return nil
+	}
+	return err
+}
+
+// RemoveVolume apaga um volume nomeado (e o que tem nele).
+func (d *Docker) RemoveVolume(ctx context.Context, name string) error {
+	err := d.do(ctx, "DELETE", "/volumes/"+url.PathEscape(name)+"?force=1", nil, nil)
+	if isStatus(err, 404) {
+		return nil
+	}
+	return err
 }
 
 func (d *Docker) RemoveNetwork(ctx context.Context, name string) error {

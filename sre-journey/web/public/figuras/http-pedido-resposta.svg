@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" font-family="monospace" font-size="12">
+  <rect width="560" height="240" fill="#fffdf6"/>
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker></defs>
+  <rect x="14" y="80" width="110" height="64" rx="6" fill="#fff" stroke="#888"/><text x="69" y="104" text-anchor="middle" font-weight="bold">curl</text><text x="69" y="122" text-anchor="middle" font-size="10">quem pede</text><text x="69" y="136" text-anchor="middle" font-size="10">GET /</text>
+  <path d="M124 100 H176" stroke="#556" stroke-width="2" marker-end="url(#s)"/><text x="150" y="92" text-anchor="middle" font-size="10">pedido</text>
+  <rect x="178" y="20" width="368" height="200" rx="8" fill="#eef1f5" stroke="#556" stroke-width="2"/>
+  <text x="192" y="40" font-weight="bold">o seu programa Go, na porta :8080</text>
+  <rect x="192" y="54" width="340" height="32" rx="5" fill="#fff" stroke="#888"/><text x="202" y="74">http.ListenAndServe(":8080", nil)</text>
+  <text x="202" y="104" font-size="11" fill="#777">o pedido chega e procura quem atende o caminho:</text>
+  <rect x="192" y="112" width="340" height="32" rx="5" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="202" y="132" font-weight="bold">http.HandleFunc("/", oi)</text>
+  <path d="M362 144 V160" stroke="#556" stroke-width="2" marker-end="url(#s)"/>
+  <rect x="192" y="162" width="340" height="44" rx="5" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2"/><text x="202" y="181" font-weight="bold" fill="#1d4f9a">func oi(w, r)</text><text x="202" y="198">fmt.Fprintln(w, "oi")  ← w é a resposta</text>
+  <path d="M192 184 C150 184 150 132 124 128" stroke="#3a7bd5" stroke-width="2" fill="none" marker-end="url(#s)"/><text x="148" y="178" text-anchor="middle" font-size="10" fill="#1d4f9a">resposta</text>
+</svg>

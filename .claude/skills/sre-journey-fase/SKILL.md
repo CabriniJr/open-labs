@@ -52,8 +52,21 @@ na engine. O roteiro da campanha (o que cada fase ensina, em ordem) está em
 - Não copie conteúdo de outros jogos (Turing Complete é inspiração de formato,
   nunca de texto). Personagens e assets são originais.
 
-Tutorial × desafios: as 6 fases com `tutorial:` abrem em ordem e terminam na
-entrevista de Estagiário; o resto é **desafio do trabalho**, que só abre com o
+Tutorial × desafios: as 10 fases com `tutorial:` abrem em ordem e terminam na
+entrevista de Estagiário. A curva é em duas partes (spec
+`docs/superpowers/specs/2026-12-05-curva-do-tutorial-design.md`):
+
+- **Parte 1, terminal** (`interface: terminal`, tutorial 1 a 4): olá, arquivos,
+  nano e processos, só no monitor retrô. Nada nessas fases pode mandar usar
+  editor, viewport ou rack (`TestParteUmSoTerminal`).
+- **Parte 2, Go** (Workspace inteiro): os três tours em `modo: par` (o
+  programa, o que não termina, rotas e status), o servidor e o cluster.
+  Programa que fica no fundo roda como binário (`go build` e depois `./x &`),
+  porque o `kill` no `go run` deixa o filho órfão com a porta.
+- O tutorial antigo (as 6 de antes) feito conta como tutorial feito
+  (`tutorialAntigo` em game.go): as fases novas entram abertas.
+
+O resto é o resto é **desafio do trabalho**, que só abre com o
 jogador contratado, em ordem de arquivo, e chega como um `pedido`. Fase nova
 de conceito novo é desafio (com pedido e projeto), não tutorial. Os projetos
 (`engine/projetos.yaml`) são cases reais com área (release, segurança,
@@ -71,7 +84,8 @@ id: linux-processos        # estável para sempre: é a chave do save (progresso
 ato: 0
 ato_titulo: Linux
 ordem: 3                   # posição no ato (a ordem do arquivo é a ordem dos desafios)
-tutorial: 3                # só nas 6 do tutorial (1..6, em ordem); as outras são desafios
+tutorial: 3                # só nas 10 do tutorial (1..10, em ordem); as outras são desafios
+interface: terminal        # só na parte 1 do tutorial: a fase é jogada no monitor retrô, sem Workspace
 projeto: plantao-coop      # obrigatório em desafio: o projeto (engine/projetos.yaml) e o case real
 produz: { id, titulo, descricao, no, caminho }   # opcional: o que vai para o kit do jogador (docs/jogo/kit.md)
 usa: [servidor-coop]       # opcional: sobe a versão DO JOGADOR desse componente por cima dos arquivos

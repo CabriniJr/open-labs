@@ -40,17 +40,17 @@ type Level struct {
 	Arquivos  map[string]map[string]string `yaml:"arquivos" json:"-"`
 	// comandos que preparam a máquina antes do desafio (depois dos arquivos):
 	// um processo comendo CPU, um disco cheio, um serviço velho na porta
-	Preparo     map[string][]string `yaml:"preparo" json:"-"`
+	Preparo map[string][]string `yaml:"preparo" json:"-"`
 	// downloads grandes (máquina → arquivos), feitos uma vez só e guardados
 	// no volume sj-cache (/var/cache/sj), conferidos pelo sha256 (baixar.go)
 	Baixar map[string][]Download `yaml:"baixar" json:"-"`
 	// máquina → destino → anexo (engine/anexos), ver anexos.go
-	Anexos map[string]map[string]string `yaml:"anexos" json:"-"`
-	Objetivos   []Objective         `yaml:"objetivos" json:"objetivos"`
-	Dicas       []string            `yaml:"dicas" json:"-"`
-	TempoMax    int                 `yaml:"tempo_max" json:"tempoMax"`
-	Conclusao   string              `yaml:"conclusao" json:"conclusao"`
-	Desbloqueia string              `yaml:"desbloqueia" json:"desbloqueia"`
+	Anexos      map[string]map[string]string `yaml:"anexos" json:"-"`
+	Objetivos   []Objective                  `yaml:"objetivos" json:"objetivos"`
+	Dicas       []string                     `yaml:"dicas" json:"-"`
+	TempoMax    int                          `yaml:"tempo_max" json:"tempoMax"`
+	Conclusao   string                       `yaml:"conclusao" json:"conclusao"`
+	Desbloqueia string                       `yaml:"desbloqueia" json:"desbloqueia"`
 	// posição no tutorial (1..6; 0 = desafio do trabalho, que só abre depois
 	// do tutorial e da entrevista de Estagiário) e quem pede o desafio
 	Tutorial int     `yaml:"tutorial" json:"tutorial,omitempty"`
@@ -69,6 +69,9 @@ type Level struct {
 	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
 	// par: a POC guiada pelo Marcão (par.go); vazio: desafio normal
 	Modo string `yaml:"modo" json:"modo,omitempty"`
+	// interface: terminal = a fase é jogada só no terminal (o começo do
+	// tutorial, antes de o jogador ganhar o Workspace). Vazio = o Workspace.
+	Interface string `yaml:"interface" json:"interface,omitempty"`
 	// certificação (certificacao.go): a trilha fora do tycoon a que a fase
 	// pertence; prova: a última, sem dica, sem cola e no tempo
 	Certificacao string `yaml:"certificacao" json:"certificacao,omitempty"`
@@ -316,6 +319,9 @@ func (l *Level) validate() error {
 	if l.ID == "" || len(l.Nos) == 0 || len(l.Objetivos) == 0 {
 		return fmt.Errorf("fase precisa de id, nos e objetivos")
 	}
+	if l.Interface != "" && l.Interface != "terminal" {
+		return fmt.Errorf("interface %q: use terminal (ou nada)", l.Interface)
+	}
 	for no, m := range l.Anexos {
 		for _, nome := range m {
 			if _, err := anexo(nome); err != nil {
@@ -498,6 +504,7 @@ type Game struct {
 	raiz      string // ~/.sre-journey: onde moram os usuários (usuarios.go)
 	estudando string // a fase cuja aula está aberta (Faculdade): o relógio para
 	usuario   string // o save em uso; "" = o save solto de antes dos usuários
+	sandbox   *node  // a máquina livre (ver sandbox.go); nil = desligada
 	unlockAll bool
 	memMaxMB  int // teto de RAM para todas as máquinas do jogo
 	hub       *Hub
@@ -631,9 +638,10 @@ type LevelInfo struct {
 	// por que está trancada, quando está: tutorial | entrevista | cargo | anterior
 	Trava string `json:"trava,omitempty"`
 	// a lente da fase e se ela tem cluster: a demonstração desenha igual ao viewport
-	Viewport string `json:"viewport,omitempty"`
-	Cluster  bool   `json:"cluster,omitempty"`
-	Modo     string `json:"modo,omitempty"`
+	Viewport     string `json:"viewport,omitempty"`
+	Cluster      bool   `json:"cluster,omitempty"`
+	Modo         string `json:"modo,omitempty"`
+	Interface    string `json:"interface,omitempty"`
 	Certificacao string `json:"certificacao,omitempty"`
 	Prova        bool   `json:"prova,omitempty"`
 	TempoMax     int    `json:"tempoMax,omitempty"`
@@ -659,12 +667,7 @@ func destravas(levels []*Level, progress map[string]int, cargo int, tudo bool) [
 // empresa: só abre lá).
 func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool, empresa string) []string {
 	trava := make([]string, len(levels))
-	tutorialFeito := true
-	for _, l := range levels {
-		if l.Tutorial > 0 && progress[l.ID] == 0 {
-			tutorialFeito = false
-		}
-	}
+	tutorialFeito := tutorialCompleto(levels, progress)
 	prevTut := true
 	prevProj := map[string]bool{}
 	prevCert := map[string]bool{}
@@ -710,6 +713,29 @@ func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool,
 	return trava
 }
 
+// O tutorial de antes dos tours por Go (2026-12-05). Quem terminou essas seis
+// continua com o tutorial feito: as fases novas ficam abertas, para jogar
+// quando quiser, e nada da campanha tranca.
+var tutorialAntigo = []string{"linux-01-ola-maquina", "linux-arquivos", "linux-processos",
+	"linux-02-primeiro-servico", "k8s-01-entrando-no-cluster", "k8s-04-service"}
+
+// tutorialCompleto: todas as fases do tutorial feitas, ou o tutorial antigo.
+func tutorialCompleto(levels []*Level, progress map[string]int) bool {
+	antigo := true
+	for _, id := range tutorialAntigo {
+		antigo = antigo && progress[id] > 0
+	}
+	if antigo {
+		return true
+	}
+	for _, l := range levels {
+		if l.Tutorial > 0 && progress[l.ID] == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // TutorialFeito: todas as fases do tutorial com estrela.
 func (g *Game) TutorialFeito() bool {
 	g.mu.Lock()
@@ -717,14 +743,7 @@ func (g *Game) TutorialFeito() bool {
 	return g.tutorialFeito()
 }
 
-func (g *Game) tutorialFeito() bool {
-	for _, l := range g.levels {
-		if l.Tutorial > 0 && g.progress[l.ID] == 0 {
-			return false
-		}
-	}
-	return true
-}
+func (g *Game) tutorialFeito() bool { return tutorialCompleto(g.levels, g.progress) }
 
 func (g *Game) Levels() []LevelInfo {
 	g.mu.Lock()
@@ -740,7 +759,7 @@ func (g *Game) Levels() []LevelInfo {
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
 			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
-			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
+			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -906,11 +925,15 @@ func (g *Game) Stop() {
 	c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_ = g.docker.RemoveLabeled(c)
+	_ = g.docker.RemoveNamed(c, sandboxNome)
 }
 
 func (g *Game) node(name string) *node {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if name == sandboxNome && g.sandbox != nil {
+		return g.sandbox // terminal, editor e gopls valem também na sandbox
+	}
 	return g.nodes[name]
 }
 

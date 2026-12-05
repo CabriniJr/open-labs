@@ -1,0 +1,313 @@
+id: tour-go-2-servidor
+ato: 0
+ato_titulo: Linux
+ordem: 11
+tutorial: 6
+modo: par
+titulo: 'Um tour por Go (2): o programa que não termina'
+briefing: >
+  Segundo passeio. Um servidor é um programa que não termina, então primeiro
+  você brinca com um relógio que nunca para: segura o terminal, vai para o
+  fundo, morre com kill. Depois sobe o menor servidor possível em Go, vê ele
+  responder 404, ensina ele a responder e lê o erro de quando a porta já tem
+  dono.
+viewport: rede
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 512 }
+arquivos:
+  node-1:
+    tour/relogio.go: |
+      // Um programa que não termina: imprime a hora a cada segundo, pra sempre.
+      package main
+
+      import (
+      	"fmt"
+      	"time"
+      )
+
+      func main() {
+      	for {
+      		fmt.Println("tic", time.Now().Format("15:04:05"))
+      		time.Sleep(time.Second)
+      	}
+      }
+    tour/web.go: |
+      // O menor servidor em Go: ouve na 8080 e... só isso, por enquanto.
+      package main
+
+      import (
+      	"log"
+      	"net/http"
+      )
+
+      func main() {
+      	log.Println("subindo na :8080")
+      	log.Fatal(http.ListenAndServe(":8080", nil))
+      }
+objetivos:
+  - id: relogio
+    texto: Rode o relogio.go e pare com Ctrl+C
+    fala: 'Roda o `tour/relogio.go`. Repara: ele não devolve o terminal, porque o `for` sem condição não acaba nunca. Deixa uns tiques passarem e aperta **Ctrl+C** para parar.'
+    dica: 'cd ~/tour && go run relogio.go (depois Ctrl+C)'
+    check: { tipo: historico, no: node-1, regex: '^\s*(cd\s+\S+\s*&&\s*)?go\s+run\s+\S*relogio\.go' }
+  - id: fundo
+    texto: Rode de novo em segundo plano, com a saída num arquivo
+    fala: 'Agora no fundo. Para programa que fica rodando, compila antes (o `go build` do tour 1) e roda o binário: aí o processo é o seu programa mesmo. O `&` manda para o fundo e o `>` desvia os tiques para um arquivo.'
+    dica: 'go build -o relogio relogio.go && ./relogio > relogio.log &'
+    check: { tipo: historico, no: node-1, regex: '\./relogio\b.*&\s*$', depois: relogio }
+  - id: confere
+    texto: Veja que ele continua rodando (jobs e o arquivo crescendo)
+    fala: 'Ele está lá atrás, trabalhando. O `jobs` mostra, e o `tail` do arquivo prova que os tiques continuam chegando.'
+    dica: 'jobs; tail -3 relogio.log'
+    check: { tipo: historico, no: node-1, regex: '^\s*(jobs|tail\s.*relogio\.log)', depois: fundo }
+  - id: mata
+    texto: Mate o relógio com kill %1
+    fala: 'Programa que não termina só para se alguém mandar. `kill %1` manda o sinal para o job 1.'
+    dica: 'kill %1'
+    check: { tipo: processo, no: node-1, regex: '\./relogio|exe/relogio', ausente: true, depois: confere }
+  - id: sobe
+    texto: Suba o web.go em segundo plano
+    fala: 'Agora o `tour/web.go`. Lê ele: são duas linhas no main. O `http.ListenAndServe(":8080", nil)` pede a porta 8080 ao kernel e fica esperando, pra sempre, igual ao relógio. Compila e sobe em segundo plano.'
+    dica: 'go build -o web web.go && ./web &'
+    check: { tipo: porta, no: node-1, porta: 8080, depois: mata }
+  - id: pede
+    texto: Peça a página com curl e veja o 404
+    fala: 'Pede a página. Ele responde, mas responde **404 Not Found**: o servidor está de pé, só que ninguém disse a ele o que entregar no caminho "/".'
+    dica: 'curl -i localhost:8080'
+    check: { tipo: historico, no: node-1, regex: '^\s*curl\s+.*(localhost|127\.0\.0\.1):8080', depois: sobe }
+  - id: doc
+    texto: Leia a documentação do http.HandleFunc
+    fala: 'Antes de escrever, lê. O `go doc` mostra a assinatura direto no terminal: o HandleFunc recebe o caminho e uma função que recebe um `ResponseWriter` e um `*Request`.'
+    dica: 'go doc net/http.HandleFunc'
+    check: { tipo: historico, no: node-1, regex: '^\s*go\s+doc\s+\S*HandleFunc' }
+  - id: handler
+    texto: Escreva o handler oi e registre ele em "/"
+    fala: 'Lembra do Fprintln com destino? Aqui o destino é o `w`, a resposta. Escreve uma função `oi(w http.ResponseWriter, r *http.Request)` que faz `fmt.Fprintln(w, "oi")`, e no main, **antes** do ListenAndServe, `http.HandleFunc("/", oi)`. Não esquece o "fmt" no import.'
+    dica: |
+      func oi(w http.ResponseWriter, r *http.Request) {
+          fmt.Fprintln(w, "oi")
+      }
+      e no main: http.HandleFunc("/", oi)
+    check: { tipo: arquivo, no: node-1, caminho: tour/web.go, regex: '(?s)func\s+oi\s*\(.*HandleFunc\(\s*"/"\s*,\s*oi\s*\)' }
+  - id: velho
+    texto: Pare o servidor antigo
+    fala: 'O processo que está rodando é o binário **velho**: ele não relê o arquivo. Para ele primeiro. Repara: o relógio era o job 1, então o web deve ser o 2. O `jobs` mostra; e `kill %%` acerta o último que você mandou pro fundo.'
+    dica: 'jobs, e depois kill %2 (o número que ele mostrar) ou kill %%'
+    check: { tipo: processo, no: node-1, regex: '\./web|/exe/web|web\.go', ausente: true, depois: handler }
+  - id: novo
+    texto: Suba o novo e peça a página
+    fala: 'Compila de novo (o binário velho não tem o handler), sobe e pede a página. Agora tem alguém atendendo o "/".'
+    dica: 'go build -o web web.go && ./web & e depois curl localhost:8080'
+    check: { tipo: historico, no: node-1, regex: '^\s*curl\s+.*(localhost|127\.0\.0\.1):8080', depois: velho }
+  - id: dono
+    texto: Tente subir uma segunda cópia e leia o erro
+    fala: 'Último: com o servidor rodando, roda uma segunda cópia, agora sem o `&`. Lê a mensagem. O `log.Fatal` imprime o erro e encerra o programa.'
+    dica: './web'
+    check: { tipo: historico, no: node-1, regex: '^\s*(\./web|go\s+run\s+\S*web\.go)\s*$', depois: novo }
+dicas: []
+tempo_max: 0
+conclusao: >
+  Servidor é um programa que não termina e ouve numa porta. O ListenAndServe
+  pede a porta e espera; o HandleFunc diz quem responde cada caminho; o
+  handler escreve no w com Fprintln; e o log.Fatal para tudo quando a porta já
+  tem dono. Na próxima fase você junta isso num servidor de verdade, o da
+  cooperativa.
+desbloqueia: 'Tutorial 7: Um tour por Go (3): responder de verdade'
+mentor:
+  intro:
+    - 'Tour número dois. Hoje o programa não termina. É de propósito: é o que um servidor faz.'
+    - 'Começa com o relógio. Quando ele travar o seu terminal, não se assusta: é pra isso que existe o Ctrl+C.'
+  objetivos:
+    relogio: 'Viu? O terminal fica preso porque o programa não acaba. O Ctrl+C manda um sinal (SIGINT) e ele morre.'
+    fundo: 'O `&` devolveu o terminal e o `>` desviou os tiques para o arquivo. E o processo no fundo é o seu binário, não o go run.'
+    confere: 'Rodando escondido. Todo servidor de verdade vive assim: em segundo plano, escrevendo num log.'
+    mata: 'Morreu. Guarda: programa que não termina só para com sinal.'
+    sobe: 'O anel acendeu no rack: tem gente ouvindo na 8080. E você escreveu zero linha.'
+    pede: '404: o servidor atendeu, mas não sabe responder o "/". Atender e saber responder são coisas diferentes.'
+    doc: 'A assinatura é o contrato: `func(ResponseWriter, *Request)`. Toda função com esse formato pode responder uma página.'
+    handler: 'É o Fprintln do tour 1, só que o destino agora é o `w`. Quem pediu a página recebe o que você escrever ali.'
+    velho: 'Parado. Sem isso, o novo nem ia conseguir a porta. Já já você vê.'
+    novo: '"oi"! Esse é um servidor em Go, inteiro: ouve, recebe o pedido e responde.'
+    dono: '"address already in use": a 8080 já tem dono, e o log.Fatal imprimiu o erro e encerrou. Quando isso aparecer no plantão, `ss -ltnp` diz quem é o dono.'
+  perguntas:
+    - pergunta: 'O que é o nil no ListenAndServe?'
+      resposta:
+        - 'É "use o roteador padrão". O HandleFunc registra no roteador padrão, e o nil diz para o servidor usar ele.'
+        - 'Em programa maior a gente cria o próprio roteador, mas a ideia é a mesma.'
+    - pergunta: 'E o r, o *Request, serve pra quê?'
+      resposta:
+        - 'É o pedido: quem pediu, qual caminho, quais cabeçalhos. Hoje o oi não olha para ele, por isso o Go deixa passar sem uso (parâmetro pode).'
+        - 'No servidor da cooperativa você vai usar o caminho do pedido.'
+  armadilhas:
+    - saida: 'kill: %\d+: no such job'
+      fala: ['Esse job não existe (ou já morreu). O `jobs` mostra os vivos e o número de cada um. Ou `kill %%`: o último que foi pro fundo.']
+    - cmd: '^\s*go\s+run\s.*&\s*$'
+      fala: ['Cuidado com `go run` no fundo: matando pelo PID, o kill acerta o go run, e o programa de verdade (que ele compilou e chamou) fica órfão, rodando sozinho. Compila e roda o binário: `go build -o x x.go && ./x &`.']
+    - cmd: '^\s*\./relogio\s*&\s*$'
+      fala: ['Sem o `> relogio.log`, os tiques do fundo vão sujar a sua tela a cada segundo. Manda pro arquivo: `./relogio > relogio.log &`.']
+    - saida: '[Aa]ddress already in use'
+      fala: ['Porta ocupada: já tem um web rodando na 8080. `jobs` mostra ele; para com `kill %1` antes de subir o novo. Se o jobs não mostra nada, `ss -ltnp` diz o PID do dono.']
+    - saida: 'imported and not used'
+      fala: ['Import sobrando: se pôs o "fmt", use no handler (`fmt.Fprintln(w, "oi")`).']
+    - saida: 'undefined: fmt'
+      fala: ['Usou o `fmt` sem importar. Acrescenta "fmt" na lista do import.']
+    - saida: '404 page not found'
+      fala: ['404 é o servidor respondendo "não sei o que entregar aqui". Ou falta o HandleFunc, ou o servidor rodando ainda é o código velho.']
+manual:
+  - titulo: 'O programa que não termina'
+    figura: go-run-orfao
+    legenda: 'O `go run` chama o programa como filho. Matando pelo PID, o kill acerta só o pai, e o filho fica órfão com a porta. Com o binário do `go build`, o processo é o seu programa.'
+    links:
+      - titulo: 'go.dev/tour: For is Go''s while'
+        url: https://go.dev/tour/flowcontrol/4
+    anotar:
+      - '`for { ... }` sem condição repete pra sempre'
+      - 'Ctrl+C para o programa em primeiro plano'
+      - '`go build -o relogio relogio.go && ./relogio > relogio.log &`, depois `jobs` e `kill %1`'
+      - '`kill PID` no `go run` deixa o programa órfão (o `kill %1` pega o grupo do job todo); no fundo, rode o **binário**'
+    texto: |
+      Em Go, `for` sem nada é um laço infinito. Um programa assim não devolve o terminal: ele só para com um sinal (o **Ctrl+C** manda o SIGINT).
+
+      Para rodar e continuar usando o terminal, mande para o fundo com `&` e a saída para um arquivo com `>`. O `jobs` lista o que está no fundo e o `kill %1` para o job 1.
+
+      Pegadinha: o `go run` compila o programa num canto e roda ele como **filho**. O `kill %1` manda o sinal para o grupo inteiro do job e pega os dois. Mas no plantão você mata pelo **PID** (o que o `ps` ou o `ss -ltnp` mostrou), e aí o `kill` acerta só o `go run`: o filho fica órfão, rodando sozinho e segurando a porta. Por isso, no fundo, rode o binário do `go build`: o processo é o seu programa, e qualquer kill acerta ele.
+    snippets:
+      - cmd: 'go run relogio.go'
+        no: node-1
+        saida: |
+          tic 18:16:43
+          tic 18:16:44
+          tic 18:16:45
+          ^C
+        nota: 'um tique por segundo, até o Ctrl+C'
+      - cmd: 'go build -o relogio relogio.go && ./relogio > relogio.log & sleep 3; tail -2 relogio.log; kill %1'
+        no: node-1
+        saida: |
+          tic 18:16:44
+          tic 18:16:45
+        nota: 'o binário no fundo, escrevendo no arquivo; o kill encerra ele mesmo'
+      - cmd: 'go run web.go & sleep 8; kill $!; ps -eo pid,ppid,args | grep [w]eb'
+        no: node-1
+        saida: '   1320       1 /tmp/go-build2872108834/b001/exe/web'
+        nota: 'a pegadinha: o kill pelo PID (`$!` é o PID do último `&`) matou o go run, e o servidor ficou órfão (PPID 1), com a porta'
+  - titulo: 'O menor servidor: ListenAndServe'
+    links:
+      - titulo: 'pkg.go.dev: http.ListenAndServe'
+        url: https://pkg.go.dev/net/http#ListenAndServe
+    anotar:
+      - '`http.ListenAndServe(":8080", nil)` pede a porta e espera pra sempre'
+      - '`:8080` = a porta 8080 em todas as interfaces'
+      - '`curl -i localhost:8080` mostra o status (404 = ninguém responde esse caminho)'
+    texto: |
+      Um servidor é o relógio com outro trabalho: em vez de imprimir a hora, ele espera pedidos numa porta. O `ListenAndServe` faz as duas coisas, pedir a porta e esperar.
+
+      Sem ninguém registrado para responder, todo pedido ganha **404 Not Found**. O servidor está de pé; só não sabe o que entregar.
+    destaques:
+      - linha: '	log.Fatal(http.ListenAndServe(":8080", nil))'
+        partes:
+          - trecho: 'log.Fatal'
+            nota: 'se o ListenAndServe voltar (só volta com erro), imprime o erro e encerra'
+          - trecho: 'http.ListenAndServe'
+            nota: 'pede a porta ao kernel e fica atendendo, pra sempre'
+          - trecho: '":8080"'
+            nota: 'em qual porta (sem endereço antes do : = todas as interfaces)'
+          - trecho: 'nil'
+            nota: 'use o roteador padrão (onde o HandleFunc registra)'
+    snippets:
+      - cmd: 'go build -o web web.go && ./web & sleep 1; curl -i localhost:8080'
+        no: node-1
+        saida: |
+          HTTP/1.1 404 Not Found
+          Content-Type: text/plain; charset=utf-8
+          X-Content-Type-Options: nosniff
+          Content-Length: 19
+
+          404 page not found
+        nota: 'atendeu, com 404: falta dizer quem responde o "/"'
+  - titulo: 'Quem responde: HandleFunc e o w'
+    figura: http-pedido-resposta
+    legenda: 'O pedido chega na porta, o HandleFunc acha quem atende o caminho, e o que a função escreve no `w` volta como resposta.'
+    links:
+      - titulo: 'pkg.go.dev: http.HandleFunc'
+        url: https://pkg.go.dev/net/http#HandleFunc
+      - titulo: 'go.dev: Writing Web Applications'
+        url: https://go.dev/doc/articles/wiki/
+    anotar:
+      - '`go doc net/http.HandleFunc` mostra a assinatura'
+      - 'handler = `func(w http.ResponseWriter, r *http.Request)`'
+      - '`fmt.Fprintln(w, "oi")` escreve a resposta; código novo pede processo novo'
+    texto: |
+      `http.HandleFunc("/", oi)` diz: pedidos no caminho "/" são respondidos pela função `oi`. Ela recebe dois parâmetros:
+
+      - `w`: a resposta. O que você escrever nele (com `Fprintln`, como no tour 1) vai para quem pediu
+      - `r`: o pedido (caminho, cabeçalhos, quem pediu)
+
+      O processo rodando é o binário **velho**. Mudou o código, para o antigo e sobe de novo.
+    destaques:
+      - linha: 'func oi(w http.ResponseWriter, r *http.Request) {'
+        partes:
+          - trecho: 'w http.ResponseWriter'
+            nota: 'w: onde você escreve a resposta (o destino do Fprintln)'
+          - trecho: 'r *http.Request'
+            nota: 'r: o pedido que chegou'
+    snippets:
+      - cmd: 'go doc net/http.HandleFunc'
+        no: node-1
+        saida: |
+          package http // import "net/http"
+
+          func HandleFunc(pattern string, handler func(ResponseWriter, *Request))
+              HandleFunc registers the handler function for the given pattern in
+              DefaultServeMux.
+        nota: 'o caminho (pattern) e a função que responde'
+      - cmd: 'kill %1; go build -o web web.go && ./web & sleep 1; curl localhost:8080'
+        no: node-1
+        saida: 'oi'
+        nota: 'processo novo, com o handler: o "/" responde'
+  - titulo: 'Porta com dono e o log.Fatal'
+    links:
+      - titulo: 'pkg.go.dev: log.Fatal'
+        url: https://pkg.go.dev/log#Fatal
+    anotar:
+      - 'só um processo por porta: o segundo recebe "address already in use"'
+      - '`log.Fatal` imprime o erro e encerra (exit status 1)'
+      - '`ss -ltnp` diz quem é o dono da porta'
+    texto: |
+      Dois processos não ouvem na mesma porta. O segundo `ListenAndServe` volta na hora com erro, e o `log.Fatal` imprime a mensagem com data e hora e encerra o programa.
+
+      É a mensagem mais comum de servidor que não sobe. O próximo passo é sempre o mesmo: `ss -ltnp` para ver quem é o dono.
+    snippets:
+      - cmd: './web'
+        no: node-1
+        saida: |
+          2026/12/05 18:16:52 subindo na :8080
+          2026/12/05 18:16:52 listen tcp :8080: bind: address already in use
+        nota: 'a 8080 já tem dono: o log.Fatal mostra o erro e encerra'
+      - cmd: 'ss -ltnp | grep 8080'
+        no: node-1
+        saida: 'LISTEN 0      4096       *:8080       *:*    users:(("web",pid=212,fd=3))'
+        nota: 'o dono: o web.go que já estava rodando'
+  - titulo: Na nuvem
+    links:
+      - titulo: 'Kubernetes: container lifecycle (SIGTERM)'
+        url: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+    anotar:
+      - 'na nuvem todo serviço é um programa que não termina'
+      - 'quem manda o sinal de parar é a plataforma (o Kubernetes manda SIGTERM)'
+      - '`kill` sem número manda o mesmo SIGTERM'
+    texto: |
+      Na nuvem o serviço não roda num terminal: roda no fundo, com o log num arquivo ou na saída padrão, igual ao relógio de hoje.
+
+      E quem para ele é a plataforma. No deploy, o Kubernetes manda **SIGTERM** (o mesmo do `kill`), espera um pouco e, se o programa não sair, manda SIGKILL.
+    demo:
+      - cmd: 'kill %1; jobs'
+        no: notebook
+        saida: '[1]+  Terminated              ./web'
+        nota: 'o SIGTERM do kill: o mesmo sinal que o Kubernetes manda num deploy'
+cola:
+  - { cmd: 'go build -o relogio relogio.go && ./relogio > relogio.log &', faz: 'o binário no fundo, saída no arquivo' }
+  - { cmd: 'jobs ; kill %1', faz: 'lista e para o job 1' }
+  - { cmd: 'go build -o web web.go && ./web &', faz: 'compila e sobe o servidor no fundo' }
+  - { cmd: 'curl -i localhost:8080', faz: 'pede a página e mostra o status' }
+  - { cmd: 'go doc net/http.HandleFunc', faz: 'a assinatura do HandleFunc' }
+  - { cmd: 'http.HandleFunc("/", oi)', faz: 'quem responde o "/"' }

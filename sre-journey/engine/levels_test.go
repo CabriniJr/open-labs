@@ -214,7 +214,9 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		"k8s-03-deployment":         {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},
 		"linux-processos":           {"ps aux", "jobs"},
 		"linux-rede":                {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
-		"linux-arquivos":            {"cat /etc/os-release"},
+		"linux-arquivos":            {"cat /etc/os-release", "ls -a"},
+		"tour-go-3-rotas":           {"curl localhost:8080/saude", "curl -i localhost:8080/nada", "curl 'localhost:8080/ola?nome=Ana'"},
+		"linux-nano":                {"nano loja.conf", "cat loja.conf"},
 		"linux-01-ola-maquina":      {"hostname", "whoami", "pwd", "ls --help"},
 		"linux-texto":               {"wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
 		"linux-permissoes":          {"id", `su deploy -c "cat /root/segredo.env"`},
@@ -222,6 +224,8 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		"linux-recursos":            {"free -m", "ps aux --sort=-%cpu | head -3", "df -h /", "du -sh dados/*"},
 		"linux-container":           {"cat /proc/1/cmdline | tr '\\0' ' '", "lsns", "cat /sys/fs/cgroup/memory.max"},
 		"linux-quando-cai":          {"tail -4 loja/loja.log", "ss -ltnp"},
+		"tour-go-1-programa":        {"cd ~/tour && go run ola.go", "go run ola.go", "./ola"},
+		"tour-go-2-servidor":        {"go run relogio.go", "go build -o relogio relogio.go && ./relogio > relogio.log &", "jobs", "curl -i localhost:8080", "go doc net/http.HandleFunc", "./web"},
 		"linux-02-primeiro-servico": {"go doc net/http.ListenAndServe", "go doc net/http", "go doc http.ListenAndServe", "ss -ltnp"},
 	}
 	for _, l := range ls {
@@ -352,8 +356,10 @@ func TestTutorialDepoisEntrevistaDepoisDesafios(t *testing.T) {
 	}
 }
 
-// As fases do tutorial são seis, numeradas 1..6 sem buraco.
-func TestTutorialTemSeisFases(t *testing.T) {
+// As fases do tutorial são dez, numeradas 1..10 sem buraco. A parte 1
+// (terminal: olá, arquivos, nano, processos) é jogada só no terminal; os dois
+// três tours por Go entram antes do primeiro servidor, para a curva não dar salto.
+func TestTutorialTemDezFases(t *testing.T) {
 	ls, err := LoadLevels(mustSub(t))
 	if err != nil {
 		t.Fatal(err)
@@ -374,9 +380,39 @@ func TestTutorialTemSeisFases(t *testing.T) {
 			}
 		}
 	}
-	for i := 1; i <= 6; i++ {
+	for i := 1; i <= 10; i++ {
 		if vistos[i] == "" {
 			t.Errorf("falta a fase %d do tutorial", i)
+		}
+	}
+	if vistos[11] != "" {
+		t.Errorf("tutorial com mais de dez fases: %s", vistos[11])
+	}
+}
+
+// A parte 1 do tutorial é só terminal (o Workspace vem depois), e nenhuma fase
+// dela pode mandar usar o editor, o viewport ou o rack, que não estão na tela.
+func TestParteUmSoTerminal(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proibido := regexp.MustCompile(`(?i)\bno editor\b|editor à esquerda|Ctrl\+S|workspace|viewport|\brack\b|\bLED\b|no 3D`)
+	for _, l := range ls {
+		parte1 := l.Tutorial >= 1 && l.Tutorial <= 4
+		if parte1 != (l.Interface == "terminal") {
+			t.Errorf("%s: tutorial %d com interface %q (parte 1 = 1..4 só terminal)", l.ID, l.Tutorial, l.Interface)
+		}
+		if !parte1 {
+			continue
+		}
+		b, _ := json.Marshal(struct {
+			O any
+			M any
+			D any
+		}{l.Objetivos, l.Mentor, l.Dicas})
+		if m := proibido.Find(b); m != nil {
+			t.Errorf("%s (só terminal) fala de %q nos objetivos, no mentor ou nas dicas", l.ID, m)
 		}
 	}
 }
@@ -573,5 +609,34 @@ func TestDestaquesBatemComALinha(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Save de antes dos tours: o tutorial antigo feito continua valendo, e as
+// fases novas do tutorial ficam abertas (não trancam a campanha).
+func TestSaveAntigoContinuaComTutorialFeito(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog := map[string]int{}
+	for _, id := range tutorialAntigo {
+		prog[id] = 3
+	}
+	if !tutorialCompleto(ls, prog) {
+		t.Fatal("tutorial antigo feito tem que contar como feito")
+	}
+	tv := destravasNa(ls, prog, 1, false, "")
+	for i, l := range ls {
+		if l.ID == "tour-go-1-programa" && tv[i] != "" {
+			t.Errorf("fase nova do tutorial trancada num save antigo: %q", tv[i])
+		}
+		if l.ID == "linux-texto" && tv[i] == TravaTutorial {
+			t.Errorf("campanha trancou pelo tutorial num save antigo")
+		}
+	}
+	delete(prog, "k8s-04-service")
+	if tutorialCompleto(ls, prog) {
+		t.Fatal("tutorial pela metade não conta")
 	}
 }

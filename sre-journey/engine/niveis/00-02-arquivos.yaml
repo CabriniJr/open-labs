@@ -2,13 +2,14 @@ id: linux-arquivos
 ato: 0
 ato_titulo: Linux
 ordem: 2
+interface: terminal
 tutorial: 2
 titulo: Arquivos e pastas
 briefing: >
   No Linux quase tudo é arquivo: configuração, log, até informação do
   hardware. Ande pela árvore de pastas, ache o que está escondido, leia um
   arquivo do sistema e crie a sua primeira pasta de trabalho, com um arquivo
-  escrito no editor e lido pelo terminal.
+  escrito e lido pelo terminal.
 nos:
   - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
 arquivos:
@@ -16,7 +17,7 @@ arquivos:
     LEIA-ME.md: |
       # node-1
 
-      Repare: o editor à esquerda mostra a mesma pasta que o `ls`.
+      Achou? Então o `ls` está funcionando. Agora `cat LEIA-ME.md` lê este arquivo.
 objetivos:
   - id: ocultos
     texto: Liste também os arquivos ocultos da sua pasta
@@ -28,23 +29,26 @@ objetivos:
     texto: Crie a pasta projetos na sua pasta pessoal
     check: { tipo: historico, no: node-1, regex: '^\s*mkdir\s+(-p\s+)?(~/|/root/|\./)?projetos\b' }
   - id: notas
-    texto: No editor, crie projetos/notas.txt com o seu nome
+    texto: Escreva o seu nome em projetos/notas.txt, direto do terminal
     check: { tipo: arquivo, no: node-1, caminho: projetos/notas.txt, regex: '\S' }
+  - id: entra
+    texto: Entre na pasta projetos
+    check: { tipo: historico, no: node-1, regex: '^\s*cd\s+(~/|/root/|\./)?projetos/?\s*$', depois: notas }
   - id: cat
-    texto: Entre na pasta projetos e leia o notas.txt pelo terminal
-    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\./)?notas\.txt' }
+    texto: Lá dentro, leia o notas.txt pelo nome curto
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\./)?notas\.txt', depois: entra }
 dicas:
   - '`ls -a` mostra tudo, inclusive o que começa com ponto.'
   - '`cat /etc/os-release`: o caminho começa com `/`, então vale de qualquer pasta.'
-  - '`mkdir projetos`. Depois, no editor, abra a pasta projetos, use **Novo** e dê o nome notas.txt. Ctrl+S grava.'
+  - '`mkdir projetos` e depois `echo "Seu Nome" > projetos/notas.txt`. O `>` manda o texto para o arquivo em vez da tela.'
   - '`cd projetos` e `cat notas.txt`: o caminho relativo parte de onde você está.'
 tempo_max: 360
 conclusao: >
   Caminho absoluto começa em `/` e vale de qualquer lugar; relativo parte de
-  onde você está. Oculto é só convenção do ponto. E editor e terminal são duas
-  portas para a mesma máquina, do mesmo jeito que um arquivo de configuração
-  aparece dentro de um container, mais adiante.
-desbloqueia: 'Tutorial 3: Processos'
+  onde você está. Oculto é só convenção do ponto. E o `>` transforma qualquer
+  saída em arquivo. Na próxima fase você edita arquivos de verdade, ainda no
+  terminal, com o nano.
+desbloqueia: 'Tutorial 3: Editar no terminal (nano)'
 mentor:
   intro:
     - 'Arquivos. Parece chato, eu sei. Mas no Linux é tudo arquivo, então quem não anda na árvore não acha nada.'
@@ -53,8 +57,9 @@ mentor:
     ocultos: 'Achou os de ponto: `.bashrc`, `.profile`... e mais alguma coisa, aposto. Lê o que te pareceu estranho.'
     absoluto: 'Ubuntu 24.04. O `/etc` é onde mora a configuração do sistema. Caminho absoluto: funciona de qualquer pasta.'
     pasta: 'Pasta criada. Ninguém trabalha solto no `/root`: cada coisa no seu lugar.'
-    notas: 'O editor gravou **dentro** da máquina, pela API do Docker. Nada foi parar no seu disco.'
-    cat: 'Caminho relativo: você entrou na pasta e chamou pelo nome curto. Editor e terminal, mesma máquina, mesmo arquivo.'
+    notas: 'O `>` pegou o que o echo ia imprimir e jogou num arquivo. Gravou **dentro** da máquina: nada foi parar no seu disco.'
+    entra: 'O prompt mudou: `~/projetos`. Agora o "aqui" é outro, e os caminhos relativos partem daqui.'
+    cat: 'Caminho relativo: você entrou na pasta e chamou pelo nome curto. Escrever com `>` e ler com `cat`: metade do Linux é isso.'
   armadilhas:
     - saida: "cannot create directory .*File exists"
       fala: ['A pasta já existe. Não tem problema nenhum: `mkdir -p` nem reclama quando ela já está lá.']
@@ -90,6 +95,8 @@ coletaveis:
       (o Marcão já está com ela na mão: clique nele e vá em "Trocar de roupa…")
 manual:
   - titulo: A árvore de pastas
+    figura: arvore-de-pastas
+    legenda: 'Tudo pendura na raiz `/`. O caminho absoluto sai dela; o relativo sai de onde você está.'
     links:
       - titulo: "Filesystem Hierarchy Standard"
         url: https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html
@@ -111,6 +118,13 @@ manual:
       - **Absoluto**: começa com `/` e vale de qualquer lugar. `/etc/os-release` é sempre o mesmo arquivo.
       - **Relativo**: parte de onde você está. Na pasta `/root`, `projetos/notas.txt` quer dizer `/root/projetos/notas.txt`.
       - Atalhos: `~` é a sua pasta pessoal, `.` é a pasta atual, `..` é a pasta de cima.
+    destaques:
+      - linha: 'cat /etc/os-release'
+        partes:
+          - { trecho: 'cat', nota: 'o comando: despeja o arquivo na tela' }
+          - { trecho: '/', nota: 'começa na raiz: caminho absoluto, vale de qualquer pasta' }
+          - { trecho: 'etc/', nota: 'a pasta da configuração' }
+          - { trecho: 'os-release', nota: 'o arquivo: qual Linux é este' }
     snippets:
       - cmd: cat /etc/os-release
         saida: |
@@ -142,6 +156,12 @@ manual:
       - `mkdir pasta` cria uma pasta. `mkdir -p a/b/c` cria o caminho inteiro e não reclama se já existe.
       - `cat arquivo` despeja o conteúdo na tela. Para arquivo grande, `less` (sai com `q`), `head` (o começo) e `tail` (o fim).
       - `echo "texto" > arquivo` escreve num arquivo, apagando o que tinha; `>>` acrescenta no fim.
+    destaques:
+      - linha: 'mkdir -p rascunhos/2026'
+        partes:
+          - { trecho: 'mkdir', nota: 'make directory: cria pasta' }
+          - { trecho: '-p', nota: 'cria o caminho todo e não reclama se já existe' }
+          - { trecho: 'rascunhos/2026', nota: 'relativo: dentro de onde você está' }
     snippets:
       - cmd: ls -a
         saida: '.  ..  .bashrc  .profile  LEIA-ME.md'
@@ -149,27 +169,43 @@ manual:
       - cmd: mkdir -p rascunhos && echo "oi" > rascunhos/teste.txt && cat rascunhos/teste.txt
         saida: oi
         nota: '`&&` roda o próximo comando só se o anterior deu certo'
-  - titulo: Editor e terminal são a mesma máquina
+  - titulo: O terminal escreve arquivos
+    figura: redirecionamento
+    legenda: 'A mesma saída, três destinos: a tela, um arquivo novo (`>`) ou o fim de um arquivo (`>>`).'
+    links:
+      - titulo: "Bash Reference Manual: Redirections"
+        url: https://www.gnu.org/software/bash/manual/html_node/Redirections.html
     anotar:
-      - 'o editor grava DENTRO da máquina, igual ao terminal'
-      - 'Novo cria arquivo na pasta aberta; Ctrl+S grava'
+      - '`comando > arq` manda a saída para o arquivo (apaga o que tinha)'
+      - '`comando >> arq` acrescenta no fim'
+      - 'tudo grava DENTRO da máquina, não no seu computador'
     texto: |
-      O **editor** à esquerda do Workspace não grava nada no seu computador: ele abre e salva arquivos **dentro** da máquina, igual ao terminal. São duas portas para o mesmo lugar.
+      Todo comando escreve na tela. O `>` **desvia** essa saída para um arquivo: o que ia aparecer vira conteúdo.
 
-      - O painel **Pastas e arquivos** mostra a mesma árvore que o `ls`. Clique numa pasta para entrar.
-      - **Novo** (na barra de ferramentas) cria um arquivo na pasta aberta.
-      - **Ctrl+S** grava.
+      - `echo "Ana" > projetos/notas.txt` cria (ou **sobrescreve**) o arquivo com uma linha.
+      - `echo "SRE" >> projetos/notas.txt` **acrescenta** uma linha no fim.
+      - Funciona com qualquer comando: `ls -a > lista.txt` guarda a listagem.
 
-      Crie no editor, leia pelo terminal. Parece bobo agora, mas é exatamente assim que um arquivo de configuração aparece dentro de um container no Kubernetes.
+      Cuidado: o `>` apaga o que tinha no arquivo sem perguntar. Na dúvida, `>>`.
+
+      Isso tudo grava **dentro** da máquina (o container), não no seu computador. Para editar um arquivo de verdade, linha a linha, vem a próxima fase: o **nano**, um editor que roda dentro do próprio terminal.
+    destaques:
+      - linha: 'echo "Ana" > projetos/notas.txt'
+        partes:
+          - { trecho: 'echo "Ana"', nota: 'o que ia para a tela' }
+          - { trecho: '>', nota: 'desvia para um arquivo (apaga o que tinha)' }
+          - { trecho: 'projetos/notas.txt', nota: 'caminho relativo: a partir de onde você está' }
     demo:
-      - cmd: 'echo ''porta=8080'' > app.conf && ls -l app.conf'
+      - cmd: 'echo "Ana" > notas.txt && echo "SRE" >> notas.txt && cat notas.txt'
         no: node-1
-        saida: '-rw-r--r--. 1 root root 11 Dec  4 14:25 app.conf'
-        nota: 'o **Novo** + **Ctrl+S** do editor fazem isto: um arquivo de verdade, dentro da máquina, que o `ls` enxerga'
-      - cmd: 'cat app.conf'
+        saida: |
+          Ana
+          SRE
+        nota: 'o `>` criou com uma linha, o `>>` acrescentou a segunda'
+      - cmd: 'echo "Bia" > notas.txt && cat notas.txt'
         no: node-1
-        saida: 'porta=8080'
-        nota: 'e o terminal lê o mesmo arquivo: duas portas para o mesmo disco'
+        saida: 'Bia'
+        nota: 'o `>` de novo: apagou o que tinha. Por isso, na dúvida, `>>`'
   - titulo: Na nuvem
     anotar:
       - 'config em `/etc`, logs em `/var/log`: igual em toda máquina'

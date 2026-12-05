@@ -81,6 +81,13 @@ export function Demonstracao({ pagina, titulo, onFim, cluster = false }: { pagin
       await espera(2300, vivo);           // "Marcão está compartilhando a tela…"
       setFase('tela');
       await espera(500, vivo);
+      // a página tem figura: ele começa pelo quadro, apontando, e lê a legenda
+      if (pagina.figura) {
+        buddy.mood('point'); mirar('quadro', true);
+        const f = pagina.legenda ? `Antes, o desenho. ${pagina.legenda}` : 'Antes, o desenho: guarda essa figura, que o resto é ela acontecendo.';
+        setLeg(f);
+        await espera(Math.max(2600, f.length * 32 + 900), vivo);
+      }
       for (const p of passos) {
         // fala sem comando entra na hora; com comando, a legenda (o que olhar na
         // saída) só aparece quando a saída aparece
@@ -145,7 +152,12 @@ export function Demonstracao({ pagina, titulo, onFim, cluster = false }: { pagin
                     <div className="dm-cmd" ref={termFim}>{prompt(noAtual)}{digitando}<span className="dm-caret" /></div>
                   </div>
                 </div>
-                <div className="dm-vp" data-alvo="vp">
+                <div className={`dm-vp${pagina.figura ? ' com-quadro' : ''}`} data-alvo="vp">
+                  {pagina.figura && (
+                    <figure className="dm-quadro" data-alvo="quadro">
+                      <img src={`figuras/${pagina.figura}.svg`} alt={pagina.legenda ?? ''} />
+                    </figure>
+                  )}
                   <div className="dm-maqs" style={{ '--n': maqs.length } as CSSProperties}>
                     {maqs.map((m) => (
                       <div key={m} className={`dm-maq${m === CLUSTER ? ' dm-cluster' : ''}`} data-alvo={`no:${m}`}>

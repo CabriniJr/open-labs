@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 250" font-family="monospace" font-size="12">
+  <rect width="560" height="250" fill="#fffdf6"/>
+  <rect x="14" y="14" width="360" height="222" rx="6" fill="#101410" stroke="#556" stroke-width="2"/>
+  <rect x="20" y="20" width="348" height="18" fill="#d8d8d8"/><text x="30" y="33" fill="#111">GNU nano 7.2</text><text x="190" y="33" fill="#111">loja.conf</text>
+  <text x="26" y="60" fill="#5dff8b">porta=8080</text><text x="26" y="78" fill="#5dff8b">log=/var/log/loja<tspan fill="#5dff8b">█</tspan></text>
+  <rect x="26" y="190" width="22" height="15" fill="#ddd"/><text x="29" y="202" fill="#111">^O</text><text x="54" y="202" fill="#ddd">Write Out</text>
+  <rect x="150" y="190" width="22" height="15" fill="#ddd"/><text x="153" y="202" fill="#111">^W</text><text x="178" y="202" fill="#ddd">Where Is</text>
+  <rect x="26" y="212" width="22" height="15" fill="#ddd"/><text x="29" y="224" fill="#111">^X</text><text x="54" y="224" fill="#ddd">Exit</text>
+  <rect x="150" y="212" width="22" height="15" fill="#ddd"/><text x="153" y="224" fill="#111">^K</text><text x="178" y="224" fill="#ddd">Cut</text>
+  <g stroke="#c0392b" stroke-width="1.5" fill="none"><path d="M374 29 H396"/><path d="M374 70 H396"/><path d="M374 210 H396"/></g>
+  <text x="402" y="26" font-weight="bold">o arquivo aberto</text><text x="402" y="40" fill="#777" font-size="11">nome e versão</text>
+  <text x="402" y="66" font-weight="bold">o texto</text><text x="402" y="80" fill="#777" font-size="11">setas, Home, End, digite</text>
+  <text x="402" y="196" font-weight="bold">a cola dos atalhos</text><text x="402" y="210" fill="#777" font-size="11">^ = Ctrl  ·  M- = Alt</text>
+  <text x="402" y="224" fill="#777" font-size="11">^O grava · ^X sai</text>
+</svg>

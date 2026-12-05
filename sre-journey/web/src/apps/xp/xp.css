@@ -206,3 +206,29 @@
 .xp-passo { margin: 6px 0 2px; padding: 7px 8px; border: 1px solid #7a96df; border-radius: 4px; background: #fffbe6; }
 .xp-passo b { display: block; margin-bottom: 4px; color: #0b2a7a; }
 .xp-passo p { margin: 4px 0; line-height: 1.35; }
+
+/* editor: o estado do servidor de linguagem e o modo escuro */
+.xp-lsp { margin-left: auto; padding-bottom: 3px; font-family: var(--lucida); font-size: 10.5px; white-space: nowrap; color: #8a8778; }
+.xp-lsp.ok { color: #2a7a2a; }
+.xp-lsp.fora { color: #a33; }
+.xp-tema { margin: 0 2px 2px 4px; padding: 0 6px; height: 19px; border: 1px solid #919b9c; border-radius: 3px; background: #f4f3ee; cursor: pointer; font-size: 12px; line-height: 1; }
+.xp-doctabs-path + .xp-tema { margin-left: auto; }
+.xp-editor.escuro .xp-tree, .xp-editor.escuro .xp-code { background: #282c34; border-color: #3b4048; }
+.xp-editor.escuro .xp-tree-h { background: #21252b; color: #abb2bf; border-color: #3b4048; }
+.xp-editor.escuro .xp-te { color: #abb2bf; }
+.xp-editor.escuro .xp-te.on { background: #3e4451; color: #fff; }
+.xp-editor.escuro .xp-te:hover { background: #2c313a; }
+.xp-editor.escuro .xp-code-empty { color: #7f848e; }
+.xp-editor.escuro .xp-doctab.on { background: #282c34; color: #d7dae0; border-color: #3b4048; }
+.xp-editor.escuro .xp-tema { background: #21252b; border-color: #3b4048; color: #e5c07b; }
+.xp-editor.escuro .xp-lsp.ok { color: #98c379; }
+/* 🧪 Sandbox */
+.sbx { display: flex; flex-direction: column; }
+.sbx-barra { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid #aca899; }
+.sbx-barra code { font-size: 11px; }
+.sbx-esp { flex: 1; }
+.sbx-aviso { color: #b00; font-weight: bold; }
+.sbx .xp-work { flex: 1; min-height: 0; }
+.sbx-term { height: 100%; background: #000; }
+.sbx-term .xp-term { height: 100%; }
+.sbx-status { padding: 2px 8px; border-top: 1px solid #aca899; font-size: 11px; color: #444; }

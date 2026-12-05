@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" font-family="monospace" font-size="12">
+  <rect width="560" height="240" fill="#fffdf6"/>
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker></defs>
+  <text x="140" y="24" text-anchor="middle" font-weight="bold">go run web.go &amp;</text>
+  <rect x="40" y="38" width="200" height="40" rx="5" fill="#fff" stroke="#888"/><text x="140" y="56" text-anchor="middle">go run   PID 100</text><text x="140" y="70" text-anchor="middle" font-size="10" fill="#777">compila num canto e chama:</text>
+  <path d="M140 78 V102" stroke="#556" stroke-width="2" marker-end="url(#s)"/>
+  <rect x="40" y="104" width="200" height="40" rx="5" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="140" y="122" text-anchor="middle" font-weight="bold">.../exe/web  PID 101</text><text x="140" y="136" text-anchor="middle" font-size="10">o servidor, segurando :8080</text>
+  <text x="140" y="172" text-anchor="middle" fill="#c0392b" font-weight="bold">kill 100 (pelo PID) → só o pai</text>
+  <text x="140" y="190" text-anchor="middle" font-size="11">o 101 fica órfão (PPID 1), com a porta</text><text x="140" y="208" text-anchor="middle" font-size="10" fill="#777">(o kill %1 pega o grupo todo;</text><text x="140" y="221" text-anchor="middle" font-size="10" fill="#777">no plantão você mata pelo PID)</text>
+  <line x1="280" y1="20" x2="280" y2="220" stroke="#ccc" stroke-dasharray="4 4"/>
+  <text x="420" y="24" text-anchor="middle" font-weight="bold">go build -o web web.go</text><text x="420" y="40" text-anchor="middle" font-weight="bold">./web &amp;</text>
+  <rect x="320" y="70" width="200" height="40" rx="5" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2"/><text x="420" y="88" text-anchor="middle" font-weight="bold" fill="#1d4f9a">./web   PID 200</text><text x="420" y="102" text-anchor="middle" font-size="10">o processo É o seu programa</text>
+  <text x="420" y="150" text-anchor="middle" fill="#2a8a3e" font-weight="bold">kill 200 ou kill %1</text>
+  <text x="420" y="168" text-anchor="middle" font-size="11">o servidor sai e a porta</text><text x="420" y="184" text-anchor="middle" font-size="11">fica livre</text>
+</svg>

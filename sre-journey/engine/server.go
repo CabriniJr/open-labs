@@ -93,6 +93,7 @@ type Server struct {
 	g       *Game
 	ui      http.Handler
 	port    string
+	docs    *docsProxy
 	upg     websocket.Upgrader
 	proxyRe *regexp.Regexp
 	// wallpaper escolhido pela pessoa (-papel-de-parede); fica na máquina
@@ -102,7 +103,7 @@ type Server struct {
 
 func NewServer(g *Game, ui http.Handler, addr string) *Server {
 	_, port, _ := strings.Cut(addr, ":")
-	s := &Server{g: g, ui: ui, port: port,
+	s := &Server{g: g, ui: ui, port: port, docs: newDocsProxy(g.levels),
 		proxyRe: regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*?)-(\d{1,5})\.localhost(?::\d+)?$`)}
 	// Só a própria UI pode abrir WebSockets: uma página qualquer da internet
 	// não pode conversar com os terminais das suas máquinas.
@@ -114,6 +115,11 @@ func NewServer(g *Game, ui http.Handler, addr string) *Server {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// a documentação dos Livros, noutra origem (ver docs.go)
+	if h, _, _ := strings.Cut(strings.ToLower(r.Host), ":"); h == "docs.localhost" {
+		s.docs.ServeHTTP(w, r)
+		return
+	}
 	if m := s.proxyRe.FindStringSubmatch(strings.ToLower(r.Host)); m != nil {
 		s.proxy(w, r, m[1], m[2])
 		return
@@ -130,6 +136,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.world(w, r)
 	case r.URL.Path == "/ws/term":
 		s.term(w, r)
+	case r.URL.Path == "/ws/lsp":
+		s.lsp(w, r)
 	case r.URL.Path == "/api/levels" && r.Method == "GET":
 		writeJSON(w, s.g.Levels())
 	case r.URL.Path == "/api/kit" && r.Method == "GET":
@@ -143,6 +151,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusAccepted)
+	case r.URL.Path == "/api/sandbox" && r.Method == "POST":
+		if err := s.g.LigarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"node": sandboxNome})
+	case r.URL.Path == "/api/sandbox" && r.Method == "DELETE":
+		if err := s.g.DesligarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/sandbox/zerar" && r.Method == "POST":
+		if err := s.g.ZerarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"node": sandboxNome})
 	case r.URL.Path == "/api/conquistas" && r.Method == "GET":
 		writeJSON(w, s.g.Medals())
 	case strings.HasPrefix(r.URL.Path, "/api/conquistas/") && r.Method == "POST":
@@ -443,7 +469,8 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request, name, portS string) {
 	n := s.g.node(name)
 	port, _ := strconv.Atoi(portS)
-	if n == nil || port <= 0 || port > 65535 {
+	// sem IP o destino viraria ":porta", a máquina da pessoa: nunca
+	if n == nil || n.spec.IP == "" || port <= 0 || port > 65535 {
 		http.Error(w, fmt.Sprintf("o navegador não achou %s:%s nesta fase", name, portS), http.StatusBadGateway)
 		return
 	}

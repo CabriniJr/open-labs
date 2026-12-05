@@ -1,4 +1,4 @@
-IMAGE ?= sre-journey/node:0.1
+IMAGE ?= sre-journey/node:0.2
 
 .PHONY: run play image web engine desktop test clean
 

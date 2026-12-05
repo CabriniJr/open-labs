@@ -1,8 +1,8 @@
 id: linux-02-primeiro-servico
 ato: 0
 ato_titulo: Linux
-ordem: 9
-tutorial: 4
+ordem: 13
+tutorial: 8
 titulo: O primeiro servidor (em Go)
 briefing: >
   Um servidor é só um processo que não termina e fica ouvindo numa porta. O
@@ -72,11 +72,11 @@ conclusao: >
   servidor. O seu tem 15 linhas de Go e faz o mesmo que o Nginx faz, com menos
   cuidado. Ele ainda só foi testado de dentro; na próxima fase, outra máquina
   vai pedir a página.
-desbloqueia: 'Tutorial 5: Entrando no cluster'
+desbloqueia: 'Tutorial 9: Entrando no cluster'
 mentor:
   intro:
-    - 'Hoje você escreve código. Pouco, prometo. O esqueleto está em `site/main.go`, com três buracos marcados TODO.'
-    - 'Lê o capítulo do Livro antes: ele explica cada linha. Go é chato com detalhe, e isso é bom.'
+    - 'Agora é pra valer: o servidor da cooperativa. Você já viu cada peça nos três tours: o Fprintln no w, o HandleFunc, as rotas e o ListenAndServe com log.Fatal.'
+    - 'O esqueleto está em `site/main.go`, com três buracos marcados TODO. Se travar, o Livro tem cada linha explicada.'
   objetivos:
     doc: 'Isso. Leu a assinatura antes de escrever: recebe o endereço e um handler que pode ser nil, devolve erro. Agora o TODO 3 não é chute.'
     html: 'Código escrito. Lindo. Inútil. Código parado no disco não atende ninguém: falta ele virar um processo. `go run` compila e roda.'

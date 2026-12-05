@@ -8,6 +8,12 @@ RUN apt-get update \
       tcpdump python3 less vim-tiny nano netcat-openbsd dnsutils kmod golang-go \
  && rm -rf /var/lib/apt/lists/*
 
+# O servidor de linguagem do Go (gopls): o editor do jogo fala com ele por
+# dentro da máquina, onde o código está. Versão fixa, compilada com o Go da
+# imagem (GOTOOLCHAIN=local: sem baixar outro Go), e o cache de build some.
+RUN GOTOOLCHAIN=local GOBIN=/usr/local/bin go install golang.org/x/tools/gopls@v0.16.2 \
+ && rm -rf /root/go /root/.cache
+
 COPY bashrc /root/.bashrc
 COPY motd /etc/motd
 

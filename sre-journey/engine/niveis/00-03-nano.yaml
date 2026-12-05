@@ -1,0 +1,252 @@
+id: linux-nano
+ato: 0
+ato_titulo: Linux
+ordem: 3
+interface: terminal
+tutorial: 3
+modo: par
+titulo: 'Editar no terminal (nano)'
+briefing: >
+  Servidor não tem mouse nem janela: quando a configuração precisa mudar,
+  você edita ali mesmo, no terminal. O nano é o editor que está em todo
+  Linux, com os atalhos escritos no rodapé. Você vai abrir, mudar, gravar,
+  sair, criar um arquivo novo e achar uma linha num arquivo comprido.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    loja.conf: |
+      porta=80
+    servicos.conf: |
+      # servicos.conf: a configuração dos serviços da cooperativa
+      # (arquivo comprido de propósito: ache as coisas com Ctrl+W)
+
+      [estoque]
+      porta=9000
+      usuario=svc-estoque
+      log=/var/log/estoque.log
+      timeout=30
+      tentativas=5
+
+      [pedidos]
+      porta=9001
+      usuario=svc-pedidos
+      log=/var/log/pedidos.log
+      timeout=30
+      tentativas=3
+
+      [entregas]
+      porta=9002
+      usuario=svc-entregas
+      log=/var/log/entregas.log
+      timeout=30
+      tentativas=5
+
+      [cadastro]
+      porta=9003
+      usuario=svc-cadastro
+      log=/var/log/cadastro.log
+      timeout=30
+      tentativas=3
+
+      [pagamentos]
+      porta=9004
+      usuario=svc-pagamentos
+      log=/var/log/pagamentos.log
+      timeout=5
+      debug=true   # TIRAR ANTES DE PRODUÇÃO
+      tentativas=5
+
+      [relatorios]
+      porta=9005
+      usuario=svc-relatorios
+      log=/var/log/relatorios.log
+      timeout=30
+      tentativas=3
+
+      [avisos]
+      porta=9006
+      usuario=svc-avisos
+      log=/var/log/avisos.log
+      timeout=30
+      tentativas=5
+
+      [agenda]
+      porta=9007
+      usuario=svc-agenda
+      log=/var/log/agenda.log
+      timeout=30
+      tentativas=3
+
+objetivos:
+  - id: abre
+    texto: Abra o loja.conf no nano
+    fala: 'Abre o `loja.conf` no nano. Repara no rodapé: aquelas duas linhas são a cola do nano. O `^` quer dizer Ctrl.'
+    dica: 'nano loja.conf'
+    check: { tipo: historico, no: node-1, regex: '^\s*nano\s+(\./)?loja\.conf\s*$' }
+  - id: porta
+    texto: Troque a porta 80 por 8080 e grave
+    fala: 'Anda com as setas até o 80 e muda para 8080. Para gravar: **Ctrl+O** (de "Output"), o nano pergunta o nome, e **Enter** confirma. Depois **Ctrl+X** sai.'
+    dica: 'Setas, apague o 80, digite 8080. Ctrl+O, Enter, Ctrl+X.'
+    check: { tipo: arquivo, no: node-1, caminho: loja.conf, regex: '(?m)^porta=8080\s*$', depois: abre }
+  - id: linha
+    texto: Acrescente a linha log=/var/log/loja no loja.conf
+    fala: 'Abre de novo e acrescenta uma segunda linha: `log=/var/log/loja`. Vai até o fim da primeira linha (tecla End), Enter, e digita. Grava e sai do mesmo jeito.'
+    dica: 'nano loja.conf · End · Enter · log=/var/log/loja · Ctrl+O · Enter · Ctrl+X'
+    check: { tipo: arquivo, no: node-1, caminho: loja.conf, regex: '(?m)^log=/var/log/loja\s*$', depois: porta }
+  - id: confere
+    texto: Confira o resultado com cat
+    fala: 'Editou sem ver o resultado? Confere sempre. Um `cat` mostra o arquivo como ele ficou no disco.'
+    dica: 'cat loja.conf'
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|head|tail)\s+(\./)?loja\.conf', depois: linha }
+  - id: novo
+    texto: Crie com o nano um arquivo tarefas.txt com três linhas
+    fala: 'O nano também cria: `nano` com um nome que não existe abre uma página em branco, e o arquivo nasce quando você grava. Escreve três tarefas, uma por linha.'
+    dica: 'nano tarefas.txt · três linhas · Ctrl+O · Enter · Ctrl+X'
+    check: { tipo: arquivo, no: node-1, caminho: tarefas.txt, regex: '(\S[^\n]*\n\s*){2}\S', depois: confere }
+  - id: busca
+    texto: No servicos.conf, ache o timeout=5 dos pagamentos e troque por 30
+    fala: 'Agora um arquivo comprido, como os de verdade. Não rola com a seta: **Ctrl+W** (Where is) procura. Digita `timeout=5`, Enter, e o cursor pula para lá. Troca por 30 e grava. Jogando no navegador, use **F6**: é o mesmo comando, e o Ctrl+W ali fecha a aba.'
+    dica: 'nano servicos.conf · Ctrl+W (ou F6) · timeout=5 · Enter · troque o 5 por 30 · Ctrl+O · Enter'
+    check: { tipo: arquivo, no: node-1, caminho: servicos.conf, regex: '\[pagamentos\]', sem: '(?m)^timeout=5\s*$', depois: novo }
+  - id: corta
+    texto: Apague a linha debug=true que não pode ir para produção
+    fala: 'Logo abaixo tem um `debug=true` com um aviso. **Ctrl+K** corta a linha inteira de uma vez, sem apagar letra por letra. Põe o cursor nela, Ctrl+K, grava e sai.'
+    dica: 'Ctrl+W (ou F6) · debug · Enter · Ctrl+K · Ctrl+O · Enter · Ctrl+X'
+    check: { tipo: arquivo, no: node-1, caminho: servicos.conf, regex: '(?m)^timeout=30', sem: 'debug=true', depois: busca }
+dicas: []
+tempo_max: 0
+conclusao: >
+  Ctrl+O grava, Ctrl+X sai, Ctrl+W procura, Ctrl+K corta a linha. Com isso
+  você edita qualquer configuração em qualquer servidor, sem mouse e sem
+  janela. E conferir com cat depois de editar vira reflexo.
+desbloqueia: 'Tutorial 4: Processos'
+mentor:
+  intro:
+    - 'Até agora você escreveu arquivo com `echo` e `>`. Serve pra uma linha. Pra mudar uma configuração de verdade, precisa de um editor.'
+    - 'E servidor não tem mouse. O editor roda **dentro** do terminal. Vamos de nano: os atalhos ficam escritos no rodapé, ninguém precisa decorar.'
+  objetivos:
+    abre: 'Isso é o nano. Em cima, o nome do arquivo. No meio, o texto. Embaixo, a cola: `^O` é Ctrl+O, `^X` é Ctrl+X. `M-` é Alt.'
+    porta: 'Gravou. O Ctrl+O pergunta o nome porque dá pra gravar com outro nome também. Enter aceita o mesmo.'
+    linha: 'Duas linhas. Editar é isso: anda com as setas, digita, grava.'
+    confere: 'Sempre confere. Editor fechado sem gravar, espaço a mais, linha no lugar errado: o `cat` te conta.'
+    novo: 'O arquivo só existiu quando você gravou. Se tivesse saído sem gravar, o nano perguntaria e nada seria criado.'
+    busca: 'O Ctrl+W é a lupa. Em arquivo de 500 linhas, é o único jeito sensato.'
+    corta: 'Ctrl+K cortou a linha inteira. E o Ctrl+U cola de volta, se errar. Pronto: você edita arquivo em qualquer servidor do mundo.'
+  perguntas:
+    - pergunta: 'E o vim? Todo mundo fala do vim.'
+      resposta:
+        - 'O vim é ótimo e está em quase todo servidor. Mas ele tem modos e assusta no primeiro dia: o famoso "como eu saio daqui?". É `Esc` e `:q`.'
+        - 'Começa no nano. Quando a edição virar rotina, aprende o vim com calma. O `vimtutor` ensina em meia hora.'
+    - pergunta: 'Fechei sem querer. Perdi tudo?'
+      resposta:
+        - 'Se não gravou, o Ctrl+X pergunta "Save modified buffer?". `Y` grava, `N` descarta, Ctrl+C cancela e volta pro texto.'
+        - 'Se o terminal caiu no meio, o nano costuma deixar um `.save` com o que você tinha. Olha com `ls -a`.'
+  armadilhas:
+    - cmd: '^\s*nano\s*$'
+      fala: ['O nano sem nome abre um arquivo sem nome. Funciona, mas na hora de gravar ele vai perguntar. Melhor já abrir com o nome: `nano loja.conf`.']
+    - cmd: '^\s*(vi|vim)\b'
+      fala: ['Vim é outro bicho. Se travou: `Esc`, depois `:q!` e Enter sai sem gravar. Hoje é dia de nano.']
+    - cmd: '^\s*nano\s+/loja\.conf'
+      fala: ['Com `/` na frente o caminho começa na raiz, e o loja.conf mora na sua pasta. Tira a barra.']
+manual:
+  - titulo: 'O nano: abrir, mudar, gravar, sair'
+    figura: nano-tela
+    legenda: 'Em cima o arquivo, no meio o texto, embaixo a cola dos atalhos: `^` é Ctrl.'
+    links:
+      - titulo: 'GNU nano: manual'
+        url: https://www.nano-editor.org/dist/latest/nano.html
+      - titulo: 'GNU nano: cheatsheet'
+        url: https://www.nano-editor.org/dist/latest/cheatsheet.html
+    anotar:
+      - '`nano arq` abre (ou cria, ao gravar)'
+      - '`^` no rodapé quer dizer Ctrl; `M-` quer dizer Alt'
+      - 'Ctrl+O grava (Enter confirma o nome) · Ctrl+X sai'
+      - 'depois de editar, confira com `cat`'
+    texto: |
+      O **nano** é um editor que roda dentro do terminal. A tela tem três partes:
+
+      - em cima, a versão e o nome do arquivo;
+      - no meio, o texto, onde você anda com as setas, Home e End;
+      - embaixo, duas linhas de **atalhos**. O `^` quer dizer Ctrl: `^X Exit` é Ctrl+X para sair.
+
+      Gravar é **Ctrl+O** ("Output"). O nano mostra o nome do arquivo e você confirma com **Enter**. Sair é **Ctrl+X**: se tiver mudança não gravada, ele pergunta antes.
+    destaques:
+      - linha: '^G Help  ^O Write Out  ^W Where Is  ^K Cut  ^X Exit'
+        partes:
+          - { trecho: '^O Write Out', nota: 'Ctrl+O grava; Enter confirma o nome' }
+          - { trecho: '^W Where Is', nota: 'Ctrl+W procura um texto' }
+          - { trecho: '^K Cut', nota: 'Ctrl+K corta a linha inteira' }
+          - { trecho: '^X Exit', nota: 'Ctrl+X sai (e pergunta, se não gravou)' }
+    snippets:
+      - cmd: nano loja.conf
+        saida: |2
+            GNU nano 7.2                  loja.conf
+          porta=80
+
+
+
+          ^G Help     ^O Write Out ^W Where Is  ^K Cut       ^T Execute
+          ^X Exit     ^R Read File ^\ Replace   ^U Paste     ^J Justify
+        nota: 'a tela do nano: o texto no meio, a cola embaixo'
+    demo:
+      - cmd: 'cat loja.conf'
+        no: node-1
+        saida: |
+          porta=8080
+          log=/var/log/loja
+        nota: 'depois do Ctrl+O e do Ctrl+X, o `cat` confirma o que foi para o disco'
+  - titulo: 'Arquivo comprido: procurar e cortar'
+    anotar:
+      - 'Ctrl+W (ou F6) procura; Enter vai até o texto; Alt+W acha o próximo'
+      - 'Ctrl+K corta a linha · Ctrl+U cola de volta'
+      - 'Alt+U desfaz'
+    texto: |
+      Arquivo de configuração de verdade tem centenas de linhas. Não rola com a seta:
+
+      - **Ctrl+W** ("Where is") pergunta o texto e leva o cursor até ele. **Alt+W** acha a próxima vez que aparece. No navegador, o Ctrl+W fecha a aba: use **F6**, que faz o mesmo.
+      - **Ctrl+K** corta a linha inteira em que o cursor está. **Ctrl+U** cola de volta (serve também para mover uma linha: corta aqui, cola lá).
+      - **Alt+U** desfaz a última mudança.
+
+      Errou feio? Ctrl+X e responda `N` quando ele perguntar se quer gravar: o arquivo no disco fica como estava.
+    destaques:
+      - linha: 'Search: timeout=5'
+        partes:
+          - { trecho: 'Search:', nota: 'o que aparece embaixo depois do Ctrl+W' }
+          - { trecho: 'timeout=5', nota: 'o texto procurado; Enter leva o cursor até ele' }
+    demo:
+      - cmd: 'grep -n timeout servicos.conf'
+        no: node-1
+        saida: |
+          8:timeout=30
+          15:timeout=30
+          22:timeout=30
+          29:timeout=30
+          36:timeout=5
+          ...
+        nota: 'o `grep -n` mostra em qual linha está: um jeito de saber antes de abrir'
+      - cmd: 'grep -c debug servicos.conf'
+        no: node-1
+        saida: '0'
+        nota: 'depois do Ctrl+K: nenhuma linha de debug sobrou'
+  - titulo: 'Na nuvem'
+    anotar:
+      - 'em servidor e em container quase sempre só tem terminal'
+      - 'mudança feita à mão no servidor some quando a máquina é recriada'
+    texto: |
+      Num servidor de verdade você entra por SSH e só tem o terminal. Saber editar ali, com nano (ou vim), é o que salva no plantão das três da manhã.
+
+      Mas tem uma pegadinha: na nuvem, as máquinas e os containers são recriados o tempo todo. Uma configuração mudada à mão com o nano **some** na próxima vez que a máquina for recriada. Por isso, mais adiante, a configuração vai morar num arquivo versionado (no git) ou num ConfigMap do Kubernetes. O nano continua valendo para investigar e para o conserto de emergência, que depois vai para o lugar certo.
+    demo:
+      - cmd: 'kubectl exec -it deploy/web -- sh -c "command -v nano vi"'
+        no: notebook
+        saida: '/bin/vi'
+        nota: 'container enxuto às vezes só tem o vi. Por isso vale saber pelo menos sair dele: Esc e :q!'
+cola:
+  - { cmd: 'nano arq', faz: 'abre o arquivo (ou cria, ao gravar)' }
+  - { cmd: 'Ctrl+O, Enter', faz: 'grava com o mesmo nome' }
+  - { cmd: 'Ctrl+X', faz: 'sai (pergunta se não gravou)' }
+  - { cmd: 'Ctrl+W ou F6 / Alt+W', faz: 'procura / próxima ocorrência' }
+  - { cmd: 'Ctrl+K / Ctrl+U', faz: 'corta a linha / cola' }
+  - { cmd: 'Alt+U', faz: 'desfaz' }
+  - { cmd: 'Esc :q!', faz: 'sai do vim sem gravar (caiu lá sem querer)' }

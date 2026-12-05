@@ -1,0 +1,246 @@
+id: tour-go-1-programa
+ato: 0
+ato_titulo: Linux
+ordem: 10
+tutorial: 5
+modo: par
+titulo: 'Um tour por Go (1): o programa'
+briefing: >
+  Antes do servidor, um passeio curto por Go, do jeito do Tour of Go: um
+  programa pequeno que você roda, muda um pouquinho e roda de novo. Cada
+  passo é uma coisa só. No fim você sabe ler e escrever o esqueleto que o
+  servidor vai usar.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 512 }
+arquivos:
+  node-1:
+    tour/ola.go: |
+      // O seu primeiro programa em Go. Roda com:
+      //
+      //     cd ~/tour && go run ola.go
+      package main
+
+      import "fmt"
+
+      func main() {
+      	fmt.Println("olá, máquina")
+      }
+objetivos:
+  - id: roda
+    texto: Rode o ola.go com go run
+    fala: 'Abre o `tour/ola.go` no editor e dá uma olhada: são seis linhas. Agora roda ele no terminal. O `go run` compila e executa de uma vez.'
+    dica: 'cd ~/tour && go run ola.go'
+    check: { tipo: historico, no: node-1, regex: '^\s*(cd\s+\S+\s*&&\s*)?go\s+run\s+\S*ola\.go' }
+  - id: muda
+    texto: Troque a mensagem e rode de novo
+    fala: 'Seu primeiro código: troca o texto entre aspas por outra coisa (seu nome, um bom dia, o que quiser). Grava (Ctrl+S) e roda de novo.'
+    dica: 'No editor: fmt.Println("bom dia, cooperativa"). Depois: go run ola.go'
+    check: { tipo: arquivo, no: node-1, caminho: tour/ola.go, regex: 'Println\(".+"\)', sem: '"olá, máquina"' }
+  - id: variavel
+    texto: Guarde um nome numa variável e imprima com ela
+    fala: 'Variável é uma caixa com nome. Em Go, `nome := "Ana"` cria a caixa e já põe o valor. Cria uma no começo do main e imprime ela junto: o Println aceita várias coisas separadas por vírgula.'
+    dica: 'nome := "Ana" e depois fmt.Println("olá,", nome)'
+    check: { tipo: arquivo, no: node-1, caminho: tour/ola.go, regex: '(?s)(\w+)\s*:=\s*".*Println\([^)]*\b\w+\s*\)' }
+  - id: funcao
+    texto: Escreva uma função saudacao(nome string) string
+    fala: 'Função é um pedaço de código com nome, que recebe coisas e devolve uma. Escreve, fora do main, uma `saudacao` que recebe um nome (string) e devolve "olá, " + nome. Repara: em Go o tipo vem **depois** do nome.'
+    dica: |
+      func saudacao(nome string) string {
+          return "olá, " + nome
+      }
+      e no main: fmt.Println(saudacao(nome))
+    check: { tipo: arquivo, no: node-1, caminho: tour/ola.go, regex: 'func\s+saudacao\s*\(\s*\w+\s+string\s*\)\s*string' }
+  - id: usa
+    texto: Use a função no main e rode
+    fala: 'Agora chama ela no main, passando a variável, e imprime o que ela devolve. Roda pra ver.'
+    dica: 'fmt.Println(saudacao(nome)) e go run ola.go'
+    check: { tipo: arquivo, no: node-1, caminho: tour/ola.go, regex: 'saudacao\(\s*\w+\s*\)' }
+  - id: destino
+    texto: Escreva num destino com fmt.Fprintln(os.Stdout, ...)
+    fala: 'O passo que mais importa pro servidor. O Println escreve sempre na tela. O **F**println escreve num destino que você escolhe, passado como primeiro argumento. A tela se chama `os.Stdout`. Troca o Println por `fmt.Fprintln(os.Stdout, ...)` e acrescenta "os" nos imports.'
+    dica: |
+      import (
+          "fmt"
+          "os"
+      )
+      ...
+      fmt.Fprintln(os.Stdout, saudacao(nome))
+    check: { tipo: arquivo, no: node-1, caminho: tour/ola.go, regex: 'Fprintln\(\s*os\.Stdout\s*,' }
+  - id: build
+    texto: Compile um binário com go build e rode ele
+    fala: 'O `go run` compila num canto escondido e joga fora. O `go build` deixa o programa pronto num arquivo: um binário. Compila com o nome `ola` e roda ele direto, com `./ola`.'
+    dica: 'go build -o ola ola.go && ./ola'
+    check: { tipo: historico, no: node-1, regex: '^\s*(go\s+build.*&&\s*)?\./ola\b' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  package main, import, func main: é o esqueleto de todo programa Go. Você
+  criou variável e função, viu que o tipo vem depois do nome e escreveu num
+  destino com Fprintln. No próximo tour, o destino deixa de ser a tela e vira
+  a resposta de um servidor.
+desbloqueia: 'Tutorial 6: Um tour por Go (2): o programa que não termina'
+mentor:
+  intro:
+    - 'Saiu do terminal sozinho e ganhou o **Workspace**: o editor à esquerda (com Go colorido e o gopls apontando erro enquanto você digita), o mapa das máquinas e os terminais à direita.'
+    - 'Antes de escrever um servidor, um tour rápido por Go. Igual ao Tour of Go: um passo de cada vez, cada um bem pequeno.'
+    - 'Sem relógio e sem pressa. O passo da vez está no painel da esquerda, e eu te digo o que fazer.'
+  objetivos:
+    roda: 'Compilou e rodou. O `package main` e o `func main` dizem "este é um programa, comece aqui".'
+    muda: 'Mudou o código, mudou o programa. É só isso, o resto é detalhe.'
+    variavel: 'O `:=` cria a variável e o Go descobre sozinho que é texto (string) pelo valor.'
+    funcao: 'Repara na ordem: `nome string`, o nome e depois o tipo. E o último `string` é o que ela devolve.'
+    usa: 'Função escrita e usada. Toda parte de um programa Go é isso: funções chamando funções.'
+    destino: 'Mesmo texto na tela, mas agora você escolheu o destino. No servidor, o destino vai ser a resposta pra quem pediu a página, e ela se chama `w`.'
+    build: 'Um arquivo de uns 2 MB, que roda sem precisar do Go instalado. É assim que programa Go vai para servidor.'
+  perguntas:
+    - pergunta: 'Por que o tipo vem depois do nome?'
+      resposta:
+        - 'Escolha da linguagem: lê da esquerda pra direita, "nome, que é string". Em C é ao contrário.'
+        - 'Você acostuma em dois dias. O compilador te lembra se esquecer.'
+    - pergunta: 'Qual a diferença entre go run e go build?'
+      resposta:
+        - 'O `go run` compila num diretório temporário, roda e apaga. Bom para testar.'
+        - 'O `go build` deixa o binário. Bom para entregar: o servidor de verdade roda o binário, não o código.'
+  armadilhas:
+    - saida: 'imported and not used'
+      fala: ['O Go não compila com import sobrando. Se pôs o "os" e ainda não usou, termina de trocar o Println pelo `fmt.Fprintln(os.Stdout, ...)`.']
+    - saida: 'declared and not used'
+      fala: ['Variável criada e não usada também não compila. Usa ela no Println (ou apaga).']
+    - saida: 'undefined: '
+      fala: ['"undefined": o Go não conhece esse nome. Confere maiúscula e minúscula (`fmt.Println`, `os.Stdout`) e se a função está escrita com o mesmo nome.']
+    - saida: "syntax error|expected '\\)'|expected '\\}'|newline in string"
+      fala: ['Erro de sintaxe. A mensagem diz a linha e a coluna (`ola.go:9:14`): olha ali e um pouco antes. Quase sempre é aspas, parêntese ou chave sem fechar.']
+manual:
+  - titulo: 'O esqueleto de um programa Go'
+    links:
+      - titulo: 'go.dev: A Tour of Go'
+        url: https://go.dev/tour/welcome/1
+      - titulo: 'go.dev: Get started with Go'
+        url: https://go.dev/doc/tutorial/getting-started
+    anotar:
+      - '`package main` + `func main()` = um programa, que começa no main'
+      - '`import "fmt"` traz o pacote que imprime'
+      - '`go run ola.go` compila e roda'
+    texto: |
+      Todo programa Go tem a mesma casca:
+
+      - `package main`: este arquivo é um programa (não uma biblioteca)
+      - `import`: os pacotes que ele usa (`fmt` imprime, `os` fala com o sistema)
+      - `func main()`: onde o programa começa
+
+      O `go run` compila e roda de uma vez. Se tiver erro, ele nem roda: diz o arquivo, a linha e a coluna.
+    destaques:
+      - linha: '	fmt.Println("olá, máquina")'
+        partes:
+          - trecho: 'fmt'
+            nota: 'o pacote'
+          - trecho: '.Println'
+            nota: 'a função do pacote: imprime e pula linha. Maiúscula = dá para usar de fora do pacote'
+          - trecho: '("olá, máquina")'
+            nota: 'o que você passa para ela: um texto (string), entre aspas duplas'
+    snippets:
+      - cmd: 'cd ~/tour && go run ola.go'
+        no: node-1
+        saida: 'olá, máquina'
+        nota: 'compilou e rodou: a saída do programa aparece no terminal'
+      - cmd: 'go version'
+        no: node-1
+        saida: 'go version go1.22.2 linux/amd64'
+        nota: 'o Go instalado na máquina'
+  - titulo: 'Variável e função'
+    links:
+      - titulo: 'go.dev/tour: Functions'
+        url: https://go.dev/tour/basics/4
+      - titulo: 'go.dev/tour: Short variable declarations'
+        url: https://go.dev/tour/basics/10
+    anotar:
+      - '`nome := "Ana"` cria a variável (o tipo vem do valor)'
+      - '`func saudacao(nome string) string`: nome, depois o tipo; o último é o que devolve'
+      - 'variável ou import sem uso não compila'
+    texto: |
+      `:=` cria uma variável e já dá o valor. O Go deduz o tipo: `"Ana"` é **string**, `42` é **int**.
+
+      Uma função recebe parâmetros (cada um com nome e tipo, nessa ordem) e devolve um valor com `return`. O tipo do que ela devolve vem depois dos parênteses.
+
+      O Go é chato de propósito: variável criada e não usada, ou import sobrando, é **erro de compilação**. Código morto não entra.
+    destaques:
+      - linha: 'func saudacao(nome string) string {'
+        partes:
+          - trecho: 'func saudacao'
+            nota: 'uma função chamada saudacao'
+          - trecho: '(nome string)'
+            nota: 'recebe um parâmetro: nome, do tipo string'
+          - trecho: ' string {'
+            nota: 'e devolve uma string'
+    snippets:
+      - cmd: 'go run ola.go'
+        no: node-1
+        saida: 'olá, Ana'
+        nota: 'a variável nome passou pela função e voltou como saudação'
+      - cmd: 'go run ruim.go'
+        no: node-1
+        saida: |
+          # command-line-arguments
+          ./ruim.go:5:2: "os" imported and not used
+        nota: 'import sobrando: o Go recusa e diz linha 5, coluna 2'
+  - titulo: 'Escrever num destino: Fprintln'
+    links:
+      - titulo: 'pkg.go.dev: fmt.Fprintln'
+        url: https://pkg.go.dev/fmt#Fprintln
+      - titulo: 'pkg.go.dev: os.Stdout'
+        url: https://pkg.go.dev/os#pkg-variables
+    anotar:
+      - '`fmt.Println(x)` escreve na tela'
+      - '`fmt.Fprintln(destino, x)` escreve onde você mandar'
+      - '`os.Stdout` é a tela; no servidor, o destino é a resposta (`w`)'
+    texto: |
+      O `Println` sempre escreve na saída padrão (a tela). O `Fprintln` recebe o **destino** como primeiro argumento: a tela (`os.Stdout`), um arquivo, ou a resposta de um pedido HTTP.
+
+      É a peça que liga este tour ao servidor: lá você vai escrever `fmt.Fprintln(w, "...")`, e o `w` é a página indo para quem pediu.
+    snippets:
+      - cmd: 'go run ola.go'
+        no: node-1
+        saida: 'olá, Ana'
+        nota: 'com fmt.Fprintln(os.Stdout, ...): mesma saída, destino escolhido'
+  - titulo: 'O binário: go build'
+    links:
+      - titulo: 'go.dev: go build'
+        url: https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies
+    anotar:
+      - '`go build -o ola ola.go` gera o binário'
+      - '`./ola` roda o binário (o `./` é "nesta pasta")'
+      - 'o binário roda sem o Go instalado'
+    texto: |
+      `go build` compila e deixa o programa num arquivo executável. Ele não precisa do Go para rodar: é só copiar para outra máquina (do mesmo sistema) e executar.
+
+      O `./` antes do nome diz "o arquivo desta pasta". Sem ele, o shell procura `ola` no PATH e não acha.
+    snippets:
+      - cmd: 'go build -o ola ola.go; ls -lh ola; ./ola'
+        no: node-1
+        saida: |
+          -rwxr-xr-x. 1 root root 1.9M Dec  5 18:16 ola
+          olá, Ana
+        nota: 'um binário de 1.9 MB, executável (o x nas permissões)'
+  - titulo: Na nuvem
+    links:
+      - titulo: 'go.dev: por que Go (casos de uso em nuvem)'
+        url: https://go.dev/solutions/cloud
+    anotar:
+      - 'Docker, Kubernetes, Prometheus e o Collector do OTel são escritos em Go'
+      - 'um binário só, sem dependência: fácil de pôr em container'
+      - '`go build` é o primeiro passo de todo deploy de serviço Go'
+    texto: |
+      Quase tudo que você vai operar na nuvem é Go: o Docker, o Kubernetes, o Prometheus, o Collector do OpenTelemetry. O motivo é o que você acabou de ver: um binário só, que roda sem instalar nada.
+
+      Um container de serviço Go muitas vezes tem **só** o binário dentro.
+    demo:
+      - cmd: 'go build -o ola ola.go && ./ola'
+        no: notebook
+        saida: 'olá, Ana'
+        nota: 'compilar e rodar o binário: o mesmo que um pipeline de deploy faz antes de montar a imagem'
+cola:
+  - { cmd: 'cd ~/tour && go run ola.go', faz: 'compila e roda' }
+  - { cmd: 'go build -o ola ola.go && ./ola', faz: 'gera o binário e roda' }
+  - { cmd: 'nome := "Ana"', faz: 'cria uma variável' }
+  - { cmd: 'func saudacao(nome string) string { return "olá, " + nome }', faz: 'uma função' }
+  - { cmd: 'fmt.Fprintln(os.Stdout, x)', faz: 'escreve x num destino (aqui, a tela)' }

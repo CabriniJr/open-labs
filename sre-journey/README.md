@@ -290,6 +290,9 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 | anel na lateral do rack | uma porta em `LISTEN` vista por `ss -ltn` |
 | partícula no cabo | um aperto de mão TCP visto por `tcpdump` dentro do nó (SYN → SYN-ACK = verde, RST = vermelho) |
 | navegador | um iframe que passa pelo proxy da engine: `http://node-1:8080` → `http://node-1-8080.localhost:7777` → `10.77.0.11:8080` |
+| documentação no navegador | só os sites https que os Livros citam, buscados pela engine em `docs.localhost:7777` (outra origem, CSP `sandbox` e sem scripts), para fixar a doc ao lado do terminal |
+| 🧪 sandbox | um container `sj-sandbox` fora da rede das fases, com internet, e o `/root` num volume por usuário (`sj-sandbox-<usuário>`); "zerar" apaga o volume |
+| editor | CodeMirror com Go colorido e o `gopls` (dentro da imagem 0.2) ligado por WebSocket: erro sublinhado, completar e documentação ao passar o mouse; modo escuro |
 | objetivo concluído | o juiz confere o estado real: histórico do bash, arquivo, porta, uma requisição HTTP repetida pelo próprio juiz, página aberta no navegador |
 
 ## Arquitetura

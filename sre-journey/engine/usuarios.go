@@ -6,6 +6,7 @@ package main
 // usuários vira o "Jogador" na primeira vez (copiado; o original fica).
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -150,6 +151,7 @@ func (g *Game) Entrar(id string) error {
 		g.cancel()
 		g.cancel = nil
 	}
+	trocou := g.usuario != id && g.sandbox != nil
 	if g.usuario != id {
 		g.level, g.status, g.completed, g.stars = nil, "idle", false, 0
 	}
@@ -167,6 +169,14 @@ func (g *Game) Entrar(id string) error {
 	g.carregarColas()
 	g.aprendeu()
 	g.mu.Unlock()
+	// a sandbox é de cada um: a do usuário anterior desliga (o volume dele fica)
+	if trocou {
+		go func() {
+			c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = g.DesligarSandbox(c)
+		}()
+	}
 	p.Ultimo = time.Now().Unix()
 	b, _ = json.MarshalIndent(p, "", "  ")
 	_ = os.WriteFile(filepath.Join(dir, "perfil.json"), b, 0o644)

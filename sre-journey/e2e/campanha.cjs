@@ -14,6 +14,8 @@ const SP = process.env.SJ_SAIDA || __dirname; // onde vão as capturas
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const URL = process.env.SJ_URL || 'http://127.0.0.1:7778/';
 const USUARIO = process.env.SJ_USUARIO || 'Teste';
+// grava um arquivo na máquina pela entrada padrão (o jogador faria no editor)
+const grava = (node, caminho, conteudo) => execSync(`docker exec -i sj-${node} bash -c ${JSON.stringify(`cat > ${caminho}`)}`, { input: conteudo, stdio: ['pipe', 'pipe', 'pipe'] });
 const ex = (node, cmd) => execSync(`docker exec -i sj-${node} bash -c ${JSON.stringify(cmd)}`, { stdio: 'pipe' }).toString();
 // o servidor da fase 5 resolvido (o jogador escreveria no editor)
 const GO = `// escrito pelo jogador (e2e)
@@ -37,13 +39,54 @@ func main() {
 `;
 const FASES = [
   ['Olá, máquina', 'node-1', async (t) => { await t('hostnme'); await t('hostname'); await t('whoami'); await t('pwd'); await t('ls --help | head -3'); }],
-  ['Arquivos e pastas', 'node-1', async (t) => { await t('ls -a'); await t('cat etc/os-release'); await t('cat /etc/os-release'); await t('mkdir projetos'); ex('node-1', 'echo "Aluno de Teste" > /root/projetos/notas.txt'); await t('cat notas.txt'); await t('cd projetos'); await t('cat notas.txt'); }],
+  ['Arquivos e pastas', 'node-1', async (t) => { await t('ls -a'); await t('cat etc/os-release'); await t('cat /etc/os-release'); await t('mkdir projetos'); await t('echo "Aluno de Teste" > projetos/notas.txt'); await t('cat notas.txt'); await t('cd projetos'); await t('cat notas.txt'); }],
+  ['Editar no terminal', 'node-1', async (t, aba, p) => {
+    // o nano de verdade, pelas teclas (F6 = Ctrl+W: o navegador fecha a aba com Ctrl+W)
+    const k = async (...ks) => { for (const x of ks) { await p.keyboard.press(x); await sleep(250); } };
+    const grava = async () => { await k('Control+o'); await sleep(400); await k('Enter'); };
+    await t('nano loja.conf', 2500); await k('End', 'Backspace', 'Backspace'); await p.keyboard.type('8080'); await grava(); await k('Control+x'); await sleep(1500);
+    await t('nano loja.conf', 2500); await k('End', 'Enter'); await p.keyboard.type('log=/var/log/loja'); await grava(); await k('Control+x'); await sleep(1500);
+    await t('cat loja.conf');
+    await t('nano tarefas.txt', 2500); await p.keyboard.type('lavar a caneca\nestudar nano\npedir aumento'); await grava(); await k('Control+x'); await sleep(1500);
+    await t('nano servicos.conf', 2500); await k('F6'); await p.keyboard.type('timeout=5'); await k('Enter', 'End', 'Backspace'); await p.keyboard.type('30'); await grava(); await sleep(1500);
+    await k('F6'); await p.keyboard.type('debug'); await k('Enter', 'Control+k'); await grava(); await k('Control+x'); await sleep(2500);
+  }],
   ['Texto e pipes', 'node-1', async (t) => { await t('wc -l logs/acesso.log'); await t('grep -c 500 logs/acesso.log'); await t(`grep -c '" 500 ' logs/acesso.log`); await t(`grep '" 500 ' logs/acesso.log | wc -l > erros.txt`); await t(`grep '" 500 ' logs/acesso.log | cut -d' ' -f1 | sort | uniq -c | sort -rn | head -3`); await t(`grep '" 500 ' logs/acesso.log | cut -d' ' -f1 | sort | uniq -c | sort -rn | head -1 | awk '{print $2}' > culpado.txt`, 4000); }],
   ['Usuários e permissões', 'node-1', async (t) => { await t('id'); await t('useradd -m deploy'); await t('./deploy.sh'); await t('chmod +x deploy.sh'); await t('./deploy.sh'); await t('chmod 600 segredo.env'); await t('su deploy -c "cat /root/segredo.env"', 4000); }],
   ['Processos', 'node-1', async (t) => { await t('ps aux'); await t('sleep 300 &'); await t('jobs'); await t('kill %1', 4000); }],
   ['Variáveis de ambiente', 'node-1', async (t) => { await t('env | head -5'); await t('echo $PATH'); await t('python3 vitrine.py'); await t('export LOJA_NOME=Cooperativa'); await t('export LOJA_COR=verde'); await t('python3 vitrine.py', 2500); await t('LOJA_COR=vermelho python3 vitrine.py', 4000); }],
   ['Memória, CPU e disco', 'node-1', async (t) => { await t('free -m'); await t('ps aux --sort=-%cpu | head -3'); await t('kill $(pgrep -f ^minerador)', 2500); await t('df -h /'); await t('du -sh dados/*'); await t('rm dados/tmp/core.dump', 4000); }],
   ['Endereço e nome', 'node-1', async (t, aba) => { await t('ip a'); await t('ping -c 2 node-2'); await t('getent hosts node-2'); await aba('node-2'); await t('ping -c 2 10.77.0.11', 4000); }],
+  ['tour por Go (1)', 'node-1', async (t) => {
+    await t('cd ~/tour && go run ola.go', 6000);
+    const ola = (corpo, imp = '"fmt"') => grava('node-1', '/root/tour/ola.go', `package main\n\nimport (\n\t${imp}\n)\n\n${corpo}\n`);
+    ola('func main() {\n\tfmt.Println("bom dia, cooperativa")\n}'); await t('go run ola.go', 5000);
+    ola('func main() {\n\tnome := "Ana"\n\tfmt.Println("olá,", nome)\n}'); await t('go run ola.go', 5000);
+    ola('func saudacao(nome string) string {\n\treturn "olá, " + nome\n}\n\nfunc main() {\n\tnome := "Ana"\n\tfmt.Println(saudacao(nome))\n}'); await t('go run ola.go', 5000);
+    ola('func saudacao(nome string) string {\n\treturn "olá, " + nome\n}\n\nfunc main() {\n\tnome := "Ana"\n\tfmt.Fprintln(os.Stdout, saudacao(nome))\n}', '"fmt"\n\t"os"'); await t('go run ola.go', 5000);
+    await t('go build -o ola ola.go && ./ola', 6000);
+  }],
+  ['tour por Go (2)', 'node-1', async (t) => {
+    await t('cd ~/tour && go run relogio.go', 7000); await t('\x03', 1500);
+    await t('go build -o relogio relogio.go && ./relogio > relogio.log &', 6000); await t('jobs'); await t('tail -3 relogio.log'); await t('kill %1', 3000);
+    await t('go build -o web web.go && ./web &', 9000); await t('curl -i localhost:8080'); await t('go doc net/http.HandleFunc', 5000);
+    grava('node-1', '/root/tour/web.go', `package main\n\nimport (\n\t"fmt"\n\t"log"\n\t"net/http"\n)\n\nfunc oi(w http.ResponseWriter, r *http.Request) {\n\tfmt.Fprintln(w, "oi")\n}\n\nfunc main() {\n\thttp.HandleFunc("/", oi)\n\tlog.Println("subindo na :8080")\n\tlog.Fatal(http.ListenAndServe(":8080", nil))\n}\n`);
+    await t('jobs'); await t('kill %%', 5000); await t('go build -o web web.go && ./web &', 9000); await t('curl localhost:8080'); await t('./web', 5000);
+  }],
+  ['tour por Go (3)', 'node-1', async (t) => {
+    const R = (inicio, extra = '', rotas = '') => grava('node-1', '/root/tour/rotas.go', `package main\n\nimport (\n\t"fmt"\n\t"log"\n\t"net/http"\n)\n\nfunc inicio(w http.ResponseWriter, r *http.Request) {\n${inicio}\n}\n${extra}\nfunc main() {\n\thttp.HandleFunc("/", inicio)\n${rotas}\tlog.Println("subindo na :8080")\n\tlog.Fatal(http.ListenAndServe(":8080", nil))\n}\n`);
+    R('\tfmt.Fprintln(w, "você pediu", r.URL.Path)');
+    await t('cd ~/tour'); await t('go build -o rotas rotas.go && ./rotas &', 12000); await t('curl localhost:8080/qualquer/coisa', 3000);
+    const saude = '\nfunc saude(w http.ResponseWriter, r *http.Request) {\n\tfmt.Fprintln(w, "ok")\n}\n';
+    R('\tfmt.Fprintln(w, "você pediu", r.URL.Path)', saude, '\thttp.HandleFunc("/saude", saude)\n'); await sleep(2500);
+    const nf = '\tif r.URL.Path != "/" {\n\t\thttp.NotFound(w, r)\n\t\treturn\n\t}\n\tfmt.Fprintln(w, "você pediu", r.URL.Path)';
+    R(nf, saude, '\thttp.HandleFunc("/saude", saude)\n'); await sleep(2500);
+    await t('kill %%', 3000); await t('go build -o rotas rotas.go && ./rotas &', 12000);
+    await t('curl -i localhost:8080/saude'); await t('curl -i localhost:8080/nada', 3000);
+    const ola = saude + '\nfunc ola(w http.ResponseWriter, r *http.Request) {\n\tnome := r.URL.Query().Get("nome")\n\tfmt.Fprintln(w, "olá,", nome)\n}\n';
+    R(nf, ola, '\thttp.HandleFunc("/saude", saude)\n\thttp.HandleFunc("/ola", ola)\n'); await sleep(2500);
+    await t('kill %%', 3000); await t('go build -o rotas rotas.go && ./rotas &', 12000); await t("curl 'localhost:8080/ola?nome=Ana'", 4000);
+  }],
   ['primeiro servidor', 'node-1', async (t) => { await t('go doc ListenAndServe', 8000); await t('go doc net/http.ListenAndServe', 8000); await t('cd ~/site && go run main.go', 25000); await t('\x03'); execSync(`docker exec -i sj-node-1 sh -c 'cat > /root/site/main.go'`, { input: GO }); await sleep(2500); await t('go run main.go &', 25000); await t('ss -ltnp'); await t('curl localhost:8080', 3000); }],
   ['Cliente e servidor', 'node-1', async (t, aba, p) => { await t('cd ~/site && go run main.go &', 25000); await aba('node-2'); await t('curl localhost:8080'); await t('curl http://node-1:8080/'); await t('curl -i http://node-1:8080/'); await t('curl http://node-1:9090/', 3000); execSync(`curl -s -o /dev/null -H 'Host: node-1-8080.localhost' ${URL}`); }],
   ['O container por dentro', 'node-1', async (t) => { await t("cat /proc/1/cmdline | tr '\\0' ' '"); await t('lsns'); await t('free -m'); await t('cat /sys/fs/cgroup/memory.max'); await t('echo $((268435456/1024/1024)) > limite.txt'); await t('python3 comilao.py', 6000); await t('echo $? > codigo.txt', 4000); }],
@@ -75,28 +118,32 @@ const FASES = [
   for (let i = ini - 1; i < fim; i++) {
     const [titulo, no0, roteiro] = FASES[i];
     const t0 = Date.now();
-    const ok = async () => { while (await p.locator('.win.dialog button:has-text("OK")').count()) { await p.click('.win.dialog button:has-text("OK")'); await sleep(300); } };
+    const ok = async () => { for (let k = 0; k < 8 && await p.locator('.win.dialog button:has-text("OK")').count(); k++) { await p.click('.win.dialog button:has-text("OK")', { timeout: 3000 }).catch(() => {}); await sleep(300); } };
     await ok();
+    // o monitor retrô (parte 1) cobre a área de trabalho: desliga antes de ir aos Níveis
+    if (await p.locator('.retro').count()) { await p.click('.rt-botoes button[title^="Desliga"]').catch(() => {}); await sleep(800); }
     if (!(await p.locator('.lv-card').count())) { await p.dblclick('.icons button.icon:has-text("Níveis")').catch(() => {}); await sleep(1500); }
-    await p.locator('.lv-card', { hasText: titulo }).locator('.xpbtn').click();
+    // casa pelo título do card (o texto do card de outra fase pode citar este título)
+    await p.locator('.lv-card', { has: p.locator('.lv-t', { hasText: titulo }) }).first().locator('.xpbtn').click();
     // a aula: passa pelas páginas e começa o desafio na última
     await p.waitForSelector('.fc-passos li', { timeout: 15000 });
     const pags = (await p.locator('.fc-passos li').count()) - 1;
     await sleep(800);
     await p.screenshot({ path: `${SP}/c-${String(i + 1).padStart(2, '0')}-aula.png` });
     await p.click('.fc-passos li >> nth=-1'); await sleep(400);
-    await p.click('button:has-text("Começar o desafio"), button:has-text("Começar a POC em par")');
+    // o botão da aula (has-text não liga para maiúscula: "Recomeçar o tour" do Workspace também casaria)
+    await p.click('.fc-app .lb-vai');
     await p.waitForSelector(`.xp-term[data-node="${no0}"] .xterm-rows`, { timeout: 120000, state: 'attached' });
     if (no0 === 'estacao') await p.waitForSelector('.dim-trilha button:not([disabled]):has-text("sj-k3s")', { timeout: 240000 }).catch(() => {});
     await sleep(3000);
     let cur = no0;
     const aba = async (n) => { await ok(); await p.click(`.xp-tab:has-text("${n}")`); cur = n; await sleep(1500); };
-    const t = async (c, ms = 2200) => { await ok(); await p.click(`.xp-term[data-node="${cur}"]`); if (c === '\x03') await p.keyboard.press('Control+C'); else await p.keyboard.type(c + '\n', { delay: 6 }); await sleep(ms); const bal = await p.locator('.bd-bubble .bd-text').innerText().catch(() => ''); if (bal && falas.at(-1) !== bal) falas.push(`[${i + 1}] ${c.slice(0, 40)} → ${bal.replace(/\s+/g, ' ').slice(0, 160)}`); };
+    const t = async (c, ms = 2200) => { if (process.env.SJ_PASSO) console.log(`  [${i + 1}] ${new Date().toTimeString().slice(0, 8)} ${c.slice(0, 60)}`); await ok(); await p.click(`.xp-term[data-node="${cur}"]`); if (c === '\x03') await p.keyboard.press('Control+C'); else await p.keyboard.type(c + '\n', { delay: 6 }); await sleep(ms); const bal = await p.locator('.bd-bubble .bd-text').innerText().catch(() => ''); if (bal && falas.at(-1) !== bal) falas.push(`[${i + 1}] ${c.slice(0, 40)} → ${bal.replace(/\s+/g, ' ').slice(0, 160)}`); };
     // fase de cluster: espera o kubectl da estação enxergar o contexto sj (o k3s leva um tempo para subir)
     if (no0 === 'estacao') for (let k = 0; k < 90; k++) { try { ex('estacao', 'kubectl --context sj get nodes >/dev/null 2>&1'); break; } catch { await sleep(2000); } }
     await roteiro(t, aba, p);
     let feito = false;
-    for (let k = 0; k < 90 && !feito; k++) { const tx = await p.locator('text=/Objetivos \\(\\d+\\/\\d+\\)/').first().innerText().catch(() => ''); const m = tx.match(/\((\d+)\/(\d+)\)/); feito = !!m && m[1] === m[2] || (await p.locator('.win:has-text("Fase concluída")').count()) > 0; if (!feito) await sleep(1000); }
+    for (let k = 0; k < 90 && !feito; k++) { const tx = await p.locator('text=/Objetivos \\(\\d+\\/\\d+\\)/').first().innerText({ timeout: 500 }).catch(() => ''); const m = tx.match(/\((\d+)\/(\d+)\)/); feito = !!m && m[1] === m[2] || (await p.locator('.win:has-text("Fase concluída"), .rt-ok').count()) > 0; if (!feito) await sleep(1000); }
     const objs = await p.locator('text=/Objetivos \\(\\d+\\/\\d+\\)/').first().innerText().catch(() => '?');
     console.log(`${i + 1}. ${titulo}: ${feito ? 'CONCLUÍDA' : 'NÃO CONCLUIU ' + objs} em ${Math.round((Date.now() - t0) / 1000)} s, aula de ${pags} páginas`);
     await p.screenshot({ path: `${SP}/c-${String(i + 1).padStart(2, '0')}-fim.png` });

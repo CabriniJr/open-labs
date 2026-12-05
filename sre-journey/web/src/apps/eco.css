@@ -187,3 +187,4 @@
   border-radius: 3px; padding: 1px 6px; font-size: 11px; pointer-events: none; transform: translateY(-50%); animation: gasto-sobe 2.6s ease-out forwards; }
 @keyframes gasto-sobe { 0% { opacity: 0; transform: translate(10px, -50%); } 12% { opacity: 1; transform: translate(0, -50%); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-14px, -50%); } }
 .nv-marcao { margin-left: auto; }
+.done-presente { margin: 8px 0 0; padding: 8px 10px; border: 1px solid #c9a227; border-radius: 4px; background: linear-gradient(#fff8d8, #fdeeb0); }

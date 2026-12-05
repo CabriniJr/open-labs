@@ -103,7 +103,7 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     const secs = (Date.now() - l.startedAt) / 1000;
     buddy.calm(0);
     // perfeito demais: ele desconfia, olha o histórico e (de má vontade) absolve
-    if (l.modo === 'par') buddy.say(funny(l.certificacao ? 'fimAulaCert' : 'fimPar')!, { interrupt: true });
+    if (l.modo === 'par') buddy.say(funny(l.certificacao ? 'fimAulaCert' : l.tutorial ? 'fimTour' : 'fimPar')!, { interrupt: true });
     else if (l.prova) { if (s < 3) buddy.say(funny('provaForaDoTempo')!, { interrupt: true }); } // passou: quem fala é o evento do certificado
     else if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
       buddy.say([funny('suspeitoFim')!, funny('inocente')!], { interrupt: true });

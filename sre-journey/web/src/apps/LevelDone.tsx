@@ -18,6 +18,10 @@ export function LevelDone() {
     <button className="xpbtn primary" onClick={() => { shell.close('concluida'); shell.open('faculdade', prox.id); }}>Próxima fase: {prox.titulo} ▶</button>
   );
   const en = eco?.ultima?.fase === l.id ? eco.ultima : undefined;
+  // o fim da parte 1 do tutorial (só terminal): o jogador ganha o Workspace
+  const presente = l.interface === 'terminal' && !!prox?.tutorial && prox.interface !== 'terminal' && (
+    <p className="done-presente">🎁 <b>Você ganhou o Workspace.</b> Daqui pra frente: editor com Go de verdade (cores, erro na hora, completar), o mapa das máquinas e vários terminais lado a lado. O terminal continua lá, só que agora não está sozinho.</p>
+  );
   if (l.certificacao) return (
     <div className="done">
       <div className="done-row">
@@ -33,6 +37,23 @@ export function LevelDone() {
       </div>
       <div className="done-actions">
         <button className="xpbtn" onClick={() => { shell.close('concluida'); shell.open('certificacoes'); }}>Certificações</button>
+        <button className="xpbtn" onClick={() => shell.close('concluida')}>OK</button>
+        {seguir}
+      </div>
+    </div>
+  );
+  if (l.modo === 'par' && l.tutorial) return (
+    <div className="done">
+      <div className="done-row">
+        <div className="done-ico">{l.interface === 'terminal' ? '⌨️' : '🧭'}</div>
+        <div>
+          <p><b>{l.interface === 'terminal' ? 'Feito' : 'Tour feito'}:</b> {l.titulo}.</p>
+          <p>{l.conclusao}</p>
+          {l.desbloqueia && <p>🔓 Próximo: <i>{l.desbloqueia}</i></p>}
+          {presente}
+        </div>
+      </div>
+      <div className="done-actions">
         <button className="xpbtn" onClick={() => shell.close('concluida')}>OK</button>
         {seguir}
       </div>
@@ -78,6 +99,7 @@ export function LevelDone() {
           )}
           <p className="done-cola">📋 A cola desta fase está à venda: <button className="linkbtn" onClick={() => shell.open('colas')}>abrir as Colas</button> (cada estrela vale um ponto de estudo).</p>
           {l.desbloqueia && <p>🔓 Próxima: <i>{l.desbloqueia}</i></p>}
+          {presente}
         </div>
       </div>
       <div className="done-actions">

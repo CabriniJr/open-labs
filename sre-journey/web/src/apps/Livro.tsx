@@ -43,6 +43,7 @@ function SnippetBox({ s, podeColar, dele = false }: { s: Snippet; podeColar: boo
 
 /** Uma página do capítulo: o Livro e a Faculdade desenham igual. */
 export function PaginaConteudo({ cap, p, podeColar }: { cap: LevelInfo; p: Pagina; podeColar: boolean }) {
+  const shell = useShell();
   return (
     <>
       <header><small>Capítulo {cap.ordem} · {cap.titulo}</small><h2>{p.titulo}</h2></header>
@@ -65,9 +66,12 @@ export function PaginaConteudo({ cap, p, podeColar }: { cap: LevelInfo; p: Pagin
         <details className="lb-links">
           <summary>📚 Apêndice: documentação oficial ({p.links.length})</summary>
           {p.links.map((k) => (
-            <a key={k.url} href={k.url} onClick={(e) => { e.preventDefault(); abrirLink(k.url); }} title={k.url}>
-              {k.titulo} <small>{new URL(k.url).host} ↗</small>
-            </a>
+            <span key={k.url} className="lb-link">
+              <a href={k.url} onClick={(e) => { e.preventDefault(); shell.open('navegador', k.url); }} title={`${k.url}\nAbre no navegador do jogo (dá para fixar ao lado do terminal)`}>
+                {k.titulo} <small>{new URL(k.url).host}</small>
+              </a>
+              <button className="lb-fora" title="Abrir no seu navegador, fora do jogo" onClick={() => abrirLink(k.url)}>↗</button>
+            </span>
           ))}
         </details>
       )}

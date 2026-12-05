@@ -1,11 +1,14 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Window, type Geom } from './Window';
 import { reencaixar } from './encaixe';
-import { api, useOnline, useWorld, world } from '../world';
+import { api, useOnline, useWorld, world, type LevelInfo } from '../world';
 // o Workspace traz three.js, o editor e o xterm: carrega só quando abre
 const Workspace = lazy(() => import('../apps/Workspace').then((m) => ({ default: m.Workspace })));
+const Sandbox = lazy(() => import('../apps/Sandbox').then((m) => ({ default: m.Sandbox })));
 import { Levels } from '../apps/Levels';
 import { Livro } from '../apps/Livro';
+import { Retro } from '../apps/Retro';
+import { LivroAberto } from '../apps/LivroAberto';
 import { ColasApp } from '../apps/Colas';
 import { Faculdade } from '../apps/Faculdade';
 import { Kit } from '../apps/Kit';
@@ -33,12 +36,13 @@ import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 
-export type AppId = 'workspace' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'concluida';
+export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
   niveis: { title: 'Níveis — Campanha', icon: '🗺️', short: 'Níveis' },
   livro: { title: 'Livro do SRE', icon: '📖', short: 'Livro' },
+  sandbox: { title: 'Sandbox', icon: '🧪', short: 'Sandbox' },
   colas: { title: 'Colas — o resumo de bolso', icon: '📋', short: 'Colas' },
   faculdade: { title: 'Faculdade — hora da aula', icon: '🎓', short: 'Faculdade' },
   navegador: { title: 'Navegador', icon: '🌐', short: 'Navegador' },
@@ -61,6 +65,7 @@ function defaultGeom(app: AppId, tela = { w: innerWidth, h: innerHeight }): Geom
   const M = (n: number) => Math.round(n * k);
   switch (app) {
     case 'workspace': return { x: 96, y: 8, w: W - 106, h: H - 16 };
+    case 'sandbox': return { x: 120, y: 30, w: Math.min(M(1200), W - 140), h: Math.min(M(720), H - 50) };
     case 'livro': { const w = Math.min(M(980), W - 140), h = Math.min(M(700), H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
     case 'faculdade': { const w = Math.min(M(1180), W - 120), h = Math.min(M(740), H - 16); return { x: Math.max(100, (W - w) / 2), y: 8, w, h }; }
     case 'colas': { const w = Math.min(M(440), W - 40), h = Math.min(M(640), H - 20); return { x: Math.max(110, W - w - 20), y: 10, w, h }; }
@@ -83,6 +88,9 @@ type Shell = {
   balloon: (title: string, body: ReactNode, alerta?: boolean) => void;
   /** o app troca o próprio título/ícone (a aula é Faculdade no tutorial, PDI depois) */
   rotular: (app: AppId, r: Partial<{ title: string; icon: string; short: string }> | null) => void;
+  /** fixa a janela por cima das outras (o navegador com a doc, ao lado do terminal) */
+  fixar: (app: AppId, on: boolean) => void;
+  fixado: (app: AppId) => boolean;
 };
 const ShellCtx = createContext<Shell>(null!);
 export const useShell = () => useContext(ShellCtx);
@@ -172,7 +180,9 @@ export function Desktop() {
   const rotular = useCallback((app: AppId, r: Partial<{ title: string; icon: string; short: string }> | null) =>
     setRotulos((x) => { const n = { ...x }; if (r) n[app] = r; else delete n[app]; return n; }), []);
   const rot = (app: AppId) => ({ ...APPS[app], ...rotulos[app] });
-  const shell: Shell = { open, close, balloon, rotular };
+  const [fixos, setFixos] = useState<Set<AppId>>(new Set());
+  const fixar = useCallback((app: AppId, on: boolean) => setFixos((f) => { const n = new Set(f); if (on) n.add(app); else n.delete(app); return n; }), []);
+  const shell: Shell = { open, close, balloon, rotular, fixar, fixado: (app) => fixos.has(app) };
 
   // papel de parede da pessoa (-papel-de-parede na engine), se houver
   useEffect(() => {
@@ -247,6 +257,15 @@ export function Desktop() {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 15000); return () => clearInterval(t); }, []);
 
+  // a parte 1 do tutorial é só terminal: o Workspace vira o monitor retrô e o
+  // Livro (e a aula) abrem como um livro por cima da tela, não como janela
+  const [infos, setInfos] = useState<LevelInfo[]>([]);
+  useEffect(() => { api.levels().then(setInfos).catch(() => {}); }, [snap.level?.id, snap.level?.completed]);
+  const soTerminal = (id?: string) => !!id && infos.find((x) => x.id === id)?.interface === 'terminal';
+  const emTerminal = snap.level?.interface === 'terminal';
+  const comoLivro = (app: AppId, arg?: string) =>
+    (app === 'faculdade' && soTerminal(arg)) || (app === 'livro' && soTerminal(arg ?? snap.level?.id));
+
   const order = Object.keys(APPS) as AppId[];
   const stars = snap.level?.completed ? snap.level.stars : 0;
 
@@ -257,6 +276,7 @@ export function Desktop() {
           <DeskIcon ico="🧊" label="SRE Journey" onOpen={() => open('workspace')} />
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
           <DeskIcon ico="📖" label="Livro" onOpen={() => open('livro')} />
+          <DeskIcon ico="🧪" label="Sandbox" onOpen={() => open('sandbox')} />
           <DeskIcon ico="📋" label="Colas" onOpen={() => open('colas')} />
           <DeskIcon ico="🌐" label="Navegador" onOpen={() => open('navegador')} />
           <DeskIcon ico="🏆" label="Conquistas" onOpen={() => open('conquistas')} />
@@ -272,9 +292,17 @@ export function Desktop() {
         {order.map((app) => {
           const w = wins[app];
           if (!w) return null;
+          if (app === 'workspace' && emTerminal) return w.min ? null : <Retro key="retro" />;
+          if (comoLivro(app, w.arg)) {
+            return (
+              <LivroAberto key={app} onClose={() => close(app)}>
+                {app === 'livro' ? <Livro inicial={w.arg} /> : <Faculdade fase={w.arg} />}
+              </LivroAberto>
+            );
+          }
           const a = rot(app);
           return (
-            <Window key={app} title={a.title} icon={a.icon} geom={w.geom} z={w.z} min={w.min} max={w.max} dialog={a.dialog}
+            <Window key={app} title={a.title} icon={a.icon} geom={w.geom} z={w.z + (fixos.has(app) ? 3000 : 0)} min={w.min} max={w.max} dialog={a.dialog}
               active={focus === app}
               onFocus={() => { if (focus !== app) { patch(app, { z: ++zTop.current + (a.dialog ? 1000 : 0) }); setFocus(app); } }}
               onGeom={(geom) => patch(app, { geom })}
@@ -282,6 +310,7 @@ export function Desktop() {
               onMax={() => patch(app, { max: !w.max })}
               onClose={() => close(app)}>
               {app === 'workspace' && <Suspense fallback={<div className="ws-loading">carregando o workspace…</div>}><Workspace /></Suspense>}
+              {app === 'sandbox' && <Suspense fallback={<div className="ws-loading">ligando a sandbox…</div>}><Sandbox /></Suspense>}
               {app === 'niveis' && <Levels />}
               {app === 'livro' && <Livro inicial={w.arg} />}
               {app === 'colas' && <ColasApp />}
@@ -321,6 +350,7 @@ export function Desktop() {
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
               <MenuItem ico="🗺️" label="Níveis" sub="a campanha" onClick={() => open('niveis')} />
               <MenuItem ico="📖" label="Livro do SRE" sub="o que você já aprendeu" onClick={() => open('livro')} />
+              <MenuItem ico="🧪" label="Sandbox" sub="máquina livre para mexer à vontade" onClick={() => open('sandbox')} />
               <MenuItem ico="📋" label="Colas" sub="os comandos de bolso, comprados com estrelas" onClick={() => open('colas')} />
               <MenuItem ico="🌐" label="Navegador" sub="as UIs das suas máquinas" onClick={() => open('navegador')} />
               <MenuItem ico="🏆" label="Conquistas" sub="medalhas e roupas do Marcão" onClick={() => open('conquistas')} />
