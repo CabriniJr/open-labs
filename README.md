@@ -110,6 +110,7 @@ The parser and the compiler live in [`packages/mermaid-skeleton`](packages/merma
 | `packages/otel-domain` | The only place OpenTelemetry exists: OTLP types, `traceparent` |
 | `packages/cpu-domain` | The only place a register exists: the RV32I subset, the assembler, the datapath |
 | `labs/<slug>` | The real counterpart: compose, native manifests and verification steps |
+| `sre-journey` | O jogo de plataforma (Linux → containers → Kubernetes) com máquinas de verdade. **[Baixar e jogar](sre-journey/README.md#baixar-e-jogar)** |
 | `docs/` | Specs, ADRs, the design canvas, and the authoring guide |
 
 The boundary between engine and domain is enforced by `pnpm boundaries` in CI,
