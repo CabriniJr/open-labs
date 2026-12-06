@@ -2,7 +2,7 @@
 // guarda o que foi ganho em ~/.sre-journey/conquistas.json. As roupas do
 // Marcão são os coletáveis: cada uma sai de uma conquista.
 import { useSyncExternalStore } from 'react';
-import type { OutfitId } from '../buddy/store';
+import type { CanecaId, ChapeuId, OutfitId } from '../buddy/store';
 
 export type Medal = {
   id: string; nome: string; desc: string; glyph: string; tier: 'bronze' | 'prata' | 'ouro';
@@ -25,7 +25,7 @@ export const MEDALS: Medal[] = [
   { id: 'auditado', nome: 'Auditado e absolvido', desc: 'Fase sem nenhum erro, sem dica e em um terço do tempo. Ele achou que você estava roubando.', glyph: '🔍', tier: 'ouro', secreta: true },
   { id: 'plantao', nome: 'Plantão da madrugada', desc: 'Jogou entre meia-noite e cinco da manhã.', glyph: '03:00', tier: 'prata', roupa: 'plantao' },
   { id: 'jaqueta-dourada', nome: 'Jaqueta Dourada', desc: 'Três estrelas em todas as fases do Ato 0.', glyph: 'Au', tier: 'ouro', roupa: 'dourada' },
-  { id: 'astronauta', nome: 'Astronauta', desc: 'Subiu o primeiro cluster Kubernetes, do zero.', glyph: 'k8s', tier: 'ouro', roupa: 'astronauta', futura: 'Ato 3' },
+  { id: 'astronauta', nome: 'Astronauta', desc: 'Subiu o primeiro cluster Kubernetes, do zero.', glyph: 'k8s', tier: 'ouro', roupa: 'astronauta', futura: 'Ato 2' },
 ];
 
 export const OUTFIT_INFO: Record<OutfitId, { nome: string; desc: string; medal?: string }> = {
@@ -35,10 +35,28 @@ export const OUTFIT_INFO: Record<OutfitId, { nome: string; desc: string; medal?:
   astronauta: { nome: 'Traje de astronauta', desc: 'Para quem orquestrou o próprio cluster. Capacete incluso, oxigênio não.', medal: 'astronauta' },
 };
 
-type State = { got: Record<string, number>; toast: { medal: Medal; k: number } | null };
+/** Coletáveis de acessório. `medal` é a conquista que libera; os que começam
+ *  com "item-" são arquivos escondidos nas máquinas das fases (a engine
+ *  confere no histórico quando você lê o arquivo). */
+export type Item = { slot: 'caneca' | 'chapeu'; id: CanecaId | ChapeuId; nome: string; desc: string; medal?: string; onde?: string };
+export const ITEMS: Item[] = [
+  { slot: 'caneca', id: 'padrao', nome: 'Caneca da firma', desc: 'Branca com faixa vermelha. Nunca foi lavada.' },
+  { slot: 'caneca', id: 'esquecida', nome: 'Caneca esquecida', desc: 'Alguém largou no rack em 2019. Tem vida dentro.', medal: 'item-esquecida', onde: 'escondida numa máquina do Ato 0' },
+  { slot: 'caneca', id: 'manual', nome: 'Caneca do manual', desc: 'Para quem lê a documentação antes de perguntar.', medal: 'rtfm' },
+  { slot: 'caneca', id: 'campeao', nome: 'Caneca de campeão', desc: 'Dourada. Café não fica mais gostoso, mas parece.', medal: 'tres-estrelas' },
+  { slot: 'caneca', id: 'pinguim', nome: 'Caneca do pinguim', desc: 'Preta e amarela, de quem vive no terminal.', medal: 'item-pinguim', onde: 'escondida numa máquina do Ato 0' },
+  { slot: 'chapeu', id: 'nenhum', nome: 'Cabeça limpa', desc: 'Só o cabelo, que já é muita coisa.' },
+  { slot: 'chapeu', id: 'headset', nome: 'Headset do war room', desc: 'Para a call do incidente que já dura quatro horas.', medal: 'item-headset', onde: 'escondido numa máquina do Ato 0' },
+  { slot: 'chapeu', id: 'gorro', nome: 'Gorro do datacenter', desc: 'O ar-condicionado do datacenter não perdoa.', medal: 'sem-rodinhas' },
+  { slot: 'chapeu', id: 'bone', nome: 'Boné de trás pra frente', desc: 'Deploy relâmpago pede atitude.', medal: 'speedrun' },
+  { slot: 'chapeu', id: 'coroa', nome: 'Coroa de papel', desc: 'Da festa de fim de ano. Para quem foi auditado e saiu limpo.', medal: 'auditado' },
+];
+export const itemUnlocked = (it: Item, got: Record<string, number>) => !it.medal || it.medal in got;
+
+type State = { got: Record<string, number>; toast: { medal: Medal; k: number } | null; itemToast: { item: Item; k: number } | null };
 
 class Medals {
-  s: State = { got: {}, toast: null };
+  s: State = { got: {}, toast: null, itemToast: null };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   private set(p: Partial<State>) { this.s = { ...this.s, ...p }; this.subs.forEach((f) => f()); }
@@ -64,6 +82,16 @@ class Medals {
     this.onNew?.(m);
   }
   closeToast() { this.set({ toast: null }); }
+  /** A engine achou um coletável (já gravado do lado dela): só mostra. */
+  found(id: string): Item | undefined {
+    const it = ITEMS.find((x) => x.medal === 'item-' + id);
+    const key = 'item-' + id;
+    if (!it || this.has(key)) return it;
+    this.set({ got: { ...this.s.got, [key]: Date.now() / 1000 }, itemToast: { item: it, k: Date.now() } });
+    setTimeout(() => { if (this.s.itemToast?.item === it) this.set({ itemToast: null }); }, 7000);
+    return it;
+  }
+  closeItemToast() { this.set({ itemToast: null }); }
 }
 
 export const medals = new Medals();

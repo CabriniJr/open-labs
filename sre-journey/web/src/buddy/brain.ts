@@ -7,6 +7,8 @@ import { angerLevel, buddy, fill, type Line } from './store';
 import type { Career } from '../game/career';
 import { medals } from '../game/medals';
 import { joke, roastFor } from './zoeira';
+import { armadilhaPara, textoDoTerminal, type Gatilho } from './armadilhas';
+import type { Armadilha } from '../world';
 
 const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.humor, vars);
 
@@ -101,7 +103,9 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     const secs = (Date.now() - l.startedAt) / 1000;
     buddy.calm(0);
     // perfeito demais: ele desconfia, olha o histórico e (de má vontade) absolve
-    if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
+    if (l.modo === 'par') buddy.say(funny(l.certificacao ? 'fimAulaCert' : l.tutorial ? 'fimTour' : 'fimPar')!, { interrupt: true });
+    else if (l.prova) { if (s < 3) buddy.say(funny('provaForaDoTempo')!, { interrupt: true }); } // passou: quem fala é o evento do certificado
+    else if (errors.current === 0 && l.tempoMax && secs < l.tempoMax / 3) {
       buddy.say([funny('suspeitoFim')!, funny('inocente')!], { interrupt: true });
       medals.award('auditado');
     } else buddy.say(funny(`fim${Math.max(1, Math.min(3, s))}`)!, { interrupt: true });
@@ -155,7 +159,14 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       const relief = soothe(buddy.s.anger - 35);
       const lines: Line[] = [];
       if (relief) lines.push(relief);
-      lines.push({ text: says, mood: 'celebrate' });
+      const ultimo = lv.objetivos.filter((x) => !x.done).length <= 1;
+      lines.push({ text: says, mood: ultimo ? 'dance' : Math.random() < 0.5 ? 'thumbs' : 'celebrate' });
+      // pareando: ele já pede o próximo passo
+      if (lv.modo === 'par' && o) {
+        const i = lv.objetivos.findIndex((x) => x.id === o.id);
+        const prox = lv.objetivos.slice(i + 1).find((x) => !x.done);
+        if (prox?.fala) lines.push({ text: `Próximo: ${prox.fala}`, mood: 'point' });
+      }
       // dois objetivos seguidos em segundos, sem nenhum erro: tem coisa aí
       if (fastStreak.current >= 2 && errors.current === 0 && !suspected.current && !lv.objetivos.every((x) => x.done)) {
         suspected.current = true;
@@ -199,11 +210,63 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (n >= 5) medals.award('porta-errada');
     } else if (e.kind === 'conn' && e.ok && once('aceita')) {
       buddy.say({ text: fill(ev.aceita ?? GENERIC.aceita, v), mood: 'point' }, { ifIdle: true });
+    } else if (e.kind === 'quase' && once(`quase:${e.text}`)) {
+      // o arquivo do passo existe, mas ainda não confere: diz o que falta (não conta erro)
+      buddy.say({ text: e.text, mood: 'point' }, { interrupt: true });
+    } else if (e.kind === 'coletavel') {
+      const it = medals.found(e.text);
+      if (it) buddy.say(funny('achou', { item: it.nome })!, { interrupt: true });
     } else if (e.kind === 'proc') {
       const name = /processo (\S+)/.exec(e.text)?.[1] ?? '';
       if (!BORING.test(name) && once('proc')) buddy.say({ text: fill(ev.processo ?? GENERIC.processo, v), mood: 'point' }, { ifIdle: true });
     }
   }), []);
+
+  // armadilhas: o erro previsível do conceito, com a dica na hora. Cada uma
+  // fala no máximo duas vezes por fase, e nunca duas dicas em menos de 12 s.
+  const armadas = useRef<{ vezes: Map<string, number>; ultima: number; nivel: string }>({ vezes: new Map(), ultima: 0, nivel: '' });
+  useEffect(() => {
+    const cauda = new Map<string, string>();
+    // a armadilha da fase ganha da genérica: a saída do terminal chega antes do
+    // aviso do comando, então a genérica espera um pouco antes de falar
+    let pendente: number | undefined;
+    const falar = (a: Armadilha) => {
+      const st = armadas.current;
+      const k = a.fala[0];
+      const n = st.vezes.get(k) ?? 0;
+      if (n >= 2 || Date.now() - st.ultima < 12_000) return;
+      st.vezes.set(k, n + 1); st.ultima = Date.now();
+      if (a.boa) { buddy.say(a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'smug' as const } : t)), { interrupt: true }); return; }
+      errors.current++;
+      hurt(5);
+      buddy.say(n === 0 ? a.fala.map((t, i) => (i === 0 ? { text: t, mood: 'point' as const } : t)) : [{ text: `De novo: ${a.fala[0].charAt(0).toLowerCase()}${a.fala[0].slice(1)}`, mood: 'shock' as const }], { interrupt: true });
+    };
+    const avaliar = (g: Gatilho) => {
+      const lv = snapRef.current.level;
+      if (!lv || lv.completed) return;
+      const st = armadas.current;
+      if (st.nivel !== lv.id) { st.nivel = lv.id; st.vezes = new Map(); st.ultima = 0; }
+      const daFase = lv.mentor?.armadilhas ?? [];
+      const a = armadilhaPara(g, daFase);
+      if (!a) return;
+      // na prova o Marcão só avisa o que a banca escreveu: a armadilha genérica ensina o caminho
+      if (lv.prova && !daFase.includes(a)) return;
+      if (daFase.includes(a)) { clearTimeout(pendente); falar(a); return; }
+      clearTimeout(pendente);
+      pendente = window.setTimeout(() => falar(a), 800);
+    };
+    const offCmd = world.onEvent((e) => { if (e.kind === 'cmd') avaliar({ tipo: 'cmd', texto: e.text }); });
+    const saida = (ev: Event) => {
+      const { node, texto } = (ev as CustomEvent<{ node: string; texto: string }>).detail;
+      // junta os pedaços: um erro pode chegar quebrado em duas mensagens
+      const buf = ((cauda.get(node) ?? '') + textoDoTerminal(texto)).slice(-600);
+      const linhas = buf.split('\n');
+      cauda.set(node, linhas.pop() ?? '');
+      for (const l of linhas) if (l.trim()) avaliar({ tipo: 'saida', texto: l });
+    };
+    window.addEventListener('sj-saida', saida);
+    return () => { offCmd(); window.removeEventListener('sj-saida', saida); clearTimeout(pendente); };
+  }, []);
 
   // travou? cochilou?
   useEffect(() => {
@@ -216,14 +279,15 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
         hurt(10);
       }
       // o fluxo demorando: a paciência vai acabando sozinha
-      if (lv && snapRef.current.status === 'running' && !lv.completed && now - progressAt.current > 60_000) hurt(2);
+      // (na POC em par não: baixar imagem da internet demora, e ninguém está sendo avaliado)
+      if (lv && lv.modo !== 'par' && snapRef.current.status === 'running' && !lv.completed && now - progressAt.current > 60_000) hurt(2);
       // tédio: ninguém faz nada
       if (lv && !lv.completed && !buddy.busy && buddy.s.panel === null && buddy.s.mood === 'idle' && !buddy.s.scene
         && now - buddy.s.lastActivity > BORED_MS && now - buddy.s.lastActivity < SLEEP_MS && Math.random() < 0.35) {
         if (Math.random() < 0.3) buddy.say(funny('tedio')!);
         else buddy.flash(Math.random() < 0.5 ? 'yawn' : 'drink', 2200);
       }
-      if (lv && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
+      if (lv && lv.modo !== 'par' && snapRef.current.status === 'running' && !lv.completed && !nudged.current && !buddy.busy
         && now - progressAt.current > IDLE_NUDGE_MS && lv.dicas.length < lv.dicasTotal) {
         nudged.current = true;
         buddy.say({

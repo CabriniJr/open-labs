@@ -1,0 +1,7 @@
+# Ponte para distros novas (Ubuntu 24.04+, Fedora 40+) que só trazem a
+# webkit2gtk-4.1: a biblioteca de janela pede a 4.0 pelo nome. O Makefile só
+# usa este arquivo quando a 4.0 de verdade não existe.
+Name: webkit2gtk-4.0
+Description: alias para webkit2gtk-4.1
+Version: 2.40.0
+Requires: webkit2gtk-4.1

@@ -117,40 +117,104 @@ type NodeSpec struct {
 	Name, Image, Network, IP string
 	MemMB                    int     // limite de RAM (sem swap: estourou, é OOM de verdade)
 	CPUs                     float64 // limite de CPU
+	// só o nó do cluster (k3s) usa: ele roda containers dentro dele
+	Privileged bool
+	Cmd        []string
+	Binds      []string // volumes nomeados, "nome:/caminho"
+	// arquivos gravados entre criar e iniciar (caminho absoluto → conteúdo)
+	Antes map[string]string
+	// rótulos no lugar dos de sempre (a sandbox não pode ter o "sre-journey":
+	// o começo de cada fase remove tudo o que tem esse rótulo)
+	Labels map[string]string
 }
 
 func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	var out struct{ Id string }
 	q := url.Values{"name": {"sj-" + s.Name}}
-	err := d.do(ctx, "POST", "/containers/create?"+q.Encode(), map[string]any{
-		"Image":    s.Image,
-		"Hostname": s.Name,
-		"Labels":   map[string]string{"sre-journey": "1", "sre-journey.node": s.Name},
-		"Env":      []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
-		"HostConfig": map[string]any{
-			"Init":        true,
-			"NetworkMode": s.Network,
-			"Memory":      int64(s.MemMB) << 20,
-			"MemorySwap":  int64(s.MemMB) << 20,
-			"NanoCpus":    int64(s.CPUs * 1e9),
-			"PidsLimit":   1024,
-		},
-		"NetworkingConfig": map[string]any{
+	pids := 1024
+	if s.Privileged {
+		pids = 8192
+	}
+	host := map[string]any{
+		"Init":        !s.Privileged, // o k3s já é o init dele
+		"NetworkMode": s.Network,
+		"Memory":      int64(s.MemMB) << 20,
+		"MemorySwap":  int64(s.MemMB) << 20,
+		"NanoCpus":    int64(s.CPUs * 1e9),
+		"PidsLimit":   pids,
+		"Privileged":  s.Privileged,
+		"Binds":       s.Binds,
+	}
+	if s.Privileged {
+		host["Tmpfs"] = map[string]string{"/run": "", "/var/run": ""}
+	}
+	labels := s.Labels
+	if labels == nil {
+		labels = map[string]string{"sre-journey": "1", "sre-journey.node": s.Name}
+	}
+	body := map[string]any{
+		"Image":      s.Image,
+		"Hostname":   s.Name,
+		"Labels":     labels,
+		"Env":        []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
+		"HostConfig": host,
+	}
+	// sem IP: a rede padrão do Docker (bridge), que não aceita IP nem apelido
+	if s.IP != "" {
+		body["NetworkingConfig"] = map[string]any{
 			"EndpointsConfig": map[string]any{
 				s.Network: map[string]any{
 					"IPAMConfig": map[string]string{"IPv4Address": s.IP},
 					"Aliases":    []string{s.Name},
 				},
 			},
-		},
-	}, &out)
+		}
+	}
+	if len(s.Cmd) > 0 {
+		body["Cmd"] = s.Cmd
+	}
+	err := d.do(ctx, "POST", "/containers/create?"+q.Encode(), body, &out)
 	if err != nil {
 		return "", err
+	}
+	if len(s.Antes) > 0 {
+		if err := d.putTree(ctx, out.Id, s.Antes); err != nil {
+			return "", fmt.Errorf("gravando arquivos antes de iniciar: %w", err)
+		}
 	}
 	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/start", nil, nil); err != nil {
 		return "", err
 	}
 	return out.Id, nil
+}
+
+// RunOnce roda um container até ele sair e o remove, devolvendo o log e o código de saída.
+func (d *Docker) RunOnce(ctx context.Context, s NodeSpec) (string, int, error) {
+	var out struct{ Id string }
+	body := map[string]any{
+		"Image": s.Image, "Cmd": s.Cmd,
+		"Labels":     map[string]string{"sre-journey": "1"},
+		"HostConfig": map[string]any{"Privileged": s.Privileged, "Binds": s.Binds, "NetworkMode": "none"},
+	}
+	if err := d.do(ctx, "POST", "/containers/create?"+url.Values{"name": {"sj-" + s.Name}}.Encode(), body, &out); err != nil {
+		return "", -1, err
+	}
+	defer d.do(context.Background(), "DELETE", "/containers/"+out.Id+"?force=1", nil, nil)
+	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/start", nil, nil); err != nil {
+		return "", -1, err
+	}
+	var w struct{ StatusCode int }
+	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/wait", nil, &w); err != nil {
+		return "", -1, err
+	}
+	var logs bytes.Buffer
+	if req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/containers/"+out.Id+"/logs?stdout=1&stderr=1", nil); err == nil {
+		if resp, err := d.http.Do(req); err == nil {
+			demux(resp.Body, &logs, &logs)
+			resp.Body.Close()
+		}
+	}
+	return strings.TrimSpace(logs.String()), w.StatusCode, nil
 }
 
 func (d *Docker) RemoveLabeled(ctx context.Context) error {
@@ -165,6 +229,46 @@ func (d *Docker) RemoveLabeled(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// IPDe: o IP do container na primeira rede dele ("" se não tiver).
+func (d *Docker) IPDe(ctx context.Context, id string) string {
+	var out struct {
+		NetworkSettings struct {
+			IPAddress string
+			Networks  map[string]struct{ IPAddress string }
+		}
+	}
+	if d.do(ctx, "GET", "/containers/"+id+"/json", nil, &out) != nil {
+		return ""
+	}
+	if ip := out.NetworkSettings.IPAddress; ip != "" {
+		return ip
+	}
+	for _, n := range out.NetworkSettings.Networks {
+		if n.IPAddress != "" {
+			return n.IPAddress
+		}
+	}
+	return ""
+}
+
+// RemoveNamed remove o container sj-<nome>, se existir.
+func (d *Docker) RemoveNamed(ctx context.Context, name string) error {
+	err := d.do(ctx, "DELETE", "/containers/sj-"+name+"?force=1", nil, nil)
+	if isStatus(err, 404) {
+		return nil
+	}
+	return err
+}
+
+// RemoveVolume apaga um volume nomeado (e o que tem nele).
+func (d *Docker) RemoveVolume(ctx context.Context, name string) error {
+	err := d.do(ctx, "DELETE", "/volumes/"+url.PathEscape(name)+"?force=1", nil, nil)
+	if isStatus(err, 404) {
+		return nil
+	}
+	return err
 }
 
 func (d *Docker) RemoveNetwork(ctx context.Context, name string) error {
@@ -201,6 +305,37 @@ func (d *Docker) PutFile(ctx context.Context, id, dir, name string, data []byte)
 	}
 	q := url.Values{"path": {dir}}
 	return d.do(ctx, "PUT", "/containers/"+id+"/archive?"+q.Encode(), &buf, nil)
+}
+
+// putTree grava arquivos com os diretórios que faltarem (serve em container
+// criado e ainda parado: é como a config chega antes do programa ler).
+func (d *Docker) putTree(ctx context.Context, id string, files map[string]string) error {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	dirs := map[string]bool{}
+	for p, content := range files {
+		p = strings.TrimPrefix(p, "/")
+		parts := strings.Split(p, "/")
+		for i := 1; i < len(parts); i++ {
+			dir := strings.Join(parts[:i], "/") + "/"
+			if !dirs[dir] {
+				dirs[dir] = true
+				if err := tw.WriteHeader(&tar.Header{Name: dir, Typeflag: tar.TypeDir, Mode: 0o755, ModTime: time.Now()}); err != nil {
+					return err
+				}
+			}
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(content)), ModTime: time.Now()}); err != nil {
+			return err
+		}
+		if _, err := tw.Write([]byte(content)); err != nil {
+			return err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	return d.do(ctx, "PUT", "/containers/"+id+"/archive?path=%2F", &buf, nil)
 }
 
 // ---------- exec ----------
@@ -323,4 +458,64 @@ func (d *Docker) Stream(ctx context.Context, id string, line func(string), cmd .
 		line(sc.Text())
 	}
 	return sc.Err()
+}
+
+// ---------- imagens ----------
+
+// ImagePull baixa uma imagem pelo Docker do host (com o proxy e as
+// credenciais dele) e espera o fim.
+func (d *Docker) ImagePull(ctx context.Context, ref string) error {
+	name, tag := ref, "latest"
+	if i := strings.LastIndex(ref, ":"); i > strings.LastIndex(ref, "/") {
+		name, tag = ref[:i], ref[i+1:]
+	}
+	q := url.Values{"fromImage": {name}, "tag": {tag}}
+	return d.do(ctx, "POST", "/images/create?"+q.Encode(), nil, nil)
+}
+
+// ImageSave devolve o tar (formato docker save) das imagens pedidas.
+func (d *Docker) ImageSave(ctx context.Context, refs ...string) (io.ReadCloser, error) {
+	q := url.Values{"names": refs}
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/images/get?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := d.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+		return nil, &DockerError{Status: resp.StatusCode, Msg: strings.TrimSpace(string(msg))}
+	}
+	return resp.Body, nil
+}
+
+// RunStdin executa um comando mandando stdin inteiro e espera o fim.
+func (d *Docker) RunStdin(ctx context.Context, id string, stdin io.Reader, cmd ...string) (string, int, error) {
+	ex, err := d.ExecCreate(ctx, id, ExecOpts{Cmd: cmd, Stdin: true})
+	if err != nil {
+		return "", -1, err
+	}
+	c, br, err := d.ExecAttach(ctx, ex, false)
+	if err != nil {
+		return "", -1, err
+	}
+	defer c.Close()
+	var out, errb bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- demux(br, &out, &errb) }()
+	if _, err := io.Copy(c, stdin); err != nil {
+		return "", -1, err
+	}
+	if cw, ok := c.(interface{ CloseWrite() error }); ok {
+		_ = cw.CloseWrite()
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return out.String(), -1, ctx.Err()
+	}
+	return out.String() + errb.String(), d.execExit(ctx, ex), nil
 }

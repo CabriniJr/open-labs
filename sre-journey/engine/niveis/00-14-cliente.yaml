@@ -1,0 +1,221 @@
+id: linux-cliente
+ato: 0
+ato_titulo: Linux
+ordem: 14
+projeto: plantao-coop
+pedido:
+  de: Cliente da cooperativa
+  texto: 'Oi, a página de vocês só abre no computador de vocês? Aqui de fora não aparece nada.'
+titulo: Cliente e servidor
+briefing: >
+  O servidor que você escreveu está no node-1. Agora ele precisa atender
+  alguém de fora: o node-2 faz o papel do cliente. Suba o servidor, peça a
+  página de outra máquina, leia o código de status, veja como é uma recusa e
+  abra no navegador. Depois disso, a página entra em produção.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 512 }
+  - { nome: node-2, ip: 10.77.0.12, memoria_mb: 256 }
+usa: [servidor-coop]   # o seu main.go, se você tem; senão o desta fase
+arquivos:
+  node-1:
+    site/main.go: |
+      // O servidor da cooperativa: o que você escreveu na fase anterior. Para subir:
+      //
+      //     cd ~/site && go run main.go
+      //
+      package main
+
+      import (
+      	"fmt"
+      	"log"
+      	"net/http"
+      )
+
+      // pagina responde cada pedido. w é onde você escreve a resposta;
+      // r é o pedido (quem pediu, qual caminho, quais cabeçalhos).
+      func pagina(w http.ResponseWriter, r *http.Request) {
+      	fmt.Fprintln(w, "<h1>cooperativa</h1>")
+      }
+
+      func main() {
+      	log.Println("servidor da cooperativa subindo na :8080")
+      	http.HandleFunc("/", pagina)
+      	log.Fatal(http.ListenAndServe(":8080", nil))
+      }
+objetivos:
+  - id: listen
+    texto: Suba o servidor no node-1 (porta 8080)
+    check: { tipo: porta, no: node-1, porta: 8080 }
+  - id: req
+    texto: Do node-2, receba a página do node-1
+    check: { tipo: http, de: node-2, url: 'http://node-1:8080/', status: 200, contem: cooperativa }
+  - id: status
+    texto: Do node-2, veja o código de status da resposta (curl -i)
+    check: { tipo: historico, no: node-2, regex: '^\s*curl\s+(.*\s)?(-\S*[iIv]\S*|--include|--verbose|--head)\b.*node-1' }
+  - id: recusa
+    texto: Do node-2, tente a porta 9090 do node-1, onde ninguém ouve
+    check: { tipo: historico, no: node-2, regex: '^\s*curl\s+.*node-1:9090' }
+  - id: nav
+    texto: Abra http://node-1:8080 no Navegador
+    check: { tipo: navegador, no: node-1, porta: 8080 }
+dicas:
+  - 'No node-1: `cd ~/site && go run main.go &`.'
+  - 'Na aba do node-2: `curl http://node-1:8080/`. Veja a partícula atravessar o cabo.'
+  - '`curl -i http://node-1:8080/` mostra os cabeçalhos; a primeira linha tem o status.'
+  - '`curl http://node-1:9090/` e compare a resposta. Depois, Navegador (área de trabalho) e http://node-1:8080.'
+viewport: rede
+tempo_max: 480
+# o que essa entrega vira em prod (o tycoon): a página da cooperativa
+produto: { nome: Página da cooperativa, demanda: 3, crescimento: 0.05, receita_mil: 0.05, mercado: 25, slo: 0.99 }
+conclusao: >
+  Um processo ouvindo numa porta, um endereço para encontrá-lo e um pacote que
+  atravessa a rede, com um código de status na volta. Todo serviço que você
+  vai subir neste jogo, até um Pod no Kubernetes, é isso, com mais camadas por
+  cima. E a página da cooperativa agora está em produção: abra a Nuvenzinha.
+desbloqueia: 'Desafio: O container por dentro'
+mentor:
+  intro:
+    - 'O servidor é o seu, da fase anterior. Agora quem pede é outra máquina: o **node-2**.'
+    - 'Primeiro sobe o servidor no node-1. Depois troca de aba e vira cliente.'
+  objetivos:
+    listen: 'Anel verde na 8080. Servidor de pé, esperando visita.'
+    req: 'A partícula atravessou o cabo e voltou com a página. Cliente, rede e servidor: o menor sistema distribuído possível.'
+    status: '`HTTP/1.1 200 OK`. Os cabeçalhos são a conversa antes do conteúdo. Monitoramento de verdade olha muito mais o status do que a página.'
+    recusa: 'Recusada, e rápido. A máquina existe e respondeu "não tem ninguém nessa porta". Lembra dessa cara: você vai ver ela mil vezes.'
+    nav: 'Até o seu navegador chegou lá, passando pelo gateway. O monitor no canto do 3D é você.'
+  eventos:
+    listen: 'Opa, {no} abriu a porta :{porta}. O anel no rack é ela.'
+    aceita: '{de} bateu na :{porta} do {no} e alguém atendeu. SYN, SYN-ACK: o aperto de mão do TCP.'
+    recusada: 'Recusada! {de} bateu na :{porta} do {no} e ninguém atendeu. O kernel respondeu RST.'
+  armadilhas:
+    - saida: 'Failed to connect to node-1 port 8080'
+      fala: ['Recusado na 8080: o servidor não está de pé no node-1.', 'Volta na aba do node-1 e confere com `ss -ltnp`. Se não tem nada, `cd ~/site && go run main.go &`.']
+    - cmd: '^\s*curl\s+.*localhost'
+      fala: ['`localhost` é sempre a máquina onde você está. No node-2, `localhost` é o próprio node-2. Pede pelo nome do servidor: `node-1`.']
+    - cmd: '^\s*curl\s+(https?://)?node-1/?\s*$'
+      fala: ['Sem porta, o curl vai na 80. O seu servidor ouve na **8080**: `node-1:8080`.']
+    - saida: '404 page not found'
+      fala: ['404: o servidor respondeu, mas não conhece esse caminho. O seu só registrou o `/`.']
+  perguntas:
+    - pergunta: 'Qual a diferença entre "connection refused" e "timeout"?'
+      resposta:
+        - '**Refused**: a máquina existe e respondeu "não tem ninguém nessa porta". É rápido. A partícula volta vermelha.'
+        - '**Timeout**: ninguém respondeu nada, nem um não. Pode ser firewall, rota errada ou máquina fora do ar. Esse é o chato.'
+    - pergunta: 'Achei uma pasta estranha em /srv. O que é?'
+      resposta:
+        - '`/srv` é onde, por convenção, ficam os dados que a máquina serve. Na prática, é onde todo mundo larga coisa.'
+        - 'Fuça. Com `ls -la /srv` você vê inclusive o que começa com ponto.'
+coletaveis:
+  - id: pinguim
+    no: node-1
+    caminho: /var/log/.pinguim
+    conteudo: |2
+         .--.
+        |o_o |
+        |:_/ |
+       //   \ \
+      (|     | )
+      /'\_   _/`\
+      \___)=(___/
+
+      Quem lê log por diversão merece uma caneca. Esta é preta e amarela.
+manual:
+  - titulo: O cliente pede, o servidor responde (HTTP)
+    links:
+      - titulo: "MDN: An overview of HTTP"
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview
+      - titulo: "MDN: HTTP response status codes"
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
+    anotar:
+      - 'HTTP: pedido (GET /) → resposta com STATUS, cabeçalhos e conteúdo'
+      - '200 ok · 404 caminho não existe · 5xx o servidor falhou'
+      - '`curl -i` mostra o status e os cabeçalhos'
+    texto: |
+      Com o servidor de pé, outra máquina pode pedir uma página. A conversa segue o **HTTP**: o cliente manda um pedido (`GET /`) e o servidor devolve uma resposta com um **código de status**, uns **cabeçalhos** e o conteúdo.
+
+      O código de status diz o que aconteceu:
+
+      - `200 OK`: deu certo, aqui está.
+      - `404 Not Found`: o servidor existe, mas não conhece esse caminho.
+      - `500`, `502`, `503`: o servidor (ou algo atrás dele) falhou. Você vai ver muito isso no Kubernetes.
+
+      O `curl -i` mostra os cabeçalhos junto com o conteúdo, e a primeira linha é o status.
+    snippets:
+      - cmd: curl -i http://node-1:8080/
+        no: node-2
+        saida: |
+          HTTP/1.1 200 OK
+          Date: Thu, 03 Dec 2026 21:12:40 GMT
+          Content-Length: 21
+          Content-Type: text/html; charset=utf-8
+
+          <h1>cooperativa</h1>
+        nota: 'o servidor Go descobriu sozinho que é HTML (`Content-Type`) e mediu o tamanho. O status 200 foi automático'
+  - titulo: Recusado ou sem resposta
+    anotar:
+      - 'refused (rápido) = máquina existe, ninguém na porta'
+      - 'timeout (lento) = ninguém respondeu: rede, firewall, máquina fora'
+      - '"Could not resolve host" = DNS'
+    texto: |
+      Quando não conecta, o **jeito** como falha diz onde está o problema:
+
+      - `Connection refused` (rápido): a máquina existe e respondeu "não tem ninguém nessa porta". O servidor não subiu, caiu, ou está em outra porta.
+      - Fica parado até dar **timeout** (lento): ninguém respondeu nada. A máquina está fora do ar, a rota está errada ou um firewall engoliu o pacote.
+      - `Could not resolve host`: o nome nem virou endereço. É DNS (lembra da fase 8?).
+
+      Diferenciar esses três é metade do diagnóstico de qualquer serviço fora do ar.
+    snippets:
+      - cmd: curl http://node-1:9090/
+        no: node-2
+        saida: "curl: (7) Failed to connect to node-1 port 9090 after 0 ms: Couldn't connect to server"
+        nota: 'o "after 0 ms" é a pista: recusa é instantânea. No viewport, a partícula volta vermelha'
+      - cmd: curl http://node-3:8080/
+        nota: '`Could not resolve host`: nem chegou a tentar conectar, o nome não existe. É DNS, não porta'
+        no: node-2
+        saida: 'curl: (6) Could not resolve host: node-3'
+  - titulo: O navegador também é um cliente
+    anotar:
+      - 'o navegador é outro cliente, mesmo HTTP; entra pelo gateway'
+      - 'página estranha no navegador? `curl -i` mostra o que veio de verdade'
+    texto: |
+      O **Navegador** da área de trabalho roda no seu computador, fora da rede das máquinas. Para chegar no node-1, o pedido entra pelo **gateway** (`10.77.0.1`), a porta de entrada da rede do jogo.
+
+      É o mesmo HTTP do `curl`, só que o navegador desenha o HTML em vez de mostrar o texto. Quando o navegador mostra uma página em branco e você não sabe por quê, o `curl -i` mostra o que veio de verdade.
+    demo:
+      - cmd: 'curl -i localhost:8080'
+        no: node-1
+        saida: |
+          HTTP/1.0 200 OK
+          Server: SimpleHTTP/0.6 Python/3.12.3
+          Date: Fri, 04 Dec 2026 14:25:28 GMT
+          Content-type: text/html; charset=utf-8
+          Content-Length: 267
+        nota: 'é isso que o navegador recebe antes de desenhar: status na primeira linha, cabeçalhos, e o `Content-type: text/html` diz que é página'
+  - titulo: Na nuvem
+    anotar:
+      - 'serviços conversam por HTTP: um é o cliente do outro'
+      - 'status 5xx em cadeia: o erro sobe de quem quebrou até o usuário'
+      - 'health check = um cliente que pergunta "está vivo?" o tempo todo'
+    texto: |
+      Numa empresa, os serviços conversam por HTTP o tempo todo: a loja pede ao carrinho, que pede ao estoque, que pede ao banco. Cada um é **cliente** do próximo. Quando um quebra, o erro sobe pela cadeia: o estoque dá 500, o carrinho devolve 502, o usuário vê a página de erro.
+
+      É por isso que o status importa tanto: é ele que os sistemas de monitoração contam para saber se um serviço está saudável (os seus SLOs vão ser feitos disso). E o Kubernetes também é um cliente: o **health check** pergunta a cada poucos segundos se o seu servidor responde, e tira de circulação quem não responde.
+    demo:
+      - cmd: 'kubectl exec cliente -- curl -s -o /dev/null -w ''%{http_code}\n'' http://web:8080/'
+        no: notebook
+        saida: '200'
+        nota: 'um Pod cliente falando com o serviço `web` pelo nome: só o status, `200`. É assim que um health check pergunta'
+      - cmd: 'kubectl exec cliente -- curl -s -o /dev/null -w ''%{http_code}\n'' http://web:8080/nao-existe'
+        no: notebook
+        saida: '404'
+        nota: '`404`: o servidor respondeu, só não tem essa página. É 4xx, culpa de quem pediu, não 5xx'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'curl http://host:porta/', faz: 'pede a página' }
+  - { cmd: 'curl -i ...', faz: 'mostra status e cabeçalhos' }
+  - { cmd: 'curl -s ... | head', faz: 'sem barra de progresso, só o começo' }
+  - { cmd: '200 / 404 / 5xx', faz: 'ok / caminho não existe / o servidor falhou' }
+  - { cmd: 'Connection refused', faz: 'máquina existe, ninguém na porta (rápido)' }
+  - { cmd: 'timeout', faz: 'ninguém respondeu: rota, firewall, máquina fora' }
+  - { cmd: 'Could not resolve host', faz: 'o nome não virou IP: DNS' }
+  - { cmd: 'localhost', faz: 'sempre a máquina onde você está' }

@@ -1,0 +1,186 @@
+id: linux-ambiente
+ato: 0
+ato_titulo: Linux
+ordem: 7
+projeto: plantao-coop
+pedido:
+  de: Time de produto
+  texto: 'A vitrine precisa trocar de nome e de cor sem ninguém mexer no código. E queremos testar a versão vermelha antes de decidir.'
+titulo: Variáveis de ambiente
+briefing: >
+  O programa da vitrine da cooperativa lê o nome e a cor da loja de variáveis
+  de ambiente, não do código. Descubra o que já existe no ambiente, rode a
+  vitrine como Cooperativa em verde, e depois, sem mudar nada no arquivo,
+  rode de novo em vermelho só para testar.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    vitrine.py: |
+      # a vitrine: a configuração vem do ambiente, não do código
+      import os, sys
+
+      nome = os.environ.get("LOJA_NOME")
+      cor = os.environ.get("LOJA_COR", "cinza")
+      if not nome:
+          sys.exit("erro: faltou a variável LOJA_NOME (o nome da loja)")
+      linha = f"Loja {nome} (cor {cor})"
+      print(linha)
+      open("/root/vitrine.txt", "w").write(linha + "\n")
+objetivos:
+  - id: env
+    texto: Liste as variáveis de ambiente do seu shell
+    check: { tipo: historico, no: node-1, regex: '^\s*(env|printenv)\b' }
+  - id: path
+    texto: Veja onde o shell procura os comandos (o PATH)
+    check: { tipo: historico, no: node-1, regex: '(echo\s+.*\$\{?PATH|printenv\s+PATH|^\s*which\s+\S)' }
+  - id: exporta
+    texto: Exporte LOJA_NOME=Cooperativa
+    check: { tipo: historico, no: node-1, regex: '^\s*export\s+(-\S+\s+)*(\w+=?\S*\s+)*LOJA_NOME\b|^\s*declare\s+-x\s+LOJA_NOME\b' }
+  - id: vitrine
+    texto: Rode a vitrine como Cooperativa, na cor verde
+    check: { tipo: arquivo, no: node-1, caminho: vitrine.txt, regex: 'Cooperativa.*verde' }
+  - id: teste
+    texto: Rode de novo em vermelho, sem mudar o arquivo nem o export
+    check: { tipo: arquivo, no: node-1, caminho: vitrine.txt, regex: 'Cooperativa.*vermelho', depois: vitrine }
+dicas:
+  - '`env` lista tudo; `echo $PATH` mostra uma variável. O `$` lê o valor.'
+  - '`export LOJA_NOME=Cooperativa` (sem espaço em volta do `=`). Sem `export`, o python não enxerga.'
+  - '`export LOJA_COR=verde` e depois `python3 vitrine.py`.'
+  - 'Variável só para um comando: `LOJA_COR=vermelho python3 vitrine.py`.'
+tempo_max: 300
+conclusao: >
+  Variável de ambiente é configuração que o processo herda de quem o criou.
+  O mesmo programa, sem mudar uma linha, vira a loja verde ou a vermelha. Em
+  plataforma, é assim que a mesma imagem roda em teste e em produção: o código
+  é igual, o ambiente muda.
+desbloqueia: 'Desafio: Memória, CPU e disco'
+mentor:
+  intro:
+    - 'Pergunta de entrevista: como a mesma imagem roda em teste e em produção com banco diferente? Resposta: **variável de ambiente**.'
+    - 'Todo processo nasce com uma lista de nome=valor herdada do pai. Dá uma olhada na sua.'
+  objetivos:
+    env: 'Isso tudo o seu bash herdou. HOME, PATH, HOSTNAME... Cada programa que você rodar recebe uma cópia.'
+    path: 'O PATH é a lista de pastas onde o shell procura os comandos, separadas por `:`. Lembra do `./deploy.sh`? A pasta atual não está aí.'
+    exporta: 'Com `export`, a variável vai para os filhos. Sem ele, só o próprio bash vê.'
+    vitrine: 'Verde. E você não abriu o código. É assim que se configura app em produção.'
+    teste: 'Vermelho só naquela execução, e o export continua verde. Variável na frente do comando vale só pra ele: ótimo para testar sem bagunçar o ambiente.'
+  armadilhas:
+    - saida: 'faltou a variável LOJA_NOME'
+      fala: ['O programa não achou o LOJA_NOME no ambiente dele. Ou você não definiu, ou definiu sem `export`.', 'Confere com `echo $LOJA_NOME` e `env | grep LOJA`.']
+    - cmd: '^\s*(export\s+)?[A-Z_]+\s+=|^\s*(export\s+)?[A-Z_]+=\s+\S'
+      fala: ['Sem espaço em volta do `=`. No shell, `NOME = valor` vira um comando chamado NOME. É `NOME=valor`, colado.']
+    - cmd: '^\s*LOJA_\w+=\S+\s*$'
+      fala: ['Assim a variável fica só no seu bash, os filhos não veem. Para o python enxergar, `export` na frente.']
+    - saida: 'cor cinza'
+      fala: ['Cinza é o valor padrão do código: o LOJA_COR não chegou no programa. Exportou ele?']
+  perguntas:
+    - pergunta: 'Por que o export?'
+      resposta:
+        - 'Variável sem export é do shell, como uma anotação dele. Com export, ela entra na lista que todo processo filho recebe ao nascer.'
+        - 'O python é filho do bash. Só enxerga o que foi exportado.'
+    - pergunta: 'Pode pôr senha em variável de ambiente?'
+      resposta:
+        - 'Pode e é comum, o Kubernetes faz isso com Secrets. Mas cuidado: qualquer processo da mesma máquina com permissão vê o ambiente, e ele aparece em log de erro mal feito.'
+        - 'Nunca ponha a senha no código ou no git. No ambiente, vinda de um cofre, é o mínimo.'
+manual:
+  - titulo: O ambiente de um processo
+    links:
+      - titulo: "man7.org: environ(7)"
+        url: https://man7.org/linux/man-pages/man7/environ.7.html
+    anotar:
+      - 'ambiente = lista NOME=valor que o processo herda do pai'
+      - '`env` lista · `echo $NOME` lê uma · `$` = "o valor de"'
+      - 'PATH = pastas onde o shell procura comandos (separadas por `:`)'
+      - '`which cmd` diz de qual pasta o comando vem'
+    texto: |
+      Todo processo nasce com um **ambiente**: uma lista de pares `NOME=valor` que ele herda de quem o criou. O seu `bash` já tem várias: `HOME` (sua casa), `HOSTNAME`, `PATH`.
+
+      - `env` → lista todas
+      - `echo $HOME` → mostra uma (o `$` quer dizer "o valor de")
+
+      O **PATH** é especial: é a lista de pastas onde o shell procura um comando quando você digita só o nome. É por isso que `ls` funciona e `deploy.sh` não (a pasta atual não está no PATH).
+    snippets:
+      - cmd: env
+        nota: 'cada linha é `NOME=valor`: é isso que todo programa que você rodar daqui herda'
+        no: node-1
+        saida: |
+          HOSTNAME=node-1
+          PWD=/root
+          HOME=/root
+          SHLVL=1
+          PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      - cmd: echo $PATH
+        nota: 'as pastas, separadas por `:`, onde o shell procura o comando, na ordem'
+        no: node-1
+        saida: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+      - cmd: which python3
+        no: node-1
+        saida: '/usr/bin/python3'
+        nota: 'o python3 que roda quando você digita python3'
+  - titulo: Definir e passar adiante
+    anotar:
+      - '`NOME=valor` (sem espaço no `=`) só o shell vê'
+      - '`export NOME=valor` os filhos (programas) também veem'
+      - '`NOME=valor cmd` vale só para aquele comando'
+    texto: |
+      - `COR=azul` → cria a variável no shell. Os programas que ele rodar **não** veem.
+      - `export COR=azul` → agora os filhos herdam.
+      - `COR=azul comando` → a variável vale só para aquele comando, e o shell continua como estava.
+
+      Sem espaço em volta do `=`: `COR = azul` o shell entende como um comando chamado `COR`.
+    snippets:
+      - cmd: 'export COR=azul; bash -c ''echo o filho vê $COR'''
+        nota: 'o `bash -c` é outro processo e mesmo assim viu `azul`: o `export` passa para os filhos'
+        no: node-1
+        saida: 'o filho vê azul'
+      - cmd: 'X=1 bash -c ''echo só ali $X''; echo "depois: $X"'
+        no: node-1
+        saida: |
+          só ali 1
+          depois:
+        nota: 'a variável na frente do comando morreu com ele'
+  - titulo: Configuração fora do código
+    links:
+      - titulo: "The Twelve-Factor App: Config"
+        url: https://12factor.net/config
+    anotar:
+      - 'o código lê `os.environ.get("NOME", padrão)`'
+      - 'mesmo programa + ambiente diferente = comportamento diferente'
+    texto: |
+      O `vitrine.py` não tem o nome da loja escrito dentro: ele lê `LOJA_NOME` e `LOJA_COR` do ambiente (`os.environ.get`). Se faltar o nome, ele para com um erro claro; se faltar a cor, usa cinza.
+
+      Isso separa o **código** (igual em todo lugar) da **configuração** (muda por ambiente).
+    snippets:
+      - cmd: python3 vitrine.py
+        no: node-1
+        saida: 'erro: faltou a variável LOJA_NOME (o nome da loja)'
+        nota: 'o programa avisa o que falta: é o que todo serviço deveria fazer'
+  - titulo: Na nuvem
+    anotar:
+      - 'mesma imagem em teste e prod; muda só o ambiente (12-factor)'
+      - 'k8s: `env:` no Pod, valores de ConfigMap (config) e Secret (senha)'
+      - 'app que não sobe: primeiro confira se a variável chegou'
+    texto: |
+      Na nuvem, a regra é **uma imagem, vários ambientes**: o mesmo container roda em teste e em produção, e o que muda é o ambiente (endereço do banco, nível de log, nome da loja). É um dos princípios do "12-factor app".
+
+      No Kubernetes você define as variáveis no `env:` do Pod, com valores que vêm de um **ConfigMap** (configuração comum) ou de um **Secret** (senhas e tokens). E o erro mais comum de app que não sobe depois de um deploy? Variável que faltou. Igual ao `faltou a variável LOJA_NOME` de hoje.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- env | grep LOJA'
+        no: notebook
+        saida: |
+          LOJA_MODO=prod
+          LOJA_NOME=Cooperativa
+        nota: 'o mesmo `env | grep` de hoje, num Pod da firma: as variáveis chegaram de um ConfigMap'
+      - cmd: 'kubectl get configmap loja-config -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'prod'
+        nota: '`prod` aqui; no ambiente de teste o mesmo ConfigMap diz `teste`. A imagem é a mesma'
+cola:
+  - { cmd: 'env / printenv', faz: 'todas as variáveis do ambiente' }
+  - { cmd: 'echo $NOME', faz: 'o valor de uma variável' }
+  - { cmd: 'export NOME=valor', faz: 'define e passa para os programas filhos' }
+  - { cmd: 'NOME=valor cmd', faz: 'só para aquele comando' }
+  - { cmd: 'unset NOME', faz: 'apaga a variável' }
+  - { cmd: 'echo $PATH / which cmd', faz: 'onde o shell procura / de onde vem o comando' }
+  - { cmd: 'env | grep LOJA', faz: 'confere se a variável chegou' }

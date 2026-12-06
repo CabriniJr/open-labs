@@ -9,6 +9,9 @@ import { yaml } from '@codemirror/lang-yaml';
 import { markdown } from '@codemirror/lang-markdown';
 import { json } from '@codemirror/lang-json';
 import { python } from '@codemirror/lang-python';
+import { go } from '@codemirror/lang-go';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { clienteLSP, fecharLSP, lspDe } from './lsp';
 import { api, useWorld } from '../world';
 import { IFile, IFileCode, IFolder, IFolderUp, IComputer } from './xp/icons';
 
@@ -21,6 +24,7 @@ function langFor(path: string) {
     case 'md': return markdown();
     case 'json': return json();
     case 'py': return python();
+    case 'go': return go();
     default: return [];
   }
 }
@@ -51,23 +55,41 @@ const classicTheme = EditorView.theme({
   '.cm-matchingBracket': { backgroundColor: '#d8e6ff', outline: '1px solid #9db8e8' },
 }, { dark: false });
 
+// Modo escuro: o One Dark, com a mesma fonte. Fica guardado no navegador.
+const TEMA = 'sj-editor-tema';
+const darkExtra = EditorView.theme({
+  '&': { height: '100%', fontSize: '13px' },
+  '.cm-scroller': { fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', lineHeight: '1.45' },
+}, { dark: true });
+const temaDe = (escuro: boolean) => (escuro ? [oneDark, darkExtra] : [classicTheme, syntaxHighlighting(classic)]);
+
 type Entry = { name: string; dir: boolean };
 
 // O editor grava DENTRO da máquina (API de arquivos do Docker), não no seu
 // disco: é o mesmo arquivo que o terminal enxerga.
-export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRefObject<EditorCmd | null>; onMsg: (m: string) => void }) {
+/** `pronto`: quem manda se a máquina está de pé (a sandbox não é fase: não segue o status da fase). */
+export function Editor({ nodes, cmd, onMsg, pronto }: { nodes: string[]; cmd: MutableRefObject<EditorCmd | null>; onMsg: (m: string) => void; pronto?: boolean }) {
   const snap = useWorld();
   const [node, setNode] = useState(nodes[0] ?? '');
   const [dir, setDir] = useState('/root');
   const [addr, setAddr] = useState('/root');
   const [entries, setEntries] = useState<Entry[]>([]);
+  // como o Explorer da época: ocultos só aparecem se você pedir (no terminal,
+  // `ls -a`). É parte do jogo achar o que está escondido.
+  const [hidden, setHidden] = useState(false);
   const [file, setFile] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const lang = useRef(new Compartment());
+  const tema = useRef(new Compartment());
+  const lsp = useRef(new Compartment());
+  const [escuro, setEscuro] = useState(() => localStorage.getItem(TEMA) === 'escuro');
+  // o que o servidor de linguagem está fazendo com o arquivo aberto
+  const [lspEstado, setLspEstado] = useState<'' | 'ligando' | 'ok' | 'fora'>('');
+  const aberto = useRef<string | null>(null);
   const saveRef = useRef<() => void>(() => {});
-  const ready = snap.status === 'running';
+  const ready = pronto ?? snap.status === 'running';
   const err = (e: unknown) => onMsg(String((e as Error).message || e));
 
   useEffect(() => { if (!nodes.includes(node) && nodes[0]) setNode(nodes[0]); }, [nodes, node]);
@@ -85,7 +107,7 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
       state: EditorState.create({
         doc: '',
         extensions: [
-          basicSetup, classicTheme, syntaxHighlighting(classic), lang.current.of([]),
+          basicSetup, tema.current.of(temaDe(escuro)), lang.current.of([]), lsp.current.of([]),
           Prec.highest(keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { saveRef.current(); return true; } }])),
           EditorView.updateListener.of((u) => { if (u.docChanged) setDirty(true); }),
         ],
@@ -94,13 +116,37 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
     return () => view.current?.destroy();
   }, []);
 
+  useEffect(() => {
+    localStorage.setItem(TEMA, escuro ? 'escuro' : 'claro');
+    view.current?.dispatch({ effects: tema.current.reconfigure(temaDe(escuro)) });
+  }, [escuro]);
+
+  // fase acabou ou trocou: as máquinas (e os gopls dentro delas) somem
+  useEffect(() => {
+    if (ready) return;
+    fecharLSP();
+    view.current?.dispatch({ effects: lsp.current.reconfigure([]) });
+    setLspEstado('');
+  }, [ready, snap.level?.id]);
+
   async function openFile(path: string) {
     try {
       const text = await api.read(node, path);
       const v = view.current!;
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, effects: lang.current.reconfigure(langFor(path)) });
+      // primeiro o texto novo sem LSP; o plugin entra depois, já com o documento certo
+      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, effects: [lang.current.reconfigure(langFor(path)), lsp.current.reconfigure([])] });
       setFile(path); setDirty(false); onMsg(`${node}:${path} aberto`);
+      aberto.current = `${node}:${path}`;
       v.focus();
+      const id = lspDe(path);
+      setLspEstado(id ? 'ligando' : '');
+      if (id) {
+        clienteLSP(node, id).then((client) => {
+          if (aberto.current !== `${node}:${path}`) return;
+          v.dispatch({ effects: lsp.current.reconfigure(client.plugin(`file://${path}`, id)) });
+          setLspEstado('ok');
+        }).catch(() => { if (aberto.current === `${node}:${path}`) setLspEstado('fora'); });
+      }
     } catch (e) { err(e); }
   }
 
@@ -126,7 +172,7 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
   const fname = file?.split('/').pop();
 
   return (
-    <div className="xp-editor">
+    <div className={`xp-editor${escuro ? ' escuro' : ''}`}>
       <div className="xp-addr">
         <label><IComputer s={14} />
           <select value={node} onChange={(e) => { setNode(e.target.value); setFile(null); setDir('/root'); }} title="máquina">
@@ -139,10 +185,12 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
       </div>
       <div className="xp-ed-main">
         <div className="xp-tree">
-          <div className="xp-tree-h">Pastas e arquivos</div>
+          <div className="xp-tree-h">Pastas e arquivos
+            <label className="xp-tree-opt" title="Arquivos que começam com ponto"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> ocultos</label>
+          </div>
           <div className="xp-tree-list">
             {parent && <div className="xp-te" onClick={() => setDir(parent)}><IFolderUp /> ..</div>}
-            {entries.map((e) => (
+            {entries.filter((e) => hidden || !e.name.startsWith('.')).map((e) => (
               <div key={e.name} className={`xp-te${file === join(e.name) ? ' on' : ''}${e.name.startsWith('.') ? ' hidden' : ''}`}
                 onClick={() => (e.dir ? setDir(join(e.name)) : openFile(join(e.name)))} title={join(e.name)}>
                 {e.dir ? <IFolder /> : codeExt.test(e.name) ? <IFileCode /> : <IFile />} <span>{e.name}</span>
@@ -157,6 +205,10 @@ export function Editor({ nodes, cmd, onMsg }: { nodes: string[]; cmd: MutableRef
               {file ? <><IFileCode s={14} /> {fname}{dirty && ' *'}</> : 'sem arquivo'}
             </span>
             <span className="xp-doctabs-path">{file ? `${node}:${file}` : ''}</span>
+            {lspEstado && <span className={`xp-lsp ${lspEstado}`} title={lspEstado === 'ok' ? 'gopls ligado: erros enquanto digita, Ctrl+Espaço completa, passe o mouse para ver a documentação, F12 vai para a definição' : lspEstado === 'ligando' ? 'ligando o gopls dentro da máquina…' : 'o gopls não respondeu (a imagem das máquinas é antiga?)'}>
+              {lspEstado === 'ok' ? '● Go · gopls' : lspEstado === 'ligando' ? '○ gopls…' : '× sem gopls'}
+            </span>}
+            <button className="xp-tema" onClick={() => setEscuro((e) => !e)} title={escuro ? 'Voltar ao tema claro' : 'Modo escuro'}>{escuro ? '☀' : '🌙'}</button>
           </div>
           <div className="xp-code">
             <div className="cm" ref={host} style={{ visibility: file ? 'visible' : 'hidden' }} />

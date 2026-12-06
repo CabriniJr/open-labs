@@ -1,0 +1,188 @@
+id: k8s-03-deployment
+ato: 1
+ato_titulo: Kubernetes
+ordem: 2
+projeto: loja-no-cluster
+pedido:
+  de: Marcão
+  texto: 'A loja caiu porque um processo morreu e ninguém viu. No cluster isso não pode acontecer: três cópias, e quero ver uma morrer e voltar sozinha.'
+titulo: Deployment e réplicas
+briefing: >
+  No Linux você subia um processo e, se ele morria, ficava morto. No
+  Kubernetes você descreve o que quer ("três cópias deste programa") e o
+  cluster corre atrás. Crie um Deployment, escale, mate um Pod com as próprias
+  mãos e veja ele voltar sozinho.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+objetivos:
+  - id: fixa
+    texto: Crie o namespace loja e fixe o kubectl nele (contexto sj)
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: deploy
+    texto: Crie o Deployment web com a imagem do jogo
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, replicas: 1 }
+  - id: arvore
+    texto: Veja o Deployment, o ReplicaSet e o Pod numa listagem só
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(\S+,)+\S+|^\s*kubectl\s+get\s+all\b' }
+  - id: escala
+    texto: Escale o web para 3 réplicas
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, replicas: 3, desejadas: 3 }
+  - id: mata
+    texto: Apague um dos Pods do web
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+delete\s+(pods?|po)(/|\s+)web-' }
+  - id: volta
+    texto: Confira que o ReplicaSet repôs o Pod (3 prontos de novo)
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, replicas: 3, desejadas: 3, depois: mata }
+dicas:
+  - '`kubectl config use-context sj`, `kubectl create namespace loja` e `kubectl config set-context --current --namespace=loja`.'
+  - '`kubectl create deployment web --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80`'
+  - '`kubectl get deploy,rs,pods` mostra os três níveis. `kubectl scale deployment web --replicas=3`.'
+  - 'Copie o nome de um Pod do `kubectl get pods` e rode `kubectl delete pod <nome>`. Depois, `kubectl get pods` de novo.'
+tempo_max: 600
+desbloqueia: 'Desafio: Configuração e segredos'
+conclusao: >
+  Você não subiu processo nenhum: você declarou quantos queria, e um
+  controller fechou a diferença, até quando você apagou um Pod. Isso é o
+  coração do Kubernetes: estado desejado, estado atual e um laço que
+  reconcilia os dois. É também por que não se cria Pod solto na mão.
+mentor:
+  intro:
+    - 'Lembra do `sleep &` e do `kill`? Processo morto ficava morto. Aqui não.'
+    - 'Hoje você vai criar um **Deployment**, pedir três cópias e depois tentar matar uma. Spoiler: não vai conseguir.'
+    - 'Primeiro o de sempre: contexto e namespace. Isso aqui você já sabe.'
+  objetivos:
+    fixa: 'Dentro da loja, vazia. Agora enche.'
+    deploy: 'Olha a árvore: o Deployment criou um **ReplicaSet**, que criou o **Pod**. Três objetos de um comando só.'
+    arvore: 'Os nomes contam a história: `web` → `web-6d8f9c7b5` → `web-6d8f9c7b5-x2kqp`. O filho carrega o nome do pai.'
+    escala: 'Você mudou um número e o ReplicaSet correu atrás. Isso é reconciliação: estado desejado, estado atual, e alguém fechando a diferença.'
+    mata: 'Assassino. Agora olha o viewport, rápido.'
+    volta: 'Voltou, com outro nome e outro IP. O ReplicaSet viu 2 onde devia ter 3 e criou um. Por isso ninguém guarda IP de Pod.'
+  armadilhas:
+    - saida: 'no objects passed to create|required flag\(s\) "image" not set|error: exactly one NAME is required'
+      fala: ['Faltou parte do comando. O formato é `kubectl create deployment NOME --image=IMAGEM -- COMANDO`.']
+    - saida: 'ErrImagePull|ImagePullBackOff'
+      fala: ['O cluster não conseguiu baixar a imagem: aqui não tem internet. A que já está no nó é `docker.io/sre-journey/node:0.1`, com esse nome exato.']
+    - saida: 'deployments.apps "web" already exists'
+      fala: ['O web já existe. Pra mudar quantas cópias, não recria: `kubectl scale`.']
+    - cmd: '^\s*kubectl\s+run\b'
+      fala: ['`kubectl run` cria um **Pod solto**, sem ReplicaSet nenhum tomando conta. Se ele morrer, morreu. Pra hoje, é `create deployment`.']
+    - saida: 'pods? "[^"]+" not found'
+      fala: ['Esse Pod não existe, ou já foi substituído. O nome muda a cada Pod novo: pega o atual no `kubectl get pods`.']
+  perguntas:
+    - pergunta: 'Por que três objetos pra subir uma coisa só?'
+      resposta:
+        - 'Cada um cuida de uma coisa. O Pod roda. O ReplicaSet garante quantos. O Deployment troca de versão sem derrubar tudo.'
+        - 'Muda a imagem do Deployment e olha: nasce um ReplicaSet novo e o velho vai a zero. É o rollout.'
+    - pergunta: 'E se eu apagar o ReplicaSet?'
+      resposta:
+        - 'O Deployment cria outro. Cada nível é vigiado pelo de cima. Quem manda de verdade é o Deployment.'
+        - 'Pra parar tudo de vez, é `kubectl delete deployment web`, ou escalar pra zero.'
+manual:
+  - titulo: Deployment, ReplicaSet e Pod
+    links:
+      - titulo: "Kubernetes: Deployments"
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+      - titulo: "Kubernetes: Pods"
+        url: https://kubernetes.io/docs/concepts/workloads/pods/
+    anotar:
+      - 'Pod = o programa rodando (1+ containers, 1 IP)'
+      - 'Deployment → ReplicaSet → Pod (dono → filho; o nome carrega o do pai)'
+      - '`kubectl create deployment NOME --image=IMG -- CMD`'
+      - '`kubectl get deploy,rs,pods` mostra os três'
+    texto: |
+      O programa roda num **Pod** (um ou mais containers juntos, com um IP). Mas ninguém cria Pod na mão: se ele morre, morre.
+
+      Você cria um **Deployment**, que diz "quero N cópias deste container". Ele cria um **ReplicaSet**, que cuida de manter exatamente N **Pods** vivos. Mata um Pod e o ReplicaSet sobe outro. Muda a imagem e o Deployment cria um ReplicaSet novo e troca os Pods aos poucos.
+
+      Na árvore do viewport isso aparece da esquerda para a direita: dono → filho.
+
+      O cluster do jogo **não tem internet**: a imagem `docker.io/sre-journey/node:0.1` já está no nó. Tudo depois do `--` é o comando que o container roda.
+    snippets:
+      - cmd: kubectl create deployment ola --image=docker.io/sre-journey/node:0.1 -- python3 -m http.server 80
+        no: estacao
+        saida: deployment.apps/ola created
+        nota: 'na fase, o nome é `web` em vez de `ola`'
+      - cmd: kubectl get deploy,rs,pods
+        no: estacao
+        saida: |
+          NAME                  READY   UP-TO-DATE   AVAILABLE
+          deployment.apps/ola   1/1     1            1
+          NAME                            DESIRED   CURRENT   READY
+          replicaset.apps/ola-6d8f9c7b5   1         1         1
+          NAME                      READY   STATUS    RESTARTS
+          pod/ola-6d8f9c7b5-x2kqp   1/1     Running   0
+        nota: 'repare nos nomes: o Pod carrega o nome do ReplicaSet, que carrega o do Deployment'
+      - cmd: kubectl scale deployment ola --replicas=3
+        no: estacao
+        saida: deployment.apps/ola scaled
+        nota: 'só muda o número desejado; o ReplicaSet corre atrás. `kubectl get pods -w` mostra eles nascendo'
+  - titulo: Estado desejado e reconciliação
+    links:
+      - titulo: "Kubernetes: Controllers"
+        url: https://kubernetes.io/docs/concepts/architecture/controller/
+    anotar:
+      - 'você declara o DESEJADO; o controller fecha a diferença com o ATUAL'
+      - 'apagou um Pod? o ReplicaSet cria outro, com nome e IP novos'
+      - '`kubectl scale deployment X --replicas=3`; nunca Pod solto na mão'
+    texto: |
+      No Linux você dava **ordens**: "roda isso", "mata aquilo". No Kubernetes você escreve **o que quer** ("3 cópias do web") e o cluster guarda isso como o **estado desejado**.
+
+      Um **controller** (aqui, o do ReplicaSet) fica num laço eterno:
+
+      - olha o estado **atual** (quantos Pods existem de verdade);
+      - compara com o **desejado**;
+      - age para fechar a diferença (cria ou apaga Pods).
+
+      Por isso matar um Pod não adianta: o controller vê 2 onde deveria ter 3 e cria outro, com nome novo e IP novo. E por isso ninguém fala com um Pod pelo IP dele, assunto da próxima fase.
+    snippets:
+      - cmd: kubectl delete pod web-6d8f9c7b5-x2kqp
+        nota: 'apagou um Pod; um `get pods` logo depois mostra outro nascendo com nome novo'
+        no: estacao
+        saida: pod "web-6d8f9c7b5-x2kqp" deleted
+      - cmd: kubectl get pods
+        no: estacao
+        saida: |
+          NAME                  READY   STATUS    RESTARTS   AGE
+          web-6d8f9c7b5-7mzlq   1/1     Running   0          4m
+          web-6d8f9c7b5-q9w2d   1/1     Running   0          4m
+          web-6d8f9c7b5-tz8nk   1/1     Running   0          3s
+        nota: 'o de 3 segundos (AGE) é o substituto. `kubectl get pods -w` mostra a troca ao vivo'
+  - titulo: Em produção
+    anotar:
+      - 'mudou o Pod (imagem, env)? o Deployment cria um ReplicaSet novo'
+      - 'o ReplicaSet velho fica com 0: é por ele que se volta (rollback)'
+    marcao: 'Agora o que acontece num deploy de verdade. Olha os ReplicaSets.'
+    texto: |
+      Em produção, ninguém mexe em Pod: muda o **Deployment** (a imagem, uma variável) e ele faz a troca sozinho. Cada mudança no modelo do Pod gera um **ReplicaSet novo**, que sobe os Pods novos, enquanto o antigo desce para zero.
+
+      O ReplicaSet antigo não é apagado: ele é o histórico. Voltar uma versão (o **rollback**) é o Deployment subir de novo um ReplicaSet que já existe. Você vai usar isso no projeto de release.
+    demo:
+      - cmd: 'kubectl set env deploy/web VERSAO=2'
+        no: notebook
+        saida: 'deployment.apps/web env updated'
+        nota: 'mudei uma variável do Pod: isso é uma versão nova para o Deployment'
+      - cmd: 'kubectl get rs -l app=web'
+        no: notebook
+        saida: |
+          NAME             DESIRED   CURRENT   READY   AGE
+          web-5b9cbc9d67   0         0         0       2m57s
+          web-8f698bd55    2         2         2       15s
+        nota: 'dois ReplicaSets: o velho com 0, o novo com 2. A troca foi aos poucos, sem derrubar'
+      - cmd: 'kubectl rollout history deploy/web'
+        no: notebook
+        saida: |
+          deployment.apps/web 
+          REVISION  CHANGE-CAUSE
+          1         <none>
+          2         <none>
+        nota: 'cada revisão é um ReplicaSet guardado: é para lá que um rollback volta'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl create deployment nome --image=img -- cmd', faz: 'cria o Deployment' }
+  - { cmd: 'kubectl get deploy,rs,pods', faz: 'os três níveis numa listagem' }
+  - { cmd: 'kubectl scale deployment nome --replicas=3', faz: 'muda quantas cópias' }
+  - { cmd: 'kubectl get pods -w', faz: 'acompanha ao vivo' }
+  - { cmd: 'kubectl delete pod nome', faz: 'o ReplicaSet repõe' }
+  - { cmd: 'kubectl get pods -o wide', faz: 'com IP e máquina de cada Pod' }
+  - { cmd: 'kubectl delete deployment nome', faz: 'apaga de vez (Pods juntos)' }

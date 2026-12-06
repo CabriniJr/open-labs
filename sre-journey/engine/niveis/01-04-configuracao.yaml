@@ -1,0 +1,226 @@
+id: k8s-06-configuracao
+ato: 1
+ato_titulo: Kubernetes
+ordem: 4
+projeto: loja-no-cluster
+pedido:
+  de: Time de pagamentos
+  texto: 'O token do gateway de pagamento não pode ficar no código nem no Git. A vitrine nova já espera configuração e segredo: falta criar os dois.'
+titulo: Configuração e segredos
+briefing: >
+  A vitrine da loja lê o nome, a cor e o token de pagamento de variáveis de
+  ambiente, igual à vitrine do Linux. No cluster, essas variáveis vêm de um
+  ConfigMap (configuração) e de um Secret (segredos). O vitrine.yaml já
+  aponta para os dois, mas ninguém criou eles. Faça a vitrine subir verde,
+  descubra o que o Secret esconde de verdade e depois troque a cor para azul
+  sem mexer no manifesto.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+arquivos:
+  estacao:
+    vitrine.yaml: |
+      # A vitrine: a configuração vem do ConfigMap loja-config e o token do
+      # Secret loja-segredo. O código é o mesmo em teste e em produção.
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: vitrine
+        namespace: loja
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: vitrine }
+        template:
+          metadata:
+            labels: { app: vitrine }
+          spec:
+            containers:
+              - name: vitrine
+                image: docker.io/sre-journey/node:0.1
+                envFrom:
+                  - configMapRef: { name: loja-config }    # vira LOJA_NOME, LOJA_COR...
+                  - secretRef: { name: loja-segredo }      # vira PAGAMENTO_TOKEN
+                ports: [{ containerPort: 80 }]
+                command: [python3, -c]
+                args:
+                  - |
+                    import os, sys, http.server
+                    nome = os.environ.get("LOJA_NOME")
+                    cor = os.environ.get("LOJA_COR", "cinza")
+                    token = os.environ.get("PAGAMENTO_TOKEN")
+                    if not nome:
+                        sys.exit("erro: faltou LOJA_NOME")
+                    pag = "configurado" if token else "FALTANDO"
+                    print(f"vitrine: Loja {nome} (cor {cor}), pagamento {pag}", flush=True)
+                    class H(http.server.BaseHTTPRequestHandler):
+                        def do_GET(self):
+                            self.send_response(200)
+                            self.end_headers()
+                            self.wfile.write(f"Loja {nome} (cor {cor})\n".encode())
+                    http.server.HTTPServer(("", 80), H).serve_forever()
+objetivos:
+  - id: aplica
+    texto: Aplique o vitrine.yaml e fixe o kubectl no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: config
+    texto: Crie o ConfigMap loja-config com LOJA_NOME=Cooperativa e LOJA_COR=verde
+    check: { tipo: api, caminho: /api/v1/namespaces/loja/configmaps/loja-config, regex: '"LOJA_COR":\s*"verde"(?s:.*)"LOJA_NOME":\s*"Cooperativa"' }
+  - id: segredo
+    texto: Crie o Secret loja-segredo com PAGAMENTO_TOKEN
+    check: { tipo: api, caminho: /api/v1/namespaces/loja/secrets/loja-segredo, regex: '"PAGAMENTO_TOKEN"' }
+  - id: noar
+    texto: A vitrine no ar, com o pagamento configurado
+    check: { tipo: logs, namespace: loja, seletor: app=vitrine, regex: 'Cooperativa \(cor verde\), pagamento configurado' }
+  - id: base64
+    texto: Leia o token guardado no Secret (e veja que não é segredo nenhum)
+    check: { tipo: historico, no: estacao, regex: 'base64\s+(-d|--decode)\b' }
+  - id: azul
+    texto: Troque a cor para azul e faça a vitrine enxergar a mudança
+    check: { tipo: logs, namespace: loja, seletor: app=vitrine, regex: 'Cooperativa \(cor azul\)', depois: noar }
+dicas:
+  - '`kubectl get pods`: o Pod está em CreateContainerConfigError. O `describe` diz qual ConfigMap falta.'
+  - '`kubectl create configmap loja-config --from-literal=LOJA_NOME=Cooperativa --from-literal=LOJA_COR=verde`'
+  - '`kubectl create secret generic loja-segredo --from-literal=PAGAMENTO_TOKEN=tk_123`. Para ler: `kubectl get secret loja-segredo -o jsonpath=''{.data.PAGAMENTO_TOKEN}'' | base64 -d`.'
+  - '`kubectl edit configmap loja-config` (ou apague e crie de novo) e depois `kubectl rollout restart deployment vitrine`: variável de ambiente só é lida quando o processo nasce.'
+tempo_max: 600
+conclusao: >
+  ConfigMap é configuração, Secret é configuração sensível, e os dois chegam
+  ao container como variável de ambiente (ou arquivo). O Secret só está em
+  base64, que qualquer um desfaz: quem protege é a permissão de quem pode ler.
+  E variável de ambiente só é lida quando o processo nasce: mudou o ConfigMap,
+  reinicie os Pods.
+desbloqueia: 'Fase 5: Limites de memória'
+mentor:
+  intro:
+    - 'Lembra da vitrine do Linux, que lia o nome e a cor do ambiente? Ela veio para o cluster.'
+    - 'Só que aqui ninguém digita `export`. Quem entrega as variáveis é o Kubernetes, lendo um **ConfigMap** e um **Secret**. Aplica o manifesto e olha o que acontece.'
+  objetivos:
+    aplica: 'Aplicado. Agora olha o STATUS do Pod: ele nem chegou a rodar.'
+    config: 'ConfigMap criado. Repara que ninguém mexeu no Pod: o kubelet tenta de novo sozinho.'
+    segredo: 'Secret criado. Agora o kubelet tem tudo o que o manifesto pediu.'
+    noar: 'Vitrine verde, pagamento configurado. Mesmo código do Linux, configuração vinda do cluster.'
+    base64: 'Viu? O token estava ali, em base64. Isso não é criptografia, é só um jeito de guardar texto. Quem pode ler Secret lê todos: por isso a permissão de ler Secrets é a mais vigiada do cluster.'
+    azul: 'Azul. E repara: só mudar o ConfigMap não bastou, o Pod precisou nascer de novo. Variável de ambiente é lida uma vez, no começo.'
+  armadilhas:
+    - saida: 'CreateContainerConfigError'
+      boa: true
+      fala: ['Esse STATUS quer dizer: o container nem foi criado, porque falta algo que o manifesto pede.', 'O `kubectl describe pod` diz exatamente o quê, lá nos eventos do fim.']
+    - saida: 'configmap "loja-config" not found|secret "loja-segredo" not found'
+      boa: true
+      fala: ['Aí está: o manifesto aponta para um ConfigMap e um Secret que ninguém criou. Cria os dois com os nomes exatos.']
+    - cmd: 'kubectl\s+(delete|edit)\s+(pods?|po)\b'
+      fala: ['Não é o Pod que está errado, é o que ele lê. Mexe no ConfigMap; depois reinicia o Deployment inteiro com `rollout restart`.']
+  perguntas:
+    - pergunta: 'Qual a diferença entre ConfigMap e Secret?'
+      resposta:
+        - 'Quase só a intenção. Os dois guardam pares chave-valor. O Secret é guardado em base64 e o Kubernetes trata com mais cuidado: permissão separada, pode ser cifrado no etcd.'
+        - 'Regra prática: se vazar e der problema (senha, token, chave), é Secret. O resto é ConfigMap.'
+    - pergunta: 'Por que mudar o ConfigMap não muda o Pod?'
+      resposta:
+        - 'Porque a variável de ambiente é copiada para o processo quando ele nasce, igual ao `export` no Linux. Mudar depois não alcança quem já está rodando.'
+        - '`kubectl rollout restart deployment vitrine` cria Pods novos, um por vez, e eles leem o valor novo. ConfigMap montado como arquivo atualiza sozinho, mas o app precisa reler.'
+manual:
+  - titulo: ConfigMap, a configuração no cluster
+    links:
+      - titulo: "Kubernetes: ConfigMaps"
+        url: https://kubernetes.io/docs/concepts/configuration/configmap/
+    anotar:
+      - 'ConfigMap = pares chave-valor de configuração, num namespace'
+      - '`kubectl create configmap NOME --from-literal=CHAVE=valor`'
+      - 'no Pod: `envFrom: - configMapRef: { name: NOME }` vira variáveis'
+    texto: |
+      No Linux você fez `export LOJA_COR=verde` antes de rodar a vitrine. No cluster ninguém digita nada: o **ConfigMap** guarda a configuração (pares chave-valor) e o Kubernetes entrega para o container quando ele nasce.
+
+      No manifesto, `envFrom` com `configMapRef` transforma cada chave do ConfigMap numa variável de ambiente. É a regra de ouro da nuvem: **a mesma imagem** em teste e em produção, com ConfigMaps diferentes.
+
+      Se o manifesto aponta para um ConfigMap que não existe, o container nem é criado: o Pod fica em **CreateContainerConfigError**, e o `describe` diz o que falta.
+    snippets:
+      - cmd: kubectl get pods
+        nota: '`CreateContainerConfigError`: o Pod pede um ConfigMap ou Secret que não existe'
+        no: estacao
+        saida: |
+          NAME                       READY   STATUS                       RESTARTS   AGE
+          vitrine-7d9c5b6f4b-xk2lp   0/1     CreateContainerConfigError   0          20s
+      - cmd: kubectl create configmap loja-config --from-literal=LOJA_NOME=Cooperativa --from-literal=LOJA_COR=verde
+        nota: 'cada `--from-literal` vira uma chave do ConfigMap'
+        no: estacao
+        saida: 'configmap/loja-config created'
+  - titulo: Secret, e por que base64 não é segredo
+    links:
+      - titulo: "Kubernetes: Secrets"
+        url: https://kubernetes.io/docs/concepts/configuration/secret/
+      - titulo: "Kubernetes: Good practices for Secrets"
+        url: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+    anotar:
+      - '`kubectl create secret generic NOME --from-literal=CHAVE=valor`'
+      - 'no Pod: `envFrom: - secretRef: { name: NOME }`'
+      - 'Secret fica em base64: `... -o jsonpath=''{.data.CHAVE}'' | base64 -d` lê'
+      - 'quem protege o Secret é a permissão (RBAC), não o base64'
+    texto: |
+      O **Secret** é igual ao ConfigMap, mas para o que não pode vazar: senha, token, chave. O `secretRef` faz o mesmo papel do `configMapRef`.
+
+      Pegadinha importante: o valor fica guardado em **base64**, que é só uma forma de escrever bytes como texto. Qualquer um que consiga ler o Secret desfaz com `base64 -d`. Quem protege de verdade é **quem tem permissão de ler Secrets** no cluster (você vê isso mais adiante, com RBAC).
+    snippets:
+      - cmd: kubectl create secret generic loja-segredo --from-literal=PAGAMENTO_TOKEN=tk_123
+        nota: 'igual ao ConfigMap, mas guardado em base64 e com permissão separada'
+        no: estacao
+        saida: 'secret/loja-segredo created'
+      - cmd: kubectl get secret loja-segredo -o jsonpath='{.data.PAGAMENTO_TOKEN}'; echo
+        no: estacao
+        saida: 'dGtfMTIz'
+        nota: 'parece embaralhado, mas não é: `echo dGtfMTIz | base64 -d` dá tk_123'
+  - titulo: Mudou a configuração? O Pod precisa nascer de novo
+    anotar:
+      - 'variável de ambiente é lida quando o processo nasce'
+      - 'mudou o ConfigMap → `kubectl rollout restart deployment NOME`'
+      - '`kubectl edit configmap NOME` abre no editor (ou apague e crie de novo)'
+    texto: |
+      Igual no Linux: o ambiente é copiado para o processo quando ele nasce. Mudar o ConfigMap depois **não** muda a variável de quem já está rodando.
+
+      `kubectl rollout restart deployment vitrine` cria Pods novos (um de cada vez, sem derrubar a loja), e eles leem o valor novo. Para conferir, o log do Pod novo:
+    snippets:
+      - cmd: kubectl rollout restart deployment vitrine
+        nota: 'Pods novos nascem e leem o ambiente outra vez; os velhos saem'
+        no: estacao
+        saida: 'deployment.apps/vitrine restarted'
+      - cmd: kubectl logs deploy/vitrine
+        nota: 'a vitrine nova já leu nome e token: a configuração chegou'
+        no: estacao
+        saida: 'vitrine: Loja Cooperativa (cor azul), pagamento configurado'
+  - titulo: Em produção
+    anotar:
+      - 'um ConfigMap por ambiente (teste, produção), a mesma imagem'
+      - 'segredo de verdade mora num cofre (Vault, Secrets Manager) e vira Secret'
+      - 'nunca ponha senha no manifesto que vai para o Git'
+    texto: |
+      Em plataforma, cada ambiente tem os seus ConfigMaps e Secrets, e a imagem é uma só. Mudou de ambiente, mudou a configuração, não o código.
+
+      Os segredos de verdade costumam morar num **cofre** (HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager), e uma ferramenta copia para Secrets do cluster. O motivo é o base64 de hoje: Secret escrito num YAML que vai para o Git é senha publicada.
+    demo:
+      - cmd: 'kubectl get configmap loja-config -n loja-teste -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'teste'
+        nota: 'o mesmo ConfigMap no namespace de teste diz `teste`…'
+      - cmd: 'kubectl get configmap loja-config -n loja -o jsonpath=''{.data.LOJA_MODO}'''
+        no: notebook
+        saida: 'prod'
+        nota: '…e em produção diz `prod`. A imagem da vitrine é a mesma nos dois'
+      - cmd: 'kubectl get secret pagamento -o jsonpath=''{.data.token}'' | base64 -d'
+        no: notebook
+        saida: 'tk_live_9f3a71c2'
+        nota: 'quem lê o Secret lê a senha: base64 sai com um comando. Por isso ele não vai para o Git'
+cola:
+  - { cmd: 'kubectl create configmap NOME --from-literal=K=v', faz: 'cria configuração' }
+  - { cmd: 'kubectl create secret generic NOME --from-literal=K=v', faz: 'cria segredo' }
+  - { cmd: 'envFrom: [{ configMapRef: { name: NOME } }]', faz: 'todas as chaves viram variáveis' }
+  - { cmd: 'kubectl get cm NOME -o yaml', faz: 'mostra o ConfigMap' }
+  - { cmd: 'kubectl get secret NOME -o jsonpath=''{.data.K}'' | base64 -d', faz: 'lê o segredo (base64 não protege)' }
+  - { cmd: 'kubectl edit cm NOME', faz: 'muda no editor' }
+  - { cmd: 'kubectl rollout restart deployment NOME', faz: 'Pods novos leem a config nova' }
+  - { cmd: 'CreateContainerConfigError', faz: 'falta ConfigMap/Secret: veja o describe' }

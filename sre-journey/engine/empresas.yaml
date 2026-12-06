@@ -1,0 +1,38 @@
+# As empresas do tycoon de plataforma: paródias de empresas reais, das
+# pequenas às grandes. Você não escreve as apps: roda e gerencia as apps dos
+# times de dev e monta a plataforma onde eles vivem. O que falta na
+# plataforma vira projeto (projetos.yaml, campo empresa:).
+#
+# parodia: só documentação interna; o jogo nunca mostra marca nem logo real.
+# porte: pequena (um andar) | media (um prédio) | multinacional (vários núcleos).
+#   É a escala do que se ensina lá: compose/systemd → Kubernetes e gateways →
+#   arquitetura para grandes cargas. A garagem (você sozinho) vem antes de todas.
+# vagas: as capacidades que dá para colocar na sala de servidores; fase: o
+#   desafio que você precisa ter feito antes (aprender de verdade primeiro);
+#   custo: R$ por mês, do orçamento de plataforma (o que estoura sai do seu bolso).
+# times[].cresce: devs contratados por mês (até max_devs): a empresa enche
+#   com o tempo, e mais gente fazendo na mão é mais toil.
+# marcao_chegada: a DM dele no primeiro dia. Ele SEMPRE vai junto, cada vez
+#   mais inconformado: é a piada que corre o jogo.
+
+- id: ifomi
+  nome: iFomi
+  parodia: app de entrega de comida
+  cargo_minimo: Júnior I
+  porte: pequena
+  salario: 3400
+  orcamento: 200
+  recrutador: 'Bruna, do People da iFomi'
+  oferta: 'Oi! Vi seu perfil. A iFomi está crescendo rápido e precisa de alguém de plataforma: hoje os devs versionam no Git e dão apply direto no cluster, e ninguém sabe o que acontece em prod. Salário de R$ 3.400 e muito problema para resolver. Topa?'
+  marcao_chegada: 'Cara, você entrou aqui também? Que legal! Mundo pequeno. Eu vim de gerente de plataforma, então vou continuar no seu pé. Bem-vindo à iFomi.'
+  papel_de_parede: ifomi
+  times:
+    - { id: pedidos, nome: Pedidos, devs: 3, cresce: 3, max_devs: 14, apps: [pedidos-api, fila] }
+    - { id: pagamentos, nome: Pagamentos, devs: 2, cresce: 2, max_devs: 10, apps: [pagamentos] }
+  vagas:
+    - id: observabilidade
+      titulo: Observabilidade (Prometheus + Grafana)
+      custo: 180
+      fase: alerta-da-fila
+      descricao: 'Métricas, painel e alerta: o time dono fica sabendo antes do cliente.'
+  roteiro: ifomi

@@ -15,7 +15,7 @@ func TestParsePsEscondeInitESondas(t *testing.T) {
   202    20 sleep           sleep 30
 `
 	got := parsePs(out)
-	want := []Proc{{20, "bash", "bash"}, {183, "python3", "python3 -m http.server 8080"}, {202, "sleep", "sleep 30"}}
+	want := []Proc{{20, 0, "bash", "bash"}, {183, 20, "python3", "python3 -m http.server 8080"}, {202, 20, "sleep", "sleep 30"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("parsePs = %+v, quero %+v", got, want)
 	}
@@ -77,5 +77,34 @@ func TestNewCommands(t *testing.T) {
 	}
 	if got := newCommands("ls\nsudo ls\npwd\n", &seen); len(got) != 0 {
 		t.Fatalf("nada novo: %v", got)
+	}
+}
+
+func TestReadsFile(t *testing.T) {
+	re := readsFile(".caneca-do-tux")
+	for cmd, want := range map[string]bool{
+		"cat .caneca-do-tux":                true,
+		"cat /root/.cofre/.caneca-do-tux":   true,
+		"less ~/.cofre/.caneca-do-tux":      true,
+		"sudo head -n3 .caneca-do-tux | wc": true,
+		"ls -a":                             false,
+		"cat .caneca-do-tux2":               false,
+		"rm .caneca-do-tux":                 false,
+		"echo cat .caneca-do-tux":           false,
+	} {
+		if got := re.MatchString(cmd); got != want {
+			t.Errorf("%q: %v, queria %v", cmd, got, want)
+		}
+	}
+}
+
+func TestParseSockets(t *testing.T) {
+	out := `LISTEN 0 5 0.0.0.0:8080 0.0.0.0:* users:(("python3",pid=231,fd=3))
+LISTEN 0 4096 127.0.0.11:41231 0.0.0.0:*
+LISTEN 0 128 [::]:8080 [::]:* users:(("python3",pid=231,fd=4))
+LISTEN 0 128 0.0.0.0:22 0.0.0.0:*`
+	want := []Socket{{Port: 22}, {Port: 8080, PID: 231, Proc: "python3"}}
+	if got := parseSockets(out); !reflect.DeepEqual(got, want) {
+		t.Fatalf("parseSockets = %+v", got)
 	}
 }

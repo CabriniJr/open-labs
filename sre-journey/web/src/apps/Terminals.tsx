@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useWorld } from '../world';
+import { tecla } from '../som/som';
 import type { LoggedEv } from './Workspace';
 import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 
@@ -10,7 +11,14 @@ import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 // aba Eventos: o que a engine viu acontecer, em lista detalhada.
 export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
   const snap = useWorld();
-  const cur = tab ?? nodes[0];
+  // aba de uma máquina que não existe mais (fase anterior): volta para a primeira
+  const cur = tab && (tab === 'eventos' || nodes.includes(tab)) ? tab : nodes[0];
+  // snippet do Livro para a máquina dele: troca para a aba certa antes de colar
+  useEffect(() => {
+    const f = (e: Event) => { const no = (e as CustomEvent<{ no?: string }>).detail.no; if (no && nodes.includes(no) && no !== cur) onTab(no); };
+    window.addEventListener('sj-digitar', f);
+    return () => window.removeEventListener('sj-digitar', f);
+  }, [nodes, cur, onTab]);
   return (
     <div className="xp-tabctl">
       <div className="xp-tabs" role="tablist">
@@ -26,7 +34,7 @@ export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab:
         <button role="tab" aria-selected={cur === 'eventos'} className={`xp-tab${cur === 'eventos' ? ' on' : ''}`} onClick={() => onTab('eventos')}>
           <IList s={14} />Eventos{events.length > 0 && <span className="xp-count">{events.length}</span>}
         </button>
-        <span className="xp-tab lock" title="chega no Ato 3"><ILock s={14} />control-plane</span>
+        <span className="xp-tab lock" title="chega no Ato 2, quando você instalar o Kubernetes"><ILock s={14} />control-plane</span>
       </div>
       <div className="xp-tabpage">
         {nodes.map((n) => <Term key={n} node={n} visible={n === cur} />)}
@@ -62,12 +70,22 @@ function Events({ events }: { events: LoggedEv[] }) {
 
 const KIND: Record<string, string> = { conn: 'conexão', listen: 'porta', unlisten: 'porta', proc: 'processo', exit: 'processo', objective: 'objetivo', level: 'fase', info: 'editor' };
 
-function Term({ node, visible }: { node: string; visible: boolean }) {
+// Fósforo verde: tudo é tom de verde, como num monitor monocromático (as cores
+// do bash viram brilho, não matiz).
+const VERDE = { background: '#00000000', foreground: '#5dff8b', cursor: '#7dffa4', cursorAccent: '#031a08', selectionBackground: '#5dff8b55',
+  black: '#0b3d18', red: '#9dffb8', green: '#5dff8b', yellow: '#b8ffcc', blue: '#3fd46c', magenta: '#8affaa', cyan: '#7dffa4', white: '#5dff8b',
+  brightBlack: '#2f8f4c', brightRed: '#c8ffd8', brightGreen: '#a8ffc0', brightYellow: '#e0ffe8', brightBlue: '#6cff98', brightMagenta: '#b0ffc6', brightCyan: '#a8ffc0', brightWhite: '#d8ffe4' };
+
+/** Um bash de verdade numa máquina. `retro`: o monitor de fósforo da parte 1 do tutorial. */
+export function Term({ node, visible, retro = false }: { node: string; visible: boolean; retro?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ fit: () => void; focus: () => void } | null>(null);
 
   useEffect(() => {
-    const term = new Terminal({
+    const term = retro ? new Terminal({
+      fontFamily: '"DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace', fontSize: 17, fontWeight: '500', lineHeight: 1.12,
+      cursorBlink: true, cursorStyle: 'block', allowTransparency: true, theme: VERDE, scrollback: 5000, allowProposedApi: false,
+    }) : new Terminal({
       // console clássico: fundo preto, texto cinza, cursor em bloco
       fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', fontSize: 13, cursorBlink: true, cursorStyle: 'block',
       theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#c0c0c0', cursorAccent: '#000000', selectionBackground: '#c0c0c066',
@@ -87,9 +105,17 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws/term?node=${encodeURIComponent(node)}&cols=${term.cols}&rows=${term.rows}`);
       ws.binaryType = 'arraybuffer';
-      ws.onmessage = (m) => term.write(typeof m.data === 'string' ? m.data : new Uint8Array(m.data));
+      const dec = new TextDecoder();
+      ws.onmessage = (m) => {
+        const dado = typeof m.data === 'string' ? m.data : new Uint8Array(m.data);
+        term.write(dado);
+        // o Marcão lê o que você leu: os erros de verdade aparecem na saída
+        const texto = typeof dado === 'string' ? dado : dec.decode(dado, { stream: true });
+        window.dispatchEvent(new CustomEvent('sj-saida', { detail: { node, texto } }));
+      };
       ws.onclose = () => { if (!closed) term.write('\r\n\x1b[2m[sessão encerrada: Enter para abrir outra]\x1b[0m\r\n'); ws = null; };
     };
+    if (retro) term.onKey(({ domEvent }) => tecla(domEvent.key === 'Enter'));
     term.onData((d) => {
       if (!ws) { if (d === '\r') connect(); return; }
       if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d));
@@ -98,9 +124,17 @@ function Term({ node, visible }: { node: string; visible: boolean }) {
     const ro = new ResizeObserver(() => safeFit());
     ro.observe(host.current!);
     api.current = { fit: safeFit, focus: () => term.focus() };
+    // o Livro cola o comando (sem Enter: quem roda é você)
+    const colar = (e: Event) => {
+      const { cmd, no } = (e as CustomEvent<{ cmd: string; no?: string }>).detail;
+      const meu = no ? no === node : host.current?.style.display !== 'none';
+      if (!meu) return;
+      setTimeout(() => { term.paste(cmd); term.focus(); }, 60);
+    };
+    window.addEventListener('sj-digitar', colar);
     connect();
-    return () => { closed = true; ro.disconnect(); ws?.close(); term.dispose(); };
-  }, [node]);
+    return () => { closed = true; window.removeEventListener('sj-digitar', colar); ro.disconnect(); ws?.close(); term.dispose(); };
+  }, [node, retro]);
 
   useEffect(() => { if (visible) { api.current?.fit(); api.current?.focus(); } }, [visible]);
 

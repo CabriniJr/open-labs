@@ -1,0 +1,176 @@
+id: otp1-02-tudo-verde
+ato: 90
+ato_titulo: 'Certificação OTP-1'
+ordem: 2
+certificacao: otp-1
+pedido:
+  de: Banca da OTP-1
+  texto: 'Caso de treino: o Collector novo subiu na troca de sexta. "Tá tudo verde", disse o estagiário antes de sair de férias. Segunda de manhã, o time do checkout abre o painel e não tem um trace de ontem para cá.'
+titulo: 'Tá tudo verde'
+briefing: >
+  O Collector está de pé no coletor e a loja está rodando, mas nenhum trace
+  do checkout chega no /var/log/otel/traces.json. Ache tudo o que está no
+  caminho e faça os traces chegarem com o nome do serviço certo. Não é uma
+  coisa só.
+viewport: rede
+nos:
+  - { nome: coletor, ip: 10.77.0.21, memoria_mb: 640 }
+  - { nome: loja, ip: 10.77.0.22, memoria_mb: 160 }
+baixar:
+  coletor:
+    - url: https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.166.0/otelcol-contrib_0.166.0_linux_amd64.tar.gz
+      sha256: 928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391
+anexos:
+  coletor:
+    /usr/local/bin/coletor: otel/coletor
+  loja:
+    /opt/loja/emissor.py: otel/emissor.py
+    /usr/local/bin/loja: otel/loja
+    /root/span.json: otel/span.json
+arquivos:
+  coletor:
+    /etc/otelcol/config.yaml: |
+      # Collector novo da loja (subiu na troca de sexta).
+      receivers:
+        otlp:
+          protocols:
+            http:
+      processors:
+        batch:
+          timeout: 1s
+      exporters:
+        debug:
+          verbosity: basic
+        file:
+          path: /var/log/otel/traces.json
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [debug]
+  loja:
+    /etc/loja/otel.env: |
+      # lido só quando o emissor nasce (loja restart depois de mudar)
+      OTEL_EXPORTER_OTLP_ENDPOINT=http://coletor:4317
+      OTEL_SERVICE_NAME=
+      LOJA_SINAIS=traces
+preparo:
+  coletor:
+    - 'chmod +x /usr/local/bin/coletor; tar xzf /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz -C /usr/local/bin otelcol-contrib'
+    - 'coletor start'
+  loja:
+    - 'chmod +x /usr/local/bin/loja; loja start'
+objetivos:
+  - id: chega
+    texto: Os traces do checkout chegam no traces.json
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: 'POST /checkout' }
+  - id: nome
+    texto: Eles chegam com service.name = checkout
+    check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, ultimas: 3, regex: '"key":"service.name","value":\{"stringValue":"checkout"\}' }
+  - id: vivo
+    texto: O Collector continua rodando
+    check: { tipo: processo, no: coletor, regex: 'otelcol-contrib\s+--config', depois: nome }
+dicas:
+  - 'Separe o caminho em dois: o Collector recebe? (teste de fumaça com o span.json, da loja) A loja manda para onde? (loja status e /var/log/emissor.log)'
+  - 'No coletor, `ss -ltnp`: em que endereço o 4318 escuta? Um receiver sem endpoint usa o padrão. E o file está declarado, mas está no pipeline?'
+  - 'Na loja, a porta 4317 é OTLP por gRPC; o emissor fala HTTP (4318). E OTEL_SERVICE_NAME vazio vira "desconhecido".'
+  - 'Coletor: endpoint: 0.0.0.0:4318 debaixo do http e exporters: [debug, file], depois coletor restart. Loja: http://coletor:4318, OTEL_SERVICE_NAME=checkout, loja restart.'
+tempo_max: 600
+conclusao: >
+  Quatro defeitos em fila, e cada um escondia o próximo: a porta errada na
+  loja, o receiver só em localhost, o file fora do pipeline e o serviço sem
+  nome. O "verde" do Collector dizia só que o processo estava de pé. A
+  pergunta certa é "o dado chega onde precisa?".
+desbloqueia: 'Desafio: O e-mail do jurídico'
+mentor:
+  intro:
+    - 'Caso de treino da banca: vale estrela, tem relógio e dica custa estrela.'
+    - 'Método de plantão: divide o caminho no meio. O teste de fumaça com curl diz de que lado está o problema.'
+  objetivos:
+    chega: 'Chegando. Agora olha o resource desses traces: com que nome o serviço aparece?'
+    nome: 'Com nome: agora o time do checkout acha os traces dele no painel.'
+    vivo: 'E o Collector de pé, com a config consertada. Caso fechado.'
+  perguntas:
+    - pergunta: 'Por que o validate não pegou nada disso?'
+      resposta:
+        - 'Porque tudo é config válida: um receiver no endereço padrão, um exporter que ninguém usa. O validate confere a forma, não a intenção.'
+        - 'Quem pega é o teste de ponta a ponta: mandar um dado e ver se ele chegou.'
+  armadilhas:
+    - cmd: '^(pkill|killall)\s+.*otelcol|^kill\s+-9'
+      fala: ['Matar na mão funciona, mas aqui tem o `coletor restart`, que para com SIGTERM e espera ele terminar de entregar o lote.']
+    - saida: 'Connection refused'
+      fala: ['Recusada: nada escuta nesse endereço e porta, **visto de onde você está**. No coletor, `ss -ltnp` mostra em que endereço o Collector escuta.']
+    - saida: '404 page not found'
+      fala: ['404 é o Collector respondendo. Ele está acessível; o caminho é que não tem pipeline (confere se é /v1/traces).']
+manual:
+  - titulo: 'Revisão: o caminho do dado'
+    anotar:
+      - 'aplicação → rede → receiver → pipeline → exporter: o dado tem que passar por todos'
+      - '`curl ... -d @span.json` da máquina da aplicação divide o caminho no meio'
+      - '`ss -ltnp` no Collector: em que endereço o 4318 escuta'
+    texto: |
+      "O Collector está verde" diz só que o processo está de pé. Para o dado chegar, cada trecho tem que estar certo:
+
+      1. a aplicação manda para o **endereço e a porta** certos, no protocolo certo
+      2. o receiver escuta num endereço que a aplicação alcança
+      3. o sinal tem **pipeline**, e o exporter está nele
+
+      Um defeito na frente esconde os de trás. Conserte, teste de novo, e veja o próximo.
+    snippets:
+      - cmd: "curl -s -w ' %{http_code}\\n' -X POST http://coletor:4318/v1/traces -H 'Content-Type: application/json' -d @span.json"
+        no: loja
+        saida: '{"partialSuccess":{}} 200'
+        nota: 'passou: o caminho até o Collector está bom'
+      - cmd: 'ss -ltnp | grep otelcol'
+        no: coletor
+        saida: |
+          LISTEN 0      4096       127.0.0.1:8888       0.0.0.0:*    users:(("otelcol-contrib",pid=1,fd=4))
+          LISTEN 0      4096               *:4318             *:*    users:(("otelcol-contrib",pid=1,fd=10))
+        nota: '4318 aberto para todos; o 8888 em localhost é a telemetria do próprio Collector'
+  - titulo: 'O debug: o Collector conta o que chegou'
+    links:
+      - titulo: 'GitHub: debug exporter'
+        url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/debugexporter/README.md
+    anotar:
+      - 'o exporter `debug` imprime no log do Collector o que passou'
+      - '`tail /var/log/otel/coletor.log` mostra "spans: N" a cada lote'
+    texto: |
+      O `debug` não guarda nada: ele escreve no log do próprio Collector. Com `verbosity: basic`, uma linha por lote ("resource spans: 1, spans: 5").
+
+      É o jeito mais rápido de saber se o dado **entrou** no pipeline, antes de olhar o destino.
+    snippets:
+      - cmd: 'tail -1 /var/log/otel/coletor.log'
+        no: coletor
+        saida: 'info	Traces	{"otelcol.component.id": "debug", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "resource spans": 1, "spans": 1}'
+        nota: 'entrou um span no pipeline de traces'
+  - titulo: Em produção
+    links:
+      - titulo: 'opentelemetry.io: telemetria interna do Collector'
+        url: https://opentelemetry.io/docs/collector/internal-telemetry/
+      - titulo: 'opentelemetry.io: troubleshooting'
+        url: https://opentelemetry.io/docs/collector/troubleshooting/
+    anotar:
+      - 'o Collector mede a si mesmo: `curl -s localhost:8888/metrics` (a telemetria interna)'
+      - '`otelcol_receiver_accepted_spans` e `otelcol_exporter_sent_spans` dizem se o dado entra e sai'
+      - 'alerta em "aceitou e não enviou", não em "processo de pé"'
+    texto: |
+      O "verde" que importa não é o processo de pé, é o dado passando. O Collector publica métricas dele mesmo na porta **8888** (só em localhost, por padrão): quanto cada receiver aceitou, quanto cada exporter enviou, quanto falhou.
+
+      Em produção, o alerta certo é "o receiver aceita e o exporter não envia" ou "aceitou zero nos últimos 10 minutos".
+    demo:
+      - cmd: 'curl -s localhost:8888/metrics | grep -E "^otelcol_(receiver_accepted|exporter_sent)_spans"'
+        no: coletor
+        saida: |
+          otelcol_exporter_sent_spans{exporter="file/traces"} 1060
+          otelcol_receiver_accepted_spans{receiver="otlp",transport="http"} 3186
+        nota: 'num Collector que filtra o /saude: entraram 3186, saíram 1060. A diferença é o filtro; sem filtro, os dois andam juntos'
+
+cola:
+  - { cmd: "curl -X POST http://coletor:4318/v1/traces -H 'Content-Type: application/json' -d @span.json", faz: 'teste de fumaça (da loja)' }
+  - { cmd: 'ss -ltnp', faz: 'onde o Collector escuta' }
+  - { cmd: 'tail /var/log/otel/coletor.log', faz: 'o log do Collector (o debug escreve aqui)' }
+  - { cmd: 'otelcol-contrib validate --config /etc/otelcol/config.yaml', faz: 'confere a config' }
+  - { cmd: 'coletor restart', faz: 'aplica a config nova' }
+  - { cmd: 'loja status ; tail /var/log/emissor.log ; loja restart', faz: 'para onde a loja manda e se falha' }
+  - { cmd: 'tail -c 600 /var/log/otel/traces.json', faz: 'o fim do arquivo de traces' }

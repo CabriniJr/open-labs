@@ -116,3 +116,23 @@ code { font-family: var(--mono); font-size: .92em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .mrank { font: normal 11px Tahoma, sans-serif; color: #dbe8ff; text-shadow: none; }
+.balloon.alerta { background: #fff0f0; border-color: #a00; box-shadow: 0 0 0 2px #e0303066, 2px 3px 8px #0006; animation: fade .2s, balao-alerta 1s ease-in-out 3; }
+.balloon.alerta::before { border-top-color: #fff0f0; }
+.balloon.alerta::after { border-top-color: #a00; }
+.balloon.alerta .btitle { color: #a00; }
+@keyframes balao-alerta { 50% { box-shadow: 0 0 0 5px #e0303044, 2px 3px 8px #0006; } }
+/* com o Marcão no canto, o balão da bandeja não cobre a fala dele */
+body:has(.bd:not(.left)) .balloon { right: 380px; }
+body:has(.bd:not(.left)) .balloon::after { right: 30px; }
+body:has(.bd:not(.left)) .balloon::before { right: 31px; }
+/* papel de parede da empresa (ganho ao ser contratado): arte original */
+body.wall-emp-ifomi:not(.wall-user) {
+  background:
+    radial-gradient(circle at 78% 30%, rgba(255,255,255,.18) 0 90px, transparent 91px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px),
+    linear-gradient(160deg, #ff4b2b 0%, #ff7a3d 55%, #c81d25 100%);
+}
+body.wall-emp-ifomi:not(.wall-user)::after {
+  content: '🛵  iFomi · pediu, chegou (às vezes)'; position: fixed; left: 120px; bottom: 56px; z-index: 0;
+  font: bold 22px/1 system-ui, sans-serif; color: rgba(255,255,255,.55); pointer-events: none;
+}

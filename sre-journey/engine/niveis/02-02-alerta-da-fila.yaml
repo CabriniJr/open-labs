@@ -1,0 +1,245 @@
+id: obs-02-alerta
+ato: 2
+ato_titulo: iFomi
+ordem: 2
+projeto: obs-ifomi
+usa: [poc-observabilidade]
+pedido:
+  de: 'Léo (dev do Pedidos)'
+  texto: 'A fila de pedidos explode toda noite e a gente só descobre quando o cliente reclama. Dá pra ter um alerta ANTES? Tipo, passou de 100 pedidos esperando, alguém fica sabendo.'
+titulo: O alerta da fila
+briefing: >
+  A sua POC volta do kit para o cluster. Ponha o Prometheus de pé, ache na
+  consulta o que está crescendo e escreva uma regra de alerta para a fila
+  passar de 100. O Prometheus só lê a configuração quando nasce: faça ele
+  ler a regra nova e prove que o alerta disparou.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 2048, cpus: 2 }
+arquivos:
+  estacao:
+    obs/fila.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: fila
+        namespace: obs
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: fila } }
+        template:
+          metadata: { labels: { app: fila } }
+          spec:
+            containers:
+              - name: fila
+                image: docker.io/sre-journey/node:0.1
+                imagePullPolicy: Never
+                command: [python3, -c]
+                args:
+                  - |
+                    # A fila de pedidos da iFomi: entra pedido mais rápido do que sai.
+                    # Expõe /metrics no formato do Prometheus (texto, uma linha por métrica).
+                    import time
+                    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+                    t0 = time.time()
+                    class M(BaseHTTPRequestHandler):
+                        def do_GET(self):
+                            if self.path != "/metrics":
+                                self.send_response(404); self.end_headers(); return
+                            fila = int((time.time() - t0) * 2)       # 2 pedidos/s a mais do que sai
+                            corpo = ("# HELP fila_pedidos Pedidos esperando na fila.\n"
+                                     "# TYPE fila_pedidos gauge\n"
+                                     f"fila_pedidos {fila}\n")
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/plain; version=0.0.4")
+                            self.end_headers(); self.wfile.write(corpo.encode())
+                        def log_message(self, *a): pass
+                    ThreadingHTTPServer(("", 8000), M).serve_forever()
+                ports: [{ containerPort: 8000 }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: fila, namespace: obs }
+      spec: { selector: { app: fila }, ports: [{ port: 8000 }] }
+    obs/prometheus.yaml: |
+      # O Prometheus da POC: a config (ConfigMap) e o servidor (Deployment + Service).
+      # A versão da POC (a sua, se ela estiver no kit).
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: prometheus, namespace: obs }
+      data:
+        prometheus.yml: |
+          global:
+            scrape_interval: 5s          # de quanto em quanto tempo ele vai buscar as métricas
+          scrape_configs:
+            - job_name: fila
+              static_configs:
+                - targets: ['fila:8000']
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: prometheus, namespace: obs }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: prometheus } }
+        template:
+          metadata: { labels: { app: prometheus } }
+          spec:
+            containers:
+              - name: prometheus
+                image: prom/prometheus:v3.5.5
+                ports: [{ containerPort: 9090 }]
+                volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+            volumes: [{ name: config, configMap: { name: prometheus } }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: prometheus, namespace: obs }
+      spec: { selector: { app: prometheus }, ports: [{ port: 9090 }] }
+objetivos:
+  - id: ns
+    texto: Aponte o kubectl para o cluster, no namespace obs
+    check: { tipo: contexto, contexto: sj, namespace: obs }
+  - id: sobe
+    texto: Suba a fila e o seu Prometheus (os arquivos de obs/)
+    check: { tipo: kube, recurso: deployment/prometheus, namespace: obs, replicas: 1 }
+  - id: consulta
+    texto: Consulte a fila no Prometheus e veja ela crescer
+    check: { tipo: historico, no: estacao, regex: 'curl\s.*:9090/api/v1/query\?query=\S*fila_pedidos' }
+  - id: regra
+    texto: Escreva a regra FilaCrescendo (fila_pedidos acima de 100) no ConfigMap
+    check: { tipo: api, caminho: /api/v1/namespaces/obs/configmaps/prometheus, regex: 'alert:\s*FilaCrescendo.*expr:\s*fila_pedidos\s*(>|\\u003e)\s*100' }
+  - id: le
+    texto: Faça o Prometheus ler a configuração nova
+    check: { tipo: historico, no: estacao, regex: 'kubectl\s.*rollout\s+restart\s+(deploy|deployment)(\.apps)?(/|\s+)prometheus' }
+  - id: dispara
+    texto: Prove que o alerta disparou
+    check: { tipo: api, caminho: '/api/v1/namespaces/obs/services/prometheus:9090/proxy/api/v1/alerts', regex: '"alertname":"FilaCrescendo".*"state":"firing"' }
+dicas:
+  - 'A regra mora num arquivo novo no mesmo ConfigMap (`alertas.yml`), e o `prometheus.yml` precisa apontar para ele com `rule_files`.'
+  - 'No `prometheus.yml`: `evaluation_interval: 5s` no `global` e `rule_files: [/etc/prometheus/alertas.yml]`.'
+  - 'O `alertas.yml`: `groups:` → `- name: ifomi` → `rules:` → `- alert: FilaCrescendo`, `expr: fila_pedidos > 100`, `for: 10s`.'
+  - 'Aplique, `kubectl rollout restart deployment prometheus`, port-forward de novo e `curl -s localhost:9090/api/v1/alerts`.'
+tempo_max: 900
+conclusao: >
+  O time do Pedidos agora fica sabendo antes do cliente: uma regra, avaliada
+  a cada 5 segundos, sobre a métrica que você aprendeu a ler. Com isso a vaga
+  de Observabilidade da sala de servidores da iFomi está liberada: abra o app
+  Empresa e ponha em prod.
+desbloqueia: 'Na 🏢 Empresa: Observabilidade em prod'
+mentor:
+  intro:
+    - 'A sua POC voltou do kit: o `obs/prometheus.yaml` é o seu, com a versão que você escolheu.'
+    - 'Hoje ela vira alerta. Sobe tudo, olha a fila crescer e escreve a regra. Livro fechado, caderno aberto.'
+  objetivos:
+    ns: 'Namespace de observabilidade. Já virou reflexo.'
+    sobe: 'Prometheus de pé com a sua configuração: a peça do kit voltou funcionando.'
+    consulta: 'Cresce sem parar: entra pedido mais rápido do que sai. É exatamente o que acontece toda noite.'
+    regra: 'Regra escrita. Mas o Prometheus que está rodando ainda leu a config velha.'
+    le: 'Pod novo, config nova. Igual ao ConfigMap da vitrine: configuração é lida no nascimento.'
+    dispara: '`firing`: o alerta disparou sozinho, sem ninguém olhando. É a diferença entre saber pelo cliente e saber antes.'
+  perguntas:
+    - pergunta: 'Pra que serve o for: 10s?'
+      resposta:
+        - 'É quanto tempo a condição precisa ficar verdadeira antes de disparar. Sem ele, um pico de 1 segundo acorda alguém de madrugada.'
+        - 'Antes de disparar o alerta fica `pending`. Em prod o `for` costuma ser de minutos.'
+    - pergunta: 'E quem recebe o alerta?'
+      resposta:
+        - 'O Prometheus só decide que está disparando. Quem manda mensagem, agrupa e silencia é o Alertmanager, outra peça.'
+        - 'Na iFomi, quando a peça for pra prod, os alertas vão pro canal do time dono no Tims.'
+  armadilhas:
+    - saida: 'SUCCESS: 0 rules found|no rule files'
+      fala: ['O Prometheus não achou regra nenhuma: o `rule_files` aponta para o arquivo certo?', 'O caminho é o de dentro do container: `/etc/prometheus/alertas.yml`.']
+    - saida: '"alerts":\[\]'
+      fala: ['Lista vazia: ou a regra ainda não foi lida (reiniciou o Prometheus?), ou ainda está esperando o `for`. Confere o `rollout restart` e tenta de novo em alguns segundos.']
+    - cmd: '^\s*kubectl\s+delete\s+(pods?|po)\b.*prometheus'
+      fala: ['Apagar o Pod até funciona (o ReplicaSet cria outro), mas o jeito certo de pedir "nasce de novo" é o `rollout restart`.', 'Ele troca os Pods do jeito do Deployment, sem buraco.']
+manual:
+  - titulo: Uma regra de alerta
+    links:
+      - titulo: "Prometheus: Alerting rules"
+        url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+    anotar:
+      - 'regra = `alert` (nome) + `expr` (PromQL verdadeiro = problema) + `for`'
+      - 'mora num arquivo (`alertas.yml`) que o `prometheus.yml` lista em `rule_files`'
+      - '`evaluation_interval`: de quanto em quanto tempo ele avalia (padrão 1 min)'
+      - 'estados: `pending` (esperando o `for`) → `firing`'
+    texto: |
+      Um alerta é uma **consulta PromQL que, quando devolve alguma coisa, significa problema**: `fila_pedidos > 100`. A regra tem um **nome** (`alert`), a **expressão** (`expr`) e quanto tempo ela precisa ficar verdadeira (`for`), para um pico de um segundo não acordar ninguém.
+
+      As regras moram num arquivo próprio, em **grupos**, e o `prometheus.yml` diz onde ele está com `rule_files`. O Prometheus avalia as regras a cada `evaluation_interval` (o padrão é **1 minuto**; numa POC, 5 segundos).
+
+      Enquanto espera o `for`, o alerta fica `pending`; depois, `firing`.
+    snippets:
+      - cmd: 'curl -s localhost:9090/api/v1/alerts'
+        no: estacao
+        saida: '{"status":"success","data":{"alerts":[{"labels":{"alertname":"FilaCrescendo","instance":"fila:8000","job":"fila"},"annotations":{},"state":"firing","activeAt":"2026-12-04T15:21:56.393252795Z","value":"1.21e+02"}]}}'
+        nota: '`state: firing` e o `value` que estourou (121 pedidos). Se a lista vier vazia, a regra ainda não foi lida'
+  - titulo: 'Método: deixe a ferramenta conferir a config'
+    links:
+      - titulo: "Prometheus: promtool"
+        url: https://prometheus.io/docs/prometheus/latest/command-line/promtool/
+    anotar:
+      - '`promtool check config` e `check rules`: o Prometheus confere antes de você confiar'
+      - 'a ferramenta vem dentro da imagem: `kubectl exec deploy/prometheus -- promtool ...`'
+    marcao: 'YAML errado em config de monitoração é o pior tipo de erro: o alerta nunca dispara e ninguém percebe. Confere com a ferramenta.'
+    texto: |
+      Quase toda ferramenta séria traz um **validador** da própria configuração. O do Prometheus é o `promtool`, e ele já vem dentro da imagem: você roda no próprio Pod com `kubectl exec`.
+
+      `promtool check config` lê o `prometheus.yml` e segue para os arquivos de regra; `check rules` conta quantas regras achou. **Zero regras** é o sinal de que o caminho em `rule_files` está errado.
+    snippets:
+      - cmd: kubectl exec deploy/prometheus -- promtool check config /etc/prometheus/prometheus.yml
+        no: estacao
+        saida: |
+          Checking /etc/prometheus/prometheus.yml
+            SUCCESS: 1 rule files found
+           SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+          Checking /etc/prometheus/alertas.yml
+            SUCCESS: 1 rules found
+        nota: '**1 rule files found** e **1 rules found**: a config acha o arquivo e o arquivo tem a regra'
+  - titulo: Config é lida no nascimento
+    links:
+      - titulo: "Prometheus: Configuration (reload)"
+        url: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+    anotar:
+      - 'mudou o ConfigMap? o Pod que está rodando continua com a versão velha'
+      - '`kubectl rollout restart deployment X` = Pods novos, que leem de novo'
+    texto: |
+      É a mesma lição da vitrine, com outra ferramenta: o Prometheus lê a configuração quando **nasce**. Mudou o ConfigMap, o Pod que está rodando não fica sabendo.
+
+      O jeito de pedir "nasça de novo" sem derrubar é o **rollout restart**: o Deployment sobe um Pod novo e só depois tira o velho.
+    snippets:
+      - cmd: kubectl rollout restart deployment prometheus
+        no: estacao
+        saida: deployment.apps/prometheus restarted
+        nota: 'o Deployment troca o Pod; o novo lê o ConfigMap com a regra'
+      - cmd: kubectl get pods
+        no: estacao
+        saida: |
+          NAME                          READY   STATUS              RESTARTS   AGE
+          fila-d5df44f8c-mcqwt          1/1     Running             0          18s
+          prometheus-597d4f695c-rqpzx   0/1     ContainerCreating   0          0s
+          prometheus-76cc8cf448-7qtnh   1/1     Running             0          17s
+        nota: 'os dois juntos por um instante: o novo nascendo e o velho ainda atendendo. Sem buraco'
+  - titulo: Em produção
+    anotar:
+      - 'alerta bom é acionável: diz o que fazer, não só "algo errado"'
+      - 'quem avisa as pessoas é o Alertmanager (agrupa, silencia, roteia)'
+    marcao: 'Alerta que toca e ninguém sabe o que fazer vira alerta ignorado. E alerta ignorado é pior que nenhum.'
+    texto: |
+      Em produção, um alerta precisa ser **acionável**: quem recebe sabe o que olhar e o que fazer (por isso as regras ganham `annotations` com a descrição e o link do runbook). Alerta demais, ou que não leva a nada, ensina o time a ignorar.
+
+      O Prometheus só decide que algo está `firing`. Quem **avisa as pessoas** é o **Alertmanager**: agrupa alertas parecidos, silencia durante manutenção e manda para o canal do time dono.
+    demo:
+      - cmd: 'curl -s localhost:9090/api/v1/alerts'
+        no: notebook
+        saida: '{"status":"success","data":{"alerts":[{"labels":{"alertname":"FilaCrescendo","instance":"fila:8000","job":"fila"},"annotations":{},"state":"firing","activeAt":"2026-12-04T15:21:56.393252795Z","value":"1.21e+02"}]}}'
+        nota: 'olha o `annotations` vazio: quem recebe às 3 da manhã não sabe o que fazer. Em prod eu escrevo ali a descrição e o link do runbook'
+cola:
+  - { cmd: 'rule_files: [/etc/prometheus/alertas.yml]', faz: 'onde estão as regras' }
+  - { cmd: 'evaluation_interval: 5s', faz: 'de quanto em quanto tempo avalia' }
+  - { cmd: '- alert: X / expr: PROMQL / for: 10s', faz: 'uma regra de alerta' }
+  - { cmd: 'kubectl exec deploy/prometheus -- promtool check config ARQ', faz: 'confere a config e as regras' }
+  - { cmd: 'kubectl rollout restart deployment prometheus', faz: 'faz ele ler a config nova' }
+  - { cmd: 'curl -s localhost:9090/api/v1/alerts', faz: 'os alertas e o estado (pending/firing)' }

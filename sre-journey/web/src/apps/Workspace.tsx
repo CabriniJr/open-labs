@@ -7,7 +7,7 @@ import { Terminals } from './Terminals';
 import { SceneView } from './SceneView';
 import { TaskPane } from './TaskPane';
 import { MenuBar, Progress, StatusBar, StatusPane, ToolButton, ToolSep, Toolbar } from './xp/widgets';
-import { IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
+import { IBook, IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
 import './xp/xp.css';
 
 export type LoggedEv = Ev & { id: number };
@@ -32,6 +32,8 @@ export function Workspace() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   const l = snap.level;
+  // fase nova, máquinas novas: começa pelo primeiro terminal
+  useEffect(() => { setTab(null); setNode(null); }, [l?.id]);
   const running = snap.status === 'running';
   const active = node && snap.nodes.some((n) => n.name === node) ? node : snap.nodes[0]?.name ?? null;
   const selectNode = (n: string) => { setNode(n); setTab(n); };
@@ -94,6 +96,9 @@ export function Workspace() {
         <ToolButton icon={<ISave s={20} />} label="Gravar" title="Gravar (Ctrl+S)" onClick={() => cmd.current?.save()} disabled={!running} />
         <ToolSep />
         <ToolButton icon={<IFlag s={20} />} label="Tarefas" pressed={pane} onClick={() => setPane((p) => !p)} />
+        {l.completed
+          ? <ToolButton icon={<IBook s={20} />} label="Livro" title="O capítulo desta fase" onClick={() => shell.open('livro', l.id)} />
+          : <ToolButton icon={<IBook s={20} />} label="Livro 🔒" title="Durante o desafio o Livro fica fechado: consulte o seu caderno (o de papel)" onClick={() => shell.open('livro')} />}
         <ToolButton icon={<IBulb s={20} />} label="Dica" onClick={hint} disabled={l.completed || l.dicas.length >= l.dicasTotal} />
         <ToolButton icon={<IGlobe s={20} />} label="Navegador" onClick={() => shell.open('navegador')} />
         <ToolSep />

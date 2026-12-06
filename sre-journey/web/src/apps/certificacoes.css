@@ -1,0 +1,26 @@
+.ct { padding: 14px 18px; font-size: 13px; overflow: auto; height: 100%; box-sizing: border-box; background: #f6f4ee; }
+.ct-topo { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ct-topo h2 { margin: 0 0 4px; }
+.ct-topo p { margin: 0; color: #5d5a50; max-width: 560px; }
+.ct-aura { text-align: center; padding: 8px 16px; border-radius: 10px; background: linear-gradient(135deg, #2b1055, #7597de); color: #fff; min-width: 90px; }
+.ct-aura b { display: block; font-size: 24px; }
+.ct-card { background: #fff; border: 1px solid #ddd6c4; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.ct-card.obtida { border-color: #c9a227; box-shadow: 0 0 0 2px #f3e3a4 inset; }
+.ct-cab { display: flex; gap: 12px; align-items: center; }
+.ct-sigla { font: bold 13px var(--mono, monospace); background: #1f4e79; color: #fff; padding: 6px 8px; border-radius: 6px; }
+.obtida .ct-sigla { background: #b8860b; }
+.ct-tit { flex: 1; display: flex; flex-direction: column; }
+.ct-tit small { color: #7a7566; }
+.ct-desc { margin: 8px 0; color: #444; }
+.ct-passos { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ct-passos li { display: grid; grid-template-columns: 26px 150px 1fr 60px 50px; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 6px; background: #f7f5ef; }
+.ct-passos li.feito { background: #eaf6e4; }
+.ct-passos li.trancado { opacity: .55; }
+.ct-papel { font-weight: bold; color: #4a4636; }
+.ct-est { color: #d4a017; letter-spacing: 1px; }
+.ct-rodape { margin: 8px 0 0; }
+.ct-diploma { display: flex; gap: 14px; align-items: center; margin-top: 10px; padding: 12px; border: 3px double #b8860b; border-radius: 8px; background: repeating-linear-gradient(45deg, #fffdf3, #fffdf3 8px, #fdf7e1 8px, #fdf7e1 16px); }
+.ct-dip-selo { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: bold 13px var(--mono, monospace); color: #fff; background: radial-gradient(circle at 35% 35%, #f5d061, #b8860b); box-shadow: 0 0 0 3px #fff, 0 0 0 5px #b8860b; }
+.ct-dip-txt { display: flex; flex-direction: column; gap: 2px; }
+.ct-dip-txt b { font-size: 15px; }
+.ct-dip-txt span { color: #7a6420; }

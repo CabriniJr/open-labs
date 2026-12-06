@@ -1,0 +1,177 @@
+id: k8s-01-entrando-no-cluster
+ato: 1
+ato_titulo: Kubernetes
+ordem: 1
+tutorial: 9
+titulo: Entrando no cluster
+briefing: >
+  A cooperativa ganhou um cluster Kubernetes de verdade (k3s) no cluster-1. Da
+  sua estação, aponte o kubectl para ele, veja as máquinas do cluster, crie o
+  namespace da loja e fixe o kubectl nele. O viewport vai junto: entra no
+  cluster quando você escolhe o contexto e no namespace quando você o fixa.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+objetivos:
+  - id: contexto
+    texto: Aponte o kubectl para o cluster (contexto sj)
+    check: { tipo: contexto, contexto: sj }
+  - id: nos
+    texto: Liste os nós do cluster
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(nodes?|no)\b' }
+  - id: listans
+    texto: Liste os namespaces que já existem
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(namespaces?|ns)\b' }
+  - id: ns
+    texto: Crie o namespace loja
+    check: { tipo: kube, recurso: namespace/loja }
+  - id: fixa
+    texto: Fixe o namespace loja no seu contexto
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+dicas:
+  - '`kubectl config get-contexts` lista os contextos; `kubectl config use-context sj` escolhe um.'
+  - '`kubectl get nodes` e `kubectl get namespaces`.'
+  - '`kubectl create namespace loja` e depois `kubectl config set-context --current --namespace=loja`.'
+tempo_max: 480
+desbloqueia: 'Tutorial 10: Deployment e Service'
+conclusao: >
+  Você saiu do datacenter e entrou numa outra dimensão: o cluster, que é só
+  uma API em cima de máquinas. O kubeconfig diz com quem o kubectl fala, e o
+  namespace diz em qual "pasta" ele trabalha. Daqui em diante, cada caixa no
+  viewport é um objeto que a API devolveu.
+mentor:
+  intro:
+    - 'Bem-vindo ao Ato 1. O **cluster-1** é um k3s de verdade: control plane, kubelet, containerd. Tudo num container só, que é pra caber no seu notebook.'
+    - 'O seu kubectl já conhece o cluster, mas não está apontando pra ele. Escolher o contexto é dizer "agora eu falo com esse".'
+    - 'Repara no viewport quando você escolher: a gente entra na máquina e cai dentro do cluster.'
+  objetivos:
+    contexto: 'Entramos. Isso aqui não é mais rack nem cabo: é o que a **API** do Kubernetes sabe. Cada quadro é um namespace.'
+    nos: 'Uma máquina só, que também é o control plane. Em produção seriam três de control plane e dezenas de workers.'
+    listans: 'Quatro que vieram de fábrica. O `kube-system` guarda as peças do próprio Kubernetes, como o DNS. Não mexe lá.'
+    ns: 'Namespace é uma pasta de objetos. Não isola rede, não isola CPU: organiza. E dá nome pra coisa.'
+    fixa: 'Agora o kubectl fala com a loja por padrão. O viewport entrou junto: é a dimensão do namespace. Vazia, por enquanto.'
+  armadilhas:
+    - saida: 'no context exists with the name'
+      fala: ['Esse contexto não existe no seu kubeconfig. `kubectl config get-contexts` mostra os nomes que existem: aqui é `sj`.']
+    - saida: 'namespaces "loja" already exists|AlreadyExists'
+      fala: ['Já existe. Criar de novo não faz nada; agora é fixar ele no contexto.']
+    - cmd: '^\s*kubectl\s+config\s+set-context\s+--namespace'
+      fala: ['Faltou dizer **qual** contexto mudar. `--current` é o que está em uso: `set-context --current --namespace=loja`.']
+    - cmd: '^\s*kubectl\s+(get|create|apply)\b.*\s-n\s+loja'
+      fala: ['O `-n loja` funciona, mas só naquele comando. O objetivo é **fixar**: aí todo comando já vai pra loja.']
+  perguntas:
+    - pergunta: 'Onde estão os containers de verdade?'
+      resposta:
+        - 'Dentro do cluster-1. O kubelet pede pro containerd, que roda os processos lá dentro. Aperta 1 e volta pro datacenter pra ver a máquina.'
+    - pergunta: 'O que tem dentro do kubeconfig?'
+      resposta:
+        - 'Três listas: **clusters** (endereço da API e o certificado dela), **users** (as suas credenciais) e **contexts** (cluster + usuário + namespace, com um nome).'
+        - 'O `current-context` diz qual está valendo. Abre o `~/.kube/config` no editor e muda ele na mão: o viewport vai junto.'
+# o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
+manual:
+  - titulo: Um cluster é uma API
+    links:
+      - titulo: "Kubernetes: Overview"
+        url: https://kubernetes.io/docs/concepts/overview/
+      - titulo: "Kubernetes: The Kubernetes API"
+        url: https://kubernetes.io/docs/concepts/overview/kubernetes-api/
+    anotar:
+      - 'o cluster é uma API; o kubectl é um cliente dela'
+      - 'kubeconfig (~/.kube/config): clusters, users, contexts'
+      - '`kubectl config get-contexts` lista; `use-context` escolhe'
+    texto: |
+      O Kubernetes junta várias máquinas (os **nós**) e esconde elas atrás de uma **API**. Você não entra mais em cada máquina para subir programas: você **descreve o que quer** para a API, e ela faz acontecer, e continua fazendo (se um programa morre, ela sobe outro).
+
+      O `kubectl` é o cliente dessa API. Para saber com qual cluster falar e com qual credencial, ele lê o **kubeconfig** (`~/.kube/config`). Dentro dele há **contextos**: cada contexto é um "cluster + usuário + namespace" com um nome.
+
+      Sua estação já tem o kubeconfig, mas nenhum contexto escolhido: o kubectl ainda não sabe com quem falar. O viewport também não: ele segue o seu kubeconfig. Escolheu o contexto, a câmera entra no cluster.
+    snippets:
+      - cmd: kubectl config get-contexts
+        no: estacao
+        saida: |
+          CURRENT   NAME   CLUSTER   AUTHINFO   NAMESPACE
+                    sj     sj-k3s    admin
+        nota: '`CURRENT` vazio: nenhum contexto escolhido ainda'
+      - cmd: kubectl config use-context sj
+        nota: 'a partir de agora todo kubectl fala com o cluster `sj`, e o viewport entra nele'
+        no: estacao
+        saida: Switched to context "sj".
+      - cmd: kubectl get nodes
+        no: estacao
+        saida: |
+          NAME        STATUS   ROLES                  AGE   VERSION
+          cluster-1   Ready    control-plane,master   3m    v1.31.4+k3s1
+        nota: as máquinas do cluster. Aqui só uma, que também é o control plane
+  - titulo: Namespaces são as pastas do cluster
+    links:
+      - titulo: "Kubernetes: Namespaces"
+        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+    anotar:
+      - 'namespace = pasta de objetos (organiza, não isola rede nem CPU)'
+      - '`kubectl get ns`; kube-system é do próprio Kubernetes'
+      - 'fixar: `kubectl config set-context --current --namespace=X`'
+      - '`-n X` vale só para aquele comando'
+    texto: |
+      Um cluster tem vários times e vários sistemas. **Namespaces** separam os objetos em grupos com nome: o `kube-system` guarda as peças do próprio Kubernetes (o DNS, por exemplo), o `default` é onde as coisas caem se você não disser nada.
+
+      Você pode passar o namespace em cada comando (`-n loja`) ou **fixar** ele no contexto, e aí todo comando vai para lá. Fixar também move o viewport: a câmera mergulha no namespace.
+    snippets:
+      - cmd: kubectl get namespaces
+        nota: 'os quatro já vêm com o cluster; `kube-system` é do Kubernetes, não mexa'
+        no: estacao
+        saida: |
+          NAME              STATUS   AGE
+          default           Active   3m
+          kube-node-lease   Active   3m
+          kube-public       Active   3m
+          kube-system       Active   3m
+      - cmd: kubectl create namespace testes
+        nota: '`created`: a pasta existe, mas ainda está vazia e não está fixada'
+        no: estacao
+        saida: namespace/testes created
+      - cmd: kubectl config set-context --current --namespace=testes
+        no: estacao
+        saida: Context "sj" modified.
+        nota: '`--current` mexe no contexto em uso. `--namespace=` vazio desfixa'
+  - titulo: Em produção
+    anotar:
+      - 'um cluster de empresa tem um namespace por time ou sistema'
+      - '`-A` = todos os namespaces: a visão do plantão'
+    marcao: 'Este é o cluster da firma, na minha tela. Repara quantos namespaces: cada time tem a sua pasta.'
+    texto: |
+      Numa empresa, o cluster não é seu: é de todo mundo. Cada time ou sistema tem o seu **namespace** (`loja`, `pagamentos`, `observabilidade`), e as permissões costumam ser por namespace: você mexe no seu e só olha o dos outros.
+
+      Por isso fixar o namespace é segurança, não só preguiça de digitar: um `kubectl delete` sem `-n`, no namespace errado, apaga a coisa de outro time. E quando o plantão precisa enxergar tudo de uma vez, usa `-A` (todos os namespaces).
+    demo:
+      - cmd: 'kubectl get namespaces'
+        no: notebook
+        saida: |
+          NAME              STATUS   AGE
+          default           Active   5m7s
+          kube-node-lease   Active   5m7s
+          kube-public       Active   5m7s
+          kube-system       Active   5m7s
+          loja              Active   2m28s
+          loja-teste        Active   79s
+          observabilidade   Active   78s
+          pagamentos        Active   78s
+        nota: 'os quatro de sempre e mais um por sistema da firma'
+      - cmd: 'kubectl get deploy -A'
+        no: notebook
+        saida: |
+          NAMESPACE     NAME                     READY   UP-TO-DATE   AVAILABLE   AGE
+          kube-system   coredns                  1/1     1            1           5m2s
+          kube-system   local-path-provisioner   1/1     1            1           5m2s
+          loja          pedidos                  0/1     1            0           46s
+          loja          web                      2/2     2            2           2m28s
+        nota: '`-A` traz a coluna NAMESPACE: o que roda no cluster inteiro, de todos os times'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl config get-contexts', faz: 'os contextos do kubeconfig (* = atual)' }
+  - { cmd: 'kubectl config use-context sj', faz: 'fala com esse cluster' }
+  - { cmd: 'kubectl config set-context --current --namespace=ns', faz: 'fixa o namespace' }
+  - { cmd: 'kubectl get nodes', faz: 'as máquinas do cluster' }
+  - { cmd: 'kubectl get ns', faz: 'os namespaces' }
+  - { cmd: 'kubectl create namespace nome', faz: 'cria um namespace' }
+  - { cmd: '-n ns / -A', faz: 'num namespace só / em todos' }
+  - { cmd: '~/.kube/config', faz: 'clusters, users e contexts' }

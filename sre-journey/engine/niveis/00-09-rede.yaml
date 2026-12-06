@@ -1,0 +1,192 @@
+id: linux-rede
+ato: 0
+ato_titulo: Linux
+ordem: 9
+projeto: plantao-coop
+pedido:
+  de: Marcão
+  texto: 'Chegou a segunda máquina. Antes de pendurar serviço nelas, quero ver você provar que uma acha a outra, pelo nome e pelo número.'
+titulo: Endereço e nome
+briefing: >
+  Agora são duas máquinas no mesmo cabo. Antes de uma conversar com a outra,
+  cada uma precisa de um endereço, e alguém precisa traduzir nomes em
+  endereços. Descubra o IP do node-1, fale com o node-2 pelo nome e pelo
+  endereço, e veja quem faz a tradução.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: node-2, ip: 10.77.0.12, memoria_mb: 256 }
+objetivos:
+  - id: ip
+    texto: Descubra o IP do node-1
+    check: { tipo: historico, no: node-1, regex: '^\s*(ip\s+(-\S+\s+)*a(ddr(ess)?)?\b|hostname\s+-I|ifconfig)' }
+  - id: ping
+    texto: Do node-1, mande um ping para o node-2 pelo nome
+    check: { tipo: historico, no: node-1, regex: '^\s*ping\s+(-\S+\s+(\d+\s+)?)*node-2\b' }
+  - id: dns
+    texto: Do node-1, pergunte qual o endereço do nome node-2
+    check: { tipo: historico, no: node-1, regex: '^\s*(getent\s+hosts|host|nslookup|dig)\s+.*node-2\b' }
+  - id: volta
+    texto: Do node-2, mande um ping para o node-1 pelo IP
+    check: { tipo: historico, no: node-2, regex: '^\s*ping\s+(-\S+\s+(\d+\s+)?)*10\.77\.0\.11\b' }
+dicas:
+  - '`ip a` lista as interfaces; o IP do node-1 está na linha `inet` da `eth0`.'
+  - '`ping -c 3 node-2`: o `-c 3` para depois de três respostas. Sem ele, pare com Ctrl+C.'
+  - '`getent hosts node-2` pergunta ao sistema qual o endereço desse nome.'
+  - 'Troque para a aba do node-2 (embaixo, ao lado de node-1) e rode `ping -c 3 10.77.0.11`.'
+viewport: rede
+tempo_max: 360
+conclusao: >
+  IP é o endereço; o nome é para gente. Alguém sempre traduz um no outro, e
+  aqui é o DNS do Docker. No Kubernetes, o nome de um Service vira endereço do
+  mesmo jeito, pelo CoreDNS. Quando um nome não resolve, nada funciona, e é
+  por aí que se começa a investigar.
+desbloqueia: 'Desafio: Cliente e servidor'
+mentor:
+  intro:
+    - 'Duas máquinas agora. Repara no viewport: a lente **Rede** mostra a bridge, os IPs e quem fala com quem.'
+    - 'O cabo azul até o switch é a bridge `sj-net`, uma rede de verdade entre os containers.'
+    - 'Antes de subir serviço nenhum, a gente precisa saber se uma máquina enxerga a outra. Começa pelo endereço.'
+  objetivos:
+    ip: '`10.77.0.11`. Endereço é como o resto da rede te encontra.'
+    ping: 'Respondeu. O ping manda um "você está aí?" (ICMP) e cronometra a volta. Menos de um milissegundo: é o mesmo cabo.'
+    dns: '`node-2` virou `10.77.0.12`. Quem traduziu foi o DNS do Docker. Sem tradução, o ping nem saberia pra onde ir.'
+    volta: 'Pelo IP, sem precisar de DNS. Quando um nome não resolve, pingar o IP direto separa "a rede caiu" de "o DNS caiu".'
+  armadilhas:
+    - saida: 'Name or service not known|Temporary failure in name resolution'
+      fala: ['O nome não resolveu: ninguém soube traduzir esse nome num endereço.', 'Confere a digitação (é `node-2`, com hífen). Se o nome está certo, pinga o IP direto pra ver se é a rede ou o DNS.']
+    - cmd: '^\s*ping\s+[^-\s]+\s*$'
+      fala: ['Esse ping não para sozinho. **Ctrl+C** para; da próxima vez, `-c 3` faz ele parar depois de três.']
+    - saida: 'ping: command not found'
+      fala: ['Sem ping? Confere a máquina no prompt.']
+  perguntas:
+    - pergunta: 'O que quer dizer o /24 depois do IP?'
+      resposta:
+        - 'Que os primeiros 24 bits (`10.77.0`) são o endereço da **rede** e o último número é a **máquina**.'
+        - 'Máquinas na mesma rede se falam direto, pelo cabo. Para outra rede, o pacote vai para o **gateway** (aqui, `10.77.0.1`).'
+    - pergunta: 'O que é a interface lo?'
+      resposta:
+        - 'O loopback: `127.0.0.1`, a máquina falando com ela mesma, sem passar por cabo nenhum.'
+        - 'Um servidor que ouve só em `127.0.0.1` não aceita ninguém de fora. Esse erro você ainda vai cometer.'
+coletaveis:
+  - id: headset
+    no: node-2
+    caminho: /srv/.war-room/headset.txt
+    conteudo: |
+      HEADSET DO WAR ROOM
+      Usado na call do incidente de 14/03, que durou 6 horas.
+      A causa raiz era um DNS errado. Sempre é.
+      Agora ele é seu. Use com responsabilidade (e com o microfone mutado).
+manual:
+  - titulo: Todo computador tem um endereço (IP)
+    links:
+      - titulo: "man7.org: ip-address(8)"
+        url: https://man7.org/linux/man-pages/man8/ip-address.8.html
+    anotar:
+      - '`ip a`: linha `inet` da `eth0` = o IP da máquina'
+      - '`lo` / 127.0.0.1 = a máquina falando com ela mesma'
+      - '`/24` = os 3 primeiros números são a rede, o último é a máquina'
+    texto: |
+      Numa rede, cada máquina tem um **endereço IP**, como `10.77.0.11`. É para ele que os pacotes são entregues.
+
+      O comando `ip a` (de "ip address") lista as **interfaces de rede** da máquina e o endereço de cada uma:
+
+      - `lo` é a interface de **loopback**: `127.0.0.1`, a máquina falando com ela mesma.
+      - `eth0` é a "placa de rede" ligada ao cabo (no jogo, à bridge `br0`). É o endereço que as outras máquinas usam.
+
+      O `/24` depois do IP diz o tamanho da rede: os primeiros 24 bits (`10.77.0`) são a rede, o último número é a máquina. Por isso `10.77.0.11` e `10.77.0.12` se enxergam direto, pelo mesmo cabo.
+    snippets:
+      - cmd: ip a
+        no: node-1
+        saida: |
+          1: lo: <LOOPBACK,UP> ...
+              inet 127.0.0.1/8 scope host lo
+          2: eth0@if13: <BROADCAST,MULTICAST,UP> ...
+              inet 10.77.0.11/24 brd 10.77.0.255 scope global eth0
+        nota: 'procure a linha `inet` da `eth0`: esse é o IP desta máquina'
+  - titulo: Você está aí? (ping)
+    links:
+      - titulo: "man7.org: ping(8)"
+        url: https://man7.org/linux/man-pages/man8/ping.8.html
+    anotar:
+      - '`ping -c 3 host`: está vivo? quanto demora a volta?'
+      - 'sem `-c`, para com Ctrl+C'
+      - 'mesma rede: < 1 ms'
+    texto: |
+      O `ping` manda um pacotinho (ICMP) pedindo resposta e mede quanto tempo ela levou. É o teste mais básico de rede: se não volta, nada mais vai funcionar.
+
+      - Sem opção, ele não para: **Ctrl+C** encerra e mostra o resumo.
+      - `-c 3` manda três e para sozinho.
+      - O `time=` é a ida e volta, em milissegundos. Na mesma rede, menos de 1 ms; atravessando o mundo, centenas.
+    snippets:
+      - cmd: ping -c 2 node-2
+        no: node-1
+        saida: |
+          64 bytes from node-2 (10.77.0.12): icmp_seq=1 ttl=64 time=0.08 ms
+          64 bytes from node-2 (10.77.0.12): icmp_seq=2 ttl=64 time=0.06 ms
+          --- node-2 ping statistics ---
+          2 packets transmitted, 2 received, 0% packet loss
+        nota: 'repare que o ping já mostra o IP que o nome virou: `node-2 (10.77.0.12)`'
+  - titulo: Nomes viram endereços (DNS)
+    links:
+      - titulo: "MDN: What is a domain name?"
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name
+    anotar:
+      - 'DNS traduz nome → IP'
+      - '`getent hosts nome` pergunta como os programas perguntam'
+      - 'não conecta? 1) o nome resolve? 2) o IP responde?'
+    texto: |
+      Ninguém decora IP. Você escreve `node-2` e alguém traduz para `10.77.0.12`: isso é **resolução de nomes**, o trabalho do **DNS**.
+
+      Aqui quem traduz é o DNS do Docker (por isso o nome da máquina já funciona). No Kubernetes, quem traduz é o CoreDNS, e o nome de um Service vira o endereço dele. A ideia é a mesma.
+
+      Quando algo não conecta, separe as duas coisas: o nome resolve? (`getent hosts`) O IP responde? (`ping` pelo IP). Metade dos incidentes de rede é DNS.
+    snippets:
+      - cmd: getent hosts node-2
+        no: node-1
+        saida: 10.77.0.12      node-2
+        nota: pergunta ao sistema "qual o endereço deste nome?", do mesmo jeito que os programas perguntam
+      - cmd: getent hosts node-9
+        no: node-1
+        saida: ''
+        nota: 'nome que não existe: nenhuma linha, e o comando sai com erro. É o "não resolveu"'
+  - titulo: Na nuvem
+    anotar:
+      - 'na nuvem tudo tem IP privado numa rede virtual (VPC)'
+      - 'k8s: cada Pod tem IP próprio; Service dá um nome fixo (DNS)'
+      - 'não conecta? 1) o nome resolve? 2) o IP responde? 3) a porta?'
+    texto: |
+      Na nuvem, as máquinas ficam numa **rede virtual** (a VPC, na AWS e no Google) com IPs privados, iguais aos 10.77.0.x daqui. Ninguém de fora alcança esses IPs sem passar por algo na borda.
+
+      No Kubernetes, cada Pod ganha um IP próprio, que muda quando o Pod é recriado. Por isso ninguém usa IP de Pod: usa um **nome**, que o DNS do cluster traduz (o `getent hosts` de hoje, em escala). Quando um serviço não fala com outro, a investigação é a desta fase, em ordem: o nome resolve? O IP responde? A porta está aberta?
+    demo:
+      - cmd: 'kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IP:.status.podIP'
+        no: notebook
+        saida: |
+          NAME                   IP
+          web-5b9cbc9d67-5k477   10.42.0.5
+          web-5b9cbc9d67-bs5t9   10.42.0.14
+          web-5b9cbc9d67-knx7b   10.42.0.4
+          web-5b9cbc9d67-sgc96   10.42.0.13
+        nota: 'cada Pod com o seu IP, da rede privada do cluster (os 10.42.x)'
+      - cmd: 'kubectl delete pod -l app=web --wait=false'
+        no: notebook
+        saida: |
+          pod "web-5b9cbc9d67-5k477" deleted
+          pod "web-5b9cbc9d67-knx7b" deleted
+        nota: 'apago os dois de propósito. O Kubernetes vai criar outros'
+      - cmd: 'kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IP:.status.podIP'
+        no: notebook
+        saida: |
+          NAME                   IP
+          web-5b9cbc9d67-bs5t9   10.42.0.14
+          web-5b9cbc9d67-sgc96   10.42.0.13
+        nota: 'nomes novos e **IPs novos**: quem tinha anotado 10.42.0.5 ficou falando sozinho. Por isso se usa nome, não IP'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'ip a', faz: 'interfaces e IPs (procure inet na eth0)' }
+  - { cmd: 'hostname -I', faz: 'só os IPs' }
+  - { cmd: 'ping -c 3 host', faz: 'está vivo? quanto demora a volta?' }
+  - { cmd: 'getent hosts nome', faz: 'em qual IP esse nome resolve' }
+  - { cmd: 'cat /etc/resolv.conf', faz: 'quem é o DNS desta máquina' }
+  - { cmd: '/24', faz: 'os 3 primeiros números são a rede' }
+  - { cmd: '127.0.0.1 (lo)', faz: 'a máquina falando com ela mesma' }

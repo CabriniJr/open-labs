@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" font-family="monospace" font-size="12">
+  <rect width="600" height="260" fill="#fffdf6"/>
+  <g stroke="#556" stroke-width="2" fill="none">
+    <path d="M70 56 V218"/><path d="M70 86 H104"/><path d="M70 124 H104"/><path d="M70 200 H104"/><path d="M70 218 H104"/>
+    <path d="M150 124 V150 H184"/>
+  </g>
+  <rect x="40" y="30" width="60" height="26" rx="5" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="70" y="48" text-anchor="middle" font-weight="bold">/</text>
+  <text x="112" y="48" fill="#8a6d1c">a raiz: tudo começa aqui</text>
+  <text x="108" y="90" font-weight="bold">etc/</text><text x="170" y="90" fill="#777">configuração</text>
+  <text x="108" y="128" font-weight="bold">root/</text><text x="170" y="128" fill="#777">a sua casa (~)</text>
+  <rect x="184" y="139" width="118" height="22" rx="4" fill="#d6e6fb" stroke="#3a7bd5"/><text x="243" y="154" text-anchor="middle" fill="#1d4f9a">projetos/</text>
+  <text x="312" y="154" fill="#1d4f9a">notas.txt</text>
+  <text x="108" y="204" font-weight="bold">var/log/</text><text x="186" y="204" fill="#777">logs</text>
+  <text x="108" y="222" font-weight="bold">proc/</text><text x="170" y="222" fill="#777">o kernel em arquivos</text>
+  <rect x="366" y="30" width="224" height="56" rx="6" fill="#fff" stroke="#c0392b"/>
+  <text x="478" y="50" text-anchor="middle" font-weight="bold" fill="#c0392b">absoluto: começa em /</text>
+  <text x="478" y="70" text-anchor="middle">/root/projetos/notas.txt</text>
+  <rect x="366" y="176" width="224" height="56" rx="6" fill="#fff" stroke="#3a7bd5"/>
+  <text x="478" y="196" text-anchor="middle" font-weight="bold" fill="#1d4f9a">relativo: parte de onde estou</text>
+  <text x="478" y="216" text-anchor="middle">(em /root) projetos/notas.txt</text>
+</svg>

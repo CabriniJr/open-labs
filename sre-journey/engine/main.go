@@ -11,6 +11,7 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -28,11 +29,14 @@ var levelsFS embed.FS
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7777", "onde a UI fica disponível (só local por padrão)")
 	sock := flag.String("docker", "/var/run/docker.sock", "socket do Docker")
-	image := flag.String("imagem", "sre-journey/node:0.1", "imagem das máquinas")
+	image := flag.String("imagem", "sre-journey/node:0.3", "imagem das máquinas")
 	niveis := flag.String("niveis", "", "pasta com fases .yaml (padrão: as embutidas)")
 	unlock := flag.Bool("tudo-liberado", false, "destranca todas as fases (para autores de fase)")
 	memMax := flag.Int("memoria-max-mb", 6144, "teto de RAM para as máquinas do jogo (padrão cabe num notebook de 16 GB)")
 	wall := flag.String("papel-de-parede", "", "imagem sua para o fundo do desktop (fica só na sua máquina)")
+	window := flag.Bool("janela", hasWindow, "abre o jogo numa janela própria (só no binário make desktop)")
+	devtools := flag.Bool("devtools", false, "com -janela: liga o inspetor do WebKit")
+	diagFlag := flag.String("diag", "", "mede o desempenho da UI e escreve no log (auto:<usuario> pula a intro)")
 	clean := flag.Bool("limpar", false, "remove as máquinas e a rede do jogo e sai")
 	flag.Parse()
 
@@ -79,18 +83,48 @@ func main() {
 	}
 
 	srv := &http.Server{Addr: *addr, Handler: withWallpaper(NewServer(g, ui, *addr), *wall), ReadHeaderTimeout: 10 * time.Second}
+	shutdown := func() {
+		log.Print("desligando: removendo as máquinas do jogo…")
+		g.Stop()
+		_ = srv.Close()
+	}
 	go func() {
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 		<-sig
-		log.Print("desligando: removendo as máquinas do jogo…")
-		g.Stop()
-		_ = srv.Close()
+		shutdown()
+		os.Exit(0)
 	}()
-	log.Printf("SRE Journey em http://%s  (%d fases)", *addr, len(levels))
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+
+	if *window && !hasWindow {
+		log.Print("este binário não tem janela nativa (compile com make desktop); seguindo no navegador")
+	}
+	if !*window || !hasWindow {
+		log.Printf("SRE Journey em http://%s  (%d fases)", *addr, len(levels))
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	// Janela nativa: o servidor continua só em 127.0.0.1 (os terminais e o 3D
+	// falam com ele por WebSocket) e a janela ocupa a thread principal.
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
 		log.Fatal(err)
 	}
+	go func() {
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	log.Printf("SRE Journey na janela (%d fases)", len(levels))
+	u := "http://" + ln.Addr().String() + "/"
+	if *diagFlag != "" {
+		u += "?diag=" + *diagFlag
+	}
+	openWindow(u, *devtools)
+	shutdown()
 }
 
 func withWallpaper(s *Server, path string) *Server {

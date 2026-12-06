@@ -8,18 +8,88 @@ acontece. O jogo é a camada por cima: fases, objetivos, estrelas e uma
 representação visual que tira o mistério do que as ferramentas fazem.
 
 > Design e metodologia: [`docs/jogo/design.md`](../docs/jogo/design.md).
+> O plano do viewport (lentes, peças, fiação, fluxo): [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 > O protótipo visual que veio antes (shell simulado) está em
 > [`docs/jogo/prototipo.html`](../docs/jogo/prototipo.html).
 
-## Rodar
+## Baixar e jogar
 
-Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+.
+Não precisa clonar nem compilar. Você precisa de **Linux (x86-64)** e
+**Docker** rodando. O jogo sobe as máquinas das fases como containers.
+
+**1. Baixe o jogo** da release
+[**SRE Journey (última versão da main)**](https://github.com/CabriniJr/open-labs/releases/tag/sre-journey):
+
+| arquivo | o que é |
+|---|---|
+| `sre-journey-desktop-linux-amd64` | **recomendado**: abre numa janela própria. Precisa da WebKitGTK (passo 2) |
+| `sre-journey-linux-amd64` | sem dependência nenhuma: abre no seu navegador, em http://127.0.0.1:7777 |
+
+Pelo terminal:
+
+```bash
+curl -LO https://github.com/CabriniJr/open-labs/releases/download/sre-journey/sre-journey-desktop-linux-amd64
+chmod +x sre-journey-desktop-linux-amd64
+```
+
+**2. Só para a versão em janela, instale a WebKitGTK** (uma vez):
+
+```bash
+sudo apt install libwebkit2gtk-4.1-0     # Ubuntu / Debian
+sudo dnf install webkit2gtk4.1           # Fedora
+```
+
+**3. Garanta que o seu usuário fala com o Docker** (uma vez; depois saia e
+entre de novo na sessão):
+
+```bash
+sudo usermod -aG docker $USER
+docker ps                                # tem que responder sem sudo
+```
+
+**4. Jogue:**
+
+```bash
+./sre-journey-desktop-linux-amd64        # ou ./sre-journey-linux-amd64
+```
+
+Na primeira fase o jogo **monta a imagem das máquinas** (um Ubuntu com as
+ferramentas), uma vez só: leva uns 2 minutos e precisa de internet. As fases de
+cluster baixam o k3s na primeira vez que aparecem.
+
+- **Seu progresso** fica em `~/.sre-journey/` e passa de uma versão para a
+  outra: para atualizar, baixe o binário novo por cima.
+- **Fechar o jogo** desliga e remove as máquinas. Se sobrar alguma, rode
+  `docker rm -f $(docker ps -aq --filter label=sre-journey)`.
+- **Conferir o download:** a release tem o `SHA256SUMS`
+  (`sha256sum -c SHA256SUMS --ignore-missing`).
+- A release é refeita a cada mudança no jogo que entra na `main`.
+
+## Rodar a partir do código
+
+Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+. Para a janela nativa,
+também `libwebkit2gtk-4.1-dev` e `libgtk-3-dev` (no Ubuntu/Debian:
+`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`; no Fedora:
+`sudo dnf install webkit2gtk4.1-devel gtk3-devel`).
+
+No Fedora, Arch e outras distros que não carregam o módulo `br_netfilter`, o DNS
+de dentro do cluster (Ato 3) falha com "Temporary failure in name resolution". A
+engine carrega o módulo sozinha antes de subir o k3s (uma máquina privilegiada
+de vida curta roda `modprobe br_netfilter`, ver `engine/kernel.go`). Se isso não
+der certo, rode `sudo modprobe br_netfilter`.
 
 ```bash
 cd sre-journey
-make run          # imagem das máquinas + UI + engine
-# abra http://127.0.0.1:7777
+make play         # imagem das máquinas + UI + engine, numa janela própria
 ```
+
+O jogo roda no seu PC, numa **janela nativa** (WebKitGTK), sem navegador: sem
+barra de endereço e sem abas. Fechar a janela desliga o jogo e remove as
+máquinas. A engine continua escutando só em `127.0.0.1`, porque os terminais e
+o 3D falam com ela por WebSocket.
+
+Sem as bibliotecas da janela, `make run` gera um binário estático (sem CGO) e
+o jogo abre em http://127.0.0.1:7777 no navegador que você já tem.
 
 `Ctrl+C` na engine desliga e remove as máquinas do jogo; `make clean` remove o
 que tiver sobrado (só o que tem o label `sre-journey`). O progresso (estrelas)
@@ -41,6 +111,92 @@ swap) e CPU, e a engine recusa fases acima do teto (`-memoria-max-mb`, padrão
 fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
 [`docs/jogo/design.md`](../docs/jogo/design.md) (seção 5.1).
 
+## Prévia
+
+Vídeo: [`docs/jogo/demo/sre-journey-demo.mp4`](../docs/jogo/demo/sre-journey-demo.mp4)
+· O Marcão de perto (tiques, explicação com as mãos, item achado, bronca):
+[`docs/jogo/demo/marcao-demo.mp4`](../docs/jogo/demo/marcao-demo.mp4)
+
+**Tycoon: viver de plataforma.** Você começa liso (R$ 250, desempregado). Cada
+fase é uma entrega paga por qualidade (estrelas) e prazo (dias de jogo de 8
+horas de trabalho; cada comando que você digita gasta horas: `kubectl get`
+5 min, `curl` 15 min, `docker build` e `kubectl apply` 1h); entrevistas com perguntas do que as fases ensinam dão cargo e
+salário; e o que você entrega vai para "prod" na **Nuvenzinha**, um negócio
+simulado com demanda, pico, eventos, máquinas spot, reserva e fatura — FinOps
+na prática. Estourou o cheque especial: bad ending, motorista de aplicativo.
+Empregado, a cada 30 dias tem avaliação (SLOs de prod, prazo, MTTR dos
+incidentes): duas advertências e é rua. Sobe pelo **PDI com o Marcão** (seguro)
+ou por **entrevista em outro lugar** (paga mais, mas se reprovar ele pode ver
+o seu "open to work"). Prod quebra sozinho, e sem **observabilidade** você só
+sabe quando o cliente reclama. No Sênior, a carreira bifurca: **gestão** (bots
+plantonistas) ou **especialista** (a empresa paga a fatura, você só pega SEV1).
+Detalhes em [`docs/jogo/tycoon.md`](../docs/jogo/tycoon.md)
+([vídeo do tycoon](../docs/jogo/demo/tycoon.mp4),
+[vídeo da carreira](../docs/jogo/demo/carreira.mp4)).
+
+**Dimensões do viewport**: o seu kubectl leva o viewport do datacenter para
+dentro do cluster e do namespace — `kubectl config use-context sj` mergulha na
+máquina do k3s; `set-context --namespace=loja` entra na árvore do namespace,
+estilo Argo CD, desenhada direto da API do Kubernetes
+([vídeo](../docs/jogo/demo/viewport-dimensoes.mp4))
+
+![Dimensão cluster](../docs/jogo/demo/dimensao-cluster.png)
+![Dimensão namespace](../docs/jogo/demo/dimensao-namespace.png)
+
+**Lente Planos** (fase "Sua primeira stack"): dentro do namespace, a stack em
+três andares — Services em cima, Pods no meio, Nodes embaixo — com o tráfego
+de verdade passando. Cada ficha é uma linha do log de acesso de um Pod, lida
+pela API: o pedido sobe no Service de quem é chamado e desce no Pod que
+atendeu; a resposta volta verde, amarela se lenta, vermelha se 5xx. Cada
+Service mostra taxa, erro e tempo (RED). A lente destrava quando o primeiro
+serviço sobe ([vídeo](../docs/jogo/demo/viewport-planos.mp4)).
+
+![Planos com tráfego](../docs/jogo/demo/planos-trafego.png)
+![Planos com o estoque fora](../docs/jogo/demo/planos-erro.png)
+
+**Lentes do datacenter**: a mesma fase no Físico, na Rede e no Kubernetes,
+e a vista chapada (2D)
+([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
+
+![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
+![Lente Rede](../docs/jogo/demo/viewport-rede.png)
+![Lente Kubernetes](../docs/jogo/demo/viewport-k8s.png)
+![Vista 2D](../docs/jogo/demo/viewport-2d.png)
+
+**Na janela nativa** (WebKitGTK, sem navegador)
+
+![Janela nativa](../docs/jogo/demo/janela-nativa.png)
+
+![Workspace: painel de tarefas, editor, 3D e terminais, com o Marcão zoando um sudo](../docs/jogo/demo/workspace.png)
+
+**O Marcão**: as poses e as roupas (saem de `web/tools/sprites.py`)
+
+![Sprites do Marcão](../docs/jogo/demo/marcao-sprites.png)
+
+**A chegada no container**, quadro a quadro
+
+![Entrada do Marcão](../docs/jogo/demo/marcao-entrada.png)
+
+**As reações**: desconfiado com a cola, impaciente, irritado, puto
+
+![Reações do Marcão](../docs/jogo/demo/marcao-reacoes.png)
+
+**Animações novas**: empurrando os óculos, coçando a barba, celular,
+espreguiçando, mão aberta, "presta atenção", contando nos dedos, punho
+sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
+
+![Animações do Marcão](../docs/jogo/demo/marcao-animacoes.png)
+
+**Conquistas e coletáveis**
+
+![Conquistas](../docs/jogo/demo/conquistas.png)
+
+![Itens do Marcão: canecas e chapéus](../docs/jogo/demo/itens.png)
+
+**A fase 2 em andamento**
+
+![Fase 2](../docs/jogo/demo/workspace-fase2.png)
+
 ## A tela
 
 - **Desktop** no estilo dos anos 2000 (homenagem com desenho próprio): ícones,
@@ -54,6 +210,20 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   com brilho e partículas) e os terminais embaixo, em abas, junto da aba
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
   redimensionáveis.
+- **Viewport com lentes** (barra no canto, teclas 1, 2 e 3): o mesmo mundo em
+  três níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
+  outra. **Físico**, no padrão de datacenter: servidores empilhados no rack
+  (seis por rack), LED por processo e RJ45 por porta em LISTEN na frente,
+  switch top-of-rack (a bridge) no topo, cabos pela lateral e, entre racks,
+  pela bandeja. **Rede**: a altura é a camada (L2 a bridge, L3 um card por
+  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Kubernetes**: a
+  vista do `kubectl` — cada máquina é um Node, cada programa (menos o shell)
+  um Pod em cima dele, a porta vira `containerPort`, embaixo a rede dos Pods
+  e, tracejado, o lugar do control plane que você monta no Ato 3. No canto
+  direito: **2D** (tecla V, câmera ortográfica de frente) e **Pixel** (tecla
+  P, desenha em 1/3 da resolução e amplia sem suavizar: mais leve, não mais
+  pesado). Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
+  [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 - **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
   (personagem original), animado quadro a quadro. Não é IA. Fala o roteiro da
@@ -66,6 +236,17 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   ironia sem palavrão). As falas ficam em `web/src/buddy/zoeira.ts`. O balão
   cresce enquanto ele digita; clique nele para o menu, arraste para mudar de
   lugar ou mande ficar quieto. Tem voz robótica opcional.
+- **O Marcão vivo**:
+  - *À toa*, ele tem tiques a cada 5 a 11 s, sem repetir: olha para os lados,
+    empurra os óculos, coça a barba, olha o celular (que vibra), espreguiça,
+    toma um gole de café, confere o relógio. Os olhos seguem o seu mouse.
+  - *Explicando*, a boca acompanha o texto do balão letra por letra (vogal
+    abre, "m/b/p" aperta, espaço fecha) e as mãos gesticulam: palma aberta,
+    indicador para cima, contando um, dois, três nos dedos.
+  - *Bronca*: irritado, ele fala sacudindo o punho; puto, aponta o dedo na
+    sua cara e bate o pé, levantando poeira.
+  - Cutucar três vezes dá susto; cinco, ele perde a paciência. Ficar com o
+    mouse parado em cima dele também rende comentário.
 - **Reações do Marcão**:
   - *Chegada*: um container de carga cai do céu, quica, solta poeira, abre as
     portas e ele sobe lá de dentro acenando. Para ir embora, ele volta para o
@@ -86,7 +267,12 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
   as secretas, que só aparecem depois da besteira. As roupas do Marcão são os
   coletáveis: moletom do crachá (padrão), preto de plantão (jogar de
   madrugada), **Jaqueta Dourada** (três estrelas no ato inteiro) e **traje de
-  astronauta** (o primeiro cluster Kubernetes, no Ato 3). Tudo fica guardado em
+  astronauta** (o primeiro cluster Kubernetes, no Ato 3). Além das roupas, há
+  **itens**: canecas e o que vai na cabeça (headset do war room, gorro do
+  datacenter, boné, coroa de papel). Uns saem de conquistas; outros estão
+  **escondidos em arquivos** nas máquinas das fases (o editor esconde os
+  ocultos, como o Explorer da época). Quem acha com `ls -a` e lê com `cat`
+  leva: a engine confere no histórico de verdade. Tudo fica guardado em
   `~/.sre-journey/conquistas.json`. Os sprites saem de `web/tools/sprites.py`
   (`python3 tools/sprites.py`; com `--png` gera uma folha de prévia).
 - **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
@@ -104,6 +290,9 @@ fases do Ato 0 usam 256 MB por nó; o orçamento por ato está em
 | anel na lateral do rack | uma porta em `LISTEN` vista por `ss -ltn` |
 | partícula no cabo | um aperto de mão TCP visto por `tcpdump` dentro do nó (SYN → SYN-ACK = verde, RST = vermelho) |
 | navegador | um iframe que passa pelo proxy da engine: `http://node-1:8080` → `http://node-1-8080.localhost:7777` → `10.77.0.11:8080` |
+| documentação no navegador | só os sites https que os Livros citam, buscados pela engine em `docs.localhost:7777` (outra origem, CSP `sandbox` e sem scripts), para fixar a doc ao lado do terminal |
+| 🧪 sandbox | um container `sj-sandbox` fora da rede das fases, com internet, e o `/root` num volume por usuário (`sj-sandbox-<usuário>`); "zerar" apaga o volume |
+| editor | CodeMirror com Go colorido e o `gopls` (dentro da imagem 0.2) ligado por WebSocket: erro sublinhado, completar e documentação ao passar o mouse; modo escuro |
 | objetivo concluído | o juiz confere o estado real: histórico do bash, arquivo, porta, uma requisição HTTP repetida pelo próprio juiz, página aberta no navegador |
 
 ## Arquitetura
@@ -120,7 +309,7 @@ sre-journey/
 │   └── src/
 │       ├── desktop/ #   o desktop, janelas, menu iniciar, bandeja e balões
 │       └── apps/    #   Workspace (editor | mapa 3D / terminais), Navegador, Níveis
-└── images/node/     # a imagem das máquinas
+└── engine/maquina/  # a imagem das máquinas (embutida: a engine constrói se faltar)
 ```
 
 A UI nunca inventa estado. Ela recebe da engine um retrato do mundo (nós,
@@ -153,6 +342,7 @@ objetivos:
     check: { tipo: porta, no: node-1, porta: 8080 }
 dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
+viewport: rede            # lente com que a fase abre: fisico (padrão), rede ou k8s
 conclusao: '...'
 desbloqueia: '...'
 mentor:                   # o que o Marcão diz (tudo opcional)
@@ -165,6 +355,51 @@ mentor:                   # o que o Marcão diz (tudo opcional)
     - pergunta: 'Refused ou timeout?'
       resposta: ['...', '...']
 ```
+
+**Cluster Kubernetes de verdade.** Uma máquina com `tipo: k3s` vira um nó k3s
+(control plane + kubelet num container, ~400 MB). A engine importa as imagens
+sem internet, entrega `kubectl` e um kubeconfig às outras máquinas (com o
+contexto `sj` pronto mas não escolhido) e observa a API a cada segundo. Dois
+checks novos:
+
+```yaml
+nos:
+  - { nome: estacao, ip: 10.77.0.11 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+objetivos:
+  - id: contexto            # para onde o kubectl do jogador aponta
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: escala              # um objeto da API: prontas (replicas) ou pedidas (desejadas)
+    check: { tipo: kube, recurso: deployment/web, namespace: loja, desejadas: 3 }
+  - id: quebra              # tráfego visto nos logs de acesso: de um Deployment para outro
+    check: { tipo: trafego, namespace: loja, de: cliente, para: loja, erro: true }
+  - id: conserta            # depois: só conta o que aconteceu depois daquele objetivo
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque, depois: quebra }
+lentes: { arvore: '', planos: estoque }   # lente do namespace → objetivo que destrava
+entrega: { valor: 2600, prazo_dias: 40 }  # o que a fase paga (padrão: pelo ato e pelo tempo_max)
+produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80 }  # vai para prod
+```
+
+O tráfego sai do log de acesso no formato comum (`IP - - [data] "GET / HTTP/1.1"
+200 -`, o do `http.server` do Python e do nginx), com o tempo opcional no fim
+(` 12ms`). A origem é o Pod dono do IP. O k3s sobe com
+`restrict_oom_score_adj` no containerd, para os Pods rodarem também em VMs e
+containers aninhados que não deixam baixar o `oom_score_adj`.
+
+Coletáveis escondidos (o item com cada id fica em `web/src/game/medals.ts`):
+
+```yaml
+coletaveis:
+  - id: headset             # vira a conquista "item-headset"
+    no: node-2
+    caminho: /srv/.war-room/headset.txt
+    conteudo: |
+      HEADSET DO WAR ROOM ...
+```
+
+A engine semeia o arquivo e, quando um comando do histórico daquele nó o lê
+(`cat`, `less`, `head`, `tail`, `vim`…), grava o item e manda o evento
+`coletavel`. Só os ids vão para a UI; o caminho fica no servidor.
 
 O mentor explica o que a pessoa acabou de ver, ligando o comando ao que
 aparece no 3D. Ele não resolve a fase: a solução fica nas `dicas`, que custam

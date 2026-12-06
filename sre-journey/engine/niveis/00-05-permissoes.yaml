@@ -1,0 +1,185 @@
+id: linux-permissoes
+ato: 0
+ato_titulo: Linux
+ordem: 5
+projeto: plantao-coop
+pedido:
+  de: Segurança da cooperativa
+  texto: 'Auditoria: o deploy roda como root e o arquivo de senhas está aberto para qualquer um ler. Até sexta, por favor, antes que vire notícia.'
+titulo: Usuários e permissões
+briefing: >
+  Até agora você fez tudo como root, o usuário que pode tudo. A cooperativa
+  vai rodar o deploy com um usuário próprio, sem poderes. Crie o usuário
+  deploy, deixe o script de deploy executável e rode ele, e tranque o arquivo
+  de senhas para que só o dono leia. Depois prove que o deploy não lê o
+  segredo.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    deploy.sh: |
+      #!/bin/bash
+      # o deploy da cooperativa (de mentira): só deixa um recado no log
+      echo "deploy ok, feito por $(whoami) às $(date +%T)" | tee -a /root/deploy.log
+    segredo.env: |
+      BANCO_SENHA=cooperativa123
+      PAGAMENTO_TOKEN=tk_live_4f9a
+objetivos:
+  - id: quem
+    texto: Veja seu usuário, seu número (uid) e seus grupos
+    check: { tipo: historico, no: node-1, regex: '^\s*id\b' }
+  - id: usuario
+    texto: Crie o usuário deploy
+    check: { tipo: arquivo, no: node-1, caminho: /etc/passwd, regex: '(?m)^deploy:' }
+  - id: executa
+    texto: Torne o deploy.sh executável e rode ele
+    check: { tipo: arquivo, no: node-1, caminho: deploy.log, regex: 'deploy ok' }
+  - id: tranca
+    texto: Deixe o segredo.env legível e gravável só pelo dono (600)
+    check: { tipo: arquivo, no: node-1, caminho: segredo.env, modo: '600' }
+  - id: prova
+    texto: Como deploy, tente ler o segredo (e veja ser negado)
+    check: { tipo: historico, no: node-1, regex: '^\s*(su\b.*\bdeploy\b|sudo\s+-u\s*deploy\b|runuser\b.*\bdeploy\b)' }
+dicas:
+  - '`ls -l` mostra as permissões: `rwx` do dono, do grupo e dos outros.'
+  - '`useradd -m deploy` cria o usuário com casa em /home/deploy.'
+  - '`chmod +x deploy.sh` e depois `./deploy.sh`. `chmod 600 segredo.env` deixa só o dono ler e gravar.'
+  - '`su deploy -c "cat /root/segredo.env"` roda o comando como deploy.'
+tempo_max: 360
+conclusao: >
+  Todo arquivo tem dono e permissões (ler, gravar, executar) para dono, grupo
+  e o resto; todo processo roda como algum usuário. Rodar como root é ter a
+  chave de tudo: se o programa for invadido, o invasor também tem. Em
+  plataforma o padrão é o contrário: cada coisa roda com o mínimo de poder que
+  precisa.
+desbloqueia: 'Desafio: Variáveis de ambiente'
+mentor:
+  intro:
+    - 'Confissão: até agora você foi **root** o tempo todo. Pode tudo. Apagar o sistema inteiro, inclusive.'
+    - 'Programa nenhum deveria rodar assim. Hoje a gente cria um usuário sem poderes e tranca o que é segredo. Começa vendo quem você é.'
+  objetivos:
+    quem: 'uid 0: o número do root. O sistema não liga pro nome, liga pro número. uid 0 pode tudo.'
+    usuario: 'Usuário novo, com número próprio (1001) e casa em /home/deploy. Ele não pode quase nada, e é exatamente isso que a gente quer.'
+    executa: 'Arquivo de texto não roda até alguém dar o `x`. Isso evita que qualquer coisa baixada vire programa sem querer.'
+    tranca: '`-rw-------`: só o dono lê e grava. É assim que se guarda senha, chave SSH, token de API.'
+    prova: 'Negado. O deploy roda, mas não lê a senha do banco. Se alguém invadir o deploy, leva só o que o deploy tem: quase nada.'
+  armadilhas:
+    - saida: 'segredo\.env: Permission denied'
+      boa: true
+      fala: ['Negado, como devia. Repara: o arquivo existe, o deploy só não tem permissão. É exatamente o que a gente queria provar.']
+    - saida: 'deploy\.sh: Permission denied'
+      fala: ['O arquivo existe, mas não tem permissão de **execução**. Olha o `ls -l deploy.sh`: não tem `x` nenhum.', 'Dá o `x` com `chmod +x` e roda de novo.']
+    - cmd: '^\s*chmod\s+(777|a\+rwx|ugo\+rwx)\b'
+      fala: ['`777` é todo mundo podendo tudo, inclusive gravar. Resolve o erro e abre um buraco.', 'Dá só o que precisa: `+x` para executar, `600` para segredo.']
+    - cmd: '^\s*deploy\.sh\s*$'
+      fala: ['Sem o `./` na frente, o shell procura o comando nas pastas do sistema, não na pasta atual. É `./deploy.sh`.']
+  perguntas:
+    - pergunta: 'Por que o root lê o segredo mesmo com 600?'
+      resposta:
+        - 'Porque o root ignora as permissões de arquivo. Ele é o dono da máquina, literalmente.'
+        - 'Por isso o importante não é só trancar o arquivo, é não rodar os programas como root.'
+    - pergunta: 'O que o 600 quer dizer?'
+      resposta:
+        - 'São três dígitos: dono, grupo, outros. Cada um é a soma de 4 (ler), 2 (gravar) e 1 (executar).'
+        - '6 = 4+2 (ler e gravar) para o dono; 0 para o grupo; 0 para os outros. O 755 de um script é 7 (tudo) para o dono e 5 (ler e executar) para os outros.'
+manual:
+  - titulo: Usuários e o root
+    anotar:
+      - 'todo processo roda como um usuário; o sistema usa o número (uid)'
+      - 'root = uid 0, pode tudo (inclusive ignorar permissões)'
+      - '`id` mostra uid, grupos · `useradd -m nome` cria usuário'
+      - '`su nome -c "cmd"` roda um comando como outro usuário'
+    texto: |
+      Todo processo roda como algum **usuário**, e todo arquivo tem um **dono**. Para o sistema, usuário é um número, o **uid**; o nome é só para gente ler (a lista fica em `/etc/passwd`).
+
+      O **root** é o uid 0: pode tudo, inclusive ler arquivos trancados e apagar o sistema. Por isso a regra é não usar root para rodar programas.
+
+      - `id` → quem você é: uid, grupo principal e grupos
+      - `useradd -m deploy` → cria o usuário deploy, com casa em `/home/deploy`
+      - `su deploy -c "comando"` → roda um comando como deploy
+    snippets:
+      - cmd: id
+        no: node-1
+        saida: 'uid=0(root) gid=0(root) groups=0(root)'
+        nota: 'uid 0: você é o root'
+      - cmd: useradd -m deploy && id deploy
+        nota: '`uid=1001`: não é 0, então não é root. É esse número que o kernel confere'
+        no: node-1
+        saida: 'uid=1001(deploy) gid=1001(deploy) groups=1001(deploy)'
+  - titulo: Ler, gravar, executar
+    links:
+      - titulo: "GNU Coreutils: chmod"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/chmod-invocation.html
+      - titulo: "GNU Coreutils: File permissions"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/File-permissions.html
+    anotar:
+      - '`ls -l`: `-rwxr-xr-x` = tipo + dono + grupo + outros'
+      - 'r=4 w=2 x=1 → `chmod 600` só dono lê/grava · `755` script'
+      - '`chmod +x arq` dá execução · rodar: `./arq`'
+    texto: |
+      O `ls -l` mostra as permissões em 10 letras: o tipo (`-` arquivo, `d` pasta) e três trios de `rwx`, para o **dono**, o **grupo** e os **outros**. `r` é ler, `w` é gravar, `x` é executar.
+
+      O `chmod` muda as permissões:
+
+      - `chmod +x deploy.sh` → dá execução
+      - `chmod 600 segredo.env` → em números: cada dígito é a soma de 4 (r), 2 (w) e 1 (x), para dono, grupo e outros. 600 = dono lê e grava, mais ninguém.
+
+      Para rodar um programa da pasta atual, use `./` na frente: sem ele, o shell só procura nas pastas do sistema.
+    snippets:
+      - cmd: ls -l deploy.sh
+        no: node-1
+        saida: '-rw-r--r--. 1 root root 152 Dec  4 03:34 deploy.sh'
+        nota: 'nenhum `x`: ainda não dá para executar (o ponto no fim é do SELinux, ignore)'
+      - cmd: chmod +x deploy.sh && ./deploy.sh
+        nota: 'rodou, mas olha o **feito por root**: funcionar não quer dizer que está certo'
+        no: node-1
+        saida: 'deploy ok, feito por root às 03:35:10'
+      - cmd: chmod 600 segredo.env && ls -l segredo.env
+        no: node-1
+        saida: '-rw-------. 1 root root 51 Dec  4 03:34 segredo.env'
+        nota: 'só o dono (root) lê e grava'
+  - titulo: Provar que está trancado
+    anotar:
+      - 'teste a permissão como o usuário sem poder, não como root'
+      - '/root é `drwx------`: outros usuários nem entram'
+    texto: |
+      Trancar e não testar é torcer. Rode o mesmo comando como o usuário sem poderes e veja o sistema negar. Como root não adianta testar: o root passa por cima das permissões.
+    snippets:
+      - cmd: su deploy -c "cat /root/segredo.env"
+        no: node-1
+        saida: 'cat: /root/segredo.env: Permission denied'
+        nota: 'negado: o deploy não lê a senha'
+  - titulo: Na nuvem
+    anotar:
+      - 'container como root + invasão = invasor com poder de root'
+      - 'k8s: `runAsNonRoot`, `runAsUser: 1001` no securityContext'
+      - 'Secret montado como arquivo com modo 0400; IAM = menor privilégio'
+    texto: |
+      Em plataforma isso aparece em todo lugar, com outros nomes:
+
+      - **Containers** rodam como root por padrão. Se alguém invadir o app, ganha root dentro do container, e uma falha a mais pode levar à máquina inteira. No Kubernetes você pede `runAsNonRoot: true` e `runAsUser: 1001` no `securityContext`.
+      - **Secrets** (senhas, tokens) entram no Pod como arquivos, com permissão `0400`: só o dono lê. É o `chmod` que você acabou de fazer.
+      - Na **nuvem** (AWS, GCP, Azure), o IAM é a mesma ideia: cada serviço com a permissão mínima de que precisa. O nome é **menor privilégio**.
+    demo:
+      - cmd: 'kubectl exec deploy/web -- id'
+        no: notebook
+        saida: 'uid=0(root) gid=0(root) groups=0(root)'
+        nota: 'o container padrão roda como **root** (`uid=0`): é o deploy como root da auditoria, só que em todo Pod'
+      - cmd: 'kubectl exec seguro -- id'
+        no: notebook
+        saida: 'uid=1001 gid=0(root) groups=0(root)'
+        nota: 'o mesmo programa num Pod com `securityContext`: `uid=1001`, sem poder de root'
+      - cmd: 'kubectl get pod seguro -o jsonpath=''{.spec.securityContext}'''
+        no: notebook
+        saida: |
+          {"runAsNonRoot":true,"runAsUser":1001}
+        nota: 'as duas linhas que trocam root por um usuário comum: `runAsNonRoot` e `runAsUser`'
+cola:
+  - { cmd: 'id / whoami', faz: 'quem eu sou (uid 0 = root)' }
+  - { cmd: 'useradd -m nome', faz: 'cria usuário com casa' }
+  - { cmd: 'su nome -c "cmd"', faz: 'roda um comando como outro usuário' }
+  - { cmd: 'ls -l', faz: 'permissões: tipo, dono, grupo, outros' }
+  - { cmd: 'chmod +x arq', faz: 'dá execução (rodar com ./arq)' }
+  - { cmd: 'chmod 600 arq', faz: 'só o dono lê e grava (segredos)' }
+  - { cmd: 'chmod 755 arq', faz: 'dono tudo, outros leem e executam' }
+  - { cmd: 'chown dono:grupo arq', faz: 'troca o dono' }

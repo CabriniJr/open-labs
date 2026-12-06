@@ -1,0 +1,285 @@
+id: lpp1-01-aula
+ato: 90
+ato_titulo: 'Certificação LPP-1'
+ordem: 1
+modo: par
+certificacao: lpp-1
+pedido:
+  de: Marcão
+  texto: 'PDI de certificação. A campanha te ensinou a achar processo com `ps`. Hoje a gente abre o processo por dentro: tudo o que o kernel sabe dele está numa pasta. Quem sabe ler isso resolve incidente sem reiniciar nada.'
+titulo: '/proc: o processo por dentro (aula)'
+briefing: >
+  Aula em par para a LPP-1. Cada processo vira uma pasta em /proc: o estado
+  dele, os arquivos que ele segura e até o disco que um arquivo apagado ainda
+  ocupa. Você abre o seu próprio shell por dentro, esvazia um arquivo apagado
+  sem matar ninguém e congela e descongela um processo.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: pid
+    texto: Descubra o PID do seu shell
+    fala: 'Todo processo tem um número, o PID. O seu shell também. A variável `$$` guarda o dele: imprime.'
+    dica: '`echo $$`'
+    check: { tipo: historico, no: node-1, regex: 'echo\s+\$\$' }
+  - id: status
+    texto: Leia o estado do seu shell em /proc/<pid>/status
+    fala: 'Agora a pasta dele: `/proc/<pid>`. O arquivo `status` diz nome, estado (State) e quem é o pai (PPid). Filtra essas três linhas.'
+    dica: '`grep -E ''^(Name|State|PPid)'' /proc/$$/status`'
+    check: { tipo: historico, no: node-1, regex: '/proc/(\d+|\$\$|self)/status' }
+  - id: fd
+    texto: Liste os arquivos abertos do seu shell (fd)
+    fala: 'Cada arquivo que um processo abre ganha um número, o file descriptor. Eles moram em `/proc/<pid>/fd`, como links. Lista com `ls -l`.'
+    dica: '`ls -l /proc/$$/fd`'
+    check: { tipo: historico, no: node-1, regex: 'ls\s+-l\S*\s+/proc/(\d+|\$\$|self)/fd' }
+  - id: abre
+    texto: Abra um arquivo no fd 3 e escreva 5 MB nele
+    fala: 'Vamos simular o log de um serviço. `exec 3>` abre um arquivo no fd 3 do seu shell e deixa aberto. Depois escreve 5 MB de zeros nele.'
+    dica: '`exec 3>/tmp/rascunho.log` e depois `head -c 5M /dev/zero >&3`'
+    check: { tipo: historico, no: node-1, regex: 'exec\s+3>' }
+  - id: apaga
+    texto: Apague o arquivo pelo nome
+    fala: 'Agora o erro clássico do plantão: alguém apaga o log "pra liberar disco". Apaga o `/tmp/rascunho.log`.'
+    dica: '`rm /tmp/rascunho.log`'
+    check: { tipo: historico, no: node-1, regex: 'rm\s+(-\w+\s+)*\S*rascunho' }
+  - id: viu
+    texto: Veja o arquivo apagado que continua aberto
+    fala: 'Lista os fd de novo. Repara no fd 3: o nome sumiu da pasta, mas o processo ainda segura o arquivo. Ele aparece com `(deleted)`.'
+    dica: '`ls -l /proc/$$/fd`'
+    check: { tipo: historico, no: node-1, regex: 'ls\s+-l\S*\s+/proc/\S+/fd', depois: apaga }
+  - id: tamanho
+    texto: Meça quanto disco o apagado ainda ocupa
+    fala: 'Quanto ele ocupa? O `stat -L` segue o link do fd até o arquivo de verdade. O disco só volta quando o último processo fechar.'
+    dica: '`stat -L -c ''%s bytes'' /proc/$$/fd/3`'
+    check: { tipo: historico, no: node-1, regex: 'stat\s+.*-L.*/proc/\S+/fd/\d+|stat\s+-L', depois: apaga }
+  - id: esvazia
+    texto: Esvazie o arquivo pelo fd, sem fechar o processo
+    fala: 'O truque do sênior: em vez de reiniciar o serviço, esvazia o arquivo pelo próprio fd. Redireciona "nada" para `/proc/<pid>/fd/3` e mede de novo.'
+    dica: '`: > /proc/$$/fd/3` e depois o `stat -L` de novo'
+    check: { tipo: historico, no: node-1, regex: '>\s*/proc/\S+/fd/\d+|truncate\s+-s\s*0\s+/proc/\S+/fd/\d+', depois: tamanho }
+  - id: stop
+    texto: Congele um processo com SIGSTOP
+    fala: 'Último conceito: parar não é matar. Sobe um `sleep 600 &` e manda SIGSTOP. Ele continua vivo, mas não roda mais. O State vira T.'
+    dica: '`sleep 600 &`, depois `kill -STOP %1` e `grep State /proc/$!/status`'
+    check: { tipo: historico, no: node-1, regex: 'kill\s+-(STOP|SIGSTOP|19)\b' }
+  - id: cont
+    texto: Descongele com SIGCONT
+    fala: 'Um serviço em T segura a porta e não responde: parece travado, mas está só parado. SIGCONT acorda.'
+    dica: '`kill -CONT %1`'
+    check: { tipo: historico, no: node-1, regex: 'kill\s+-(CONT|SIGCONT|18)\b', depois: stop }
+dicas: []
+tempo_max: 0
+conclusao: >
+  O processo é uma pasta: /proc/<pid>/status diz o estado e /proc/<pid>/fd
+  diz o que ele segura. Apagar o nome não devolve o disco, e parar (T) não é
+  morrer. No desafio, um serviço de verdade está segurando 30 MB que o du não
+  acha.
+desbloqueia: 'Desafio: Disco cheio, e o du não acha'
+mentor:
+  intro:
+    - 'PDI de certificação: aqui é mais fundo que a campanha, e a prova não tem dica. Hoje é aula, sem relógio.'
+    - 'Um passo de cada vez, no painel da esquerda. Começa pelo número do seu shell.'
+  objetivos:
+    pid: 'Esse número é você. Todo comando que você roda nasce como filho dele.'
+    status: 'S (sleeping) é o normal: o shell está dormindo, esperando você digitar. R é rodando, T é parado, Z é zumbi.'
+    fd: '0, 1 e 2 são entrada, saída e erro: o seu terminal. Tudo o que o processo abrir vem depois.'
+    abre: 'Agora o seu shell segura um arquivo de 5 MB no fd 3, igual a um serviço segurando o log dele.'
+    apaga: 'Pronto: o nome sumiu. O `ls /tmp` não mostra mais nada. Mas o disco voltou? Spoiler: não.'
+    viu: '`(deleted)`: o arquivo existe sem nome. O `du` não acha, mas o `df` conta. É o "disco cheio sem motivo" do plantão.'
+    tamanho: 'Os 5 MB continuam lá. Num serviço de verdade são gigas, e o disco enche até derrubar o banco do lado.'
+    esvazia: 'Zero bytes, e ninguém foi reiniciado. Funciona porque o log é escrito em append: a próxima linha vai para o começo.'
+    stop: 'Repara no `jobs`: Stopped. O processo está na memória, com tudo aberto, mas o kernel não dá CPU pra ele.'
+    cont: 'Running de novo. Guarda isso: "a porta está aberta e não responde" pode ser um processo em T, e o remédio não é kill -9.'
+  perguntas:
+    - pergunta: 'Por que o rm não liberou o disco?'
+      resposta:
+        - 'O rm apaga o nome (o link na pasta). O arquivo só some quando ninguém mais aponta pra ele, e o fd aberto é um ponteiro.'
+        - 'Por isso o logrotate tem o modo copytruncate, ou manda um sinal pro serviço reabrir o log.'
+    - pergunta: 'Esvaziar pelo fd funciona sempre?'
+      resposta:
+        - 'Funciona bem com log em append (o caso comum). Se o programa escreve numa posição fixa, ele continua de onde estava e o arquivo vira esparso.'
+        - 'Por isso a gente confere com o `stat -L` depois: o número tem que cair e ficar pequeno.'
+  armadilhas:
+    - cmd: '^rm\s+.*/proc/'
+      fala: ['Não dá pra apagar nada em /proc: é o kernel mostrando os processos, não arquivo de verdade.', 'Pra esvaziar, redireciona "nada" pro fd: `: > /proc/<pid>/fd/3`.']
+    - cmd: '^kill\s+-9\s+(\$\$|%1)'
+      fala: ['Calma: -9 mata sem conversa. Hoje a aula é parar e continuar, não matar.', 'Usa `kill -STOP` pra congelar e `kill -CONT` pra acordar.']
+    - saida: 'No such file or directory.*?/proc/'
+      fala: ['Esse PID não existe (ou o processo já morreu). Confere o número com `echo $$` ou `jobs -l`.']
+manual:
+  - titulo: Todo processo é uma pasta (/proc)
+    links:
+      - titulo: "man7.org: proc(5)"
+        url: https://man7.org/linux/man-pages/man5/proc.5.html
+      - titulo: "man7.org: proc_pid_status(5)"
+        url: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html
+    anotar:
+      - '`echo $$` = o PID do meu shell'
+      - '`/proc/<pid>/status`: Name, State, PPid'
+      - 'State: R rodando · S dormindo · T parado · Z zumbi'
+    texto: |
+      O kernel mostra cada processo como uma **pasta** em `/proc/<pid>`. Não é arquivo em disco: cada leitura é o kernel respondendo na hora.
+
+      - `status`: o nome, o **estado** e o pai (PPid)
+      - `cmdline`: com que comando ele nasceu
+      - `fd/`: os arquivos que ele tem abertos
+
+      Em incidente, o `/proc` responde o que o processo está fazendo **agora**, sem precisar reiniciar e sem instalar nada.
+    destaques:
+      - linha: 'State:	S (sleeping)'
+        partes:
+          - trecho: 'State:'
+            nota: 'o estado do processo, do jeito que o kernel vê'
+          - trecho: 'S'
+            nota: 'a letra: **S** dormindo (esperando algo), **R** rodando, **T** parado, **Z** zumbi'
+          - trecho: '(sleeping)'
+            nota: 'o mesmo, por extenso. Shell esperando você digitar dorme'
+    snippets:
+      - cmd: 'echo $$'
+        no: node-1
+        saida: '7'
+        nota: 'esse é o PID do seu shell. A pasta dele é /proc/7'
+      - cmd: 'grep -E ''^(Name|State|PPid)'' /proc/$$/status'
+        no: node-1
+        saida: |
+          Name:	bash
+          State:	S (sleeping)
+          PPid:	1
+        nota: 'S (sleeping): o shell dorme esperando você. PPid é o pai, quem criou ele'
+  - titulo: Os arquivos abertos (fd) e o (deleted)
+    links:
+      - titulo: "man7.org: open(2) (file descriptors)"
+        url: https://man7.org/linux/man-pages/man2/open.2.html
+      - titulo: "man7.org: unlink(2)"
+        url: https://man7.org/linux/man-pages/man2/unlink.2.html
+    anotar:
+      - '`ls -l /proc/<pid>/fd`: 0 entrada, 1 saída, 2 erro, depois o que ele abriu'
+      - '`rm` apaga o nome; o disco só volta quando o último processo fechar'
+      - '`(deleted)` no fd = arquivo sem nome ainda ocupando disco'
+    texto: |
+      Cada arquivo aberto ganha um número, o **file descriptor** (fd). Em `/proc/<pid>/fd` cada fd é um link para o que ele aponta.
+
+      O `rm` não apaga o arquivo, apaga o **nome**. Se um processo ainda segura o fd, o arquivo continua no disco, sem nome, marcado `(deleted)`. O `du` soma os nomes e não acha; o `df` conta o disco e acha.
+
+      É o incidente "disco 100% e ninguém sabe onde": alguém apagou o log de um serviço que continuou escrevendo.
+    destaques:
+      - linha: 'l-wx------. 1 root root 64 Dec  4 18:26 3 -> /tmp/rascunho.log (deleted)'
+        partes:
+          - trecho: 'l-wx'
+            nota: '`l` = é um link; `-wx` = aberto para escrita'
+          - trecho: ' 3 '
+            nota: 'o número do fd: 3 é o primeiro depois de entrada, saída e erro'
+          - trecho: '/tmp/rascunho.log'
+            nota: 'o nome que o arquivo tinha quando foi aberto'
+          - trecho: '(deleted)'
+            nota: 'o nome foi apagado, mas o processo ainda segura: o disco **não** voltou'
+    snippets:
+      - cmd: 'ls -l /proc/$$/fd'
+        no: node-1
+        saida: |
+          total 0
+          lrwx------. 1 root root 64 Dec  4 18:26 0 -> /dev/pts/0
+          lrwx------. 1 root root 64 Dec  4 18:26 1 -> /dev/pts/0
+          lrwx------. 1 root root 64 Dec  4 18:26 2 -> /dev/pts/0
+        nota: '0, 1 e 2: entrada, saída e erro, todos no seu terminal'
+      - cmd: 'exec 3>/tmp/rascunho.log; head -c 5M /dev/zero >&3; rm /tmp/rascunho.log'
+        no: node-1
+        saida: ''
+        nota: 'abre no fd 3, escreve 5 MB e apaga o nome: igual a quem apaga o log de um serviço rodando'
+      - cmd: 'ls -l /proc/$$/fd'
+        no: node-1
+        saida: |
+          total 0
+          lrwx------. 1 root root 64 Dec  4 18:26 0 -> /dev/pts/0
+          lrwx------. 1 root root 64 Dec  4 18:26 1 -> /dev/pts/0
+          lrwx------. 1 root root 64 Dec  4 18:26 2 -> /dev/pts/0
+          l-wx------. 1 root root 64 Dec  4 18:26 3 -> /tmp/rascunho.log (deleted)
+        nota: 'olha o fd 3: (deleted). Sem nome, mas ainda aberto e ainda ocupando disco'
+  - titulo: Esvaziar sem reiniciar
+    links:
+      - titulo: "GNU Coreutils: stat"
+        url: https://www.gnu.org/software/coreutils/manual/html_node/stat-invocation.html
+      - titulo: "GNU findutils: find"
+        url: https://www.gnu.org/software/findutils/manual/html_mono/find.html
+    anotar:
+      - '`find /proc/[0-9]*/fd -lname ''*(deleted)''` = quem segura arquivo apagado (o número é o PID)'
+      - '`stat -L -c ''%s bytes'' /proc/<pid>/fd/<n>` = quanto ainda ocupa'
+      - '`: > /proc/<pid>/fd/<n>` esvazia sem matar (log em append)'
+    texto: |
+      Para achar **quem** segura arquivo apagado, pergunte a todos os processos de uma vez: o `find` procura nos fd de todo mundo os links que terminam em `(deleted)`. O número no caminho é o PID.
+
+      Para medir, `stat -L` segue o link até o arquivo de verdade.
+
+      Para resolver **sem reiniciar o serviço**, esvazie o arquivo pelo próprio fd: `: > /proc/<pid>/fd/3` (o `:` não faz nada, e o `>` zera o arquivo). Funciona com log escrito em append, que é o caso comum.
+    snippets:
+      - cmd: 'find /proc/[0-9]*/fd -lname ''*(deleted)'' 2>/dev/null'
+        no: node-1
+        saida: '/proc/7/fd/3'
+        nota: 'o 7 no caminho é o PID de quem segura. Aqui é o seu shell'
+      - cmd: 'stat -L -c ''%s bytes'' /proc/$$/fd/3'
+        no: node-1
+        saida: '5242880 bytes'
+        nota: 'os 5 MB continuam no disco, mesmo sem nome'
+      - cmd: ': > /proc/$$/fd/3; stat -L -c ''%s bytes'' /proc/$$/fd/3'
+        no: node-1
+        saida: '0 bytes'
+        nota: 'zero, e o processo nem percebeu. Em serviço de verdade, ninguém foi reiniciado'
+  - titulo: Parar não é matar (STOP e CONT)
+    links:
+      - titulo: "man7.org: signal(7)"
+        url: https://man7.org/linux/man-pages/man7/signal.7.html
+    anotar:
+      - '`kill -STOP <pid>` congela (State T); `kill -CONT <pid>` acorda'
+      - 'serviço em T: porta aberta, nada responde. Remédio é CONT, não kill -9'
+    texto: |
+      Nem todo sinal mata. **SIGSTOP** congela o processo: ele continua na memória, com as portas e os arquivos abertos, mas o kernel não dá mais CPU pra ele. O State vira **T**.
+
+      **SIGCONT** acorda, e ele continua de onde parou.
+
+      No plantão, isso aparece como "a porta está aberta e não responde". Alguém apertou Ctrl+Z num terminal, um depurador parou o processo, um script mandou STOP. `ps` e `/proc/<pid>/status` mostram o T.
+    snippets:
+      - cmd: 'sleep 600 &'
+        no: node-1
+        saida: '[1] 18'
+        nota: 'um processo qualquer em segundo plano, PID 18'
+      - cmd: 'kill -STOP %1; grep State /proc/$!/status'
+        no: node-1
+        saida: |
+          [1]+  Stopped                 sleep 600
+          State:	T (stopped)
+        nota: 'T (stopped): vivo, mas congelado. $! é o PID do último processo em segundo plano'
+      - cmd: 'kill -CONT %1; grep State /proc/$!/status'
+        no: node-1
+        saida: |
+          [1]+  Running                 sleep 600 &
+          State:	S (sleeping)
+        nota: 'acordou: voltou a S, dormindo até os 600 segundos acabarem'
+  - titulo: Em produção
+    anotar:
+      - '`df` cheio e `du` pequeno = arquivo apagado ainda aberto'
+      - 'antes de reiniciar: `/proc/<pid>/status` e `/proc/<pid>/fd`'
+    texto: |
+      Em produção, os dois casos chegam como alerta de disco ou de latência:
+
+      - **Disco 95% e o `du` não acha:** alguém apagou um log grande, e o serviço continua segurando. O `find` nos fd acha o PID, e o `: >` devolve o disco sem derrubar ninguém.
+      - **Porta aberta e nada responde:** o processo pode estar em T. Olhe o State antes de reiniciar.
+
+      Reiniciar resolve muita coisa, mas apaga a evidência e derruba quem estava sendo atendido. Ler o `/proc` primeiro é o que separa o plantão do chute.
+    demo:
+      - cmd: 'df -h / | tail -1; du -sh /var/log'
+        no: notebook
+        saida: |
+          overlay         287G  271G   16G  95% /
+          352K	/var/log
+        nota: 'o disco diz 95%, e o du jura que o log tem 352K. A conta não fecha: tem arquivo apagado aberto'
+      - cmd: 'find /proc/[0-9]*/fd -lname ''*(deleted)'' 2>/dev/null'
+        no: notebook
+        saida: '/proc/10/fd/3'
+        nota: 'achei: o PID 10 segura. Agora é ler o fd dele e esvaziar'
+cola:
+  - { cmd: 'echo $$', faz: 'o PID do seu shell' }
+  - { cmd: 'grep State /proc/<pid>/status', faz: 'o estado: R, S, T, Z' }
+  - { cmd: 'ls -l /proc/<pid>/fd', faz: 'os arquivos que o processo segura' }
+  - { cmd: "find /proc/[0-9]*/fd -lname '*(deleted)'", faz: 'quem segura arquivo apagado' }
+  - { cmd: "stat -L -c '%s bytes' /proc/<pid>/fd/<n>", faz: 'quanto o fd ainda ocupa' }
+  - { cmd: ': > /proc/<pid>/fd/<n>', faz: 'esvazia sem reiniciar' }
+  - { cmd: 'kill -STOP <pid> / kill -CONT <pid>', faz: 'congela / acorda' }

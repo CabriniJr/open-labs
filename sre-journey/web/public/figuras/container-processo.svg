@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" font-family="monospace" font-size="12">
+  <rect width="560" height="240" fill="#fffdf6"/>
+  <rect x="10" y="10" width="540" height="220" rx="8" fill="#eef1f5" stroke="#556" stroke-width="2"/>
+  <text x="24" y="30" font-weight="bold">kernel Linux (um só, compartilhado)</text>
+  <rect x="24" y="48" width="140" height="44" rx="5" fill="#fff" stroke="#888"/><text x="94" y="68" text-anchor="middle">sshd  PID 812</text><text x="94" y="83" text-anchor="middle" font-size="10" fill="#777">processo comum</text>
+  <rect x="24" y="104" width="140" height="44" rx="5" fill="#fff" stroke="#888"/><text x="94" y="124" text-anchor="middle">bash  PID 1530</text><text x="94" y="139" text-anchor="middle" font-size="10" fill="#777">processo comum</text>
+  <rect x="190" y="44" width="345" height="170" rx="8" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2.5" stroke-dasharray="7 4"/>
+  <text x="362" y="64" text-anchor="middle" font-weight="bold" fill="#1d4f9a">container "loja" = processo + paredes</text>
+  <rect x="290" y="84" width="150" height="44" rx="5" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/><text x="365" y="104" text-anchor="middle" font-weight="bold">loja  PID 2044</text><text x="365" y="119" text-anchor="middle" font-size="10">lá dentro ele se vê PID 1</text>
+  <rect x="205" y="145" width="155" height="56" rx="5" fill="#fff" stroke="#3a7bd5"/><text x="282" y="165" text-anchor="middle" font-weight="bold" fill="#1d4f9a">namespaces</text><text x="282" y="181" text-anchor="middle" font-size="10">o que ele VÊ: PIDs,</text><text x="282" y="194" text-anchor="middle" font-size="10">rede, pastas, hostname</text>
+  <rect x="370" y="145" width="155" height="56" rx="5" fill="#fff" stroke="#c0392b"/><text x="447" y="165" text-anchor="middle" font-weight="bold" fill="#c0392b">cgroups</text><text x="447" y="181" text-anchor="middle" font-size="10">o quanto ele USA:</text><text x="447" y="194" text-anchor="middle" font-size="10">memória, CPU (o teto)</text>
+</svg>

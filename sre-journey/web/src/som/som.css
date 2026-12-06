@@ -1,0 +1,43 @@
+.pl-bandeja { position: relative; }
+.pl-ico { border: 0; background: none; cursor: pointer; font-size: 14px; padding: 0 2px; filter: drop-shadow(1px 1px 0 #0006); }
+.pl-ico.tocando { animation: pl-pulsa 1.15s steps(2, jump-none) infinite; } /* em degraus: 2 trocas por ciclo, não 165 */
+@keyframes pl-pulsa { 50% { transform: scale(1.18); } }
+.pl-pop { position: absolute; right: -40px; bottom: 30px; width: 320px; padding: 0 0 10px; background: #14161c; color: #eee; border: 1px solid #000; border-radius: 14px;
+  box-shadow: 0 8px 24px #000a; font: 11px Tahoma, sans-serif; z-index: 5000; overflow: hidden; }
+.pl-pop > label, .pl-pop > .pl-dica { margin-left: 14px; margin-right: 14px; }
+.pl-maquina { position: relative; display: flex; flex-direction: column; align-items: center; padding: 14px 14px 8px; gap: 3px; isolation: isolate; }
+/* o fundo é a própria capa, desfocada: a cor da música vira a cor do player */
+.pl-ambiente { position: absolute; inset: -30px; z-index: -1; background-size: cover; background-position: center; filter: blur(28px) saturate(1.5) brightness(.55); }
+.pl-fonte { align-self: flex-start; color: #7ee2a0; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; }
+.pl-vinil { width: 150px; height: 150px; margin: 6px 0 8px; border-radius: 50%; display: grid; place-items: center;
+  background: repeating-radial-gradient(circle, #111 0 2px, #1d1d1d 2px 3px); box-shadow: 0 6px 18px #000c, inset 0 0 0 2px #000; }
+.pl-vinil.gira { animation: pl-gira 6s linear infinite; }
+@keyframes pl-gira { to { transform: rotate(360deg); } }
+.pl-selo { width: 92px; height: 92px; border-radius: 50%; background: linear-gradient(135deg, #1db954, #0b3a9e) center / cover; display: grid; place-items: center;
+  font-size: 30px; color: #fff; box-shadow: 0 0 0 3px #0008; position: relative; }
+.pl-selo::after { content: ''; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #14161c; box-shadow: 0 0 0 2px #0009; }
+.pl-titulo { font-size: 14px; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.pl-artista { opacity: .8; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.pl-tempo { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; font-weight: 600; font-size: 10px; opacity: .9; }
+.pl-onda { flex: 1; height: 22px; cursor: pointer; }
+.pl-onda .tocado { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
+.pl-onda .resto { stroke: #ffffff44; stroke-width: 2.5; stroke-linecap: round; }
+.pl-onda .bolinha { fill: #fff; }
+.pl-ctl { display: flex; gap: 14px; margin-top: 6px; align-items: center; }
+.pl-ctl button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #ffffff1f; color: #fff; font-size: 15px; cursor: pointer; }
+.pl-ctl button:hover { background: #ffffff38; }
+.pl-ctl button.play { width: 48px; height: 48px; background: #fff; color: #111; font-size: 18px; }
+.pl-dica { margin: 14px 14px 8px; color: #aaa; }
+.pl-linha { display: block; margin: 4px 0 6px; }
+.pl-linha small { color: #999; }
+.pl-vol { margin: 0 14px; display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; }
+
+/* o Marcão curtindo o som */
+.bd-char.vibe .px-marcao { animation: bd-vibe calc(60s / var(--bpm, 76)) ease-in-out infinite; transform-origin: 50% 95%; }
+@keyframes bd-vibe { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(3px) rotate(2deg); } }
+.bd-fx.notas { left: 6px; right: 6px; top: -4px; height: 40px; color: #ffe46b; font-size: 15px; }
+.bd-fx.notas i { position: absolute; font-style: normal; opacity: 0; animation: bd-nota calc(240s / var(--bpm, 76)) linear infinite; }
+.bd-fx.notas i:nth-child(1) { left: 8px; }
+.bd-fx.notas i:nth-child(2) { left: 46px; animation-delay: calc(80s / var(--bpm, 76)); color: #9fe3ff; }
+.bd-fx.notas i:nth-child(3) { left: 80px; animation-delay: calc(160s / var(--bpm, 76)); color: #b8ff9f; }
+@keyframes bd-nota { 0% { transform: translateY(18px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(6px, -22px) rotate(15deg); opacity: 0; } }

@@ -1,0 +1,179 @@
+# Os projetos: depois do tutorial, a linha de aprendizado continua em
+# desafios, só que dentro de projetos com cases reais, que abrem conforme o
+# cargo. Cada desafio (fase sem `tutorial:`) aponta para um projeto com
+# `projeto: <id>`; dentro do projeto as fases abrem em ordem de arquivo.
+#
+# nivel: o cargo mínimo (nome exato de carreira.go). area: operacao |
+# plataforma | release | automacao | seguranca | devex | observabilidade | sre.
+# em_breve: o que o projeto vai ensinar quando as fases existirem (roadmap).
+#
+# Regras da casa: só software open source, tudo rodando local (nas máquinas
+# do jogo, sem nuvem de ninguém), e ferramenta com TUI quando existe (lazygit,
+# k9s, htop): o jogador fica no terminal e o viewport mostra o resto.
+# ferramentas: o que o projeto sobe/usa. pecas: o que ele deixa no kit (vira
+# bloco para os próximos). usa: peças de projetos anteriores que ele reusa.
+
+- id: plantao-coop
+  titulo: Plantão da cooperativa
+  area: operacao
+  nivel: Estagiário
+  case: >
+    O primeiro emprego: os servidores da cooperativa de entregas são seus.
+    Log de checkout com erro, auditoria de permissão, máquina lenta, cliente
+    que não acessa, loja que não volta depois da queda de luz.
+
+- id: loja-no-cluster
+  titulo: A loja vai pro cluster
+  area: plataforma
+  nivel: Estagiário
+  case: >
+    A cooperativa decidiu: a loja sai das máquinas soltas e vai para o
+    Kubernetes. Réplicas, configuração e segredo, memória, saúde, a stack
+    inteira com tráfego, e o dia em que uma peça não sobe.
+
+- id: obs-ifomi
+  titulo: Enxergar a iFomi
+  area: observabilidade
+  nivel: Júnior I
+  empresa: ifomi
+  case: >
+    Na iFomi os devs dão apply direto no cluster e ninguém vê prod. As
+    pipelines saturaram e o time do Pedidos reiniciou tudo no escuro. O
+    projeto: instalar Prometheus e Grafana do jeito real, em par com o
+    Marcão, e transformar a POC no primeiro alerta do time.
+  ferramentas: [Prometheus, Grafana]
+  pecas: ['POC de observabilidade']
+
+- id: deploy-de-sexta
+  titulo: O deploy de sexta
+  area: release
+  nivel: Júnior I
+  case: >
+    Toda sexta alguém sobe versão na mão e o fim de semana vira plantão. O
+    projeto é a engenharia de release da cooperativa: do commit ao Pod, com
+    versão rastreável e volta em um comando.
+  ferramentas: [Gitea, lazygit, Distribution (registry), k9s]
+  pecas:
+    - 'Repo de release configurado'
+    - 'Manifesto versionado da loja'
+  usa: ['O servidor da cooperativa']
+  em_breve:
+    - 'Método: trazer uma ferramenta open source (achar a imagem oficial, ler a doc dela: portas, volumes, variáveis; rodar local)'
+    - 'Um Gitea seu, local: o servidor git da cooperativa'
+    - 'Git de verdade no lazygit: branch, merge, tag e o que vai para main'
+    - 'Versão semântica e changelog que alguém lê'
+    - 'Imagem com tag imutável no registry local (latest não é versão)'
+    - 'Rollout, rollback e o histórico do Deployment (no k9s)'
+    - 'Canary e feature flag: soltar para 10% antes de todo mundo'
+
+- id: a-esteira
+  titulo: A esteira
+  area: automacao
+  nivel: Júnior II
+  case: >
+    O repo de release ficou bonito, mas cada deploy ainda é alguém digitando
+    a mesma sequência. O projeto é automatizar: um Jenkins da cooperativa, o
+    pipeline no próprio repo e um gatilho que dispara sozinho no push.
+  ferramentas: [Jenkins, Gitea, Distribution (registry)]
+  pecas:
+    - 'Jenkinsfile padrão'
+    - 'Shared library'
+    - 'Agente de build'
+  usa: ['Repo de release configurado', 'O servidor da cooperativa']
+  em_breve:
+    - 'Subir o Jenkins local, destravar e criar o primeiro usuário'
+    - 'O primeiro job, na mão, para entender o que um pipeline faz'
+    - 'Jenkinsfile no repo: o pipeline versionado junto do código'
+    - 'Agente: o build roda fora do controlador'
+    - 'Credenciais do Jenkins: segredo fora do Jenkinsfile'
+    - 'Shared library: escrever uma vez, todo serviço usa'
+    - 'Gatilho por push no Gitea: commit vira deploy'
+
+- id: o-cofre
+  titulo: O cofre
+  area: seguranca
+  nivel: Júnior III
+  case: >
+    O token do gateway de pagamento vazou num print do Slack. Segredo em
+    variável de ambiente e em Secret base64 não é cofre. O projeto é subir um
+    cofre de segredos e fazer os apps (e a esteira) pedirem segredo em vez de
+    carregar.
+  ferramentas: [OpenBao (API do Vault), k9s]
+  pecas:
+    - 'Cofre configurado'
+    - 'Esteira com cofre'
+  usa: ['Jenkinsfile padrão', 'Manifesto versionado da loja']
+  em_breve:
+    - 'Subir o cofre (OpenBao, mesma API e CLI do Vault), iniciar e destrancar'
+    - 'Segredo KV, versão e quem leu'
+    - 'Políticas: cada app só lê o que é dele'
+    - 'App pedindo segredo com token curto (e não com o root)'
+    - 'Segredo injetado no Pod, sem Secret no Git'
+    - 'A esteira buscando credencial no cofre, não no Jenkins'
+    - 'Rotação e trilha de auditoria'
+
+- id: dez-minutos
+  titulo: Do zero ao deploy em 10 minutos
+  area: devex
+  nivel: Pleno I
+  case: >
+    Dev novo leva duas semanas para subir o primeiro serviço: wiki velha,
+    ambiente que só roda numa máquina, pipeline copiado de outro projeto. O
+    projeto é a experiência de quem desenvolve: juntar as suas peças num
+    caminho pavimentado.
+  ferramentas: [Gitea, Jenkins, OpenBao, k9s]
+  pecas:
+    - 'Template de serviço'
+  usa: ['Repo de release configurado', 'Shared library', 'Cofre configurado']
+  em_breve:
+    - 'Template de serviço com o que produção exige (saúde, logs, métricas)'
+    - 'Ambiente de dev com um comando'
+    - 'Golden path: repo, esteira e segredo saindo do template'
+    - 'Catálogo de serviços: quem é dono do quê'
+    - 'Medir: lead time, frequência de deploy, tempo até o primeiro deploy'
+
+- id: gitops
+  titulo: Git manda no cluster
+  area: plataforma
+  nivel: Pleno II
+  case: >
+    Ninguém sabe o que está rodando em prod de verdade: cada um aplicou um
+    YAML diferente. O projeto é o GitOps: o Git é a verdade e o cluster corre
+    atrás.
+  ferramentas: [k3s, Argo CD, Gitea, k9s]
+  usa: ['Template de serviço']
+  em_breve:
+    - 'Instalar o próprio cluster (k3s por dentro, etcd, backup)'
+    - 'Argo CD e o primeiro Application'
+    - 'Drift e self-heal'
+    - 'Ambientes (dev, homolog, prod) e promoção por PR'
+
+- id: enxergar-prod
+  titulo: Enxergar prod
+  area: observabilidade
+  nivel: Sênior
+  case: >
+    O cliente sempre descobre antes de você. O projeto é observar: métrica
+    que diz se o usuário está feliz, trace que mostra onde demorou, alerta
+    que acorda só quando importa.
+  ferramentas: [Prometheus, Grafana, Loki, OpenTelemetry]
+  em_breve:
+    - 'Métricas RED e o primeiro painel'
+    - 'Logs estruturados e correlação'
+    - 'Traces com OpenTelemetry'
+    - 'SLO, error budget e alerta por burn rate'
+
+- id: operador-proprio
+  titulo: Um operador nosso
+  area: sre
+  nivel: Sênior
+  case: >
+    A cooperativa repete o mesmo runbook toda semana. O projeto é ensinar o
+    cluster a fazer sozinho: um operator em Go, e o plantão às cegas com
+    postmortem no fim.
+  ferramentas: [Go, kubebuilder, k9s]
+  em_breve:
+    - 'CRD e o recurso da cooperativa'
+    - 'Reconcile: estado desejado em código'
+    - 'Status, finalizers e eventos'
+    - 'Plantão às cegas e postmortem sem culpado'

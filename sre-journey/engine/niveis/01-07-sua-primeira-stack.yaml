@@ -1,0 +1,482 @@
+id: k8s-02-sua-primeira-stack
+ato: 1
+ato_titulo: Kubernetes
+ordem: 7
+projeto: loja-no-cluster
+pedido:
+  de: Marcão
+  texto: 'Hoje é o dia: loja, API e estoque no cluster, um cliente comprando sem parar, e você olhando os pedidos atravessarem. Depois eu derrubo uma peça, só pra ver.'
+titulo: Sua primeira stack
+briefing: >
+  A loja da cooperativa tem três peças: o site (loja), a API e o estoque.
+  Os manifestos estão em ~/stack na sua estação. Suba de baixo para cima,
+  ligue um cliente comprando sem parar e veja os pedidos atravessarem a stack
+  no viewport. Depois derrube o estoque, veja o erro subir, e conserte.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+lentes: { arvore: '', planos: estoque }
+objetivos:
+  - id: base
+    texto: Aplique a base (namespace loja e o código da stack)
+    check: { tipo: kube, recurso: namespace/loja }
+  - id: fixa
+    texto: Aponte o kubectl para o cluster, no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: estoque
+    texto: Suba o estoque
+    check: { tipo: kube, recurso: deployment/estoque, namespace: loja, replicas: 1 }
+  - id: api
+    texto: Suba a API
+    check: { tipo: kube, recurso: deployment/api, namespace: loja, replicas: 1 }
+  - id: loja
+    texto: Suba o site
+    check: { tipo: kube, recurso: deployment/loja, namespace: loja, replicas: 1 }
+  - id: cliente
+    texto: Ligue o cliente e faça um pedido chegar até o estoque
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque }
+  - id: quebra
+    texto: Derrube o estoque (zero réplicas) e veja o erro chegar no cliente
+    check: { tipo: trafego, namespace: loja, de: cliente, para: loja, erro: true }
+  - id: conserta
+    texto: Traga o estoque de volta e veja os pedidos voltarem a dar certo
+    check: { tipo: trafego, namespace: loja, de: api, para: estoque, depois: quebra }
+dicas:
+  - '`kubectl config use-context sj`, `kubectl apply -f stack/00-base.yaml` e `kubectl config set-context --current --namespace=loja`.'
+  - 'De baixo para cima: `kubectl apply -f stack/estoque.yaml`, depois `stack/api.yaml` e `stack/loja.yaml`. `kubectl get pods -w` mostra eles nascendo.'
+  - '`kubectl apply -f stack/cliente.yaml` liga o cliente. Na lente Planos, cada bolinha é uma linha de log de verdade.'
+  - '`kubectl scale deployment estoque --replicas=0` derruba; `--replicas=1` traz de volta. Quer ver lentidão? `kubectl set env deployment/api LATENCIA_MS=600`.'
+tempo_max: 1200
+entrega: { valor: 2600 }
+produto: { nome: Loja da cooperativa, demanda: 9, crescimento: 0.05, receita_mil: 0.08, mercado: 80, slo: 0.995 }
+# quem viu o pedido atravessar a stack sabe montar observabilidade em prod
+habilita: [observabilidade]
+desbloqueia: 'Fase 8: Quando uma peça cai'
+conclusao: >
+  Você montou uma stack e viu ela funcionando: o pedido sai do cliente, passa
+  pelo Service da loja, desce para a API, para o estoque, e volta. Quando o
+  estoque caiu, o erro subiu a stack inteira até o cliente. É isso que
+  observabilidade mede: o caminho de um pedido, e onde ele quebra.
+mentor:
+  intro:
+    - 'Fase nova: uma **stack** de verdade. Site, API e estoque, cada um num Deployment, cada um com o seu Service.'
+    - 'Os manifestos já estão em `~/stack`. Abre um com `cat` antes de aplicar: é só YAML.'
+    - 'Sobe de baixo pra cima. Quem depende de alguém precisa desse alguém no ar.'
+  objetivos:
+    base: 'O **ConfigMap** `app` carrega o código. Os três Deployments montam o mesmo arquivo e mudam o papel por variável de ambiente.'
+    fixa: 'Dentro da loja. Por enquanto é só a árvore: nada rodando ainda.'
+    estoque: 'Desbloqueou a lente **Planos**! Em cima os Services, no meio os Pods, embaixo os nós. Clica em Planos lá em cima.'
+    api: 'A API acha o estoque pelo nome: `http://estoque`. Quem responde esse nome é o CoreDNS, e quem entrega no Pod é o Service.'
+    loja: 'Stack de pé. Mas ninguém está usando: falta cliente.'
+    cliente: 'Olha as bolinhas! Cada uma é uma linha de log que a API do Kubernetes devolveu. O pedido **sobe** no Service e **desce** no Pod escolhido.'
+    quebra: 'Vermelho subindo a stack: o estoque caiu, a API devolveu 502, a loja também. O cliente só vê "deu erro". Por isso a gente mede cada salto.'
+    conserta: 'Voltou. O Deployment recriou o Pod, o Service achou ele pelo rótulo, e o tráfego voltou sozinho.'
+  armadilhas:
+    - saida: 'namespaces "loja" not found'
+      fala: ['A stack mora no namespace `loja`, e ele ainda não existe: quem cria é a base.', 'Aplica o `stack/00-base.yaml` primeiro. De baixo pra cima, lembra?']
+    - cmd: '^\s*kubectl\s+delete\s+(pods?|po)\b'
+      fala: ['Apagar o Pod não derruba nada: o ReplicaSet sobe outro em segundos, e o cliente nem percebe.', 'Derrubar de verdade é mudar o desejado: zero réplicas.']
+    - cmd: '^\s*kubectl\s+delete\s+(deploy|deployments?)(\.apps)?(/|\s+)estoque'
+      fala: ['Calma: isso apaga o estado desejado inteiro, não só os Pods. Para trazer de volta vai ter que aplicar o arquivo de novo.', 'Pra simular a queda, o Deployment fica e as réplicas vão a zero. Se já apagou, `apply` no `stack/estoque.yaml` traz.']
+  perguntas:
+    - pergunta: 'De onde vêm as bolinhas?'
+      resposta:
+        - 'Do log de cada Pod: o engine pede `/api/v1/namespaces/loja/pods/<pod>/log` uma vez por segundo, igual ao `kubectl logs`.'
+        - 'O IP de quem pediu está na linha. O engine procura qual Pod tem aquele IP e desenha a bolinha saindo dele.'
+    - pergunta: 'Por que a bolinha passa pelo Service?'
+      resposta:
+        - 'Porque é por ali que o pedido vai: a API chama `estoque`, que é o nome do Service. O kube-proxy troca o IP do Service pelo de um Pod.'
+        - 'Com duas réplicas, cada bolinha desce num Pod diferente. Testa: `kubectl scale deployment estoque --replicas=2`.'
+arquivos:
+  estacao:
+    stack/00-base.yaml: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: app
+        namespace: loja
+      data:
+        app.py: |
+          # Uma loja em três peças e um cliente, só com a biblioteca padrão do Python.
+          # PAPEL diz quem eu sou; PROXIMO, para quem eu peço. Cada requisição que eu
+          # recebo vira uma linha no log, no formato comum, com o tempo no fim: é dessa
+          # linha que o viewport tira as bolinhas que andam entre os Pods.
+          import json, os, signal, sys, time, urllib.request
+          from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+          PAPEL = os.environ.get("PAPEL", "estoque")
+          PROXIMO = os.environ.get("PROXIMO", "")
+          ESTOQUE = {"caneca": 12, "camiseta": 4, "adesivo": 40}
+
+
+          def latencia():
+              return int(os.environ.get("LATENCIA_MS", "0") or 0) / 1000
+
+
+          class Pedido(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path == "/saude":  # a readinessProbe: não depende de ninguém
+                      return self.responder(200, "ok", silencioso=True)
+                  t0 = time.time()
+                  time.sleep(latencia())
+                  try:
+                      if PAPEL == "estoque":
+                          cod, corpo = 200, json.dumps(ESTOQUE)
+                      else:
+                          with urllib.request.urlopen(PROXIMO, timeout=3) as r:
+                              dado = r.read().decode()
+                          if PAPEL == "api":
+                              cod, corpo = 200, json.dumps({"produtos": json.loads(dado)})
+                          else:
+                              cod, corpo = 200, "<h1>Loja da cooperativa</h1><pre>" + dado + "</pre>"
+                  except Exception as e:
+                      cod, corpo = 502, f"{PAPEL}: {PROXIMO} não respondeu ({e})"
+                  self.ms = int((time.time() - t0) * 1000)
+                  self.responder(cod, corpo)
+
+              def responder(self, cod, corpo, silencioso=False):
+                  self.silencioso = silencioso
+                  b = corpo.encode()
+                  self.send_response(cod)
+                  self.send_header("Content-Type", "text/html; charset=utf-8")
+                  self.send_header("Content-Length", str(len(b)))
+                  self.end_headers()
+                  self.wfile.write(b)
+
+              def log_request(self, code="-", size="-"):
+                  if not getattr(self, "silencioso", False):
+                      self.log_message('"%s" %s %s %dms', self.requestline, code, size, getattr(self, "ms", 0))
+
+
+          def cliente():
+              intervalo = float(os.environ.get("INTERVALO", "0.8"))
+              while True:
+                  try:
+                      urllib.request.urlopen(PROXIMO, timeout=3).read()
+                  except Exception as e:
+                      print("cliente:", e, flush=True)
+                  time.sleep(intervalo)
+
+
+          if __name__ == "__main__":
+              # o Kubernetes manda SIGTERM antes de matar: sair na hora é educado (sem
+              # isso o Pod fica 30 s em Terminating, ainda recebendo pedidos)
+              signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+              if PAPEL == "cliente":
+                  cliente()
+              print(f"{PAPEL} ouvindo na porta 80, pedindo para {PROXIMO or 'ninguém'}", flush=True)
+              ThreadingHTTPServer(("", 80), Pedido).serve_forever()
+    stack/estoque.yaml: |
+      # o banco da loja: guarda quanto tem de cada coisa
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: estoque
+        namespace: loja
+        labels: { app: estoque, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: estoque }
+        template:
+          metadata:
+            labels: { app: estoque, stack: loja }
+          spec:
+            containers:
+              - name: estoque
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: estoque }
+                  - { name: PROXIMO, value: "" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: estoque
+        namespace: loja
+      spec:
+        selector: { app: estoque }
+        ports: [{ port: 80 }]
+    stack/api.yaml: |
+      # a API: pede para o estoque, pelo nome do Service
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        namespace: loja
+        labels: { app: api, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: api }
+        template:
+          metadata:
+            labels: { app: api, stack: loja }
+          spec:
+            containers:
+              - name: api
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: api }
+                  - { name: PROXIMO, value: "http://estoque/itens" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api
+        namespace: loja
+      spec:
+        selector: { app: api }
+        ports: [{ port: 80 }]
+    stack/loja.yaml: |
+      # o site: pede para a API
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: loja
+        namespace: loja
+        labels: { app: loja, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: loja }
+        template:
+          metadata:
+            labels: { app: loja, stack: loja }
+          spec:
+            containers:
+              - name: loja
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: loja }
+                  - { name: PROXIMO, value: "http://api/produtos" }
+                ports: [{ containerPort: 80 }]
+                readinessProbe:
+                  httpGet: { path: /saude, port: 80 }
+                  periodSeconds: 2
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: loja
+        namespace: loja
+      spec:
+        selector: { app: loja }
+        ports: [{ port: 80 }]
+    stack/cliente.yaml: |
+      # alguém comprando sem parar: um pedido a cada 0,8 s
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: cliente
+        namespace: loja
+        labels: { app: cliente, stack: loja }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: cliente }
+        template:
+          metadata:
+            labels: { app: cliente, stack: loja }
+          spec:
+            containers:
+              - name: cliente
+                image: docker.io/sre-journey/node:0.1
+                command: [python3, -u, /app/app.py]
+                env:
+                  - { name: PAPEL, value: cliente }
+                  - { name: PROXIMO, value: "http://loja/" }
+                  - { name: INTERVALO, value: "0.8" }
+                volumeMounts: [{ name: app, mountPath: /app }]
+            volumes:
+              - name: app
+                configMap: { name: app }
+
+# o capítulo do Livro desta fase: abre antes de começar e fica no Livro depois
+manual:
+  - titulo: O manifesto é o estado desejado
+    links:
+      - titulo: "Kubernetes: Declarative Management of Objects"
+        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
+    anotar:
+      - 'manifesto YAML = o estado desejado'
+      - '`kubectl apply -f arquivo` cria ou atualiza (idempotente)'
+    texto: |
+      Na fase anterior você criou tudo com comandos. Em produção ninguém faz assim: os objetos ficam em arquivos **YAML** (os **manifestos**), versionados no git, e você manda o arquivo inteiro para a API.
+
+      - `kubectl apply -f arquivo.yaml` cria o que não existe e **atualiza** o que mudou. Pode rodar de novo à vontade: se nada mudou, nada acontece.
+      - Um arquivo pode ter vários objetos separados por `---`.
+
+      A anatomia de um Deployment (abra `stack/estoque.yaml` no editor):
+
+      - `kind` e `metadata.name`: o que é e como se chama.
+      - `spec.replicas`: quantos Pods você quer.
+      - `spec.selector`: quais Pods são dele (pelo rótulo).
+      - `spec.template`: o molde de cada Pod: rótulos, imagem, comando, variáveis de ambiente (`env`), portas.
+      - `readinessProbe`: como o Kubernetes sabe que o Pod está **pronto** para receber tráfego (aqui, um GET em `/saude`). Pod não pronto não entra no Service.
+    snippets:
+      - cmd: cat stack/estoque.yaml
+        nota: 'dois objetos no mesmo arquivo, separados por `---`: o Deployment e o Service dele'
+        no: estacao
+        saida: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: estoque
+          spec:
+            replicas: 1
+            ...
+          ---
+          apiVersion: v1
+          kind: Service
+      - cmd: kubectl apply -f stack/00-base.yaml
+        no: estacao
+        saida: |
+          namespace/loja created
+          configmap/app created
+        nota: 'o ConfigMap guarda o código dos três serviços; os Pods montam ele como arquivo em `/app`'
+  - titulo: Uma stack depende de baixo para cima
+    anotar:
+      - 'suba de baixo para cima: quem depende de alguém precisa dele no ar'
+      - 'Service + DNS: a API chama o estoque pelo nome `http://estoque`'
+    texto: |
+      A loja tem três peças, e cada uma chama a de baixo pelo **nome do Service**:
+
+      - o **site** (`loja`) chama `http://api/produtos`
+      - a **api** chama `http://estoque/itens`
+      - o **estoque** não chama ninguém
+
+      Se você sobe a loja antes do estoque, ela sobe, mas cada pedido falha até a peça de baixo existir. Por isso a ordem: estoque, api, loja. E por último o **cliente**, um Pod que compra sem parar e faz o tráfego aparecer.
+
+      O `-w` (watch) deixa o comando aberto mostrando cada mudança. **Ctrl+C** sai.
+    snippets:
+      - cmd: kubectl apply -f stack/estoque.yaml
+        nota: 'uma linha por objeto: `created` na primeira vez, `unchanged` se nada mudou'
+        no: estacao
+        saida: |
+          deployment.apps/estoque created
+          service/estoque created
+      - cmd: kubectl get pods -w
+        no: estacao
+        saida: |
+          NAME                       READY   STATUS              RESTARTS
+          estoque-656469677d-7dz8t   0/1     ContainerCreating   0
+          estoque-656469677d-7dz8t   0/1     Running             0
+          estoque-656469677d-7dz8t   1/1     Running             0
+        nota: '`0/1 Running` é o container de pé mas a readinessProbe ainda não passou; `1/1` é pronto'
+  - titulo: Lendo o que acontece (logs e eventos)
+    links:
+      - titulo: "Kubernetes: Debug Running Pods"
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    anotar:
+      - '`kubectl logs deploy/X -f` acompanha o log'
+      - 'readinessProbe: sem passar, o Pod não recebe tráfego'
+    texto: |
+      Quando algo não funciona, duas fontes respondem quase tudo:
+
+      - **Logs**: o que o próprio programa escreveu. `kubectl logs deploy/api` pega os de um Pod daquele Deployment; `-f` acompanha ao vivo.
+      - **Eventos**: o que o Kubernetes fez e por que (agendou, baixou imagem, a probe falhou, matou por falta de memória). Aparecem no `kubectl describe` e no `kubectl get events`.
+
+      No viewport, cada bolinha na lente **Planos** é uma linha de log de acesso de verdade, e as fichas que voam na árvore são os eventos da API.
+    snippets:
+      - cmd: kubectl logs deploy/cliente --tail=3
+        no: estacao
+        saida: |
+          cliente: HTTP Error 502: Bad Gateway
+        nota: 'o cliente só escreve quando dá erro. Sem linhas novas = tudo certo'
+      - cmd: kubectl get events --sort-by=.lastTimestamp
+        nota: 'o mais novo embaixo; `Warning` é onde começar a olhar'
+        no: estacao
+        saida: |
+          LAST SEEN   TYPE      REASON              OBJECT
+          20s         Normal    Scheduled           pod/api-68c79c679d-ms9v2
+          18s         Normal    Started             pod/api-68c79c679d-ms9v2
+          5s          Warning   Unhealthy           pod/estoque-656469677d-7dz8t
+  - titulo: Quebrar de propósito
+    anotar:
+      - '`kubectl scale ... --replicas=0` derruba sem apagar'
+      - 'o erro SOBE a stack: estoque cai → API 502 → loja 502 → cliente'
+    texto: |
+      O melhor jeito de entender uma stack é desligar uma peça e ver o que acontece com as outras.
+
+      Com **zero réplicas** o Deployment continua existindo, mas não há Pod nenhum: o Service do estoque fica **sem endpoints**. A api tenta chamar o estoque, não consegue, e responde erro para a loja, que responde erro para o cliente. Um erro lá embaixo **sobe a stack inteira**.
+
+      Os códigos que você vai ver:
+
+      - `502 Bad Gateway`: "eu estou de pé, mas quem está atrás de mim falhou".
+      - `503 Service Unavailable`: "não tenho ninguém para atender agora".
+
+      Volte para 1 réplica e os pedidos voltam a passar sozinhos. Nada foi "consertado" na mão: você mudou o estado desejado e o Kubernetes correu atrás.
+    snippets:
+      - cmd: kubectl scale deployment estoque --replicas=0
+        nota: 'zero Pods: o Service continua lá, mas sem ninguém para atender'
+        no: estacao
+        saida: deployment.apps/estoque scaled
+      - cmd: kubectl get endpoints estoque
+        no: estacao
+        saida: |
+          NAME      ENDPOINTS   AGE
+          estoque   <none>      6m
+        nota: 'o Service existe, mas não tem para onde mandar o tráfego'
+  - titulo: Em produção
+    anotar:
+      - '`kubectl get deploy,svc`: a stack de um namespace numa olhada'
+      - '`rollout status` espera o deploy terminar (é o que uma esteira usa)'
+    marcao: 'A stack da firma, para comparar com a sua.'
+    texto: |
+      Uma stack de produção é isso que você montou, com mais peças: Deployments e Services, um por serviço, todos no mesmo namespace. A primeira olhada de quem chega no plantão é uma linha: `kubectl get deploy,svc`. READY menor que o desejado é por onde começar.
+
+      E quem sobe versão não fica olhando a tela: o `kubectl rollout status` espera a troca terminar e falha se ela travar. É exatamente o passo que uma esteira de deploy roda, e que você vai automatizar mais adiante.
+    demo:
+      - cmd: 'kubectl get deploy,svc'
+        no: notebook
+        saida: |
+          NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+          deployment.apps/pedidos   0/1     1            0           47s
+          deployment.apps/web       2/2     2            2           2m29s
+
+          NAME              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+          service/pedidos   ClusterIP   10.43.159.87    <none>        8080/TCP   47s
+          service/web       ClusterIP   10.43.131.183   <none>        8080/TCP   2m28s
+        nota: 'a stack numa tela: o `pedidos` com 0/1 já denuncia quem olhar primeiro'
+      - cmd: 'kubectl rollout status deploy/web'
+        no: notebook
+        saida: 'deployment "web" successfully rolled out'
+        nota: 'espera o deploy terminar; numa esteira, se travar, o job falha'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl apply -f pasta/', faz: 'aplica todos os manifestos da pasta' }
+  - { cmd: 'kubectl get all', faz: 'Deployments, Pods e Services de uma vez' }
+  - { cmd: 'kubectl logs deploy/nome -f', faz: 'acompanha o log de um Pod do Deployment' }
+  - { cmd: 'kubectl set env deployment/nome VAR=x', faz: 'muda variável (gera rollout)' }
+  - { cmd: 'kubectl rollout status deployment/nome', faz: 'espera a troca terminar' }
+  - { cmd: 'kubectl scale ... --replicas=0', faz: 'desliga sem apagar' }
+  - { cmd: 'readinessProbe', faz: 'sem passar, o Pod não recebe tráfego' }

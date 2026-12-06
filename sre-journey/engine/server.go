@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -73,6 +74,13 @@ func (h *Hub) add() chan []byte {
 	return c
 }
 
+// n: quantas janelas estão olhando (sem ninguém, o relógio do jogo para)
+func (h *Hub) n() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.clients)
+}
+
 func (h *Hub) remove(c chan []byte) {
 	h.mu.Lock()
 	delete(h.clients, c)
@@ -85,6 +93,7 @@ type Server struct {
 	g       *Game
 	ui      http.Handler
 	port    string
+	docs    *docsProxy
 	upg     websocket.Upgrader
 	proxyRe *regexp.Regexp
 	// wallpaper escolhido pela pessoa (-papel-de-parede); fica na máquina
@@ -94,7 +103,7 @@ type Server struct {
 
 func NewServer(g *Game, ui http.Handler, addr string) *Server {
 	_, port, _ := strings.Cut(addr, ":")
-	s := &Server{g: g, ui: ui, port: port,
+	s := &Server{g: g, ui: ui, port: port, docs: newDocsProxy(g.levels),
 		proxyRe: regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*?)-(\d{1,5})\.localhost(?::\d+)?$`)}
 	// Só a própria UI pode abrir WebSockets: uma página qualquer da internet
 	// não pode conversar com os terminais das suas máquinas.
@@ -106,6 +115,11 @@ func NewServer(g *Game, ui http.Handler, addr string) *Server {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// a documentação dos Livros, noutra origem (ver docs.go)
+	if h, _, _ := strings.Cut(strings.ToLower(r.Host), ":"); h == "docs.localhost" {
+		s.docs.ServeHTTP(w, r)
+		return
+	}
 	if m := s.proxyRe.FindStringSubmatch(strings.ToLower(r.Host)); m != nil {
 		s.proxy(w, r, m[1], m[2])
 		return
@@ -122,8 +136,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.world(w, r)
 	case r.URL.Path == "/ws/term":
 		s.term(w, r)
+	case r.URL.Path == "/ws/lsp":
+		s.lsp(w, r)
 	case r.URL.Path == "/api/levels" && r.Method == "GET":
 		writeJSON(w, s.g.Levels())
+	case r.URL.Path == "/api/kit" && r.Method == "GET":
+		writeJSON(w, s.g.Kit())
+	case r.URL.Path == "/api/projetos" && r.Method == "GET":
+		writeJSON(w, s.g.ProjetosInfo())
 	case strings.HasPrefix(r.URL.Path, "/api/levels/") && strings.HasSuffix(r.URL.Path, "/start") && r.Method == "POST":
 		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/levels/"), "/start")
 		if err := s.g.StartLevel(id); err != nil {
@@ -131,6 +151,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusAccepted)
+	case r.URL.Path == "/api/sandbox" && r.Method == "POST":
+		if err := s.g.LigarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"node": sandboxNome})
+	case r.URL.Path == "/api/sandbox" && r.Method == "DELETE":
+		if err := s.g.DesligarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/sandbox/zerar" && r.Method == "POST":
+		if err := s.g.ZerarSandbox(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"node": sandboxNome})
 	case r.URL.Path == "/api/conquistas" && r.Method == "GET":
 		writeJSON(w, s.g.Medals())
 	case strings.HasPrefix(r.URL.Path, "/api/conquistas/") && r.Method == "POST":
@@ -140,6 +178,69 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]bool{"nova": isNew})
+	case r.URL.Path == "/api/usuarios" && r.Method == "GET":
+		writeJSON(w, map[string]any{"usuarios": s.g.Usuarios(), "avatares": AVATARES})
+	case r.URL.Path == "/api/usuarios" && r.Method == "POST":
+		var q struct{ Nome, Avatar string }
+		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q) != nil {
+			http.Error(w, "json inválido", http.StatusBadRequest)
+			return
+		}
+		p, err := s.g.CriarUsuario(q.Nome, q.Avatar)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, p)
+	case strings.HasPrefix(r.URL.Path, "/api/usuarios/") && strings.HasSuffix(r.URL.Path, "/entrar") && r.Method == "POST":
+		if err := s.g.Entrar(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/usuarios/"), "/entrar")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/faculdade" && r.Method == "POST":
+		// {"fase": "..."} abre a aula (o relógio para); {"fase": ""} fecha
+		var q struct{ Fase string }
+		_ = json.NewDecoder(io.LimitReader(r.Body, 512)).Decode(&q)
+		if q.Fase != "" && s.g.findLevel(q.Fase) == nil {
+			http.Error(w, "fase não existe", http.StatusBadRequest)
+			return
+		}
+		s.g.mu.Lock()
+		s.g.estudando = q.Fase
+		s.g.mu.Unlock()
+		s.g.hub.Dirty()
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/diag" && r.Method == "POST":
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 2048))
+		log.Printf("diag %s", b)
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/player" && r.Method == "GET":
+		writeJSON(w, TocandoAgora(r.Context()))
+	case r.URL.Path == "/api/player/seek" && r.Method == "POST":
+		seg, err := strconv.ParseInt(r.URL.Query().Get("s"), 10, 64)
+		if err == nil {
+			err = PularPara(r.Context(), seg)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case strings.HasPrefix(r.URL.Path, "/api/player/") && r.Method == "POST":
+		if err := ControlarPlayer(r.Context(), strings.TrimPrefix(r.URL.Path, "/api/player/")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/colas" && r.Method == "GET":
+		writeJSON(w, s.g.ColasDoJogador())
+	case strings.HasPrefix(r.URL.Path, "/api/colas/") && r.Method == "POST":
+		if err := s.g.ComprarCola(strings.TrimPrefix(r.URL.Path, "/api/colas/")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, s.g.ColasDoJogador())
 	case r.URL.Path == "/api/hint" && r.Method == "POST":
 		h, err := s.g.Hint()
 		if err != nil {
@@ -147,6 +248,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"dica": h})
+	case r.URL.Path == "/api/certificacoes":
+		s.certificacoesAPI(w, r)
+	case r.URL.Path == "/api/abrir":
+		abrirNoNavegador(w, r)
+	case r.URL.Path == "/api/empresa" || strings.HasPrefix(r.URL.Path, "/api/empresa/") || r.URL.Path == "/api/tims" || strings.HasPrefix(r.URL.Path, "/api/tims/"):
+		s.empresaAPI(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/eco/"):
+		s.economia(w, r)
 	case r.URL.Path == "/api/fs/list":
 		s.fsList(w, r)
 	case r.URL.Path == "/api/fs/file" && r.Method == "GET":
@@ -360,7 +469,8 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request, name, portS string) {
 	n := s.g.node(name)
 	port, _ := strconv.Atoi(portS)
-	if n == nil || port <= 0 || port > 65535 {
+	// sem IP o destino viraria ":porta", a máquina da pessoa: nunca
+	if n == nil || n.spec.IP == "" || port <= 0 || port > 65535 {
 		http.Error(w, fmt.Sprintf("o navegador não achou %s:%s nesta fase", name, portS), http.StatusBadGateway)
 		return
 	}

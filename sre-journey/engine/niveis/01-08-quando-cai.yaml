@@ -1,0 +1,244 @@
+id: k8s-05-quando-cai
+ato: 1
+ato_titulo: Kubernetes
+ordem: 8
+projeto: loja-no-cluster
+pedido:
+  de: Plantão
+  texto: 'Alguém aplicou um app.yaml e nada sobe. O STATUS está gritando. Quem descobrir primeiro o porquê ganha café.'
+titulo: Quando uma peça cai
+briefing: >
+  Alguém da cooperativa deixou um app.yaml com dois Deployments, e nenhum dos
+  dois sobe. O Kubernetes não esconde nada: o STATUS diz que tipo de
+  problema é, os eventos dizem o que o cluster tentou, e os logs dizem o que
+  o programa falou antes de morrer. Aplique, diagnostique e conserte os dois.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 1024, cpus: 2 }
+arquivos:
+  estacao:
+    app.yaml: |
+      # Deixado pelo estagiário na sexta às 18h. "Funcionava na minha máquina."
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: loja
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: site
+        namespace: loja
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: site }
+        template:
+          metadata:
+            labels: { app: site }
+          spec:
+            containers:
+              - name: site
+                image: docker.io/sre-journey/node:0.1
+                # sobe a página da loja
+                command: [python3, /srv/site/servidor.py]
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        namespace: loja
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: api }
+        template:
+          metadata:
+            labels: { app: api }
+          spec:
+            containers:
+              - name: api
+                image: docker.io/sre-journey/node:0.9
+                command: [python3, -m, http.server, "80"]
+objetivos:
+  - id: aplica
+    texto: Aplique o app.yaml e fixe o kubectl no namespace loja
+    check: { tipo: contexto, contexto: sj, namespace: loja }
+  - id: status
+    texto: Veja o STATUS dos Pods
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+get\s+(\S+,)*(pods?|po|all)\b' }
+  - id: describe
+    texto: Leia os eventos do Pod da api com describe
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+describe\s+(pods?|po)\b.*\bapi|^\s*kubectl\s+(get\s+events|events)\b' }
+  - id: logs
+    texto: Leia o que o site disse antes de morrer (logs)
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s+.*site' }
+  - id: api
+    texto: Conserte a imagem da api
+    check: { tipo: kube, recurso: deployment/api, namespace: loja, replicas: 1 }
+  - id: site
+    texto: Conserte o comando do site
+    check: { tipo: kube, recurso: deployment/site, namespace: loja, replicas: 1 }
+dicas:
+  - '`kubectl config use-context sj`, `kubectl apply -f app.yaml`, `kubectl config set-context --current --namespace=loja`.'
+  - '`kubectl get pods`: um está em ImagePullBackOff, o outro em CrashLoopBackOff (ou Error).'
+  - '`kubectl describe pod -l app=api` e leia a seção Events, no fim. `kubectl logs deploy/site` mostra o erro do Python.'
+  - 'No editor, corrija o app.yaml (a imagem que existe é a `0.1`; o site pode ser `python3 -m http.server 80`) e rode `kubectl apply -f app.yaml` de novo.'
+tempo_max: 720
+desbloqueia: 'Ato 2: Instalar o Kubernetes'
+conclusao: >
+  Dois Pods quebrados, dois jeitos diferentes. ImagePullBackOff: o programa
+  nem chegou a rodar, e quem conta isso são os eventos. CrashLoopBackOff: ele
+  rodou e morreu, e quem conta são os logs. Status, describe, logs: nessa
+  ordem, quase todo incidente de Kubernetes começa assim. E a correção foi no
+  arquivo, não no cluster: o arquivo é a verdade.
+mentor:
+  intro:
+    - 'Sexta-feira, 18h, o estagiário deixou um `app.yaml` e foi embora. Nada sobe. Clássico.'
+    - 'A regra de hoje: **não chuta**. O Kubernetes conta o que deu errado, você só precisa saber onde perguntar.'
+    - 'Aplica o arquivo e olha o STATUS. Ele já diz metade.'
+  objetivos:
+    aplica: 'Aplicado. Agora espera uns segundos e olha os Pods.'
+    status: 'Dois nomes feios: **ImagePullBackOff** e **CrashLoopBackOff**. Não é a mesma doença. Um nem começou; o outro começa e morre.'
+    describe: 'Lá no fim, os **Events**: o kubelet tentou baixar `node:0.9` e não achou. A imagem não existe. O programa nunca rodou.'
+    logs: '`can''t open file`: o site rodou, o Python não achou o arquivo e saiu. O Kubernetes reinicia, ele morre de novo... por isso "loop".'
+    api: 'Api de pé. O Deployment trocou o template, nasceu um ReplicaSet novo, e o velho foi a zero.'
+    site: 'Site de pé. Repara que você não consertou o Pod: consertou o **arquivo**, e o cluster correu atrás. Sempre assim.'
+  armadilhas:
+    - cmd: '^\s*kubectl\s+delete\s+(pods?|po)\b'
+      fala: ['Apagar o Pod não conserta: o ReplicaSet cria outro **igual**, com o mesmo defeito. O problema está no template, ou seja, no arquivo.']
+    - cmd: '^\s*kubectl\s+logs\s+.*api'
+      fala: ['A api nunca rodou, então não tem log nenhum. Quando o problema é antes do programa (imagem, agendamento), quem conta é o `describe`.']
+    - saida: 'waiting to start: (image can''t be pulled|trying and failing to pull image)'
+      fala: ['"waiting to start": não existe log porque o container nunca começou. O `describe` mostra o porquê.']
+    - saida: 'previous terminated container .* not found'
+      fala: ['Ainda não morreu nenhuma vez. Tira o `--previous` e lê o log atual.']
+    - cmd: '^\s*kubectl\s+edit\b'
+      fala: ['O `edit` funciona, mas muda só o cluster: o `app.yaml` continua errado e, no próximo apply, volta o defeito. Melhor corrigir o arquivo.']
+  perguntas:
+    - pergunta: 'O que é esse "BackOff"?'
+      resposta:
+        - 'É o Kubernetes esperando cada vez mais entre uma tentativa e outra: 10 s, 20 s, 40 s... até 5 minutos. Pra não martelar à toa.'
+        - 'Por isso, depois de consertar, às vezes demora um pouco. Um `apply` com template novo cria Pods novos na hora.'
+    - pergunta: 'E se o Pod está Running mas não responde?'
+      resposta:
+        - 'Aí é com a **readinessProbe**: o Pod roda, mas não entra nos endpoints do Service até a probe passar. Você viu ela na stack.'
+        - 'Running não é "funcionando". É só "o processo está vivo".'
+manual:
+  - titulo: O STATUS diz o tipo de problema
+    links:
+      - titulo: "Kubernetes: Debug Pods"
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    anotar:
+      - 'primeiro `kubectl get pods`: o STATUS diz a família'
+      - 'Pending = sem máquina · ImagePullBackOff = imagem (nem rodou) · CrashLoopBackOff = rodou e morreu'
+      - 'Running ≠ funcionando; RESTARTS conta as mortes'
+    texto: |
+      Antes de qualquer coisa, `kubectl get pods`. A coluna **STATUS** separa os problemas em famílias:
+
+      - `Pending`: o Pod nem foi parar numa máquina (falta CPU, memória, ou nenhum nó serve).
+      - `ContainerCreating` por muito tempo: a máquina está preparando (baixando imagem, montando volume).
+      - `ErrImagePull` / `ImagePullBackOff`: não conseguiu baixar a imagem. Nome errado, tag que não existe, sem internet. **O programa nunca rodou.**
+      - `Error` / `CrashLoopBackOff`: o programa rodou e saiu com erro, e o Kubernetes está reiniciando com espera crescente. **O programa falou alguma coisa antes de morrer.**
+      - `Running`: o processo está vivo. Não quer dizer que funciona.
+
+      A coluna **RESTARTS** conta quantas vezes ele já morreu.
+    snippets:
+      - cmd: kubectl get pods
+        nota: 'o STATUS já diz o tipo: `ImagePullBackOff` é a imagem, `CrashLoopBackOff` é o programa'
+        no: estacao
+        saida: |
+          NAME                    READY   STATUS             RESTARTS      AGE
+          api-5f7d8c9b6-k2l9x     0/1     ImagePullBackOff   0             40s
+          site-7b8c4d5e6-p3q8w    0/1     CrashLoopBackOff   2 (15s ago)   40s
+  - titulo: Eventos, o diário do cluster (describe)
+    anotar:
+      - 'programa nem começou → `kubectl describe pod`, seção Events (no fim)'
+      - '`-l app=X` escolhe pelo rótulo'
+    texto: |
+      Quando o programa **nem começou**, não tem log. Quem sabe o que aconteceu é o cluster: cada passo vira um **evento** (agendado, baixando imagem, falhou, reiniciando).
+
+      O `kubectl describe pod` mostra tudo sobre o Pod, e no fim a seção **Events**, em ordem. Leia de baixo para cima: o último é o mais recente.
+
+      - `-l app=api` escolhe pelo rótulo, sem precisar copiar o nome do Pod.
+      - `kubectl get events` lista os eventos do namespace inteiro.
+    snippets:
+      - cmd: kubectl describe pod -l app=api
+        no: estacao
+        saida: |
+          ...
+          Events:
+            Type     Reason   Age   From     Message
+            Normal   Pulling  30s   kubelet  Pulling image "docker.io/sre-journey/node:0.9"
+            Warning  Failed   28s   kubelet  Failed to pull image "docker.io/sre-journey/node:0.9": ...
+            Normal   BackOff  12s   kubelet  Back-off pulling image "docker.io/sre-journey/node:0.9"
+        nota: 'a imagem com tag `0.9` não existe. A que está no nó é a `0.1`'
+  - titulo: Logs, o que o programa disse (logs)
+    links:
+      - titulo: "kubectl logs"
+        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/
+    anotar:
+      - 'programa rodou e morreu → `kubectl logs deploy/X`'
+      - '`--previous` = log da execução que morreu'
+    texto: |
+      Quando o programa **rodou e morreu**, ele quase sempre disse por quê, na saída. O `kubectl logs` mostra essa saída, do mesmo jeito que você via o erro do `go run` no terminal.
+
+      - `kubectl logs deploy/site` escolhe um Pod do Deployment para você.
+      - `--previous` mostra o log da execução **anterior**, a que morreu (útil quando o container já reiniciou e o atual ainda não falou nada).
+      - `-f` acompanha ao vivo, como o `tail -f`.
+    snippets:
+      - cmd: kubectl logs deploy/site
+        no: estacao
+        saida: |
+          python3: can't open file '/srv/site/servidor.py': [Errno 2] No such file or directory
+        nota: 'o arquivo não existe dentro da imagem. Ou o comando está errado, ou faltou colocar o arquivo lá'
+  - titulo: Conserte o arquivo, não o Pod
+    anotar:
+      - 'apagar o Pod não conserta: o template continua errado'
+      - 'corrija o YAML e `kubectl apply` de novo: o arquivo é a verdade'
+    texto: |
+      Apagar o Pod quebrado não adianta: o ReplicaSet cria outro a partir do **mesmo template**, com o mesmo defeito.
+
+      O conserto é mudar o que você **pediu**: o manifesto. Corrija o `app.yaml` no editor e aplique de novo. O Deployment vê que o template mudou, cria um ReplicaSet novo com Pods novos e manda o velho para zero.
+
+      Dá para mudar direto no cluster (`kubectl set image`, `kubectl edit`), mas aí o arquivo fica mentindo, e no próximo `apply` o defeito volta. O arquivo é a verdade.
+    snippets:
+      - cmd: kubectl apply -f app.yaml
+        no: estacao
+        saida: |
+          namespace/loja unchanged
+          deployment.apps/site configured
+          deployment.apps/api configured
+        nota: '`configured` quer dizer que mudou alguma coisa e o cluster já está correndo atrás'
+  - titulo: Em produção
+    anotar:
+      - '`kubectl get events --field-selector type=Warning`: só os problemas'
+      - '`--field-selector=status.phase!=Running`: quem não está rodando'
+    marcao: 'No plantão de verdade, com um cluster cheio, eu filtro antes de ler.'
+    texto: |
+      Num cluster com centenas de Pods, ninguém lê tudo. O plantão **filtra**: só os eventos do tipo `Warning`, só os Pods que não estão rodando. É o grep do Linux, só que pela API.
+
+      Depois o método é o desta fase: o STATUS diz o tipo, o `describe` diz o motivo, os `logs` dizem o que o programa falou, e o conserto vai no arquivo, nunca no Pod.
+    demo:
+      - cmd: 'kubectl get events --field-selector type=Warning | tail -4'
+        no: notebook
+        saida: |
+          LAST SEEN   TYPE      REASON      OBJECT                         MESSAGE
+          2s          Warning   Unhealthy   pod/pedidos-7d968fd7d5-6x2pz   Readiness probe failed: HTTP probe failed with statuscode: 404
+          29s         Warning   BackOff     pod/quebrado                   Back-off restarting failed container c in pod quebrado_loja(3fd26af8-ba6b-47b5-b451-dedda3104486)
+        nota: 'só os avisos: uma readiness falhando e um container em back-off. Dois suspeitos em vez de cem linhas'
+      - cmd: 'kubectl get pods --field-selector=status.phase!=Running'
+        no: notebook
+        saida: |
+          NAME      READY   STATUS      RESTARTS   AGE
+          comilao   0/1     OOMKilled   0          99s
+        nota: 'só quem não está rodando: o comilão, morto por OOM'
+# a cola: o resumo de bolso, comprado com estrelas depois de concluir a fase
+cola:
+  - { cmd: 'kubectl get pods', faz: 'o STATUS diz a família do problema' }
+  - { cmd: 'ImagePullBackOff', faz: 'imagem não baixou: o programa nem rodou → describe' }
+  - { cmd: 'CrashLoopBackOff', faz: 'rodou e morreu → logs' }
+  - { cmd: 'kubectl describe pod -l app=x', faz: 'tudo do Pod, e os Events no fim' }
+  - { cmd: 'kubectl get events --sort-by=.lastTimestamp', faz: 'o diário do namespace' }
+  - { cmd: 'kubectl logs deploy/x --previous', faz: 'o log da execução que morreu' }
+  - { cmd: 'corrija o yaml + apply', faz: 'o arquivo é a verdade; apagar o Pod não conserta' }

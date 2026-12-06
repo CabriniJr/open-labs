@@ -16,8 +16,16 @@ import (
 
 type Proc struct {
 	PID  int    `json:"pid"`
+	PPID int    `json:"ppid"`
 	Name string `json:"name"`
 	Args string `json:"args"`
+}
+
+// Socket é uma porta em LISTEN e o processo dono dela.
+type Socket struct {
+	Port int    `json:"port"`
+	PID  int    `json:"pid,omitempty"`
+	Proc string `json:"proc,omitempty"`
 }
 
 type NodeState struct {
@@ -26,14 +34,16 @@ type NodeState struct {
 	Up     bool   `json:"up"`
 	Procs  []Proc `json:"procs"`
 	Listen []int  `json:"listen"`
-	MemMB  int    `json:"memMB"`    // uso real, lido do cgroup do container
-	MemMax int    `json:"memMaxMB"` // limite da fase
+	// quem está ouvindo em cada porta (do ss -p): o viewport liga a porta ao processo
+	Sockets []Socket `json:"sockets"`
+	MemMB   int      `json:"memMB"`    // uso real, lido do cgroup do container
+	MemMax  int      `json:"memMaxMB"` // limite da fase
 }
 
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
 // uma porta que abriu, um processo que nasceu.
 type Event struct {
-	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info
+	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo
 	Node string `json:"node,omitempty"`
 	From string `json:"from,omitempty"` // nome do nó ou "navegador"
 	Port int    `json:"port,omitempty"`
@@ -45,8 +55,9 @@ type Event struct {
 // Portas de origem reservadas ao juiz: o tráfego dele não vira partícula.
 const judgePortLo, judgePortHi = 39990, 39999
 
-// Processos que as próprias sondas criam (exec com PPID 0) e que não são do jogador.
-var probeComms = map[string]bool{"ps": true, "ss": true, "tcpdump": true, "curl": true, "cat": true, "ls": true, "find": true, "stat": true}
+// Processos que as próprias sondas criam (exec com PPID 0) e que não são do
+// jogador. O gopls também: é o editor do jogo, não um processo da fase.
+var probeComms = map[string]bool{"gopls": true, "ps": true, "ss": true, "tcpdump": true, "curl": true, "cat": true, "ls": true, "find": true, "stat": true}
 
 type node struct {
 	spec NodeSpec
@@ -74,26 +85,33 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 	up := g.docker.Running(c, n.id)
 	var procs []Proc
 	var listen []int
+	var sockets []Socket
 	mem := 0
 	if up {
 		// cgroup v2 ou v1: o que existir. O uso inclui o cache de páginas.
 		out, _, _ := g.docker.Run(c, n.id, "cat", "/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes")
 		mem = parseMem(out)
 		out, _, err := g.docker.Run(c, n.id, "ps", "-eo", "pid=,ppid=,comm=,args=")
+		if n.spec.Privileged { // o nó k3s: só memória e se está de pé
+			err = fmt.Errorf("k3s")
+		}
 		if err == nil {
 			procs = parsePs(out)
 		}
-		out, _, err = g.docker.Run(c, n.id, "ss", "-Hltn")
+		if !n.spec.Privileged {
+			out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
+		}
 		if err == nil {
 			listen = parseSs(out)
+			sockets = parseSockets(out)
 		}
 	}
 	n.mu.Lock()
 	old := n.st
-	n.st.Up, n.st.Procs, n.st.Listen, n.st.MemMB = up, procs, listen, mem
+	n.st.Up, n.st.Procs, n.st.Listen, n.st.Sockets, n.st.MemMB = up, procs, listen, sockets, mem
 	n.mu.Unlock()
 
-	changed := old.MemMB/4 != mem/4 || old.Up != up || len(old.Procs) != len(procs) || fmt.Sprint(old.Listen) != fmt.Sprint(listen)
+	changed := old.MemMB/4 != mem/4 || old.Up != up || len(old.Procs) != len(procs) || fmt.Sprint(old.Listen) != fmt.Sprint(listen) || fmt.Sprint(old.Sockets) != fmt.Sprint(sockets)
 	// diferenças viram eventos
 	was := map[int]bool{}
 	for _, p := range old.Listen {
@@ -151,7 +169,7 @@ func parsePs(out string) []Proc {
 		if ppid == 0 && probeComms[comm] {
 			continue // as sondas da engine
 		}
-		ps = append(ps, Proc{PID: pid, Name: comm, Args: args})
+		ps = append(ps, Proc{PID: pid, PPID: ppid, Name: comm, Args: args})
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].PID < ps[j].PID })
 	return ps
@@ -164,6 +182,34 @@ func parseMem(out string) int {
 		}
 	}
 	return 0
+}
+
+var ssUser = regexp.MustCompile(`users:\(\("([^"]+)",pid=(\d+)`)
+
+// parseSockets lê `ss -Hltnp`: porta e o primeiro processo dono.
+func parseSockets(out string) []Socket {
+	var socks []Socket
+	seen := map[int]bool{}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 4 || strings.HasPrefix(f[3], "127.0.0.11:") {
+			continue
+		}
+		i := strings.LastIndex(f[3], ":")
+		p, err := strconv.Atoi(f[3][i+1:])
+		if err != nil || seen[p] {
+			continue
+		}
+		seen[p] = true
+		s := Socket{Port: p}
+		if m := ssUser.FindStringSubmatch(l); m != nil {
+			s.Proc = m[1]
+			s.PID, _ = strconv.Atoi(m[2])
+		}
+		socks = append(socks, s)
+	}
+	sort.Slice(socks, func(a, b int) bool { return socks[a].Port < socks[b].Port })
+	return socks
 }
 
 func parseSs(out string) []int {
@@ -259,16 +305,19 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 			return
 		case <-t.C:
 		}
-		out, code, err := g.docker.Run(ctx, n.id, "cat", "/root/.bash_history")
+		out, err := g.lerHistorico(ctx, n)
 		if err != nil {
 			continue
-		}
-		if code != 0 { // ainda não existe: histórico vazio, não a mensagem de erro
-			out = ""
 		}
 		lines := newCommands(out, &seen)
 		for _, l := range lines {
 			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: true, Text: l})
+			g.gastarTempo(n.spec.Name, l)
+			g.collect(n.spec.Name, l)
+			if reKubeConfig.MatchString(l) {
+				g.lerContexto(ctx, n)
+			}
+			g.quaseLa(ctx, n, l)
 		}
 	}
 }
