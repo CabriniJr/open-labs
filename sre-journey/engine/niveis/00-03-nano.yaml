@@ -83,7 +83,7 @@ objetivos:
     texto: Abra o loja.conf no nano
     fala: 'Abre o `loja.conf` no nano. Repara no rodapé: aquelas duas linhas são a cola do nano. O `^` quer dizer Ctrl.'
     dica: 'nano loja.conf'
-    check: { tipo: historico, no: node-1, regex: '^\s*nano\s+(\./)?loja\.conf\s*$' }
+    check: { tipo: historico, no: node-1, regex: '^\s*nano\s+(-\S+\s+)*(\S*/)?loja\.conf\s*$' }
   - id: porta
     texto: Troque a porta 80 por 8080 e grave
     fala: 'Anda com as setas até o 80 e muda para 8080. Para gravar: **Ctrl+O** (de "Output"), o nano pergunta o nome, e **Enter** confirma. Depois **Ctrl+X** sai.'

@@ -55,7 +55,7 @@ objetivos:
     check: { tipo: historico, no: node-1, regex: '\b(cat|tail|less|head|grep)\b.*loja\.log' }
   - id: executa
     texto: Deixe o iniciar.sh executável
-    check: { tipo: historico, no: node-1, regex: '^\s*chmod\s+\S+\s+.*iniciar\.sh' }
+    check: { tipo: arquivo, no: node-1, caminho: loja/iniciar.sh, executavel: true }
   - id: porta
     texto: Descubra quem está ocupando a porta 8080
     check: { tipo: historico, no: node-1, regex: '^\s*(ss|netstat)\s+-\w*l' }

@@ -117,8 +117,9 @@ manual: [...]              # o capítulo (§5)
 cola: [...]                # o resumo de bolso (§6)
 ```
 
-Imagem das máquinas: `sre-journey/node:0.1` (Ubuntu com bash, python3, go,
-curl, iproute2, ping, procps, kubectl). O k3s **não tem internet**: só essa
+Imagem das máquinas: `sre-journey/node:0.3` (Ubuntu 24.04 não minimizado: bash, python3, go,
+gopls, curl, iproute2, ping, procps, man com as páginas, ssh, sudo, zip, xz,
+file, tree e systemd instalado). O k3s **não tem internet**: só essa
 imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 
 ## 3. Objetivos e verificações
@@ -126,7 +127,8 @@ imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 | tipo | confere | campos |
 |---|---|---|
 | `historico` | um comando digitado no nó | `no`, `regex` |
-| `arquivo` | conteúdo de um arquivo; ou que sumiu; ou a permissão exata | `no`, `caminho`, `regex`, `ausente: true`, `modo: '600'` |
+| `arquivo` | conteúdo de um arquivo; ou que sumiu; ou a permissão exata; ou que é pasta / executável | `no`, `caminho`, `regex`, `ausente: true`, `modo: '600'`, `dir: true`, `executavel: true` |
+| `pasta` | algum terminal da máquina está nessa pasta (o `cd`) | `no`, `caminho` |
 | `porta` | algo em LISTEN | `no`, `porta` |
 | `processo` | processo rodando (ou não, com `ausente: true`) | `no`, `regex` (na linha de comando) |
 | `http` | o juiz repete a requisição | `de`, `url`, `status`, `contem` |
@@ -141,6 +143,17 @@ imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 (quebrar → consertar, subir → matar).
 
 Regras que já custaram bug:
+
+- **Confira o resultado, não a receita.** Passo que muda a máquina (criar
+  pasta ou arquivo, dar permissão, entrar na pasta, subir processo) usa
+  `arquivo`/`pasta`/`processo`/`porta`. O `historico` é para passos de
+  **observar** (ler, listar, perguntar), com regex larga. Um jogador travou
+  porque criou o arquivo com `touch` e a fase esperava o `>`. O juiz
+  (`engine/juiz.go`) já testa cada pedaço da linha (`&&`, `;`, `||`) e tira
+  `sudo`, `time`, `nohup` e `env` da frente. Arquivo de passo que existe e
+  não confere faz o Marcão dizer o que falta (evento `quase`).
+- O histórico é o da máquina inteira (`/var/lib/sj/historico`, imagem 0.3):
+  comandos depois de um `su - ana` contam.
 
 - O `http` só vê requisições que passam pela rede da máquina: `curl localhost`
   não aparece. Para "prove que responde" no próprio nó, use `historico` do curl

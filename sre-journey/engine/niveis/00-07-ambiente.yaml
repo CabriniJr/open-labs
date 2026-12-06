@@ -36,7 +36,7 @@ objetivos:
     check: { tipo: historico, no: node-1, regex: '(echo\s+.*\$\{?PATH|printenv\s+PATH|^\s*which\s+\S)' }
   - id: exporta
     texto: Exporte LOJA_NOME=Cooperativa
-    check: { tipo: historico, no: node-1, regex: '^\s*export\s+LOJA_NOME=' }
+    check: { tipo: historico, no: node-1, regex: '^\s*export\s+(-\S+\s+)*(\w+=?\S*\s+)*LOJA_NOME\b|^\s*declare\s+-x\s+LOJA_NOME\b' }
   - id: vitrine
     texto: Rode a vitrine como Cooperativa, na cor verde
     check: { tipo: arquivo, no: node-1, caminho: vitrine.txt, regex: 'Cooperativa.*verde' }

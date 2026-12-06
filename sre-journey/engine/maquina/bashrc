@@ -4,7 +4,7 @@ export HISTFILE=/root/.bash_history
 export HISTSIZE=5000
 export HISTTIMEFORMAT=
 shopt -s histappend
-PROMPT_COMMAND='history -a'
+PROMPT_COMMAND='history -a; sj_log'
 
 [ -f /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
 

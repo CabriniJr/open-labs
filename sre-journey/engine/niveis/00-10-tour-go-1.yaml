@@ -70,7 +70,7 @@ objetivos:
     texto: Compile um binário com go build e rode ele
     fala: 'O `go run` compila num canto escondido e joga fora. O `go build` deixa o programa pronto num arquivo: um binário. Compila com o nome `ola` e roda ele direto, com `./ola`.'
     dica: 'go build -o ola ola.go && ./ola'
-    check: { tipo: historico, no: node-1, regex: '^\s*(go\s+build.*&&\s*)?\./ola\b' }
+    check: { tipo: historico, no: node-1, regex: '^\s*\S*/ola(\s|$)' }
 dicas: []
 tempo_max: 0
 conclusao: >

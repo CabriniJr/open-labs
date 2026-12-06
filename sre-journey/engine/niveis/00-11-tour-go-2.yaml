@@ -54,7 +54,7 @@ objetivos:
     texto: Rode de novo em segundo plano, com a saída num arquivo
     fala: 'Agora no fundo. Para programa que fica rodando, compila antes (o `go build` do tour 1) e roda o binário: aí o processo é o seu programa mesmo. O `&` manda para o fundo e o `>` desvia os tiques para um arquivo.'
     dica: 'go build -o relogio relogio.go && ./relogio > relogio.log &'
-    check: { tipo: historico, no: node-1, regex: '\./relogio\b.*&\s*$', depois: relogio }
+    check: { tipo: historico, no: node-1, regex: '\S*/relogio\b.*&\s*$', depois: relogio }
   - id: confere
     texto: Veja que ele continua rodando (jobs e o arquivo crescendo)
     fala: 'Ele está lá atrás, trabalhando. O `jobs` mostra, e o `tail` do arquivo prova que os tiques continuam chegando.'
@@ -103,7 +103,7 @@ objetivos:
     texto: Tente subir uma segunda cópia e leia o erro
     fala: 'Último: com o servidor rodando, roda uma segunda cópia, agora sem o `&`. Lê a mensagem. O `log.Fatal` imprime o erro e encerra o programa.'
     dica: './web'
-    check: { tipo: historico, no: node-1, regex: '^\s*(\./web|go\s+run\s+\S*web\.go)\s*$', depois: novo }
+    check: { tipo: historico, no: node-1, regex: '^\s*(\S*/web|go\s+run\s+\S*web\.go)(\s*[>&].*)?\s*$', depois: novo }
 dicas: []
 tempo_max: 0
 conclusao: >

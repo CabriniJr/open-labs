@@ -39,7 +39,7 @@ func main() {
 `;
 const FASES = [
   ['Olá, máquina', 'node-1', async (t) => { await t('hostnme'); await t('hostname'); await t('whoami'); await t('pwd'); await t('ls --help | head -3'); }],
-  ['Arquivos e pastas', 'node-1', async (t) => { await t('ls -a'); await t('cat etc/os-release'); await t('cat /etc/os-release'); await t('mkdir projetos'); await t('echo "Aluno de Teste" > projetos/notas.txt'); await t('cat notas.txt'); await t('cd projetos'); await t('cat notas.txt'); }],
+  ['Arquivos e pastas', 'node-1', async (t) => { await t('ls -a'); await t('cat etc/os-release'); await t('cat /etc/os-release'); await t('mkdir -p projetos'); await t('touch projetos/notas.txt'); await t('echo "Aluno de Teste" >> projetos/notas.txt'); await t('cat notas.txt'); await t('cd projetos && cat notas.txt'); }],
   ['Editar no terminal', 'node-1', async (t, aba, p) => {
     // o nano de verdade, pelas teclas (F6 = Ctrl+W: o navegador fecha a aba com Ctrl+W)
     const k = async (...ks) => { for (const x of ks) { await p.keyboard.press(x); await sleep(250); } };

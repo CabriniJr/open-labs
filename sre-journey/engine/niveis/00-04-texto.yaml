@@ -264,7 +264,7 @@ objetivos:
     check: { tipo: historico, no: node-1, regex: '\bwc\s+-l\b' }
   - id: filtra
     texto: Mostre só as linhas com status 500
-    check: { tipo: historico, no: node-1, regex: '^\s*(cat\s+\S+\s*\|\s*)?grep\b.*500' }
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat\s+\S+\s*\|\s*)?(grep|egrep|awk)\b.*500' }
   - id: pipe
     texto: Ligue dois comandos com um pipe (|)
     check: { tipo: historico, no: node-1, regex: '\S\s*\|\s*(wc|sort|uniq|head|tail|cut|grep)\b' }

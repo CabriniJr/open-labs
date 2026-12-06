@@ -21,22 +21,22 @@ arquivos:
 objetivos:
   - id: ocultos
     texto: Liste também os arquivos ocultos da sua pasta
-    check: { tipo: historico, no: node-1, regex: '^\s*ls\s+(-\S*a\S*|--all)' }
+    check: { tipo: historico, no: node-1, regex: '^\s*ls\s+(.*\s)?(-\S*[aA]\S*|--all|--almost-all)\b' }
   - id: absoluto
     texto: Leia /etc/os-release pelo caminho absoluto
     check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+/etc/os-release' }
   - id: pasta
     texto: Crie a pasta projetos na sua pasta pessoal
-    check: { tipo: historico, no: node-1, regex: '^\s*mkdir\s+(-p\s+)?(~/|/root/|\./)?projetos\b' }
+    check: { tipo: arquivo, no: node-1, caminho: projetos, dir: true }
   - id: notas
     texto: Escreva o seu nome em projetos/notas.txt, direto do terminal
     check: { tipo: arquivo, no: node-1, caminho: projetos/notas.txt, regex: '\S' }
   - id: entra
     texto: Entre na pasta projetos
-    check: { tipo: historico, no: node-1, regex: '^\s*cd\s+(~/|/root/|\./)?projetos/?\s*$', depois: notas }
+    check: { tipo: pasta, no: node-1, caminho: projetos, depois: notas }
   - id: cat
     texto: Lá dentro, leia o notas.txt pelo nome curto
-    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail)\s+(\./)?notas\.txt', depois: entra }
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|more|head|tail|nano|vi|vim)\s+(\S+\s+)*(\./)?notas\.txt', depois: entra }
 dicas:
   - '`ls -a` mostra tudo, inclusive o que começa com ponto.'
   - '`cat /etc/os-release`: o caminho começa com `/`, então vale de qualquer pasta.'

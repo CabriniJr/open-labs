@@ -39,7 +39,7 @@ objetivos:
     check: { tipo: arquivo, no: node-1, caminho: segredo.env, modo: '600' }
   - id: prova
     texto: Como deploy, tente ler o segredo (e veja ser negado)
-    check: { tipo: historico, no: node-1, regex: '^\s*su\b.*\bdeploy\b' }
+    check: { tipo: historico, no: node-1, regex: '^\s*(su\b.*\bdeploy\b|sudo\s+-u\s*deploy\b|runuser\b.*\bdeploy\b)' }
 dicas:
   - '`ls -l` mostra as permissões: `rwx` do dono, do grupo e dos outros.'
   - '`useradd -m deploy` cria o usuário com casa em /home/deploy.'

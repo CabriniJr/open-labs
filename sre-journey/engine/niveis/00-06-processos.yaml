@@ -15,7 +15,7 @@ nos:
 objetivos:
   - id: lista
     texto: Liste todos os processos da máquina
-    check: { tipo: historico, no: node-1, regex: '^\s*(ps\s+(aux|-ef|-e\b|ax)|top\b|htop\b)' }
+    check: { tipo: historico, no: node-1, regex: '^\s*(ps\s+(\S+\s+)*(-?\w*[aAe]\w*x?|aux|ax)\b|top\b|htop\b|pstree\b)' }
   - id: fundo
     texto: Deixe um sleep longo rodando em segundo plano
     check: { tipo: processo, no: node-1, regex: '^sleep\s+\d{2,}' }

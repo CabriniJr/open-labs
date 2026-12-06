@@ -22,7 +22,7 @@ arquivos:
 objetivos:
   - id: hostname
     texto: Descubra o nome da máquina
-    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat /etc/hostname|uname -n)\s*$' }
+    check: { tipo: historico, no: node-1, regex: '^\s*(hostname|hostnamectl|cat\s+/etc/hostname|uname\s+-\S*[an])(\s+-\S+)*\s*$' }
   - id: whoami
     texto: Descubra com qual usuário você está logado
     check: { tipo: historico, no: node-1, regex: '^\s*(whoami|id)\b' }

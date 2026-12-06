@@ -212,27 +212,27 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		"k8s-05-quando-cai":         {"kubectl describe pod -l app=api", "kubectl logs deploy/site", "kubectl get pods"},
 		"k8s-04-service":            {"kubectl get pods --show-labels", "kubectl get service,endpoints web", "curl -s localhost:8080 | head -3"},
 		"k8s-03-deployment":         {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},
-		"linux-processos":           {"ps aux", "jobs"},
+		"linux-processos":           {"ps aux", "jobs", "ps -ef", "ps -A", "ps aux | grep sleep", "sudo ps aux"},
 		"linux-rede":                {"ip a", "ping -c 2 node-2", "getent hosts node-2"},
-		"linux-arquivos":            {"cat /etc/os-release", "ls -a"},
+		"linux-arquivos":            {"cat /etc/os-release", "ls -a", "ls -la ~", "ls -A", "cd projetos && cat notas.txt", "cd projetos; less notas.txt"},
 		"tour-go-3-rotas":           {"curl localhost:8080/saude", "curl -i localhost:8080/nada", "curl 'localhost:8080/ola?nome=Ana'"},
-		"linux-nano":                {"nano loja.conf", "cat loja.conf"},
+		"linux-nano":                {"nano loja.conf", "cat loja.conf", "nano ./loja.conf", "nano -l loja.conf"},
 		"linux-01-ola-maquina":      {"hostname", "whoami", "pwd", "ls --help"},
-		"linux-texto":               {"wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
-		"linux-permissoes":          {"id", `su deploy -c "cat /root/segredo.env"`},
-		"linux-ambiente":            {"env", "echo $PATH", "which python3"},
+		"linux-texto":               {"awk '$9 == 500' logs/acesso.log", "wc -l logs/acesso.log", "grep -c '\" 500 ' logs/acesso.log", "grep '\" 500 ' logs/acesso.log | wc -l"},
+		"linux-permissoes":          {"id", `su deploy -c "cat /root/segredo.env"`, "sudo -u deploy cat /root/segredo.env", "su - deploy"},
+		"linux-ambiente":            {"env", "echo $PATH", "which python3", "export LOJA_NOME=Cooperativa", "LOJA_NOME=Cooperativa; export LOJA_NOME"},
 		"linux-recursos":            {"free -m", "ps aux --sort=-%cpu | head -3", "df -h /", "du -sh dados/*"},
 		"linux-container":           {"cat /proc/1/cmdline | tr '\\0' ' '", "lsns", "cat /sys/fs/cgroup/memory.max"},
 		"linux-quando-cai":          {"tail -4 loja/loja.log", "ss -ltnp"},
-		"tour-go-1-programa":        {"cd ~/tour && go run ola.go", "go run ola.go", "./ola"},
-		"tour-go-2-servidor":        {"go run relogio.go", "go build -o relogio relogio.go && ./relogio > relogio.log &", "jobs", "curl -i localhost:8080", "go doc net/http.HandleFunc", "./web"},
+		"tour-go-1-programa":        {"cd ~/tour && go run ola.go", "go run ola.go", "./ola", "~/tour/ola", "go build ola.go && ./ola"},
+		"tour-go-2-servidor":        {"go run relogio.go", "go build -o relogio relogio.go && ./relogio > relogio.log &", "jobs", "curl -i localhost:8080", "go doc net/http.HandleFunc", "./web", "nohup ~/tour/relogio > relogio.log &", "~/tour/web"},
 		"linux-02-primeiro-servico": {"go doc net/http.ListenAndServe", "go doc net/http", "go doc http.ListenAndServe", "ss -ltnp"},
 	}
 	for _, l := range ls {
 		for _, cmd := range casos[l.ID] {
 			ok := false
 			for _, o := range l.Objetivos {
-				if o.Check.Tipo == "historico" && regexp.MustCompile(o.Check.Regex).MatchString(cmd) {
+				if o.Check.Tipo == "historico" && historicoConfere(cmd, o.Check.Regex) {
 					ok = true
 				}
 			}

@@ -270,6 +270,10 @@ type Check struct {
 	Ultimas int `yaml:"ultimas"`
 	// arquivo: esta regex NÃO pode aparecer (o CPF que tinha que sumir)
 	Sem string `yaml:"sem"`
+	// arquivo: o caminho é uma pasta / pode ser executado (o estado, não o
+	// comando: mkdir -p ou mkdir, chmod +x ou chmod 755, tanto faz)
+	Dir        bool `yaml:"dir"`
+	Executavel bool `yaml:"executavel"`
 }
 
 // conteudoConfere: tem o que precisa (regex) e não tem o que não pode (sem).
@@ -380,7 +384,7 @@ func (l *Level) validate() error {
 			if _, err := regexp.Compile(c.Sem); err != nil {
 				return fmt.Errorf("objetivo %s: sem: %w", o.ID, err)
 			}
-		case "porta", "navegador":
+		case "porta", "navegador", "pasta":
 		case "processo":
 			if _, err := regexp.Compile(c.Regex); err != nil || c.Regex == "" {
 				return fmt.Errorf("objetivo %s: processo precisa de regex válida", o.ID)
@@ -1136,10 +1140,13 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		}
 		h, ok := history[c.No]
 		if !ok {
-			h, _, _ = g.docker.Run(cctx, n.id, "cat", "/root/.bash_history")
+			h, _ = g.lerHistorico(cctx, n)
 			history[c.No] = h
 		}
-		return regexp.MustCompile("(?m)" + c.Regex).MatchString(h)
+		return historicoConfere(h, c.Regex)
+	case "pasta":
+		n := g.node(c.No)
+		return n != nil && g.checarPasta(cctx, n, c.Caminho)
 	case "arquivo":
 		n := g.node(c.No)
 		if n == nil {
@@ -1152,6 +1159,19 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		if c.Ausente { // o arquivo tem que ter sumido
 			_, code, err := g.docker.Run(cctx, n.id, "test", "-e", p)
 			return err == nil && code == 1
+		}
+		if c.Dir || c.Executavel {
+			teste := "-d"
+			if c.Executavel {
+				teste = "-x"
+			}
+			_, code, err := g.docker.Run(cctx, n.id, "test", teste, p)
+			if err != nil || code != 0 || c.Executavel && func() bool { _, cd, _ := g.docker.Run(cctx, n.id, "test", "-f", p); return cd != 0 }() {
+				return false
+			}
+			if c.Regex == "" && c.Modo == "" {
+				return true
+			}
 		}
 		if c.Modo != "" {
 			out, code, err := g.docker.Run(cctx, n.id, "stat", "-c", "%a", p)

@@ -210,6 +210,9 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
       if (n >= 5) medals.award('porta-errada');
     } else if (e.kind === 'conn' && e.ok && once('aceita')) {
       buddy.say({ text: fill(ev.aceita ?? GENERIC.aceita, v), mood: 'point' }, { ifIdle: true });
+    } else if (e.kind === 'quase' && once(`quase:${e.text}`)) {
+      // o arquivo do passo existe, mas ainda não confere: diz o que falta (não conta erro)
+      buddy.say({ text: e.text, mood: 'point' }, { interrupt: true });
     } else if (e.kind === 'coletavel') {
       const it = medals.found(e.text);
       if (it) buddy.say(funny('achou', { item: it.nome })!, { interrupt: true });

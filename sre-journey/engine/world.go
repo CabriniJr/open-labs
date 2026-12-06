@@ -305,12 +305,9 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 			return
 		case <-t.C:
 		}
-		out, code, err := g.docker.Run(ctx, n.id, "cat", "/root/.bash_history")
+		out, err := g.lerHistorico(ctx, n)
 		if err != nil {
 			continue
-		}
-		if code != 0 { // ainda não existe: histórico vazio, não a mensagem de erro
-			out = ""
 		}
 		lines := newCommands(out, &seen)
 		for _, l := range lines {
@@ -320,6 +317,7 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 			if reKubeConfig.MatchString(l) {
 				g.lerContexto(ctx, n)
 			}
+			g.quaseLa(ctx, n, l)
 		}
 	}
 }

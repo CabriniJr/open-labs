@@ -51,7 +51,7 @@ objetivos:
     check: { tipo: http, de: node-2, url: 'http://node-1:8080/', status: 200, contem: cooperativa }
   - id: status
     texto: Do node-2, veja o código de status da resposta (curl -i)
-    check: { tipo: historico, no: node-2, regex: '^\s*curl\s+(.*\s)?(-\S*i\S*|--include)\b.*node-1' }
+    check: { tipo: historico, no: node-2, regex: '^\s*curl\s+(.*\s)?(-\S*[iIv]\S*|--include|--verbose|--head)\b.*node-1' }
   - id: recusa
     texto: Do node-2, tente a porta 9090 do node-1, onde ninguém ouve
     check: { tipo: historico, no: node-2, regex: '^\s*curl\s+.*node-1:9090' }

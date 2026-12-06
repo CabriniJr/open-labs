@@ -73,7 +73,7 @@ objetivos:
     texto: Pare o servidor velho e suba o novo
     fala: 'O processo que está rodando é o binário velho. Para ele (`kill %%` acerta o último que foi pro fundo; o `jobs` mostra os números), compila de novo e sobe.'
     dica: 'kill %% (o último que foi pro fundo) · go build -o rotas rotas.go && ./rotas &'
-    check: { tipo: historico, no: node-1, regex: '\./rotas\b.*&\s*$', depois: naoacha }
+    check: { tipo: historico, no: node-1, regex: '\S*/rotas\b.*&\s*$', depois: naoacha }
   - id: status
     texto: Veja o 200 e o 404 com curl -i
     fala: 'O `-i` mostra a primeira linha da resposta: o **status**. Pede `/saude` e depois `/nada` com `-i` e compara as duas primeiras linhas.'
