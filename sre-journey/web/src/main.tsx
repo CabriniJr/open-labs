@@ -4,8 +4,12 @@ import { Desktop } from './desktop/Desktop';
 import { Boot } from './desktop/Boot';
 import './desktop/desktop.css';
 import './apps/apps.css';
+import './tema.css';
+import { iniciarTema } from './tema';
 import './diag';
 import { Celular } from './celular/Celular';
+
+iniciarTema();
 
 // o app do Android abre com ?celular: o jogo em pé, com o teclado embutido
 const celular = new URLSearchParams(location.search).has('celular') || localStorage.getItem('sj-celular') === '1';

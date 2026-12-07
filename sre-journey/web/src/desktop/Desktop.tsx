@@ -35,6 +35,7 @@ import { Nuvem } from '../apps/Nuvem';
 import { useEco } from '../game/useEco';
 import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
+import { TEMAS, proximoTema, setTema, useTema } from '../tema';
 
 export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'concluida';
 
@@ -368,6 +369,7 @@ export function Desktop() {
             </div>
           </div>
           <div className="mfoot">
+            <SeletorTema />
             {snap.level && <MenuItem ico="🔄" label="Reiniciar fase" onClick={() => { setMenu(false); api.start(snap.level!.id).catch((e) => balloon('Erro', String(e))); }} />}
             <MenuItem ico="⏻" label="Desligar o cluster" onClick={() => { setMenu(false); balloon('⏻ Desligar o cluster?', 'Você ainda nem montou um. Volte no Ato 2. 😄'); }} />
           </div>
@@ -390,6 +392,7 @@ export function Desktop() {
         </div>
         <div className="tray">
           <PlayerBandeja />
+          <BotaoTema />
           <BuddyTray />
           {eco && (
             <button className={`carteira${eco.caixa < 0 ? ' neg' : ''}`} onClick={() => open('grana')} title={`dia de 8 h de trabalho: cada comando gasta horas${eco.correndo ? "" : " · relógio parado"}`}>
@@ -415,6 +418,35 @@ function DeskIcon({ ico, label, onOpen }: { ico: string; label: string; onOpen: 
   return (
     <button className="icon" onDoubleClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <span className="ico">{ico}</span><span className="il">{label}</span>
+    </button>
+  );
+}
+
+/** Claro, escuro ou OLED, no rodapé do menu iniciar. */
+function SeletorTema() {
+  const tema = useTema();
+  return (
+    <div className="mtema" onClick={(e) => e.stopPropagation()}>
+      <span>Tema</span>
+      <div className="mtema-ops" role="radiogroup" aria-label="Tema">
+        {TEMAS.map((t) => (
+          <button key={t.id} role="radio" aria-checked={tema === t.id} className={tema === t.id ? 'on' : ''} title={t.desc} onClick={() => setTema(t.id)}>
+            <span aria-hidden>{t.ico}</span>{t.nome}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Na bandeja: um clique passa para o próximo tema. */
+function BotaoTema() {
+  const tema = useTema();
+  const atual = TEMAS.find((t) => t.id === tema)!;
+  const prox = TEMAS.find((t) => t.id === proximoTema(tema))!;
+  return (
+    <button className="tema-btn" onClick={() => setTema(prox.id)} title={`Tema ${atual.nome} · clique para ${prox.nome}`} aria-label={`Tema ${atual.nome}; mudar para ${prox.nome}`}>
+      {atual.ico}
     </button>
   );
 }

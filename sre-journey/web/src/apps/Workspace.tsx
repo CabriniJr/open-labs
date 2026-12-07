@@ -9,6 +9,7 @@ import { TaskPane } from './TaskPane';
 import { MenuBar, Progress, StatusBar, StatusPane, ToolButton, ToolSep, Toolbar } from './xp/widgets';
 import { IBook, IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
 import './xp/xp.css';
+import { TEMAS, setTema, useTema } from '../tema';
 
 export type LoggedEv = Ev & { id: number };
 
@@ -22,6 +23,7 @@ export function Workspace() {
   const [node, setNode] = useState<string | null>(null);
   const [tab, setTab] = useState<string | null>(null);
   const [pane, setPane] = useState(true);
+  const tema = useTema();
   const [msg, setMsg] = useState('Pronto');
   const [events, setEvents] = useState<LoggedEv[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -51,6 +53,8 @@ export function Workspace() {
     { label: 'Exibir', key: 'x', entries: [
       { label: 'Painel de tarefas', checked: pane, onClick: () => setPane((p) => !p) },
       { label: 'Eventos', icon: <IList />, onClick: () => setTab('eventos') },
+      'sep' as const,
+      ...TEMAS.map((t) => ({ label: `Tema ${t.nome}`, checked: tema === t.id, onClick: () => setTema(t.id) })),
     ] },
     { label: 'Fase', key: 'F', entries: [
       { label: 'Pedir uma dica', icon: <IBulb />, onClick: hint, disabled: !l || l.completed || l.dicas.length >= l.dicasTotal },

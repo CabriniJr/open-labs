@@ -11,6 +11,7 @@ import { json } from '@codemirror/lang-json';
 import { python } from '@codemirror/lang-python';
 import { go } from '@codemirror/lang-go';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { TEMAS, proximoTema, setTema, useTema } from '../tema';
 import { clienteLSP, fecharLSP, lspDe } from './lsp';
 import { api, useWorld } from '../world';
 import { IFile, IFileCode, IFolder, IFolderUp, IComputer } from './xp/icons';
@@ -55,8 +56,8 @@ const classicTheme = EditorView.theme({
   '.cm-matchingBracket': { backgroundColor: '#d8e6ff', outline: '1px solid #9db8e8' },
 }, { dark: false });
 
-// Modo escuro: o One Dark, com a mesma fonte. Fica guardado no navegador.
-const TEMA = 'sj-editor-tema';
+// Nos temas escuro e OLED (tema.ts): as cores do One Dark, com a mesma fonte;
+// o fundo segue o tema (tema.css), preto puro no OLED.
 const darkExtra = EditorView.theme({
   '&': { height: '100%', fontSize: '13px' },
   '.cm-scroller': { fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', lineHeight: '1.45' },
@@ -84,7 +85,8 @@ export function Editor({ nodes, cmd, onMsg, pronto }: { nodes: string[]; cmd: Mu
   const lang = useRef(new Compartment());
   const tema = useRef(new Compartment());
   const lsp = useRef(new Compartment());
-  const [escuro, setEscuro] = useState(() => localStorage.getItem(TEMA) === 'escuro');
+  const temaJogo = useTema();
+  const escuro = temaJogo !== 'claro';
   // o que o servidor de linguagem está fazendo com o arquivo aberto
   const [lspEstado, setLspEstado] = useState<'' | 'ligando' | 'ok' | 'fora'>('');
   const aberto = useRef<string | null>(null);
@@ -117,7 +119,6 @@ export function Editor({ nodes, cmd, onMsg, pronto }: { nodes: string[]; cmd: Mu
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(TEMA, escuro ? 'escuro' : 'claro');
     view.current?.dispatch({ effects: tema.current.reconfigure(temaDe(escuro)) });
   }, [escuro]);
 
@@ -172,7 +173,7 @@ export function Editor({ nodes, cmd, onMsg, pronto }: { nodes: string[]; cmd: Mu
   const fname = file?.split('/').pop();
 
   return (
-    <div className={`xp-editor${escuro ? ' escuro' : ''}`}>
+    <div className="xp-editor">
       <div className="xp-addr">
         <label><IComputer s={14} />
           <select value={node} onChange={(e) => { setNode(e.target.value); setFile(null); setDir('/root'); }} title="máquina">
@@ -208,7 +209,9 @@ export function Editor({ nodes, cmd, onMsg, pronto }: { nodes: string[]; cmd: Mu
             {lspEstado && <span className={`xp-lsp ${lspEstado}`} title={lspEstado === 'ok' ? 'gopls ligado: erros enquanto digita, Ctrl+Espaço completa, passe o mouse para ver a documentação, F12 vai para a definição' : lspEstado === 'ligando' ? 'ligando o gopls dentro da máquina…' : 'o gopls não respondeu (a imagem das máquinas é antiga?)'}>
               {lspEstado === 'ok' ? '● Go · gopls' : lspEstado === 'ligando' ? '○ gopls…' : '× sem gopls'}
             </span>}
-            <button className="xp-tema" onClick={() => setEscuro((e) => !e)} title={escuro ? 'Voltar ao tema claro' : 'Modo escuro'}>{escuro ? '☀' : '🌙'}</button>
+            <button className="xp-tema" onClick={() => setTema(proximoTema(temaJogo))} title={`Tema ${TEMAS.find((t) => t.id === temaJogo)!.nome} (vale para o jogo todo) · clique para ${TEMAS.find((t) => t.id === proximoTema(temaJogo))!.nome}`}>
+              {TEMAS.find((t) => t.id === temaJogo)!.ico}
+            </button>
           </div>
           <div className="xp-code">
             <div className="cm" ref={host} style={{ visibility: file ? 'visible' : 'hidden' }} />

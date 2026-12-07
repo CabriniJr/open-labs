@@ -9,6 +9,7 @@
 // modo opcional que pixela tudo (combina com o Marcão). A vista
 // chapada (2D) é uma câmera ortográfica de frente. Desenha sob demanda.
 import * as THREE from 'three';
+import { onTema, temaAtual } from '../tema';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -112,7 +113,8 @@ export class Viewport3D {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(DPR);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.setClearColor(TOM.fundo);
+    this.aplicarTema();
+    this.semTema = onTema(this.aplicarTema);
     host.appendChild(this.renderer.domElement);
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels3d lente-fisico';
@@ -861,7 +863,16 @@ export class Viewport3D {
   };
   private onClick = (ev: MouseEvent) => { const h = this.pick(ev); if (h) this.onSelect(h); };
 
+  // no OLED o fundo do mundo é preto puro (o pixel apaga); nos outros, o azul-noite
+  private semTema = () => {};
+  private aplicarTema = () => {
+    const fundo = temaAtual() === 'oled' ? 0x000000 : TOM.fundo;
+    this.renderer.setClearColor(fundo);
+    this.nevoa.color.setHex(fundo);
+  };
+
   dispose() {
+    this.semTema();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
