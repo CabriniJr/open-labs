@@ -187,3 +187,8 @@ html.dk .xpbtn.primary { background: linear-gradient(#3f9a35, #2c7a24); color: #
 html[data-tema="oled"] .scene3d, html[data-tema="oled"] .ws-loading { background: #000; }
 html[data-tema="oled"] .k8s-vista, html[data-tema="oled"] .planos { background: #000; }
 html[data-tema="oled"] .gutter { background: #000; border-color: var(--t-borda); }
+
+/* os diagramas do Livro e da Faculdade são SVG desenhados em fundo branco:
+   no escuro, inverte a luz e devolve o tom (o amarelo continua amarelo) */
+html.dk .lb-figura img { filter: invert(.9) hue-rotate(180deg) saturate(1.2); }
+html[data-tema="oled"] .lb-figura img { filter: invert(1) hue-rotate(180deg) saturate(1.2); }

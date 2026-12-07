@@ -122,7 +122,7 @@ export function trocarValor(prop: string, valor: string, tema: TemaEscuro): stri
 const ARQUIVOS_FORA = /(dimensoes|boot|celular|demo|xterm|desktop\.css|xp\.css|tema\.css)/;
 // na tela retrô, o monitor de plástico e o fósforo verde são o objeto: ficam;
 // o papel de anotações ao lado escurece
-const SELETORES_FORA = /\.(retro\b|rt-(mesa|monitor|tela|vidro|boot|cursor|scan|brilho|queixo|marca|led|botoes)|carteira|pl-bandeja|bd-tray|scene3d|scene-host|l3d|labels3d|ws-loading|gutter|lv-hero|lv-logo|cq-stage|cq-medal|cq-item-icon|ip\b|xpbtn|bd-cam|ch-|emp-cena|cena)/;
+const SELETORES_FORA = /\.(retro\b|rt-(mesa|monitor|tela|vidro|boot|cursor|scan|brilho|queixo|marca|led|botoes)|carteira|pl-bandeja|bd-tray|scene3d|scene-host|l3d|labels3d|ws-loading|gutter|lv-hero|lv-logo|cq-stage|cq-medal|cq-item-icon|ip\b|xpbtn|bd-cam|emp-cena|cena)/;
 
 type No = { type: string; parent?: No; selector?: string; name?: string; nodes?: No[]; prop?: string; value?: string; source?: { input?: { file?: string } };
   clone(o?: object): No; cloneAfter(o?: object): No; append(n: No): void; after(n: No): void; remove(): void; each(f: (n: No) => void): void };
