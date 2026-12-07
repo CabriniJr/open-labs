@@ -293,7 +293,10 @@ func (g *Game) esperarPlataforma(ctx context.Context, id string) error {
 }
 
 // semearRepo cria o repositório plataforma no Gitea e faz o primeiro push, a
-// partir de um Pod descartável com git (a imagem das máquinas do jogo).
+// partir de um Pod descartável com git (a imagem das máquinas do jogo). O push
+// é forçado: se a montagem anterior parou depois deste passo, o repositório já
+// existe, e a plataforma ainda não ficou pronta, então não há trabalho de
+// ninguém lá para perder.
 func (g *Game) semearRepo(ctx context.Context, id string) error {
 	conteudo, err := g.tarDoRepo()
 	if err != nil {
@@ -304,7 +307,7 @@ mkdir -p /plataforma && tar -C /plataforma -xf -
 curl -s -o /dev/null -u %[1]s:%[2]s -H 'Content-Type: application/json' -d '{"name":"plataforma","private":false,"default_branch":"main"}' http://gitea.gitea.svc:3000/api/v1/user/repos
 git config --global user.name 'Plataforma'; git config --global user.email plataforma@nuvenzinha.local; git config --global init.defaultBranch main
 cd /plataforma && git init -q && git add -A && git commit -qm 'plataforma: a loja e a observabilidade de prod'
-git push -q http://%[1]s:%[2]s@gitea.gitea.svc:3000/%[1]s/plataforma.git main`, prodGitUsuario, prodGitSenha)
+git push -q -f http://%[1]s:%[2]s@gitea.gitea.svc:3000/%[1]s/plataforma.git main`, prodGitUsuario, prodGitSenha)
 	if _, err := g.podGit(ctx, id, conteudo, script); err != nil {
 		return fmt.Errorf("semeando o repositório plataforma: %w", err)
 	}
