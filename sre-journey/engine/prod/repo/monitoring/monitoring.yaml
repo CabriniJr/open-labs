@@ -1,0 +1,185 @@
+# A observabilidade mínima de prod: o Prometheus lê o cliente sintético e a
+# API, avalia as regras e avisa o Alertmanager; o Grafana mostra, provisionado
+# por arquivo (a conf dele mora aqui, no git, e o Argo aplica).
+apiVersion: v1
+kind: Namespace
+metadata: { name: monitoring }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus, namespace: monitoring }
+data:
+  prometheus.yml: |
+    global: { scrape_interval: 5s, evaluation_interval: 5s }
+    rule_files: [/etc/prometheus/alertas.yml]
+    alerting:
+      alertmanagers: [{ static_configs: [{ targets: ['alertmanager.monitoring.svc:9093'] }] }]
+    scrape_configs:
+      - job_name: cliente
+        static_configs: [{ targets: ['cliente.loja.svc:9100'] }]
+      - job_name: api
+        kubernetes_sd_configs: [{ role: pod, namespaces: { names: [loja] } }]
+        relabel_configs:
+          - { source_labels: [__meta_kubernetes_pod_label_app], regex: api, action: keep }
+          - { source_labels: [__meta_kubernetes_pod_ip], regex: '(.+)', target_label: __address__, replacement: '$1:8000' }
+          - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+  alertas.yml: |
+    groups:
+      - name: loja
+        rules:
+          - alert: CheckoutComErro
+            expr: |
+              sum(rate(loja_requisicoes_total{rota="/checkout",codigo!="200"}[1m]))
+                / sum(rate(loja_requisicoes_total{rota="/checkout"}[1m])) > 0.05
+            for: 20s
+            labels: { severidade: critica }
+            annotations:
+              resumo: 'Mais de 5% dos checkouts falhando'
+          - alert: LojaForaDoAr
+            expr: sum(rate(loja_requisicoes_total{codigo="200"}[1m])) == 0
+            for: 20s
+            labels: { severidade: critica }
+            annotations:
+              resumo: 'Nenhuma compra deu certo no último minuto'
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: prometheus, namespace: monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: prometheus-sj }
+rules:
+  - { apiGroups: [''], resources: [pods, services, endpoints], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: prometheus-sj }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: prometheus-sj }
+subjects: [{ kind: ServiceAccount, name: prometheus, namespace: monitoring }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      serviceAccountName: prometheus
+      containers:
+        - name: prometheus
+          image: quay.io/prometheus/prometheus:v3.13.1
+          imagePullPolicy: IfNotPresent
+          args: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=6h, --web.enable-lifecycle]
+          ports: [{ containerPort: 9090 }]
+          resources: { limits: { memory: 256Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+      volumes: [{ name: config, configMap: { name: prometheus } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, namespace: monitoring }
+spec: { selector: { app: prometheus }, ports: [{ port: 9090 }] }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: alertmanager, namespace: monitoring }
+data:
+  alertmanager.yml: |
+    route: { receiver: plantao, group_wait: 5s, group_interval: 10s, repeat_interval: 1h }
+    receivers: [{ name: plantao }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager, namespace: monitoring }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager:v0.29.0
+          imagePullPolicy: IfNotPresent
+          args: [--config.file=/etc/alertmanager/alertmanager.yml]
+          ports: [{ containerPort: 9093 }]
+          resources: { limits: { memory: 64Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/alertmanager }]
+      volumes: [{ name: config, configMap: { name: alertmanager } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager, namespace: monitoring }
+spec: { selector: { app: alertmanager }, ports: [{ port: 9093 }] }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: grafana-provisioning, namespace: monitoring }
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus.monitoring.svc:9090
+        isDefault: true
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - { name: loja, folder: Loja, type: file, options: { path: /var/lib/grafana/dashboards } }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: grafana-dashboards, namespace: monitoring }
+data:
+  loja.json: |
+    {
+      "uid": "loja", "title": "Loja: o que o cliente vê", "schemaVersion": 41, "refresh": "5s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        { "type": "timeseries", "title": "Pedidos por segundo, por código", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "refId": "A", "expr": "sum by (codigo) (rate(loja_requisicoes_total[1m]))", "legendFormat": "{{codigo}}" }] },
+        { "type": "stat", "title": "Checkouts com erro", "gridPos": { "x": 12, "y": 0, "w": 6, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" }, "fieldConfig": { "defaults": { "unit": "percentunit" } },
+          "targets": [{ "refId": "A", "expr": "sum(rate(loja_requisicoes_total{rota=\"/checkout\",codigo!=\"200\"}[1m])) / sum(rate(loja_requisicoes_total{rota=\"/checkout\"}[1m]))" }] }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata: { labels: { app: grafana } }
+    spec:
+      containers:
+        - name: grafana
+          image: docker.io/grafana/grafana:13.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: 'true' }
+            - { name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer }
+            - { name: GF_SECURITY_ADMIN_PASSWORD, value: plantao }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false' }
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: 'true' }
+          ports: [{ containerPort: 3000 }]
+          resources: { limits: { memory: 256Mi } }
+          volumeMounts:
+            - { name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml }
+            - { name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml }
+            - { name: dashboards, mountPath: /var/lib/grafana/dashboards }
+      volumes:
+        - { name: provisioning, configMap: { name: grafana-provisioning } }
+        - { name: dashboards, configMap: { name: grafana-dashboards } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana, namespace: monitoring }
+spec: { selector: { app: grafana }, ports: [{ port: 3000 }] }

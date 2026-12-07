@@ -64,6 +64,11 @@ func main() {
 		if err := d.RemoveLabeled(ctx); err != nil {
 			log.Fatal(err)
 		}
+		// o container do prod sai (para soltar a rede); o volume, com tudo o
+		// que foi feito nele, fica
+		if err := d.RemoveNamed(ctx, prodNome); err != nil {
+			log.Fatal(err)
+		}
 		if err := d.RemoveNetwork(ctx, netName); err != nil {
 			log.Fatal(err)
 		}

@@ -25,8 +25,8 @@ type Certificacao struct {
 	Habilita  []string `yaml:"habilita" json:"habilita,omitempty"`
 	// requer: outra certificação que precisa estar obtida (a prova dela com
 	// 3 estrelas) antes da primeira fase desta abrir
-	Requer string `yaml:"requer" json:"requer,omitempty"`
-	Fases     []string `yaml:"fases" json:"fases"`
+	Requer string   `yaml:"requer" json:"requer,omitempty"`
+	Fases  []string `yaml:"fases" json:"fases"`
 }
 
 var certificacoes = func() []Certificacao {

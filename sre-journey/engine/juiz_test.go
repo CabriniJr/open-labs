@@ -22,6 +22,8 @@ func TestHistoricoAceitaOJeitoDeCadaUm(t *testing.T) {
 		// com sudo, time, nohup e env na frente
 		{"sudo ss -ltnp", `^\s*(ss|netstat)\s+-\S*l`, true},
 		{"sudo -u deploy cat /x", `^\s*cat\s+/x`, true},
+		{"timeout 5 kubectl logs -f -l app=nginx | grep x", `^\s*kubectl\s+logs\s.*-f\b`, true},
+		{"timeout -s INT 10s tail -f /x", `^\s*tail\s+-f`, true},
 		{"time go run ola.go", `^\s*go\s+run\s+\S*ola\.go`, true},
 		{"env A=1 B=2 ./web", `^\s*\./web\s*$`, true},
 		// entre parênteses

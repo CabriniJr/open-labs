@@ -115,6 +115,7 @@ abriu.
 | Plantão da cooperativa | operação | Estagiário | 8 fases (Linux 0.3–0.12) |
 | A loja vai pro cluster | plataforma | Estagiário | 6 fases (Kubernetes 1.2, 1.4–1.8) |
 | Enxergar a iFomi (empresa iFomi) | observabilidade | Júnior I | 2 fases (iFomi 2.1 POC em par, 2.2 alerta) |
+| Plantão no prod da Nuvenzinha | SRE | Júnior II | 1 fase (Prod 3.1 aula de logs em par); roteiro: conhecendo o prod (Gitea, Argo, drift), Black Friday |
 | O deploy de sexta | engenharia de release | Júnior I | roteiro: Git, semver, CI, imagem imutável, rollout/rollback, canary |
 | O cofre | segurança | Júnior II | roteiro: subir um Vault, unseal, KV, políticas, token curto, injeção no Pod, rotação |
 | Do zero ao deploy em 10 minutos | DevEx | Júnior III | roteiro: template, dev em um comando, golden path, catálogo, métricas de entrega |
@@ -148,6 +149,7 @@ Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
 | 1.8 |  | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
 | 2.1 |  | Enxergar pela primeira vez (POC em par) | métrica, scrape, PromQL, datasource; o método de achar e fixar a imagem | tags pela API do Docker Hub, completar o `prometheus.yaml`, `port-forward`, `/api/v1/targets`, Grafana por `GF_*` e datasource pela API |
 | 2.2 |  | O alerta da fila | regra de alerta, `for`, `evaluation_interval`; deixar a ferramenta conferir | `rule_files`, `promtool check config`, `rollout restart`, `firing` em `/api/v1/alerts` |
+| 3.1 |  | Ler o prod (logs com grep), aula em par no prod vivo | o log do nginx, ler pelo rótulo e pela janela, o pipeline em cima do log | `kubectl logs --tail`, `-l app=`, `--since`, `--tail=-1`, `grep -c ' 404 '`, `awk \| sort \| uniq -c \| sort -rn`, `-f` |
 
 As contas fixas do tycoon só chegam quando o tutorial acaba: o básico é
 estudo, não emprego.

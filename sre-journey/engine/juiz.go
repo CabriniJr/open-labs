@@ -4,7 +4,7 @@
 //
 //   - o histórico que os objetivos `historico` leem vem expandido: cada linha
 //     vale inteira e também cada pedaço dela (separado por &&, || e ;), sem
-//     sudo, time, nohup e env na frente;
+//     sudo, time, nohup, timeout N e env na frente;
 //   - os checks de estado (`arquivo` com dir/executavel e `pasta`, a pasta
 //     onde o terminal está) para os passos que mudam a máquina;
 //   - o "quase lá": quando o aluno mexe no arquivo de um passo e o arquivo
@@ -39,7 +39,7 @@ func (g *Game) lerHistorico(ctx context.Context, n *node) (string, error) {
 
 var (
 	reSepara  = regexp.MustCompile(`\s*(?:&&|\|\||;)\s*`)
-	rePrefixo = regexp.MustCompile(`^\s*(?:sudo(?:\s+-[ugCDhpRT]\s*\S+|\s+-\S+)*|time|nohup|command|env(?:\s+\w+=\S*)*)\s+`)
+	rePrefixo = regexp.MustCompile(`^\s*(?:sudo(?:\s+-[ugCDhpRT]\s*\S+|\s+-\S+)*|time|nohup|timeout(?:\s+-[sk]\s*\S+|\s+-\S+)*\s+[\d.]+[smhd]?|command|env(?:\s+\w+=\S*)*)\s+`)
 )
 
 // historicoExpandido: cada linha do histórico, mais cada pedaço dela e cada

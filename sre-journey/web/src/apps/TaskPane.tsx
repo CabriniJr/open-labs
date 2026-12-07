@@ -113,13 +113,14 @@ function PainelPar({ level: l, nodes, selected, onSelect, onRestart }: {
   const [verDica, setVerDica] = useState<string | null>(null);
   const feitos = l.objetivos.filter((o) => o.done);
   const atual = l.objetivos.find((o) => !o.done);
+  const prod = l.nos.some((n) => n.tipo === 'prod');
   const faltam = l.objetivos.length - feitos.length - (atual ? 1 : 0);
   return (
     <aside className="xp-taskpane">
-      <TaskGroup title={l.certificacao ? '🧑‍🏫 Aula em par com o Marcão' : l.tutorial ? '🧭 Tour em par com o Marcão' : '🤝 POC em par com o Marcão'} icon={<IFlag s={20} />} special>
+      <TaskGroup title={l.certificacao || prod ? '🧑‍🏫 Aula em par com o Marcão' : l.tutorial ? '🧭 Tour em par com o Marcão' : '🤝 POC em par com o Marcão'} icon={<IFlag s={20} />} special>
         <div className="xp-mission">{l.titulo}</div>
         <p className="xp-brief">{l.briefing}</p>
-        <p className="xp-note">{l.certificacao ? 'Sem relógio: é a aula da certificação. Anote no caderno, porque a prova não tem dica.' : l.tutorial ? 'Sem relógio: um passo pequeno de cada vez. Fez, viu o resultado, vai pro próximo.' : 'Sem relógio, sem estrela: é aula com as máquinas ligadas e internet de verdade. No fim, a POC vai para o seu kit.'}</p>
+        <p className="xp-note">{prod ? 'Sem relógio: é aula no prod da Nuvenzinha, e o que você fizer nele continua lá na próxima fase.' : l.certificacao ? 'Sem relógio: é a aula da certificação. Anote no caderno, porque a prova não tem dica.' : l.tutorial ? 'Sem relógio: um passo pequeno de cada vez. Fez, viu o resultado, vai pro próximo.' : 'Sem relógio, sem estrela: é aula com as máquinas ligadas e internet de verdade. No fim, a POC vai para o seu kit.'}</p>
       </TaskGroup>
       <TaskGroup title={`Passos (${feitos.length}/${l.objetivos.length})`} icon={<IList s={18} />}>
         <Progress value={(feitos.length / l.objetivos.length) * 100} />

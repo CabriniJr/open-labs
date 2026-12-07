@@ -169,6 +169,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"node": sandboxNome})
+	case r.URL.Path == "/api/prod/recriar" && r.Method == "POST":
+		if err := s.g.RecriarProd(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/api/conquistas" && r.Method == "GET":
 		writeJSON(w, s.g.Medals())
 	case strings.HasPrefix(r.URL.Path, "/api/conquistas/") && r.Method == "POST":

@@ -10,7 +10,7 @@ export type Armadilha = { cmd?: string; saida?: string; fala: string[]; boa?: bo
 export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null; armadilhas?: Armadilha[] };
 export type LevelState = {
   id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; briefing: string;
-  nos: { nome: string; ip: string }[]; objetivos: Objective[]; dicas: string[]; dicasTotal: number;
+  nos: { nome: string; ip: string; tipo?: string }[]; objetivos: Objective[]; dicas: string[]; dicasTotal: number;
   completed: boolean; stars: number; startedAt: number; tempoMax: number; conclusao: string; desbloqueia: string; mentor: Mentor;
   coletaveis: string[] | null;
   viewport?: string;
@@ -55,7 +55,7 @@ export function abrirLink(url: string) {
     .then((r) => { if (!r.ok) window.open(url, '_blank', 'noopener'); })
     .catch(() => window.open(url, '_blank', 'noopener'));
 }
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; modo?: 'par'; certificacao?: string; prova?: boolean; tempoMax?: number; interface?: 'terminal' };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; prod?: boolean; modo?: 'par'; certificacao?: string; prova?: boolean; tempoMax?: number; interface?: 'terminal' };
 /** Certificações: trilhas fora do tycoon (aula · desafio · prova). */
 export type PassoCert = { id: string; titulo: string; papel: 'aula' | 'desafio' | 'prova'; estrelas: number; aberta: boolean; tempoMax?: number };
 export type CertInfo = { id: string; sigla: string; titulo: string; emissor: string; descricao: string; aura: number; habilita?: string[]; fases: string[]; passos: PassoCert[]; obtida: boolean; dia?: number };

@@ -1,0 +1,48 @@
+# O Gitea de prod: onde mora o repositório plataforma (o que o Argo CD aplica).
+# Fica fora do repositório que ele mesmo serve: é a base, o engine aplica uma vez.
+apiVersion: v1
+kind: Namespace
+metadata: { name: gitea }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: gitea, namespace: gitea }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: gitea, namespace: gitea }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: gitea } }
+  template:
+    metadata: { labels: { app: gitea } }
+    spec:
+      securityContext: { fsGroup: 1000 }
+      containers:
+        - name: gitea
+          image: docker.gitea.com/gitea:1.25.2-rootless
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: GITEA__security__INSTALL_LOCK, value: 'true' }
+            - { name: GITEA__database__DB_TYPE, value: sqlite3 }
+            - { name: GITEA__server__ROOT_URL, value: 'http://gitea.gitea.svc:3000/' }
+            - { name: GITEA__server__DISABLE_SSH, value: 'true' }
+            - { name: GITEA__service__DISABLE_REGISTRATION, value: 'true' }
+            - { name: GITEA__repository__DEFAULT_BRANCH, value: main }
+            - { name: GITEA__log__LEVEL, value: Warn }
+          ports: [{ containerPort: 3000 }]
+          resources: { limits: { memory: 256Mi } }
+          readinessProbe: { httpGet: { path: /api/healthz, port: 3000 }, periodSeconds: 5 }
+          volumeMounts:
+            - { name: dados, mountPath: /var/lib/gitea, subPath: dados }
+            - { name: dados, mountPath: /etc/gitea, subPath: conf }
+      volumes: [{ name: dados, persistentVolumeClaim: { claimName: gitea } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gitea, namespace: gitea }
+spec: { selector: { app: gitea }, ports: [{ port: 3000 }] }

@@ -1,0 +1,144 @@
+# A loja da Nuvenzinha em prod: o nginx na frente, a API atrás e um cliente
+# sintético que compra o tempo todo e conta o que viu (as métricas dos alertas).
+# No meio das compras, um robô procura /.env e /wp-login.php (404, como na vida).
+apiVersion: v1
+kind: Namespace
+metadata: { name: loja }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: nginx, namespace: loja }
+data:
+  default.conf: |
+    log_format loja '$remote_addr - [$time_local] "$request" $status $body_bytes_sent '
+                    'upstream=$upstream_addr tempo=$upstream_response_time';
+    upstream api { server api.loja.svc.cluster.local:8000; }
+    server {
+      listen 80;
+      access_log /dev/stdout loja;
+      location / { proxy_pass http://api; proxy_connect_timeout 2s; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: nginx, namespace: loja }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: nginx } }
+  template:
+    metadata: { labels: { app: nginx } }
+    spec:
+      containers:
+        - name: nginx
+          image: docker.io/library/nginx:1.29-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 80 }]
+          resources: { limits: { memory: 64Mi } }
+          volumeMounts: [{ name: conf, mountPath: /etc/nginx/conf.d }]
+      volumes: [{ name: conf, configMap: { name: nginx } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: nginx, namespace: loja }
+spec: { selector: { app: nginx }, ports: [{ port: 80 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, namespace: loja }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      containers:
+        - name: api
+          image: docker.io/sre-journey/node:0.3
+          imagePullPolicy: Never
+          command: [python3, -u, -c]
+          args:
+            - |
+              # A API da loja: responde as rotas e conta os pedidos em /metrics.
+              import json, socket
+              from collections import Counter
+              from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+              ROTAS = {"/", "/produto", "/carrinho", "/checkout"}
+              conta = Counter()
+              class H(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      rota = self.path.split("?")[0]
+                      if rota == "/metrics":
+                          linhas = ["# TYPE loja_api_pedidos_total counter"]
+                          linhas += [f'loja_api_pedidos_total{{rota="{r}"}} {n}' for r, n in conta.items()]
+                          corpo, tipo = ("\n".join(linhas) + "\n").encode(), "text/plain"
+                      elif rota in ROTAS:
+                          conta[rota] += 1
+                          corpo, tipo = json.dumps({"ok": True, "rota": rota, "pod": socket.gethostname()}).encode(), "application/json"
+                      else:
+                          self.send_response(404); self.end_headers(); return
+                      self.send_response(200); self.send_header("Content-Type", tipo if tipo != "text/plain" else "text/plain; version=0.0.4"); self.end_headers(); self.wfile.write(corpo)
+                  def log_message(self, *a): pass
+              ThreadingHTTPServer(("", 8000), H).serve_forever()
+          ports: [{ containerPort: 8000 }]
+          resources: { limits: { memory: 64Mi } }
+          readinessProbe: { httpGet: { path: /, port: 8000 }, periodSeconds: 5 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api, namespace: loja }
+spec: { selector: { app: api }, ports: [{ port: 8000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: cliente, namespace: loja }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: cliente } }
+  template:
+    metadata: { labels: { app: cliente } }
+    spec:
+      containers:
+        - name: cliente
+          image: docker.io/sre-journey/node:0.3
+          imagePullPolicy: Never
+          command: [python3, -u, -c]
+          args:
+            - |
+              # O cliente sintético: compra na loja sem parar, pelo nginx, e conta
+              # cada resposta por rota e código. É o que o Prometheus lê.
+              import threading, time, urllib.request, urllib.error
+              from collections import Counter
+              from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+              ROTAS = ["/", "/produto", "/carrinho", "/checkout"]
+              conta = Counter()
+              def compra():
+                  i = 0
+                  while True:
+                      rota = ROTAS[i % len(ROTAS)]; i += 1
+                      # e de vez em quando um robô da internet, caçando segredo esquecido
+                      if i % 10 == 0: rota = "/.env"
+                      elif i % 25 == 0: rota = "/wp-login.php"
+                      try:
+                          codigo = urllib.request.urlopen("http://nginx.loja.svc.cluster.local" + rota, timeout=3).status
+                      except urllib.error.HTTPError as e:
+                          codigo = e.code
+                      except Exception:
+                          codigo = 0
+                      conta[(rota, codigo)] += 1
+                      time.sleep(0.25)
+              class M(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      linhas = ["# TYPE loja_requisicoes_total counter"]
+                      linhas += [f'loja_requisicoes_total{{rota="{r}",codigo="{c}"}} {n}' for (r, c), n in conta.items()]
+                      self.send_response(200); self.send_header("Content-Type", "text/plain; version=0.0.4"); self.end_headers()
+                      self.wfile.write(("\n".join(linhas) + "\n").encode())
+                  def log_message(self, *a): pass
+              threading.Thread(target=compra, daemon=True).start()
+              ThreadingHTTPServer(("", 9100), M).serve_forever()
+          ports: [{ containerPort: 9100 }]
+          resources: { limits: { memory: 48Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: cliente, namespace: loja }
+spec: { selector: { app: cliente }, ports: [{ port: 9100 }] }
