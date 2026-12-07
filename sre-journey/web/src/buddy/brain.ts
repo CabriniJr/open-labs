@@ -14,7 +14,7 @@ const funny = (key: string, vars?: Record<string, string>) => joke(key, buddy.s.
 
 const IDLE_NUDGE_MS = 150_000;   // sem progresso por 2,5 min: oferece dica
 const SLEEP_MS = 300_000;        // ninguém mexe em nada por 5 min: cochila
-const BORING = /^(bash|sh|runc|sleep|tini|docker-init)/;
+const BORING = /^(bash|sh|runc|sleep|tini|docker-init|ssh)/;
 const BORED_MS = 45_000;         // ninguém faz nada: boceja, toma café
 const COFFEE_MS = 20_000;        // quanto tempo ele fica fora quando larga tudo
 
@@ -213,6 +213,12 @@ export function useBuddyBrain(snap: Snapshot, career: Career | null) {
     } else if (e.kind === 'quase' && once(`quase:${e.text}`)) {
       // o arquivo do passo existe, mas ainda não confere: diz o que falta (não conta erro)
       buddy.say({ text: e.text, mood: 'point' }, { interrupt: true });
+    } else if (e.kind === 'ssh' && once(`ssh:${e.node}`)) {
+      // a primeira vez numa máquina: a aba dela abriu (engine/ssh.go)
+      buddy.say([
+        { text: `Entrou no **${e.node}** pelo ssh. É assim no trabalho: ninguém te dá uma aba, você chega na máquina de dentro de outra.`, mood: 'point' },
+        { text: `Agora o ${e.node} tem aba própria no terminal. \`exit\` sai do ssh e te devolve para onde você estava.`, mood: 'smug' },
+      ], { interrupt: true });
     } else if (e.kind === 'coletavel') {
       const it = medals.found(e.text);
       if (it) buddy.say(funny('achou', { item: it.nome })!, { interrupt: true });

@@ -32,7 +32,7 @@ dicas:
   - '`ip a` lista as interfaces; o IP do node-1 está na linha `inet` da `eth0`.'
   - '`ping -c 3 node-2`: o `-c 3` para depois de três respostas. Sem ele, pare com Ctrl+C.'
   - '`getent hosts node-2` pergunta ao sistema qual o endereço desse nome.'
-  - 'Troque para a aba do node-2 (embaixo, ao lado de node-1) e rode `ping -c 3 10.77.0.11`.'
+  - 'Entre no node-2 de dentro do node-1: `ssh node-2` (na primeira vez ele pergunta se você confia na máquina: `yes`). Lá, `ping -c 3 10.77.0.11`; `exit` volta. Daí em diante o node-2 tem aba própria.'
 viewport: rede
 tempo_max: 360
 conclusao: >
@@ -46,6 +46,7 @@ mentor:
     - 'Duas máquinas agora. Repara no viewport: a lente **Rede** mostra a bridge, os IPs e quem fala com quem.'
     - 'O cabo azul até o switch é a bridge `sj-net`, uma rede de verdade entre os containers.'
     - 'Antes de subir serviço nenhum, a gente precisa saber se uma máquina enxerga a outra. Começa pelo endereço.'
+    - 'E o node-2 ainda não tem aba: no trabalho ninguém te dá uma. Você chega nele **de dentro** do node-1, com `ssh node-2`. Na primeira vez, a aba dele abre.'
   objetivos:
     ip: '`10.77.0.11`. Endereço é como o resto da rede te encontra.'
     ping: 'Respondeu. O ping manda um "você está aí?" (ICMP) e cronometra a volta. Menos de um milissegundo: é o mesmo cabo.'
@@ -149,6 +150,40 @@ manual:
         no: node-1
         saida: ''
         nota: 'nome que não existe: nenhuma linha, e o comando sai com erro. É o "não resolveu"'
+  - titulo: Entrar na outra máquina (ssh)
+    links:
+      - titulo: "man7.org: ssh(1)"
+        url: https://man7.org/linux/man-pages/man1/ssh.1.html
+    anotar:
+      - '`ssh node-2`: um shell no node-2, aberto de dentro do node-1'
+      - '1ª vez: "Are you sure...?" → `yes` (a chave vai para o known_hosts)'
+      - 'o prompt diz onde você está; `exit` volta'
+    marcao: 'Olha o prompt antes de digitar qualquer coisa. Todo mundo já rodou comando na máquina errada, e normalmente era produção.'
+    texto: |
+      Servidor não tem tela nem teclado: ninguém senta na frente dele. Você entra **pela rede**, com o `ssh` (secure shell). Ele abre um shell na outra máquina, e tudo o que você digita roda **lá**, criptografado no caminho.
+
+      - Na **primeira vez** numa máquina, o ssh mostra a impressão digital da chave dela e pergunta se você confia. `yes` grava a chave em `~/.ssh/known_hosts`; das próximas vezes ele confere sozinho. Se a chave mudar um dia, ele grita: pode ser outra máquina fingindo ser aquela.
+      - Aqui não pede senha porque o node-1 tem uma **chave** que o node-2 aceita (`~/.ssh/authorized_keys`). Em empresa é igual: chave, não senha.
+      - O prompt muda para `aluno@node-2`: é assim que você sabe onde está. `exit` (ou Ctrl+D) fecha o ssh e te devolve ao node-1.
+
+      No jogo, depois da primeira entrada, a máquina ganha aba própria no terminal.
+    snippets:
+      - cmd: ssh node-2
+        no: node-1
+        saida: |
+          The authenticity of host 'node-2 (10.77.0.12)' can't be established.
+          ED25519 key fingerprint is SHA256:s3FkWdhdQrO3sypVDXTRchfn3k10N0HgiAFLQYAxAgI.
+          This key is not known by any other names.
+          Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+          Warning: Permanently added 'node-2' (ED25519) to the list of known hosts.
+          aluno@node-2:~#
+        nota: 'primeira vez: ele pergunta se confio na chave do node-2, eu digo `yes`, e o prompt já virou `node-2`'
+      - cmd: exit
+        no: node-1
+        saida: |
+          logout
+          Connection to node-2 closed.
+        nota: '`exit` fecha o ssh: o prompt volta a ser `node-1`'
   - titulo: Na nuvem
     anotar:
       - 'na nuvem tudo tem IP privado numa rede virtual (VPC)'
@@ -187,6 +222,7 @@ cola:
   - { cmd: 'hostname -I', faz: 'só os IPs' }
   - { cmd: 'ping -c 3 host', faz: 'está vivo? quanto demora a volta?' }
   - { cmd: 'getent hosts nome', faz: 'em qual IP esse nome resolve' }
+  - { cmd: 'ssh node-2', faz: 'um shell na outra máquina (exit volta)' }
   - { cmd: 'cat /etc/resolv.conf', faz: 'quem é o DNS desta máquina' }
   - { cmd: '/24', faz: 'os 3 primeiros números são a rede' }
   - { cmd: '127.0.0.1 (lo)', faz: 'a máquina falando com ela mesma' }

@@ -103,7 +103,7 @@ objetivos:
     check: { tipo: processo, no: coletor, regex: 'otelcol-contrib\s+--config', depois: pipeline }
   - id: span
     texto: Mande um span na mão, da loja, com curl
-    fala: 'Antes de culpar a aplicação, testa o caminho com a mão. Na aba da **loja**, manda o `span.json` (um trace pronto) em OTLP/HTTP para o coletor. Resposta 200 com `partialSuccess` vazio é "recebi tudo".'
+    fala: 'Antes de culpar a aplicação, testa o caminho com a mão. Na **loja** (`ssh loja`, ou a aba dela), manda o `span.json` (um trace pronto) em OTLP/HTTP para o coletor. Resposta 200 com `partialSuccess` vazio é "recebi tudo".'
     dica: 'Na loja: curl -X POST http://coletor:4318/v1/traces -H ''Content-Type: application/json'' -d @span.json'
     check: { tipo: arquivo, no: coletor, caminho: /var/log/otel/traces.json, regex: 'POST /pedido' }
   - id: loja
@@ -122,7 +122,7 @@ desbloqueia: 'Desafio: Tá tudo verde'
 mentor:
   intro:
     - 'Aula de certificação: é mais fundo que a campanha, e a prova não tem dica. Hoje é aula, sem relógio.'
-    - 'São duas máquinas, cada uma com a sua aba no terminal: o coletor e a loja. Começa no coletor, conferindo o que você baixou.'
+    - 'São duas máquinas: o coletor e a loja. Começa no coletor, conferindo o que você baixou. A loja você alcança de dentro dele, com `ssh loja`: na primeira vez, a aba dela abre.'
   objetivos:
     confere: 'OK. Se viesse FAILED, você não instalava: ou o download veio pela metade, ou não é o arquivo que o projeto publicou.'
     instala: 'Um binário só, uns 400 MB: o contrib traz todos os componentes da comunidade. Em produção a gente monta uma distribuição só com o que usa (o builder, ocb).'

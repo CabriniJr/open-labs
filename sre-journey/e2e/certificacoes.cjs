@@ -156,6 +156,13 @@ const PASSOS = TRILHA === 'OTP-1' ? OTP : TRILHA === 'LEP-1' ? LEP : LPP;
     for (const [no, c] of cmds) {
       if (await concluiu()) break;
       await ok();
+      // máquina ainda sem aba: entra por ssh da primeira (a aba abre) e volta
+      if (!(await p.locator(`.xp-term[data-node="${no}"]`).count())) {
+        await p.click(`.xp-tab:has-text("${primeira}")`).catch(() => {}); await p.click(`.xp-term[data-node="${primeira}"]`);
+        await p.keyboard.type(`ssh ${no}\n`, { delay: 4 }); await sleep(2500); await p.keyboard.type('yes\n', { delay: 4 });
+        await p.waitForSelector(`.xp-term[data-node="${no}"]`, { timeout: 20000, state: 'attached' });
+        await p.keyboard.type('exit\n', { delay: 4 }); await sleep(800);
+      }
       await p.click(`.xp-tab:has-text("${no}")`).catch(() => {}); await sleep(300);
       const passo = async () => ((await p.locator('.xp-taskpane').innerText().catch(() => '')).match(/Passos \((\d+)\//) || [])[1];
       const antes = await passo();

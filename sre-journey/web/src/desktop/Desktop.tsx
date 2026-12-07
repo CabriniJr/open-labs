@@ -209,6 +209,7 @@ export function Desktop() {
     if (!buddy.s.hidden) return;
     if (e.kind === 'listen') balloon('🔌 Nova porta encontrada', <><b>{e.node}</b> está ouvindo em <code>:{e.port}</code>. O socket acendeu no mapa.</>);
     else if (e.kind === 'objective') balloon('✅ Objetivo concluído', e.text);
+    else if (e.kind === 'ssh') balloon('🔑 Nova aba', <>Você entrou no <b>{e.node}</b> por ssh: a aba dele abriu no terminal.</>);
     else if (e.kind === 'grana') return; // dinheiro avisa sempre (abaixo)
     else if (e.kind === 'conn' && !e.ok) balloon('⛔ Conexão recusada', <>{e.from} tentou <b>{e.node}:{e.port}</b>, mas ninguém estava ouvindo.</>);
   }), [balloon]);

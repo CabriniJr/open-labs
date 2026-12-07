@@ -85,6 +85,9 @@ export function Workspace() {
   const secs = l.startedAt ? Math.max(0, Math.floor((now - l.startedAt) / 1000)) : 0;
   const mmss = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   const sel = snap.nodes.find((n) => n.name === active);
+  // as máquinas que ainda não têm aba: você chega nelas por `ssh` (a aba abre na primeira vez)
+  const abertas = snap.nodes.filter((n) => !n.trancada).map((n) => n.name);
+  const trancadas = snap.nodes.filter((n) => n.trancada).map((n) => n.name);
   const used = snap.nodes.reduce((a, n) => a + n.memMB, 0);
   const done = l.objetivos.filter((o) => o.done).length;
 
@@ -110,11 +113,11 @@ export function Workspace() {
         {pane && <TaskPane level={l} nodes={snap.nodes} selected={active} onSelect={selectNode} onHint={hint} onRestart={restart} secs={secs} />}
         <div className="xp-work">
           <Split dir="h" initial={0.36}>
-            <Editor key={key} nodes={snap.nodes.map((n) => n.name)} cmd={cmd} onMsg={setMsg} />
+            <Editor key={key} nodes={abertas} cmd={cmd} onMsg={setMsg} />
             <Split dir="v" initial={0.6}>
               <div className="xp-viewport"><SceneView onSelect={selectNode} selected={active} /></div>
               {running
-                ? <Terminals key={key} nodes={snap.nodes.map((n) => n.name)} tab={tab ?? active} onTab={(t) => { setTab(t); if (t !== 'eventos') setNode(t); }} events={events} />
+                ? <Terminals key={key} nodes={abertas} trancadas={trancadas} tab={tab ?? active} onTab={(t) => { setTab(t); if (t !== 'eventos') setNode(t); }} events={events} />
                 : <div className="xp-panel-blank" />}
             </Split>
           </Split>

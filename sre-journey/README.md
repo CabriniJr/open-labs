@@ -231,7 +231,9 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   editor à esquerda; à direita, o viewport 3D em cima (a única parte moderna,
   com brilho e partículas) e os terminais embaixo, em abas, junto da aba
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
-  redimensionáveis.
+  redimensionáveis. Nas fases com mais de uma máquina, só a primeira começa
+  com aba: as outras você alcança como no trabalho, com `ssh node-2` de dentro
+  dela, e na primeira entrada a aba abre (o jogo lembra, por usuário).
 - **Viewport com lentes** (barra no canto, teclas 1, 2 e 3): o mesmo mundo em
   três níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
   outra. **Físico**, no padrão de datacenter: servidores empilhados no rack
@@ -307,6 +309,7 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 |---|---|
 | cada máquina (node-1, node-2…) | um container `sre-journey/node` (Ubuntu 24.04) com limite de RAM/CPU, numa rede bridge `sj-net` (10.77.0.0/24) |
 | aba de terminal | `docker exec` de um `bash` com TTY, ligado por WebSocket ao xterm.js |
+| `ssh node-2` | um `sshd` de verdade na máquina de destino, com a chave do root distribuída pela engine; a sessão `sshd: root@pts/N` vista por `ps` abre a aba (`engine/ssh.go`) |
 | editor | lê e grava arquivos **dentro** do container (API de arquivos do Docker); nada do seu disco é montado |
 | LED no rack | um processo visto por `ps` dentro da máquina |
 | anel na lateral do rack | uma porta em `LISTEN` vista por `ss -ltn` |

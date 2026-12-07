@@ -38,6 +38,8 @@ type NodeState struct {
 	Sockets []Socket `json:"sockets"`
 	MemMB   int      `json:"memMB"`    // uso real, lido do cgroup do container
 	MemMax  int      `json:"memMaxMB"` // limite da fase
+	// ainda sem aba no terminal: a primeira vez é por `ssh` (ver ssh.go)
+	Trancada bool `json:"trancada,omitempty"`
 }
 
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
@@ -62,6 +64,7 @@ var probeComms = map[string]bool{"gopls": true, "ps": true, "ss": true, "tcpdump
 type node struct {
 	spec NodeSpec
 	id   string
+	ssh  bool // começa sem aba: você chega nela por SSH (ver ssh.go)
 	mu   sync.Mutex
 	st   NodeState
 }
@@ -115,6 +118,9 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 	old := n.st
 	n.st.Up, n.st.Procs, n.st.Listen, n.st.Sockets, n.st.MemMB = up, procs, listen, sockets, mem
 	n.mu.Unlock()
+	if n.ssh && temSessaoSSH(procs) {
+		g.sshEntrou(n.spec.Name)
+	}
 
 	changed := old.MemMB/4 != mem/4 || old.Up != up || len(old.Procs) != len(procs) || fmt.Sprint(old.Listen) != fmt.Sprint(listen) || fmt.Sprint(old.Sockets) != fmt.Sprint(sockets)
 	// diferenças viram eventos

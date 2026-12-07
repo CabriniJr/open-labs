@@ -134,7 +134,7 @@ Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
 | 0.5 | 3 | Processos | PID, primeiro e segundo plano, sinais | `ps aux`, `sleep 300 &`, `jobs`, `kill` |
 | 0.6 |  | Variáveis de ambiente | ambiente herdado, `export`, PATH, config fora do código | `env`, `echo $PATH`, `export`, `VAR=x cmd` |
 | 0.7 |  | Memória, CPU e disco | os três recursos que acabam | `free -m`, `top`/`ps --sort`, matar o minerador, `df -h`, `du -sh`, `rm` |
-| 0.8 |  | Endereço e nome | IP, interface, `/24`, DNS | `ip a`, `ping`, `getent hosts`, ping pelo IP |
+| 0.8 |  | Endereço e nome | IP, interface, `/24`, DNS, entrar na outra máquina | `ip a`, `ping`, `getent hosts`, `ssh node-2`, ping pelo IP |
 | 0.9 | 4 | O primeiro servidor (Go) | servidor = processo ouvindo numa porta | `go doc` (método: ler a doc), termina o `main.go`, `go run &`, `ss -ltnp`, `curl localhost` |
 | 0.10 |  | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
 | 0.11 |  | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |

@@ -167,6 +167,7 @@ func (g *Game) Entrar(id string) error {
 	}
 	g.carregarEco()
 	g.carregarColas()
+	g.carregarSSH()
 	g.aprendeu()
 	g.mu.Unlock()
 	// a sandbox é de cada um: a do usuário anterior desliga (o volume dele fica)
