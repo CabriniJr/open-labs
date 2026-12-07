@@ -540,7 +540,7 @@ func (l *Level) validate() error {
 
 type Game struct {
 	rng       *rand.Rand // da economia; usar com mu travado
-	docker    *Docker
+	docker    Maquinas
 	image     string
 	levels    []*Level
 	progPath  string
@@ -574,7 +574,7 @@ type Game struct {
 	banco     []Questao        // perguntas das entrevistas
 }
 
-func NewGame(d *Docker, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
+func NewGame(d Maquinas, image string, levels []*Level, progPath string, unlockAll bool, memMaxMB int) *Game {
 	g := &Game{docker: d, image: image, levels: levels, progPath: progPath, unlockAll: unlockAll, memMaxMB: memMaxMB,
 		status: "idle", progress: map[string]int{}, raiz: filepath.Dir(progPath)}
 	g.hub = NewHub(g)

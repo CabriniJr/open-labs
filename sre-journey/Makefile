@@ -1,6 +1,6 @@
 IMAGE ?= sre-journey/node:0.3
 
-.PHONY: run play image web engine desktop test clean
+.PHONY: run play image web engine desktop apk test clean
 
 ## sobe tudo: imagem das máquinas, UI, engine — e abre em http://127.0.0.1:7777
 run: image web engine
@@ -23,6 +23,11 @@ desktop:
 ## o jogo de verdade: abre na janela própria
 play: image web desktop
 	./bin/sre-journey-desktop $(ARGS)
+
+## o app do Android (arm64): as fases de uma máquina em proot, com o teclado
+## embutido. UBUNTU= aponta o Ubuntu das máquinas (android/ubuntu-rootfs.sh).
+apk:
+	./android/build.sh
 
 engine:
 	cd engine && go build -o ../bin/sre-journey .
