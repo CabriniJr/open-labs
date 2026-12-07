@@ -310,6 +310,9 @@ func LoadLevels(fsys fs.FS) ([]*Level, error) {
 		if err != nil {
 			return nil, err
 		}
+		if textoDoCelular {
+			b = paraOCelular(b)
+		}
 		var l Level
 		if err := yaml.Unmarshal(b, &l); err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
@@ -700,6 +703,10 @@ const (
 	TravaEmpresa    = "empresa"    // projeto de outra empresa: abre quando você trabalhar lá
 )
 
+// semTycoon: no celular não tem empresa nem entrevista; os desafios abrem
+// com o tutorial feito e a fase anterior do projeto.
+var semTycoon bool
+
 // destravas: quem está aberto. O tutorial anda em ordem; os desafios só
 // depois do tutorial e de estar empregado, cada projeto a partir do cargo
 // dele e, dentro do projeto, em ordem. Fase já feita nunca tranca.
@@ -744,6 +751,9 @@ func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool,
 			trava[i] = TravaAnterior
 		case l.Tutorial == 0 && !tutorialFeito:
 			trava[i] = TravaTutorial
+		case l.Tutorial == 0 && semTycoon && !antes:
+			trava[i] = TravaAnterior
+		case l.Tutorial == 0 && semTycoon:
 		case l.Tutorial == 0 && cargo < 1:
 			trava[i] = TravaEntrevista
 		case l.Tutorial == 0 && cargo < nivelDoProjeto(l.Projeto):
@@ -899,8 +909,14 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 	}
 	var cluster *node
 	var outras []*node
+	hosts := map[string]string{}
 	for _, ln := range l.Nos {
-		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus()}
+		if ln.IP != "" {
+			hosts[ln.Nome] = ln.IP
+		}
+	}
+	for _, ln := range l.Nos {
+		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus(), Hosts: hosts}
 		if ln.k3s() {
 			spec = k3sSpec(ln)
 			if ln.prod() {
@@ -1301,11 +1317,16 @@ func (g *Game) checkHTTP(ctx context.Context, c Check) bool {
 	want := g.httpWant[key]
 	delete(g.httpWant, key)
 	g.mu.Unlock()
-	if !want {
-		return false
-	}
 	from := g.node(c.De)
 	if from == nil {
+		return false
+	}
+	// no proot não tem tcpdump: vale o curl que o jogador digitou na origem
+	if _, ok := g.docker.(*Proot); ok && !want {
+		h, _ := g.lerHistorico(ctx, from)
+		want = historicoConfere(h, `\bcurl\b.*\b`+regexp.QuoteMeta(u.Host)+`\b`)
+	}
+	if !want {
 		return false
 	}
 	out, _, err := g.docker.Run(ctx, from.id, "curl", "-s", "-m", "3",

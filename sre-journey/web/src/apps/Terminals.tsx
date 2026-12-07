@@ -119,7 +119,8 @@ export function Term({ node, visible, retro = false, fonte, filtro }: { node: st
       };
       ws.onclose = () => { if (!closed) term.write('\r\n\x1b[2m[sessão encerrada: Enter para abrir outra]\x1b[0m\r\n'); ws = null; };
     };
-    if (retro) term.onKey(({ domEvent }) => tecla(domEvent.key === 'Enter'));
+    // no celular quem estala é o filtro (o teclado do Android nem sempre manda tecla)
+    if (retro && !filtroRef.current) term.onKey(({ domEvent }) => tecla(domEvent.key === 'Enter'));
     term.onData((d0) => {
       const d = filtroRef.current ? filtroRef.current(d0) : d0;
       if (!ws) { if (d === '\r') connect(); return; }

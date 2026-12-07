@@ -1,94 +1,212 @@
-/* O jogo em pé no celular: tela escura, letra de terminal, botões do tamanho do dedo. */
-html, body, #root { height: 100%; margin: 0; background: #0b0f0c; overscroll-behavior: none; }
-.cel { --verde: #5dff8b; --fundo: #0b0f0c; --painel: #121a14; --borda: #24362a; --texto: #d6e6da; --dim: #7c9483;
-  height: 100dvh; display: flex; flex-direction: column; color: var(--texto); font: 15px/1.45 system-ui, sans-serif;
-  background: var(--fundo); -webkit-tap-highlight-color: transparent; user-select: none; }
+/* O jogo em pé no celular, no mesmo desenho do PC: os níveis em cartões, o
+   Livro de couro e papel, e a mesa com o monitor de fósforo verde, a folha
+   do caderno e um teclado de plástico bege. Botões do tamanho do dedo. */
+html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
+.cel { --verde: #5dff8b; --bege: #d9d0b8; --bege2: #b8af95; --tinta: #1f2b3a; --azul: #0b3a9e;
+  height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: #222; font: 15px/1.45 Tahoma, system-ui, sans-serif;
+  background: radial-gradient(ellipse at 45% 15%, #3b342a 0%, #1a1611 62%, #0d0b08 100%); -webkit-tap-highlight-color: transparent; user-select: none; }
 .cel button { font: inherit; color: inherit; cursor: pointer; }
-.cel-off { position: fixed; top: 0; left: 0; right: 0; z-index: 9; text-align: center; background: #5a3b00; color: #ffd27a; font-size: 13px; padding: 2px; }
-.cel-dim { color: var(--dim); padding: 0 16px; }
-.cel-erro { color: #ff8a8a; margin: 4px 0; font-size: 13px; }
+.cel-off { position: fixed; top: 0; left: 0; right: 0; z-index: 30; text-align: center; background: #5a3b00; color: #ffd27a; font-size: 13px; padding: 2px; }
+.cel-dim { color: #7a705a; }
+.cel-erro { color: #c0392b; margin: 4px 0; font-size: 13px; }
+.cel code { font-family: "DejaVu Sans Mono", monospace; font-size: .9em; }
 
-.cel-topo { display: flex; align-items: center; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
-  background: var(--painel); border-bottom: 1px solid var(--borda); flex: none; }
-.cel-topo b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cel-topo small { color: var(--dim); }
-.cel-voltar { background: none; border: 0; font-size: 26px !important; line-height: 1; padding: 0 8px 0 0; color: var(--verde) !important; }
-.cel-mini { background: #1b271f; border: 1px solid var(--borda); border-radius: 6px; padding: 2px 8px; font-size: 13px !important; }
-.cel-relogio { font-family: monospace; color: var(--verde); }
-.cel-relogio.estourou { color: #ffb36b; }
+/* o fósforo: a tela, o boot, as linhas do tubo */
+.cel-boot { margin: 0; color: var(--verde); font: 500 15px/1.3 "DejaVu Sans Mono", monospace; white-space: pre-wrap; text-shadow: 0 0 3px #5dff8bcc, 0 0 12px #2bff6a66; }
+.cel-cursor { animation: cel-pisca 1s steps(1) infinite; }
+.cel-scan { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(to bottom, #0000 0 2px, #0006 2px 3px), radial-gradient(ellipse at 50% 45%, #2bff6a10 0%, #0000 55%, #0008 100%); }
 
 /* entrar */
-.cel-entrar { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; }
-.cel-entrar h1 { font: 700 34px monospace; color: var(--verde); margin: 0; text-shadow: 0 0 12px #5dff8b55; }
-.cel-sub { color: var(--dim); margin: 0 0 16px; }
-.cel-usuario { text-align: left; padding: 14px 16px; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; font-size: 17px !important; }
+.cel-entrar { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; overflow-y: auto; }
+.cel-entrar-tela { position: relative; padding: 22px 18px; margin-bottom: 10px; border-radius: 22px / 18px; background: #021006;
+  box-shadow: 0 0 0 10px #cfc6ad, 0 0 0 12px #8f876f, 0 18px 40px #000c, inset 0 0 50px #000; }
+.cel-entrar h1 { font: 800 30px Tahoma, sans-serif; letter-spacing: .14em; color: #a8ffc0; margin: 0; text-shadow: 0 0 10px #2bff6a88; }
+.cel-entrar h1 b { color: var(--verde); }
+.cel-sub { color: #5dff8bbb; margin: 4px 0 14px; font: 13px "DejaVu Sans Mono", monospace; }
+.cel-usuario { text-align: left; padding: 14px 16px; border: 1px solid #8d8571; border-radius: 8px; font-size: 17px !important; color: #3c372b !important;
+  background: linear-gradient(#f0ead8, #c9c1aa); box-shadow: 0 3px 0 #8d8571; }
 .cel-novo { display: flex; gap: 8px; margin-top: 8px; }
-.cel-novo input { flex: 1; min-width: 0; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid var(--borda); background: #070a08; color: var(--texto); }
-.cel-novo button, .cel-comecar { background: var(--verde); color: #04140a !important; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; }
+.cel-novo input { flex: 1; min-width: 0; font-size: 17px; padding: 12px; border-radius: 8px; border: 1px solid #8d8571; background: #fbf6e2; color: var(--tinta); }
+.cel-novo button, .cel-comecar { background: linear-gradient(#5fc65f, #2f8c2f); color: #fff !important; border: 1px solid #1f6a1f; border-radius: 8px; padding: 12px 18px; font-weight: 700; box-shadow: 0 3px 0 #1f6a1f; }
 .cel-comecar { width: 100%; padding: 15px; font-size: 17px !important; }
 .cel-comecar:disabled { opacity: .6; }
 
-/* fases */
-.cel-fases { flex: 1; overflow-y: auto; padding-bottom: 24px; }
-.cel-fases h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 18px 16px 8px; }
-.cel-fase { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px 8px; padding: 14px; text-align: left;
-  background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; }
-.cel-fase.tranca { opacity: .45; }
-.cel-fase-papel { font-size: 11px; text-transform: uppercase; color: #04140a; background: var(--verde); border-radius: 4px; padding: 1px 6px; flex: none; }
-.cel-fase-titulo { flex: 1; }
-.cel-estrelas { color: #ffd45e; letter-spacing: 1px; flex: none; }
-.cel-estrelas.grande { font-size: 32px; margin: 8px 0; }
+/* níveis: os cartões do PC, numa coluna */
+.cel-niveis { flex: 1; overflow-y: auto; background: #ece9d8; padding-bottom: 24px; }
+.cel-hero { display: flex; align-items: center; gap: 10px; padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top));
+  background: linear-gradient(135deg, #0b1a33, #13305e 60%, #1b4a8a); color: #e6eef8; position: sticky; top: 0; z-index: 2; }
+.cel-logo { flex: 1; font: 800 19px Tahoma, sans-serif; letter-spacing: .16em; }
+.cel-logo b { color: #5fd35f; }
+.cel-livro-bt { border: 1px solid #c79a5a; border-radius: 6px; padding: 7px 12px; color: #fff3dc !important; font-weight: bold;
+  background: radial-gradient(ellipse at 30% 20%, #8a4b26, #5b2e15 70%); box-shadow: 0 2px 0 #2c170a; }
+.cel-secao { padding: 4px 12px; }
+.cel-secao h2 { display: flex; align-items: center; gap: 8px; font: bold 15px Tahoma, sans-serif; color: var(--azul); margin: 16px 0 4px; }
+.cel-secao h2 small { margin-left: auto; color: #6a6650; font-weight: normal; font-size: 12px; }
+.cel-case { margin: 0 0 6px; color: #5b5848; font-size: 13px; }
+.cel-barra { height: 5px; border-radius: 3px; background: #d6d2bf; margin: 0 0 10px; overflow: hidden; }
+.cel-barra i { display: block; height: 100%; background: linear-gradient(90deg, #3a9a3a, #6fd36f); }
+.cel-card { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 8px; padding: 12px; text-align: left;
+  background: #fff; border: 1px solid #b9b6a6; border-radius: 6px; box-shadow: 0 1px 2px #0001; }
+.cel-card:active:not(:disabled) { background: #f4f8ff; }
+.cel-card.proxima { border-color: #2f6fd6; box-shadow: 0 0 0 2px #2f6fd640; }
+.cel-card.feita { background: #f7fbf5; }
+.cel-card.tranca { opacity: .55; }
+.cel-card-n { flex: none; width: 28px; text-align: center; font: bold 22px Tahoma, sans-serif; color: #c9c4ae; }
+.cel-card.feita .cel-card-n { color: #3a9a3a; }
+.cel-card-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cel-card-corpo b { font-size: 15px; color: #1a1a1a; }
+.cel-card-corpo small { color: #666; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cel-card-topo { display: flex; gap: 4px; }
+.cel-papel-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; border-radius: 3px; padding: 0 5px; background: #e4e0cc; color: #5b5848; }
+.cel-papel-tag.aula { background: #e1ecff; color: #1d4fa0; }
+.cel-papel-tag.desafio { background: #fff0d6; color: #8a5300; }
+.cel-papel-tag.prova { background: #ffe1e1; color: #a02020; }
+.cel-papel-tag.proxima { background: #2f6fd6; color: #fff; }
+.cel-estrelas { flex: none; color: #e8a600; letter-spacing: 1px; font-size: 15px; }
+.cel-estrelas i { font-style: normal; opacity: .22; }
+.cel-estrelas.grande { font-size: 34px; margin: 6px 0; }
+.cel-rodape-pc { margin: 18px 16px 0; font-size: 12px; color: #8a8670; text-align: center; }
 
-/* aula */
-.cel-aula, .cel-jogo { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.cel-rolagem { flex: 1; overflow-y: auto; padding: 12px 14px 20px; user-select: text; }
-.cel-pedido { background: #1c2a3a; border-left: 3px solid #6fb2ff; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px; }
-.cel-briefing { color: var(--texto); }
-.cel-pagina { border-top: 1px solid var(--borda); padding-top: 10px; margin-top: 14px; }
-.cel-pagina h3 { color: var(--verde); margin: 0 0 8px; font-size: 18px; }
-.cel-anotar { background: #f4ecd2; color: #2b2410; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
-.cel-anotar ul { margin: 4px 0 0; padding-left: 18px; }
-.cel-texto p { margin: 8px 0; }
-.cel code { font-family: "DejaVu Sans Mono", monospace; font-size: .92em; background: #1b271f; padding: 0 4px; border-radius: 3px; }
-.cel-anotar code { background: #e4d9b4; }
-.cel-snip { margin: 10px 0; background: #050806; border: 1px solid var(--borda); border-radius: 6px; padding: 8px; overflow-x: auto; }
-.cel-snip > code { background: none; color: var(--verde); white-space: pre-wrap; }
-.cel-snip pre { margin: 6px 0 0; font-size: 12px; color: #b9c9bd; white-space: pre; }
-.cel-snip figcaption { font-size: 13px; color: var(--dim); margin-top: 6px; }
-.cel-rodape { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--borda); background: var(--painel); flex: none; }
+/* o Livro: couro, papel, uma página por vez */
+.lc { flex: 1; min-height: 0; display: flex; padding: 10px 8px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.cel-jogo .lc { position: fixed; inset: 0; z-index: 25; background: #0b0906d0; }
+.lc-livro { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 10px 0 16px; border-radius: 6px 12px 12px 6px;
+  background: radial-gradient(ellipse at 30% 20%, #8a4b26, #5b2e15 70%); box-shadow: 0 20px 50px #000d, inset 0 0 0 2px #9b5a32, inset 0 0 24px #0007; }
+.lc-fita { position: absolute; top: -6px; right: 22px; z-index: 3; width: 34px; height: 50px; border: 0; padding: 12px 0 0; color: #fff !important; font-size: 15px;
+  background: linear-gradient(#b52a31, #8e1d24); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.lc-papel { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 22px; border-radius: 3px 6px 6px 3px; background: #f4ecd6; color: #2a2418; user-select: text;
+  box-shadow: 2px 2px 0 #e6dcc1, 4px 4px 0 #d8cdaf, inset 12px 0 16px -10px #0006; font: 16px/1.6 Georgia, "Times New Roman", serif; }
+.lc-papel.vira-frente { animation: lc-frente .32s ease-out both; transform-origin: 0 50%; }
+.lc-papel.vira-tras { animation: lc-tras .32s ease-out both; transform-origin: 100% 50%; }
+.lc-cab small { color: #7a705a; font: 11px Tahoma, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.lc-cab h2 { margin: 2px 40px 12px 0; font: bold 22px/1.25 Georgia, serif; color: #1d3b84; }
+.lc-capa h2 { font-size: 26px; color: #5b2e15; }
+.lc-texto p { margin: 0 0 10px; }
+.lc-texto ul, .lc-texto ol { margin: 0 0 10px; padding-left: 22px; }
+.lc-texto code, .lc-snip figcaption code, .lc-anotar code { padding: 0 3px; border-radius: 2px; background: #e9dfc0; color: #6b2a00; font-size: 13.5px; }
+.lc-figura { margin: 4px 0 14px; text-align: center; }
+.lc-figura img { max-width: 100%; height: auto; background: #fff; border: 1px solid #d8cdaf; border-radius: 4px; }
+.lc-figura figcaption { font-size: 13px; font-style: italic; color: #6b6150; margin-top: 4px; }
+.lc-anotar { margin: 4px 0 14px; padding: 8px 12px 8px 30px; color: var(--tinta); transform: rotate(-.6deg);
+  font: 15px/26px "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", cursive;
+  background: linear-gradient(90deg, #0000 22px, #e58b8b 22px 23px, #0000 23px), repeating-linear-gradient(#fbf6e2 0 25px, #9bb7d6 25px 26px);
+  box-shadow: 0 4px 10px #0003; }
+.lc-anotar ul { margin: 0; padding-left: 16px; }
+.lc-snip { margin: 10px 0 12px; border: 1px solid #1b1b1b; border-radius: 4px; overflow: hidden; background: #000; }
+.lc-cmd { display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: #111; }
+.lc-cmd code { flex: 1; font: 13px "DejaVu Sans Mono", monospace; color: #5fff5f; white-space: pre-wrap; word-break: break-all; }
+.lc-ps { color: #888; }
+.lc-no { padding: 1px 6px; border-radius: 8px; background: #23406f; color: #cfe0ff; font: 10px Tahoma, sans-serif; }
+.lc-cmd button { flex: none; border: 1px solid #3a6; border-radius: 4px; background: #0d2a16; color: #8ff0a4 !important; padding: 4px 10px; font-size: 13px !important; }
+.lc-snip pre { margin: 0; padding: 8px 10px; font: 12px/1.4 "DejaVu Sans Mono", monospace; color: #c0c0c0; white-space: pre-wrap; word-break: break-word; }
+.lc-snip figcaption { padding: 6px 10px 8px; background: #fff8dc; border-top: 1px solid #e3d9b0; color: #4a4232; font: 14px/1.45 Georgia, serif; }
+.lc-snip figcaption p { margin: 0; }
+.lc-snip figcaption::before { content: '👀 '; }
+.lc-demo { margin: 14px 0 6px; padding: 8px; border-radius: 6px; background: #e3ecf8; border: 1px solid #b7c8e3; }
+.lc-demo-topo { font: bold 13px Tahoma, sans-serif; color: #1d3b84; margin-bottom: 4px; }
+.lc-demo-topo small { font-weight: normal; color: #5a6a86; margin-left: 4px; }
+.lc-pedido { background: #fff; border-left: 4px solid #2f6fd6; padding: 8px 10px; margin: 0 0 12px; border-radius: 0 4px 4px 0; font-size: 15px; }
+.lc-objs li { margin: 3px 0; }
+.lc-dim { color: #7a705a; font-size: 14px; }
+.lc-acoes { margin-top: 14px; }
+.lc-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; }
+.lc-rodape button { width: 52px; height: 40px; border: 1px solid #c79a5a; border-radius: 6px; background: #f4ecd6; color: #5b2e15 !important; font-size: 18px !important; }
+.lc-rodape button:disabled { opacity: .35; }
+.lc-pontos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.lc-pontos i { width: 9px; height: 9px; border-radius: 50%; background: #c79a5a66; }
+.lc-pontos i.on { background: #f4ecd6; box-shadow: 0 0 0 2px #c79a5a; }
+.lc-sumario { list-style: none; margin: 0; padding: 0; counter-reset: cap; }
+.lc-sumario li { counter-increment: cap; border-bottom: 1px dotted #c9bd9e; }
+.lc-sumario button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 2px; border: 0; background: none; text-align: left; font: 16px Georgia, serif !important; color: #2a2418; }
+.lc-sumario button::before { content: counter(cap); min-width: 24px; color: #9b5a32; font-weight: bold; }
+.lc-sumario button:disabled { color: #a89c80 !important; font-style: italic; }
+.lc-sumario b { margin-left: auto; color: #2a8a3e; }
 
-/* jogo */
-.cel-objetivo { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px 12px; text-align: left; flex: none;
-  background: #0f1a12; border: 0; border-bottom: 1px solid var(--borda); font-size: 14px !important; }
-.cel-objetivo:not(.aberto) .cel-obj-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cel-conta { color: #04140a; background: var(--verde); border-radius: 4px; padding: 0 6px; font: 700 12px monospace; flex: none; margin-top: 2px; }
+/* jogo: a mesa */
+.cel-jogo { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cel-topo { display: flex; align-items: center; gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); flex: none; color: #e8dfc8; }
+.cel-topo b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.cel-voltar { background: none; border: 0; font-size: 28px !important; line-height: 1; padding: 0 6px 0 0; color: #e8dfc8 !important; }
+.cel-mini { border: 1px solid #8d8571; border-radius: 5px; padding: 3px 9px; font-size: 15px !important; background: linear-gradient(#f0ead8, #c9c1aa); box-shadow: 0 2px 0 #8d8571; }
+.cel-relogio { font: 15px "DejaVu Sans Mono", monospace; color: var(--verde); text-shadow: 0 0 6px #2bff6a88; }
+.cel-relogio.estourou { color: #ffb36b; }
+
+/* a folha do caderno com o que a fase pede */
+.cel-papel { flex: none; margin: 0 8px 8px; padding: 6px 10px 6px 30px; color: var(--tinta); border-radius: 2px; max-height: 45vh; overflow-y: auto;
+  font: 15px/24px "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", cursive;
+  background: linear-gradient(90deg, #0000 22px, #e58b8b 22px 23px, #0000 23px), repeating-linear-gradient(#fbf6e2 0 23px, #9bb7d6 23px 24px);
+  box-shadow: 0 8px 18px #0008; }
+.cel-papel-linha { display: flex; align-items: flex-start; gap: 8px; }
+.cel-papel:not(.aberto) .cel-obj-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cel-conta { flex: none; font: bold 12px/18px Tahoma, sans-serif; margin-top: 3px; padding: 0 5px; border-radius: 3px; background: #2a8a3e; color: #fff; }
 .cel-obj-texto { flex: 1; }
-.cel-seta { color: var(--dim); }
-.cel-gaveta { max-height: 38vh; overflow-y: auto; padding: 6px 12px 10px; background: #0f1a12; border-bottom: 1px solid var(--borda); font-size: 14px; flex: none; user-select: text; }
-.cel-lista { list-style: none; margin: 0; padding: 0; }
-.cel-lista li { padding: 3px 0; }
-.cel-lista li.feito { color: var(--dim); text-decoration: line-through; }
-.cel-dica-bt { margin-top: 8px; background: #2b2410; border: 1px solid #5a4a1a; border-radius: 8px; padding: 6px 10px; color: #ffd27a !important; }
-.cel-dica, .cel-dica-par { background: #1f1a0c; border-radius: 6px; padding: 6px 8px; margin: 6px 0 0; color: #ffe2a1; }
-.cel-term { flex: 1; min-height: 0; background: #000; padding: 4px 2px 0 6px; }
-.cel-term .xp-term { height: 100%; }
+.cel-seta { color: #7a8494; }
+.cel-papel code { font: 13px "DejaVu Sans Mono", monospace; background: #0000000d; padding: 0 3px; }
+.cel-gaveta { margin-top: 4px; user-select: text; }
+.cel-lista { margin: 0; padding-left: 20px; }
+.cel-lista li.feito { color: #6a7a6a; text-decoration: line-through; text-decoration-color: #2a8a3e; }
+.cel-lista li.vez { font-weight: bold; }
+.cel-pede { margin: 0; font-weight: bold; }
+.cel-dica { margin: 4px 0; padding: 0 4px; background: linear-gradient(#0000 25%, #fff38a 25% 88%, #0000 88%); }
+.cel-dica-bt { margin: 4px 0; border: 1px solid #8d8571; border-radius: 5px; padding: 3px 10px; font: 13px Tahoma, sans-serif !important;
+  background: linear-gradient(#fff6c8, #f0d878); color: #5a4300 !important; box-shadow: 0 2px 0 #b8a050; }
 
-.cel-atalhos { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; background: #0a120c; border-top: 1px solid var(--borda); flex: none; scrollbar-width: none; }
-.cel-atalhos button { flex: none; white-space: nowrap; font: 13px "DejaVu Sans Mono", monospace !important; color: var(--verde) !important;
-  background: #102016; border: 1px solid #2a5a38; border-radius: 14px; padding: 5px 10px; }
+/* o monitor */
+.cel-monitor { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 6px; padding: 8px 8px 0; border-radius: 16px 16px 10px 10px;
+  background: linear-gradient(170deg, #e4dcc6 0%, #cfc6ad 55%, #b8af95 100%); box-shadow: inset 0 2px 0 #fff9, inset 0 -6px 10px #0003, 0 14px 30px #000c; }
+.cel-abas { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 0 2px 6px; flex: none; }
+.cel-abas button { flex: none; display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #8d8571; border-radius: 5px;
+  font: 13px Tahoma, sans-serif !important; color: #3c372b !important; background: linear-gradient(#f0ead8, #c9c1aa); box-shadow: 0 2px 0 #8d8571; }
+.cel-abas button.on { background: #1d1c18; color: var(--verde) !important; border-color: #1d1c18; box-shadow: inset 0 1px 4px #000; }
+.cel-led { width: 8px; height: 8px; border-radius: 50%; background: #3b4a2c; box-shadow: inset 0 1px 2px #0008; flex: none; }
+.cel-led.up { background: #57ff7a; box-shadow: 0 0 6px #57ff7a; }
+.cel-tela { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 18px / 14px; background: #021006;
+  box-shadow: 0 0 0 6px #34322c, 0 0 0 7px #1d1c18, inset 0 0 40px #000; margin: 6px; }
+.cel-vidro { position: absolute; inset: 10px 10px 8px 12px; animation: cel-liga .9s cubic-bezier(.2, .7, .2, 1) both; }
+.cel-vidro .xp-term { width: 100%; height: 100%; }
+.cel-vidro .xterm, .cel-vidro .xterm-viewport, .cel-vidro .xterm-screen { background: transparent !important; }
+.cel-vidro .xterm-rows { text-shadow: 0 0 3px #5dff8bcc, 0 0 10px #2bff6a55; }
+.cel-queixo { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; flex: none; }
+.cel-marca { font: bold 11px Tahoma, sans-serif; letter-spacing: .28em; color: #6f6753; text-shadow: 0 1px 0 #fff8; }
+.cel-queixo .cel-led { margin-right: auto; }
+.cel-queixo button { font: 13px Tahoma, sans-serif !important; color: #3c372b !important; padding: 4px 10px; border: 1px solid #8d8571; border-radius: 5px;
+  background: linear-gradient(#f0ead8, #c9c1aa); box-shadow: 0 2px 0 #8d8571; }
+.cel-queixo button:active { transform: translateY(1px); box-shadow: none; }
 
-.cel-teclado { background: #161d18; padding: 4px 3px; padding-bottom: max(4px, env(safe-area-inset-bottom)); flex: none; touch-action: manipulation; }
-.cel-linha { display: flex; gap: 4px; margin: 3px 0; }
-.cel-linha button { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 6px; background: #26302a; box-shadow: 0 2px 0 #0a0f0b;
-  font: 600 15px "DejaVu Sans Mono", monospace !important; color: #e8f2ea !important; padding: 0; }
-.cel-linha button:active { background: #3a4a3f; transform: translateY(1px); box-shadow: none; }
-.cel-linha button.mod.uma { background: #2d6b40; color: #fff !important; }
-.cel-linha button.mod.preso { background: var(--verde); color: #04140a !important; }
-.cel-combos button { height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; background: #1e2a22; }
-.cel-combos small { font: 400 9px system-ui !important; color: var(--dim); }
+/* o navegador do jogo, dentro do monitor */
+.cel-nav { position: absolute; inset: 0; display: flex; flex-direction: column; background: #ece9d8; z-index: 1; }
+.cel-nav-barra { display: flex; align-items: center; gap: 4px; padding: 6px; background: linear-gradient(#f5f3ea, #dcd8c6); border-bottom: 1px solid #b9b6a6; font: 13px Tahoma, sans-serif; color: #555; }
+.cel-nav-barra input { flex: 1; min-width: 0; padding: 6px; font-size: 15px; border: 1px solid #7f9db9; background: #fff; color: #111; }
+.cel-nav-barra button { padding: 6px 12px; border: 1px solid #003c74; border-radius: 3px; background: linear-gradient(#fff, #d8e4f8); color: #003c74 !important; }
+.cel-nav iframe { flex: 1; border: 0; background: #fff; }
+.cel-nav-vazio { padding: 16px; color: #555; font-size: 14px; }
 
-.cel-feito { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
-.cel-feito-caixa { background: var(--painel); border: 1px solid var(--verde); border-radius: 14px; padding: 20px; text-align: center; max-width: 420px; }
-.cel-feito-caixa h2 { color: var(--verde); margin: 0; }
-.cel-link { background: none; border: 0; color: var(--dim) !important; margin-top: 10px; text-decoration: underline; }
-.cel-feito-mini { position: fixed; top: 52px; right: 10px; z-index: 20; background: var(--verde); color: #04140a !important; border: 0; border-radius: 14px; padding: 4px 12px; font-weight: 700; }
+/* atalhos e teclado de plástico bege */
+.cel-atalhos { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px 0; flex: none; scrollbar-width: none; }
+.cel-atalhos button { flex: none; white-space: nowrap; font: 13px "DejaVu Sans Mono", monospace !important; color: #a8ffc0 !important;
+  background: #0d2a16; border: 1px solid #2a6a3a; border-radius: 14px; padding: 5px 10px; }
+.cel-teclado { padding: 4px 4px; padding-bottom: max(6px, env(safe-area-inset-bottom)); flex: none; touch-action: manipulation; }
+.cel-linha { display: flex; gap: 4px; margin: 4px 0; }
+.cel-linha button { flex: 1; min-width: 0; height: 40px; border: 1px solid #8d8571; border-radius: 6px; padding: 0;
+  background: linear-gradient(#f0ead8, #cfc6ad); box-shadow: 0 3px 0 #8d8571, 0 4px 6px #0006;
+  font: 600 15px "DejaVu Sans Mono", monospace !important; color: #3c372b !important; }
+.cel-linha button:active { transform: translateY(2px); box-shadow: 0 1px 0 #8d8571; background: #c9c1aa; }
+.cel-linha button.mod.uma { background: linear-gradient(#a8e6b4, #6fc283); }
+.cel-linha button.mod.preso { background: #1d1c18; color: var(--verde) !important; box-shadow: inset 0 1px 4px #000; }
+.cel-combos button { height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+  background: linear-gradient(#e2dac4, #bfb69c); font-size: 13px !important; }
+.cel-combos small { font: 400 9px Tahoma, sans-serif !important; color: #5b5545; }
+
+/* fim de fase e livro fechado */
+.cel-feito { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 26; padding: 20px; }
+.cel-feito-caixa { background: #f4ecd6; border: 1px solid #c79a5a; border-radius: 10px; padding: 20px; text-align: center; max-width: 420px; color: #2a2418;
+  font: 15px/1.5 Georgia, serif; box-shadow: 0 20px 50px #000c; }
+.cel-feito-caixa h2 { color: #1d3b84; margin: 0; font: bold 22px Georgia, serif; }
+.cel-link { background: none; border: 0; color: #6b6150 !important; margin-top: 10px; text-decoration: underline; }
+.cel-feito-mini { position: fixed; top: 50px; right: 10px; z-index: 20; background: linear-gradient(#5fc65f, #2f8c2f); color: #fff !important; border: 0; border-radius: 14px; padding: 4px 12px; font-weight: 700; }
+
+@keyframes cel-pisca { 50% { opacity: 0; } }
+@keyframes cel-liga { 0% { transform: scale(1, .004); filter: brightness(8); } 40% { transform: scale(1, .004); filter: brightness(8); } 70% { transform: scale(1, 1.02); filter: brightness(2); } 100% { transform: none; filter: none; } }
+@keyframes lc-frente { from { transform: perspective(1200px) rotateY(-14deg); opacity: .3; } }
+@keyframes lc-tras { from { transform: perspective(1200px) rotateY(14deg); opacity: .3; } }

@@ -99,7 +99,12 @@ func (g *Game) probeOnce(ctx context.Context, n *node) {
 			procs = parsePs(out)
 		}
 		if !n.spec.Privileged {
-			out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
+			if _, ok := g.docker.(*Proot); ok { // o ss do celular, só nas portas das fases
+				out, _, err = g.docker.Run(c, n.id, "env", "SS_PORTAS="+portasDoCelular, "ss", "-Hltnp")
+				out = portasDaMaquina(out, n.spec.IP)
+			} else {
+				out, _, err = g.docker.Run(c, n.id, "ss", "-Hltnp")
+			}
 		}
 		if err == nil {
 			listen = parseSs(out)

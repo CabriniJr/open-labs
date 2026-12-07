@@ -66,7 +66,7 @@ cp "$UBUNTU" "$W/assets/ubuntu.tgz"
 # 4. recursos, Java, dex
 "$BT/aapt2" compile --dir res -o "$W/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -o "$W/base.apk" --java "$W/gen" "$W/res.zip" \
-  -A "$W/assets" -0 tgz --min-sdk-version 26 --target-sdk-version 28
+  -A "$W/assets" -0 tgz --min-sdk-version 26 --target-sdk-version 28 --debug-mode
 javac -source 17 -target 17 -nowarn -cp "$JAR" -d "$W/classes" $(find src "$W/gen" -name '*.java') 2>&1 | grep -v "^warning\|^Note\|^1 warning" || true
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$W/dex" $(find "$W/classes" -name '*.class')
 
