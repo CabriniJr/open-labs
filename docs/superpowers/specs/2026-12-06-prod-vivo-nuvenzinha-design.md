@@ -54,6 +54,14 @@ Tudo pela API, sem ler o terminal:
 - RAM: 15 GB no total e cerca de 8 GB disponíveis. O nó prod com toda a stack precisa de algo entre 3 e 4 GB. Vou medir na fatia 1.
 - **Disco: só 7,3 GB livres (98%).** Antes de baixar Argo CD e Gitea, é preciso liberar espaço. Encontrei 30 GB em 174 volumes Docker órfãos, deixados por um vazamento do próprio engine: os containers eram removidos sem `v=1`. O vazamento está corrigido. A limpeza dos volumes antigos fica com o usuário.
 
+## Estado (2026-12-07)
+
+- **Feito:** o motor (`engine/prod.go`, `tipo: prod`, `prod_falha:`, `POST /api/prod/recriar` e o botão no console da Nuvenzinha) e as três fases: 3.1 logs com grep, 3.2 GitOps e drift, 3.3 Black Friday. As três foram jogadas pela UI (`e2e/prod.cjs`).
+- **Diferente do desenho:**
+  - a falha do evento é um **commit no repositório** (`prod_falha:`), não um script no cluster, porque o selfHeal desfaria qualquer outra coisa;
+  - o juiz do caso usa o check `api` pelo proxy do apiserver (Alertmanager, a saúde do datasource do Grafana, a Application do Argo), sem `comando` no nó.
+- **Falta:** o roteiro do tycoon disparar o caso como `ALERTA` no Tims, com o botão Atender. Hoje o caso abre pelo app Níveis, com o pedido vindo do "Plantão (Alertmanager)".
+
 ## Teste manual (2026-12-06): o que foi medido
 
 Feito à mão num k3s com o estado no volume `sj-prodspike-k3s`, com os manifests que agora moram em `engine/prod/`:

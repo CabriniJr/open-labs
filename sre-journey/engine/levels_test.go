@@ -209,6 +209,13 @@ func TestOLivroEnsinaOQueAFasePede(t *testing.T) {
 		t.Fatal(err)
 	}
 	casos := map[string][]string{ // fase → comandos do Livro que precisam fechar objetivo
+		"prod-01-logs": {"kubectl logs deploy/nginx --tail=3", "kubectl -n loja logs deploy/nginx --tail=10",
+			"kubectl logs -l app=nginx --since=1m --tail=-1 | wc -l", "kubectl -n loja logs --since=5m -l app=nginx",
+			"kubectl logs -l app=nginx --since=1m --tail=-1 | grep -c ' 404 '", "timeout 5 kubectl logs -f -l app=nginx --tail=0 | grep ' 404 '"},
+		"prod-02-gitops": {"kubectl -n argocd get applications", "kubectl -n gitea port-forward svc/gitea 3000:3000 &", "git diff",
+			"kubectl -n loja scale deploy/nginx --replicas=5",
+			"kubectl -n loja get events --field-selector involvedObject.kind=Deployment,involvedObject.name=nginx --sort-by=.lastTimestamp | tail -4"},
+		"prod-03-black-friday": {"kubectl -n loja logs -l app=nginx --since=1m --tail=-1 | grep ' 504 ' | tail -2", "git show --stat HEAD", "git show HEAD"},
 		"k8s-05-quando-cai":         {"kubectl describe pod -l app=api", "kubectl logs deploy/site", "kubectl get pods"},
 		"k8s-04-service":            {"kubectl get pods --show-labels", "kubectl get service,endpoints web", "curl -s localhost:8080 | head -3"},
 		"k8s-03-deployment":         {"kubectl get deploy,rs,pods", "kubectl delete pod web-6d8f9c7b5-x2kqp"},

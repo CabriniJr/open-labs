@@ -36,7 +36,38 @@ export function Nuvem() {
         </div>
       )}
       {ps.map((p) => <ProdutoCard key={p.id} p={p} e={e} />)}
+      <RecriarProd />
     </div>
+  );
+}
+
+/** O cluster de prod de verdade (as fases do Ato 3) fica entre as fases; quando
+ *  o estado quebra de vez, isto apaga tudo e a próxima fase sobe do zero. */
+function RecriarProd() {
+  const [passo, setPasso] = useState<'nada' | 'confirmar' | 'apagando' | 'feito'>('nada');
+  const [erro, setErro] = useState('');
+  const recriar = async () => {
+    setPasso('apagando'); setErro('');
+    const r = await fetch('/api/prod/recriar', { method: 'POST' }).catch(() => null);
+    if (r?.ok) setPasso('feito');
+    else { setErro(r ? (await r.text()).trim() : 'o engine não respondeu'); setPasso('nada'); }
+  };
+  return (
+    <section className="nv-recriar">
+      <b>🧯 Cluster de prod (Ato 3)</b>
+      <p>O prod do plantão fica de pé entre as fases: o que você commitou continua lá. Se ele quebrar de vez, dá para recriar do zero.</p>
+      {passo === 'nada' && <button className="xpbtn" onClick={() => setPasso('confirmar')}>Recriar o prod…</button>}
+      {passo === 'confirmar' && (
+        <div className="nv-recriar-conf">
+          <span>Apaga o cluster, o Gitea com os seus commits e o histórico do Argo. A próxima fase sobe tudo de novo (uns 2 minutos).</span>
+          <button className="xpbtn" onClick={recriar}>Apagar e recriar</button>
+          <button className="xpbtn" onClick={() => setPasso('nada')}>Cancelar</button>
+        </div>
+      )}
+      {passo === 'apagando' && <span>apagando…</span>}
+      {passo === 'feito' && <span>Prod apagado. A próxima fase do Ato 3 sobe um novo.</span>}
+      {erro && <div className="nv-recriar-erro">{erro}</div>}
+    </section>
   );
 }
 

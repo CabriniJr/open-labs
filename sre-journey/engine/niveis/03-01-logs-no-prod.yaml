@@ -26,17 +26,17 @@ objetivos:
     texto: Leia as últimas linhas do log do nginx
     fala: 'O nginx está na frente de tudo: todo pedido passa por ele e vira uma linha de log. Pede só o fim, as últimas 10. Log de prod inteiro é um rio, você não quer ele na tela.'
     dica: '`kubectl logs deploy/nginx --tail=10`'
-    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*--tail[= ]\d+' }
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*--tail[= ]\d+' }
   - id: seletor
     texto: Leia o log pelo rótulo, só do último minuto
     fala: 'Em prod são várias réplicas, e o nome do Pod muda a cada deploy. Então a gente pede pelo rótulo, `-l app=nginx`, e pela janela de tempo: `--since=1m`. É assim que se lê o log da hora do incidente.'
     dica: '`kubectl logs -l app=nginx --since=1m --tail=-1 | head`'
-    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*(-l\s*|--selector[= ])app=nginx.*--since[= ]\S+|^\s*kubectl\s+logs\s.*--since[= ]\S+.*(-l\s*|--selector[= ])app=nginx' }
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*(-l\s*|--selector[= ])app=nginx.*--since[= ]\S+|^\s*kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*--since[= ]\S+.*(-l\s*|--selector[= ])app=nginx' }
   - id: conta
     texto: Conte quantos pedidos deram 404 no último minuto
     fala: 'Agora o grep da LEP-1, em cima do log. O código de status é a palavra depois do pedido entre aspas. Filtra os ` 404 ` e conta. Espaço dos dois lados, senão você pega 404 no meio de um número.'
     dica: '`kubectl logs -l app=nginx --since=1m --tail=-1 | grep -c '' 404 ''`'
-    check: { tipo: historico, no: estacao, regex: 'kubectl\s+logs\s.*\|\s*grep\s.*404.*(-c|\|\s*wc\s+-l)|kubectl\s+logs\s.*\|\s*grep\s+-c\s.*404' }
+    check: { tipo: historico, no: estacao, regex: 'kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*\|\s*grep\s.*404.*(-c|\|\s*wc\s+-l)|kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*\|\s*grep\s+-c\s.*404' }
   - id: rotas
     texto: Grave em bots.txt as rotas dos 404, da mais pedida para a menos
     fala: 'Quem está dando 404? A rota é o segundo pedaço do pedido. Separa com awk, conta com sort e uniq -c, ordena do maior pro menor e grava em `bots.txt`. É a mesma receita do incidente da LEP-1.'
@@ -46,7 +46,7 @@ objetivos:
     texto: Acompanhe o log ao vivo, só com os 404
     fala: 'Último truque: `-f` segue o log enquanto ele é escrito, igual ao `tail -f`. Com o grep na frente, você vê cada robô chegar. Olha uns segundos e sai com Ctrl+C.'
     dica: '`kubectl logs -f -l app=nginx --tail=0 | grep '' 404 ''` e Ctrl+C para sair.'
-    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*(-f\b|--follow).*\|\s*grep' }
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*(-f\b|--follow).*\|\s*grep' }
 dicas:
   - 'Cada passo tem a dica dele no painel da esquerda.'
 tempo_max: 0
@@ -82,7 +82,7 @@ mentor:
       fala: ['Calma, isso aqui é prod e hoje é só leitura.', 'Mexer vem depois, e pelo git: o Argo desfaz o que não está lá.']
     - saida: 'error: a container name must be specified'
       fala: ['O Pod tem mais de um container: diz qual com `-c <nome>`.', 'Os nomes estão no `kubectl get pod <pod> -o jsonpath=''{.spec.containers[*].name}''`.']
-    - cmd: 'kubectl\s+logs\s.*\|\s*grep\s+(-c\s+)?404\b'
+    - cmd: 'kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*\|\s*grep\s+(-c\s+)?404\b'
       fala: ['Sem espaço em volta, `404` casa no meio de qualquer coisa: um tamanho de 1404 bytes, um tempo.', 'Põe as aspas com espaço dos dois lados: `grep '' 404 ''`.']
 manual:
   - titulo: O log do nginx (o que tem numa linha)

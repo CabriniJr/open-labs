@@ -22,6 +22,42 @@ const ROTEIROS = {
     "kubectl logs -l app=nginx --since=5m --tail=-1 | grep ' 404 ' | awk '{print $6}' | sort | uniq -c | sort -rn > bots.txt",
     "timeout 5 kubectl logs -f -l app=nginx --tail=0 | grep ' 404 '",
   ])],
+  'prod-02-gitops': ['aula', est([
+    'kubectl config use-context nuvenzinha',
+    'kubectl -n argocd get applications',
+    'kubectl -n gitea port-forward svc/gitea 3000:3000 &',
+    'git clone http://plantao:plantao123@localhost:3000/plantao/plataforma.git',
+    'cd plataforma && git log --oneline',
+    "sed -i '0,/replicas: 1/s//replicas: 2/' loja/loja.yaml && git commit -am 'loja: duas réplicas'",  // armadilha: sem identidade
+    'git config --global user.name "Aluno de Teste"',
+    'git config --global user.email aluno@nuvenzinha.local',
+    'git diff',
+    'git commit -am "loja: duas réplicas do nginx para a Black Friday"',
+    'git push',
+    'kubectl -n loja get deploy nginx',
+    'kubectl -n loja scale deploy/nginx --replicas=5',
+    'kubectl -n loja get events --field-selector involvedObject.kind=Deployment,involvedObject.name=nginx --sort-by=.lastTimestamp | tail -4',
+  ])],
+  'prod-03-black-friday': ['desafio', est([
+    'kubectl config use-context nuvenzinha',
+    'kubectl -n monitoring port-forward svc/alertmanager 9093:9093 &',
+    'kubectl -n gitea port-forward svc/gitea 3000:3000 &',
+    'kubectl -n monitoring port-forward svc/grafana 3001:3000 &',
+    // o alerta leva ~1 min para tocar depois do commit do Léo
+    'until curl -s localhost:9093/api/v2/alerts | grep -q CheckoutComErro; do sleep 5; done; curl -s localhost:9093/api/v2/alerts | grep -o \'"alertname":"[A-Za-z]*"\'',
+    "kubectl -n loja logs -l app=nginx --since=1m --tail=-1 | grep ' 504 ' | tail -2",
+    'kubectl -n loja get svc api',
+    'rm -rf plataforma; git clone http://plantao:plantao123@localhost:3000/plantao/plataforma.git && cd plataforma',
+    'git log --oneline -3',
+    'git show HEAD | head -40',
+    'curl -s localhost:3001/api/datasources/uid/prometheus/health',
+    'kubectl -n monitoring get svc prometheus',
+    'git config --global user.name "Aluno de Teste"; git config --global user.email aluno@nuvenzinha.local',
+    "sed -i 's/local:8080;/local:8000;/; s/nuvenzinha\\/config: \"[0-9]*\"/nuvenzinha\\/config: \"e2e\"/' loja/loja.yaml",
+    "sed -i 's/svc:9091/svc:9090/; s/nuvenzinha\\/config: \"[0-9]*\"/nuvenzinha\\/config: \"e2e\"/' monitoring/monitoring.yaml",
+    'git diff --stat && git commit -qam "incidente: nginx e Grafana nas portas certas, mantém as 3 réplicas da API" && git push -q',
+    'kubectl -n argocd get application plataforma',
+  ])],
 };
 
 (async () => {
@@ -48,7 +84,7 @@ const ROTEIROS = {
   await p.click('button:has-text("Começar a aula em par"), button:has-text("Começar o desafio")');
   await p.waitForSelector('.xp-term[data-node="estacao"] .xterm-rows', { timeout: 600000, state: 'attached' });
   // espera a estação ganhar o kubeconfig (o prod pode estar nascendo)
-  for (let k = 0; k < 300; k++) { const tx = await p.locator('.xp-taskpane').innerText().catch(() => ''); if (/Passos \(\d+\//.test(tx)) break; await sleep(1000); }
+  for (let k = 0; k < 300; k++) { const tx = await p.locator('.xp-taskpane').innerText().catch(() => ''); if (/Passos \(\d+\/|Objetivos/.test(tx)) break; await sleep(1000); }
   await sleep(4000);
   console.log(`fase de pé em ${Math.round((Date.now() - t0) / 1000)} s`);
   await p.screenshot({ path: `${SP}/prod-0-inicio.png` });
@@ -61,16 +97,16 @@ const ROTEIROS = {
     await p.click(`.xp-tab:has-text("${no}")`).catch(() => {}); await sleep(300);
     const antes = await passo();
     await p.click(`.xp-term[data-node="${no}"]`); await p.keyboard.type(c + '\n', { delay: 4 });
-    await sleep(c.includes('timeout 5') ? 8000 : 3000);
+    await sleep(c.includes('timeout 5') ? 8000 : c === 'git push' ? 20000 : c.startsWith('until ') ? 100000 : 3000);
     const espera = async () => { for (let k = 0; k < 15 && (await passo()) === antes && !(await concluiu()); k++) await sleep(1000); };
-    if (papel === 'aula' && antes !== undefined && !c.includes('grep -c 404')) {
+    if (papel === 'aula' && antes !== undefined && !c.includes('grep -c 404') && !c.includes('sed -i') && !c.includes('user.name') && !c.includes('git log')) {
       await espera();
       if ((await passo()) === antes && !(await concluiu())) { await p.keyboard.type(c + '\n', { delay: 4 }); await sleep(3000); await espera(); }
     }
     const bal = await p.locator('.bd-bubble .bd-text').innerText().catch(() => '');
     if (bal && falas.at(-1) !== bal) falas.push(`${c.slice(0, 50)} → ${bal.replace(/\s+/g, ' ').slice(0, 160)}`);
   }
-  for (let k = 0; k < 60 && !(await concluiu()); k++) await sleep(1000);
+  for (let k = 0; k < (papel === 'desafio' ? 240 : 60) && !(await concluiu()); k++) await sleep(1000);
   console.log(`${FASE}: ${feito ? 'CONCLUÍDA' : 'NÃO CONCLUIU'} em ${Math.round((Date.now() - t0) / 1000)} s`);
   await p.screenshot({ path: `${SP}/prod-1-fim.png` });
   if (!feito) console.log('  painel:', (await p.locator('.xp-taskpane').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600));
