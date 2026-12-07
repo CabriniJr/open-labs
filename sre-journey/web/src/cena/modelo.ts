@@ -4,11 +4,13 @@
 // Puro e determinístico: testado em modelo.test.ts sem desenhar nada.
 import type { NodeState, Proc } from '../world';
 
-export type Lente = 'fisico' | 'rede' | 'k8s';
+// A ordem é a da abstração: o ferro, a rede, o container, o orquestrador.
+export type Lente = 'fisico' | 'rede' | 'docker' | 'k8s';
 export const LENTES: { id: Lente; nome: string; tecla: string }[] = [
   { id: 'fisico', nome: 'Físico', tecla: '1' },
   { id: 'rede', nome: 'Rede', tecla: '2' },
-  { id: 'k8s', nome: 'Kubernetes', tecla: '3' },
+  { id: 'docker', nome: 'Docker', tecla: '3' },
+  { id: 'k8s', nome: 'Kubernetes', tecla: '4' },
 ];
 
 export type Porta = { id: string; host: string; port: number; proc?: string; pid?: number; pod?: string };
@@ -18,6 +20,8 @@ export type Pod = { id: string; host: string; pid: number; nome: string };
 export type Host = {
   id: string; ip: string; up: boolean; procs: Proc[]; portas: Porta[]; pods: Pod[];
   memMB: number; memMaxMB: number;
+  /** na lente Docker: o container (sj-<nome>), a imagem, a rede e o limite de CPU */
+  container: string; imagem: string; rede: string; cpus: number;
 };
 /** Um fio sempre liga algo à bridge: é uma rede só, um switch só. */
 export type Fio = { id: string; de: string };
@@ -28,7 +32,7 @@ export type Grafo = {
   fios: Fio[];
 };
 
-export const BRIDGE = 'br0', GATEWAY = 'gw', CONTROL_PLANE = 'cp';
+export const BRIDGE = 'br0', GATEWAY = 'gw', CONTROL_PLANE = 'cp', MOTOR = 'dk';
 export const SHELLS = new Set(['bash', 'sh', 'dash', 'zsh', 'login']);
 export const MAX_PODS = 4;
 export const portaId = (host: string, port: number) => `${host}:${port}`;
@@ -51,6 +55,7 @@ export function cenaDe(nodes: NodeState[], gateway = ''): Grafo {
       const temPod = new Set(pods.map((p) => p.pid));
       return {
         id: n.name, ip: n.ip, up: n.up, procs: n.procs ?? [], memMB: n.memMB, memMaxMB: n.memMaxMB, pods,
+        container: n.container ?? `sj-${n.name}`, imagem: n.imagem ?? '', rede: n.rede ?? 'sj-net', cpus: n.cpus ?? 0,
         portas: [...(n.listen ?? [])].sort((a, b) => a - b).map((port) => {
           const s = dono.get(port);
           const pod = s?.pid && temPod.has(s.pid) ? podId(n.name, s.pid) : undefined;

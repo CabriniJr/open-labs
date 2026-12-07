@@ -490,9 +490,9 @@ func (l *Level) validate() error {
 		return fmt.Errorf("produto: precisa de nome, demanda > 0, receita_mil > 0 e mercado ≥ demanda")
 	}
 	switch l.Viewport {
-	case "", "fisico", "rede", "k8s":
+	case "", "fisico", "rede", "docker", "k8s":
 	default:
-		return fmt.Errorf("viewport %q: use fisico, rede ou k8s", l.Viewport)
+		return fmt.Errorf("viewport %q: use fisico, rede, docker ou k8s", l.Viewport)
 	}
 	for i := range l.Coletaveis {
 		c := &l.Coletaveis[i]
@@ -964,7 +964,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 				return fmt.Errorf("subindo %s: %w", ln.Nome, err)
 			}
 		}
-		n := &node{spec: spec, id: id, st: NodeState{Name: ln.Nome, IP: ln.IP, MemMax: ln.mem()}}
+		n := &node{spec: spec, id: id, st: estadoInicial(ln, spec)}
 		_, isDocker := g.docker.(*Docker)
 		n.ssh = isDocker && slices.Contains(trancadas, ln.Nome)
 		for p, content := range g.arquivosDo(l, ln.Nome) {
@@ -1425,7 +1425,9 @@ func (g *Game) Snapshot() Snapshot {
 				st.Trancada = g.trancada(n)
 				s.Nodes = append(s.Nodes, st)
 			} else {
-				s.Nodes = append(s.Nodes, NodeState{Name: ln.Nome, IP: ln.IP, Procs: []Proc{}, Listen: []int{}, MemMax: ln.mem()})
+				st := estadoInicial(ln, NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, CPUs: ln.cpus()})
+				st.Procs, st.Listen = []Proc{}, []int{}
+				s.Nodes = append(s.Nodes, st)
 			}
 		}
 	}

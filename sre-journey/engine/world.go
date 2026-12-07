@@ -40,6 +40,18 @@ type NodeState struct {
 	MemMax  int      `json:"memMaxMB"` // limite da fase
 	// ainda sem aba no terminal: a primeira vez é por `ssh` (ver ssh.go)
 	Trancada bool `json:"trancada,omitempty"`
+	// a máquina vista como o que ela é: um container no Docker da sua máquina
+	// (a lente Docker do viewport mostra isto)
+	Container string  `json:"container,omitempty"`
+	Imagem    string  `json:"imagem,omitempty"`
+	Rede      string  `json:"rede,omitempty"`
+	CPUs      float64 `json:"cpus,omitempty"`
+	Tipo      string  `json:"tipo,omitempty"`
+}
+
+// estadoInicial: o que se sabe da máquina antes da primeira sonda.
+func estadoInicial(ln LevelNode, spec NodeSpec) NodeState {
+	return NodeState{Name: ln.Nome, IP: ln.IP, MemMax: ln.mem(), Container: "sj-" + spec.Name, Imagem: spec.Image, Rede: spec.Network, CPUs: spec.CPUs, Tipo: ln.Tipo}
 }
 
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,

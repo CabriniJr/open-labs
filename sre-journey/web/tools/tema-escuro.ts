@@ -119,7 +119,7 @@ export function trocarValor(prop: string, valor: string, tema: TemaEscuro): stri
 }
 
 // o que já é escuro por desenho, ou é arte (céu do palco do Marcão, medalhas)
-const ARQUIVOS_FORA = /(dimensoes|boot|celular|demo|xterm|desktop\.css|xp\.css|tema\.css)/;
+const ARQUIVOS_FORA = /(dimensoes|hud|boot|celular|demo|xterm|desktop\.css|xp\.css|tema\.css)/;
 // na tela retrô, o monitor de plástico e o fósforo verde são o objeto: ficam;
 // o papel de anotações ao lado escurece
 const SELETORES_FORA = /\.(retro\b|rt-(mesa|monitor|tela|vidro|boot|cursor|scan|brilho|queixo|marca|led|botoes)|carteira|pl-bandeja|bd-tray|scene3d|scene-host|l3d|labels3d|ws-loading|gutter|lv-hero|lv-logo|cq-stage|cq-medal|cq-item-icon|ip\b|xpbtn|bd-cam|emp-cena|cena)/;

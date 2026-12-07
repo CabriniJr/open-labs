@@ -142,7 +142,17 @@
 .ip canvas { display: block; }
 
 /* ---------- lentes do viewport ---------- */
-.labels3d.lente-fisico :is(.so-rede, .so-k8s), .labels3d.lente-rede :is(.so-fisico, .so-k8s), .labels3d.lente-k8s :is(.so-fisico, .so-rede) { display: none; }
+.labels3d.lente-fisico :is(.so-rede, .so-docker, .so-k8s), .labels3d.lente-rede :is(.so-fisico, .so-docker, .so-k8s),
+.labels3d.lente-docker :is(.so-fisico, .so-rede, .so-k8s), .labels3d.lente-k8s :is(.so-fisico, .so-rede, .so-docker) { display: none; }
+.l3d-node .ctn { color: #c8d6ea; font-size: 10.5px; }
+.l3d-node .ctn i { font-style: normal; color: #6aa8ff; }
+.l3d-motor { color: #8ea6c8; font-size: 10.5px; translate: 0 0; }
+.l3d-motor b { color: #b9cdea; }
+.l3d-motor small { color: #6f86a6; }
+.labels3d.lente-docker .l3d-pod { border-style: solid; }
+.labels3d.lente-docker .l3d-pod small { color: #7fbfae; }
+.labels3d.lente-docker .l3d-port b { color: var(--ok); }
+.labels3d.lente-docker .l3d-gw b { color: #e6eef8; font-size: 12px; }
 .l3d .ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .l3d-node .nm .ic { color: #6aa8ff; }
 .l3d-node .nic { color: #9fb0c6; font-size: 11px; }
@@ -157,11 +167,14 @@
 .labels3d.lente-rede .l3d-gw b { color: #e6eef8; font-size: 12px; }
 .labels3d.lente-rede .l3d-gw small { color: #9fb0c6; }
 .l3d-nivel { color: #4f6a90; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; transition: none; }
-.vp-lentes { position: absolute; left: 8px; top: 8px; z-index: 2; display: flex; padding: 2px; gap: 1px; border: 1px solid #0d1626; border-radius: 3px;
-  background: linear-gradient(#f4f3ee, #dcd8c8); box-shadow: 0 1px 3px #0008; }
-.vp-lentes button { font: 11px Tahoma, sans-serif; color: #000; padding: 2px 9px; border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; }
-.vp-lentes button:hover { border-color: #c9c6b4; background: #fff; }
-.vp-lentes button.on { border-color: #7d8ea6; background: #fff; box-shadow: inset 1px 1px 2px #0003; font-weight: bold; }
+.vp-lentes { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; padding: 2px; gap: 2px; border: 1px solid #2a4468; border-radius: 3px;
+  background: #08101ccc; box-shadow: 0 0 0 1px #00000080, 0 4px 14px #0008; backdrop-filter: blur(6px); }
+.scene3d .vp-lentes button { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #8fa6c6; padding: 3px 9px;
+  border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; }
+.scene3d .vp-lentes button u { text-decoration: none; color: #4f6a90; margin-right: 2px; }
+.scene3d .vp-lentes button:hover { color: #e6eef8; border-color: #2f4f7a; background: #12203a; }
+.scene3d .vp-lentes button.on { color: #3ef0c0; border-color: #3ef0c088; background: #0f2a2a; box-shadow: inset 0 0 10px #3ef0c022, 0 0 8px #3ef0c033; }
+.scene3d .vp-lentes button.on u { color: #3ef0c0; }
 .scene3d:focus { outline: none; }
 .l3d-nivel span { display: block; translate: -50% 0; text-align: right; }
 
@@ -311,14 +324,14 @@
 .fc-cad-pe { margin: auto 12px 10px; font: italic 11px Georgia, serif; color: #8a7d50; }
 
 /* ---------- viewport: opções novas e acabamento ---------- */
-.vp-opcoes .vp-sep { width: 1px; margin: 2px 3px; background: #b9b5a2; }
+.vp-opcoes .vp-sep { width: 1px; margin: 2px 3px; background: #2a4468; }
 .vp-opcoes button { min-width: 26px; }
-.vp-opcoes button:disabled { color: #9a9888; cursor: default; }
+.vp-opcoes button:disabled { color: #3b4d66; cursor: default; }
 .vp-opcoes button:disabled:hover { border-color: transparent; background: none; }
 .vp-qual { font-variant-numeric: tabular-nums; min-width: 44px !important; }
-.vp-qual.q-leve, .vp-qual.caiu { color: #8a5a00; }
+.vp-qual.q-leve, .vp-qual.caiu { color: #ffc65c; }
 .vp-qual.caiu { animation: vp-caiu 1.2s ease-out 2; }
-@keyframes vp-caiu { 30% { background: #ffe9a8; } }
+@keyframes vp-caiu { 30% { background: #4a3a10; } }
 /* a máquina selecionada respira (só CSS: o 3D não precisa redesenhar) */
 .l3d-node .lb { position: relative; }
 .l3d-node.sel .lb::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;

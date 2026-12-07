@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport3D } from '../cena/Viewport3D';
 import { LENTES, type Lente } from '../cena/modelo';
 import { lente, useLente } from '../cena/lente';
+import { Hud } from '../cena/Hud';
 import { useWorld, world } from '../world';
 import { ClusterView } from '../dimensoes/ClusterView';
 import { PlanosView } from '../dimensoes/PlanosView';
@@ -41,14 +42,15 @@ type LenteNs = (typeof LENTES_NS)[number]['id'];
 const LEGENDA: Record<Lente, string> = {
   fisico: 'rack com servidores   ·   switch no topo   ·   ● processo (LED)   ▭ porta em LISTEN (RJ45)   • conexão TCP',
   rede: 'L2 a bridge   ·   L3 um IP por máquina   ·   L4 as portas e quem ouve nelas   ·   • conexão TCP',
+  docker: 'vidro = container   ·   laje = Docker Engine (sua máquina)   ·   ▣ processo   ·   ◯ porta em LISTEN   ·   sj-net = bridge do Docker',
   k8s: 'Node = máquina   ·   Pod = programa rodando   ·   ◯ containerPort   ·   - - - control plane (Ato 2)',
 };
 
 // preferências do viewport, guardadas entre sessões
 type Qualidade = 'auto' | 'alta' | 'leve';
-type Prefs = { pixel: boolean; plano: boolean; girar: boolean; rotulos: boolean; brilho: boolean; qualidade: Qualidade; carrossel: boolean };
+type Prefs = { pixel: boolean; plano: boolean; girar: boolean; rotulos: boolean; brilho: boolean; qualidade: Qualidade; carrossel: boolean; hud: boolean };
 const PREFS = 'sj-vp2';
-const PADRAO: Prefs = { pixel: false, plano: false, girar: false, rotulos: true, brilho: true, qualidade: 'auto', carrossel: false };
+const PADRAO: Prefs = { pixel: false, plano: false, girar: false, rotulos: true, brilho: true, qualidade: 'auto', carrossel: false, hud: true };
 const lerPrefs = (): Prefs => {
   try { return { ...PADRAO, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }; } catch { return PADRAO; }
 };
@@ -78,6 +80,8 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   const lenteAtiva: LenteNs = livre(lenteNs) ? lenteNs : 'arvore';
   const naPlanos = dim.nivel === 'namespace' && lenteAtiva === 'planos';
   const [leveAuto, setLeveAuto] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const [ajuda, setAjuda] = useState(false);
   const mudar = (p: Partial<Prefs>) => setPrefs((x) => { const n = { ...x, ...p }; localStorage.setItem(PREFS, JSON.stringify(n)); return n; });
 
   // efeitos por cima do viewport inteiro: prod pegando fogo, o dia virando
@@ -101,6 +105,7 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
     vp.current = s;
     s.setLente(lente.get());
     s.onLeve = (on) => setLeveAuto(on);
+    s.onHover = setHover;
     const off = world.onEvent((e) => {
       s.onEvent(e);
       // o kubectl que olha recurso vira consulta: o viewport responde desenhando
@@ -147,8 +152,21 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
   const onKey = (e: React.KeyboardEvent) => {
     if (naK8s && e.key === 'Escape' && consultaAtual.get()) { consultaAtual.set(null); return; }
     if (naK8s) { if (e.key === 'Escape' || e.key === 'Backspace') dimensao.ir(dim.nivel === 'namespace' ? { nivel: 'cluster' } : { nivel: 'datacenter' }); return; }
+    if (ajuda && (e.key === 'Escape' || e.key === '?')) { setAjuda(false); return; }
     const x = LENTES.find((y) => y.tecla === e.key);
     if (x && (x.id !== 'k8s' || kube)) lente.set(x.id);
+    else if (e.key === 'Tab') {
+      // Tab anda pelas máquinas, na ordem do nome (a mesma do rack)
+      e.preventDefault();
+      const ids = snap.nodes.map((n) => n.name).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      if (!ids.length) return;
+      const i = selected ? ids.indexOf(selected) : -1;
+      const prox = ids[(i + (e.shiftKey ? -1 : 1) + ids.length) % ids.length];
+      onSelect(prox); vp.current?.focar(prox);
+    }
+    else if (e.key === 'Escape') vp.current?.mergulhar(null);
+    else if (e.key === '?') setAjuda(true);
+    else if (e.key === 'h') mudar({ hud: !prefs.hud });
     else if (e.key === 'p') mudar({ pixel: !prefs.pixel });
     else if (e.key === 'v') mudar({ plano: !prefs.plano });
     else if (e.key === 'r') mudar({ girar: !prefs.girar });
@@ -232,8 +250,12 @@ export function SceneView({ selected, onSelect }: { selected: string | null; onS
           <button className={`vp-qual q-${prefs.qualidade}${leveAuto ? ' caiu' : ''}`}
             title={prefs.qualidade === 'auto' ? (leveAuto ? 'Auto: a máquina estava sofrendo, troquei para o modo leve (clique: Alta)' : 'Auto: troca para o modo leve se os quadros ficarem lentos (clique: Alta)') : prefs.qualidade === 'alta' ? 'Alta: sempre com brilho e resolução cheia (clique: Leve)' : 'Leve: sem brilho e com menos pixels (clique: Auto)'}
             onClick={() => mudar({ qualidade: QUAL_PROX[prefs.qualidade] })}>{QUAL_NOME[prefs.qualidade]}{leveAuto && ' ↓'}</button>
+          <span className="vp-sep" />
+          <button className={prefs.hud ? 'on' : ''} aria-pressed={prefs.hud} title="HUD: status ao vivo, telemetria, eventos e o cartão da máquina (tecla H)" onClick={() => mudar({ hud: !prefs.hud })}>HUD</button>
+          <button className={ajuda ? 'on' : ''} aria-pressed={ajuda} title="Atalhos do viewport (tecla ?)" onClick={() => { if (!prefs.hud) mudar({ hud: true }); setAjuda(!ajuda); }}>?</button>
         </div>
       )}
+      {!naK8s && prefs.hud && <Hud lente={l} nodes={snap.nodes} hover={hover} selecionado={selected} ajuda={ajuda} onAjuda={setAjuda} trilha={!!kube} />}
       <div className="vp-legend">{naK8s && consulta ? `resposta do kubectl na tela   ·   Esc fecha   ·   ${LEGENDA_K8S}` : naK8s ? (naPlanos ? LEGENDA_PLANOS : LEGENDA_K8S) : LEGENDA[l]}</div>
     </div>
   );

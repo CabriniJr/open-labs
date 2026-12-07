@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeState } from '../world';
-import { BRIDGE, CONTROL_PLANE, GATEWAY, cenaDe, fioDe, podId, portaId } from './modelo';
-import { CARD, K8S, NIVEL, RACK, SERVIDOR, SWITCH_Y, caminho, layoutDe, rackId, reamostrar } from './layout';
+import { BRIDGE, CONTROL_PLANE, GATEWAY, MOTOR, cenaDe, fioDe, podId, portaId } from './modelo';
+import { CARD, DOCKER, K8S, NIVEL, RACK, SERVIDOR, SWITCH_Y, caminho, layoutDe, rackId, reamostrar } from './layout';
 
 const no = (name: string, ip: string, extra: Partial<NodeState> = {}): NodeState =>
   ({ name, ip, up: true, procs: [], listen: [], memMB: 10, memMaxMB: 256, ...extra });
@@ -40,7 +40,7 @@ describe('cenaDe', () => {
 describe('layoutDe', () => {
   const g = cenaDe(fase2);
 
-  const lentes = ['fisico', 'rede', 'k8s'] as const;
+  const lentes = ['fisico', 'rede', 'docker', 'k8s'] as const;
 
   it('dá posição para as mesmas peças em todas as lentes (é o que permite a passagem animada)', () => {
     const [f, ...outras] = lentes.map((l) => layoutDe(g, l));
@@ -57,6 +57,26 @@ describe('layoutDe', () => {
     expect(r.pos['node-1'][1]).toBe(NIVEL.l3);
     expect(r.pos[GATEWAY][1]).toBe(NIVEL.l3);
     expect(r.pos[portaId('node-1', 8080)][1]).toBe(NIVEL.l4);
+  });
+
+  it('no Docker, cada máquina é um container no engine, com os processos dentro e as portas no teto', () => {
+    const d = layoutDe(g, 'docker');
+    const ctr = d.pos['node-1'], proc = d.pos[podId('node-1', 183)], porta = d.pos[portaId('node-1', 8080)];
+    expect(ctr[1]).toBe(DOCKER.base);
+    expect(d.pos[MOTOR][1]).toBe(0); // a laje embaixo de todos
+    // a laje cobre todos os containers
+    for (const h of g.hosts) expect(Math.abs(d.pos[h.id][0] - d.pos[MOTOR][0])).toBeLessThan(d.motor / 2);
+    // o processo dentro do vidro, a porta acima do teto
+    expect(proc[1]).toBeGreaterThan(DOCKER.base); expect(proc[1]).toBeLessThan(DOCKER.base + DOCKER.alto);
+    expect(Math.abs(proc[0] - ctr[0])).toBeLessThan((DOCKER.passo - 0.6) / 2);
+    expect(porta[1]).toBeGreaterThan(DOCKER.base + DOCKER.alto);
+  });
+
+  it('a engine conta o que a máquina é: container, imagem, rede e CPU (com padrão se faltar)', () => {
+    const [h] = cenaDe([no('node-1', '10.77.0.11', { container: 'sj-node-1', imagem: 'sre-journey/node:latest', rede: 'sj-net', cpus: 0.5 })]).hosts;
+    expect([h.container, h.imagem, h.rede, h.cpus]).toEqual(['sj-node-1', 'sre-journey/node:latest', 'sj-net', 0.5]);
+    const [v] = cenaDe([no('web', '10.77.0.20')]).hosts;
+    expect([v.container, v.rede]).toEqual(['sj-web', 'sj-net']);
   });
 
   it('no Kubernetes, o Pod fica em cima do Node dele e a porta no Pod do processo dono', () => {

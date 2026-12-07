@@ -176,12 +176,15 @@ serviço sobe ([vídeo](../docs/jogo/demo/viewport-planos.mp4)).
 ![Planos com tráfego](../docs/jogo/demo/planos-trafego.png)
 ![Planos com o estoque fora](../docs/jogo/demo/planos-erro.png)
 
-**Lentes do datacenter**: a mesma fase no Físico, na Rede e no Kubernetes,
-e a vista chapada (2D)
+**Lentes do datacenter**: a mesma fase no Físico, na Rede, no Docker e no
+Kubernetes, e a vista chapada (2D). Por cima, o HUD: status ao vivo,
+telemetria, feed de eventos e o cartão da máquina sob o mouse
 ([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
 
 ![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
 ![Lente Rede](../docs/jogo/demo/viewport-rede.png)
+![Lente Docker com o HUD](../docs/jogo/demo/viewport-docker.png)
+![Atalhos do viewport](../docs/jogo/demo/viewport-atalhos.png)
 ![Lente Kubernetes](../docs/jogo/demo/viewport-k8s.png)
 ![Vista 2D](../docs/jogo/demo/viewport-2d.png)
 
@@ -234,19 +237,25 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   redimensionáveis. Nas fases com mais de uma máquina, só a primeira começa
   com aba: as outras você alcança como no trabalho, com `ssh node-2` de dentro
   dela, e na primeira entrada a aba abre (o jogo lembra, por usuário).
-- **Viewport com lentes** (barra no canto, teclas 1, 2 e 3): o mesmo mundo em
-  três níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
+- **Viewport com lentes** (barra no canto, teclas 1 a 4): o mesmo mundo em
+  quatro níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
   outra. **Físico**, no padrão de datacenter: servidores empilhados no rack
   (seis por rack), LED por processo e RJ45 por porta em LISTEN na frente,
   switch top-of-rack (a bridge) no topo, cabos pela lateral e, entre racks,
   pela bandeja. **Rede**: a altura é a camada (L2 a bridge, L3 um card por
-  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Kubernetes**: a
+  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Docker**: o que
+  cada servidor é de verdade aqui — um container (caixa de vidro) na laje do
+  Docker Engine da sua máquina, com os processos dentro, as portas no teto e a
+  `sj-net` na frente; a etiqueta traz container, imagem, IP, CPU e RAM.
+  **Kubernetes**: a
   vista do `kubectl` — cada máquina é um Node, cada programa (menos o shell)
   um Pod em cima dele, a porta vira `containerPort`, embaixo a rede dos Pods
   e, tracejado, o lugar do control plane que você monta no Ato 3. No canto
   direito: **2D** (tecla V, câmera ortográfica de frente) e **Pixel** (tecla
   P, desenha em 1/3 da resolução e amplia sem suavizar: mais leve, não mais
-  pesado). Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
+  pesado). **HUD** (tecla H): moldura, status ao vivo, telemetria, feed de
+  eventos e o cartão da máquina sob o mouse; duplo clique chega perto, Tab
+  anda pelas máquinas, Esc volta, `?` mostra os atalhos. Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
   [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 - **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
@@ -368,7 +377,7 @@ objetivos:
     check: { tipo: porta, no: node-1, porta: 8080 }
 dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
-viewport: rede            # lente com que a fase abre: fisico (padrão), rede ou k8s
+viewport: rede            # lente com que a fase abre: fisico (padrão), rede, docker ou k8s
 conclusao: '...'
 desbloqueia: '...'
 mentor:                   # o que o Marcão diz (tudo opcional)

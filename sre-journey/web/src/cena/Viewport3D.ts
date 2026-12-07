@@ -22,8 +22,8 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { Ev, NodeState } from '../world';
-import { BRIDGE, CONTROL_PLANE, GATEWAY, LENTES, cenaDe, fioDe, portaId, type Grafo, type Host, type Lente, type Pod, type Porta } from './modelo';
-import { CARD, K8S, NIVEL, RACK, SERVIDOR, caminho, layoutDe, lerp3, rackId, type Layout, type V3 } from './layout';
+import { BRIDGE, CONTROL_PLANE, GATEWAY, LENTES, MOTOR, cenaDe, fioDe, portaId, type Grafo, type Host, type Lente, type Pod, type Porta } from './modelo';
+import { CARD, DOCKER, K8S, NIVEL, RACK, SERVIDOR, caminho, layoutDe, lerp3, rackId, type Layout, type V3 } from './layout';
 import { icone } from './icones';
 
 // tons por sentido (os mesmos nomes do catálogo do OpenLabs)
@@ -42,8 +42,8 @@ function html(el: HTMLElement & { _h?: string }, s: string) { if (el._h !== s) {
 const ORTO_Z = 20; // distância da câmera chapada (dentro do maxDistance)
 
 type Peso = Record<Lente, number>;
-const um = (l: Lente): Peso => ({ fisico: l === 'fisico' ? 1 : 0, rede: l === 'rede' ? 1 : 0, k8s: l === 'k8s' ? 1 : 0 });
 const IDS = LENTES.map((l) => l.id);
+const um = (l: Lente): Peso => Object.fromEntries(IDS.map((x) => [x, x === l ? 1 : 0])) as Peso;
 
 type Label = { obj: CSS2DObject; el: HTMLDivElement };
 type Ent = {
@@ -51,7 +51,7 @@ type Ent = {
   /** a forma física achata (o servidor) em vez de encolher por igual */
   achata?: boolean;
   label?: Label; labelOff?: Partial<Record<Lente, V3>>;
-  outline?: LineMaterial; alvo?: Partial<Record<Lente, THREE.Mesh>>;
+  outline?: LineMaterial[]; alvo?: Partial<Record<Lente, THREE.Mesh>>;
 };
 type HostEnt = Ent & { leds: THREE.Group; chips: THREE.Group; procsKey: string; status: THREE.MeshBasicMaterial };
 type Fio = { id: string; line: Line2; geo: LineGeometry; mat: LineMaterial; pts: V3[] };
@@ -81,6 +81,7 @@ export class Viewport3D {
   private bridge!: Ent & { luzes: THREE.Group; bus: THREE.Group[] };
   private gateway!: Ent;
   private cp!: Ent;
+  private motor!: Ent & { laje: THREE.Group };
   private guias!: { g: THREE.Group; mats: LineMaterial[]; els: HTMLElement[] };
   private grid!: THREE.GridHelper;
   private chao!: THREE.MeshLambertMaterial;
@@ -106,6 +107,10 @@ export class Viewport3D {
   private quadros: number[] = [];   // intervalos entre quadros seguidos, para o modo leve automático
   private ultimoQuadro = 0;
   onSelect: (node: string) => void = () => {};
+  /** a máquina sob o mouse (o HUD mostra o cartão dela) */
+  onHover: (node: string | null) => void = () => {};
+  private io: IntersectionObserver;
+  private visivel = true;
   /** avisa a interface quando o modo leve ligou sozinho */
   onLeve: (on: boolean) => void = () => {};
 
@@ -140,6 +145,7 @@ export class Viewport3D {
     this.bridge = this.montarBridge();
     this.gateway = this.montarGateway();
     this.cp = this.montarControlPlane();
+    this.motor = this.montarMotor();
 
     this.composer = new EffectComposer(this.renderer);
     this.passNormal = new RenderPass(this.scene, this.persp);
@@ -153,6 +159,14 @@ export class Viewport3D {
     this.ro.observe(host);
     this.renderer.domElement.addEventListener('pointermove', this.onMove);
     this.renderer.domElement.addEventListener('click', this.onClick);
+    this.renderer.domElement.addEventListener('dblclick', this.onDbl);
+    this.renderer.domElement.addEventListener('pointerleave', this.onLeave);
+    // fora da tela (janela minimizada, aba escondida, rolado para longe): não desenha nada
+    this.io = new IntersectionObserver(([e]) => {
+      this.visivel = !!e?.isIntersecting;
+      if (this.visivel && !this.raf) { this.dirty = true; this.loop(); }
+    });
+    this.io.observe(host);
     this.resize();
     this.irPara(this.layout, true);
     this.loop();
@@ -190,6 +204,16 @@ export class Viewport3D {
     const l = new LineSegments2(geo, mat); l.computeLineDistances();
     return l;
   }
+  /** Container na lente Docker: caixa de vidro (dá para ver os processos dentro). */
+  private vidro(w: number, h: number, d: number, tom: number) {
+    const g = new THREE.Group();
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: tom, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide }));
+    g.add(mesh);
+    const mat = this.linhaMat(tom, 2.2);
+    g.add(new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(geo)), mat));
+    return { g, mesh, mat };
+  }
   private plaquinha(w: number, h: number, cor: number, z: number, x = 0, y = 0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: cor }));
     m.position.set(x, y, z);
@@ -203,8 +227,8 @@ export class Viewport3D {
   }
   private ent(id: string, cls?: string, off?: Partial<Record<Lente, V3>>): Ent {
     const g = new THREE.Group();
-    const forma = { fisico: new THREE.Group(), rede: new THREE.Group(), k8s: new THREE.Group() };
-    g.add(forma.fisico, forma.rede, forma.k8s); g.userData.node = id;
+    const forma = Object.fromEntries(IDS.map((l) => [l, new THREE.Group()])) as Record<Lente, THREE.Group>;
+    g.add(...Object.values(forma)); g.userData.node = id;
     this.scene.add(g);
     const e: Ent = { id, g, forma };
     if (cls) { e.label = this.label(cls); e.labelOff = off; g.add(e.label.obj); }
@@ -238,7 +262,7 @@ export class Viewport3D {
   }
 
   private montarBridge() {
-    const e = this.ent(BRIDGE, 'bridge', { fisico: [-RACK.w / 2 - 0.25, 0, 0.3], rede: [0, -0.42, 0], k8s: [0, -0.3, 0.2] }) as Ent & { luzes: THREE.Group; bus: THREE.Group[] };
+    const e = this.ent(BRIDGE, 'bridge', { fisico: [-RACK.w / 2 - 0.25, 0, 0.3], rede: [0, -0.42, 0], docker: [0, -0.3, 0.25], k8s: [0, -0.3, 0.2] }) as Ent & { luzes: THREE.Group; bus: THREE.Group[] };
     // físico: o switch 1U no topo do rack, com uma luz de link por cabo
     const sw = this.caixa(RACK.w - 0.14, 0.2, SERVIDOR.d + 0.1, TOM.conduit, 0x0f182b);
     e.forma.fisico.add(sw.g);
@@ -246,7 +270,7 @@ export class Viewport3D {
     e.luzes = new THREE.Group(); e.forma.fisico.add(e.luzes);
     // rede e kubernetes: o barramento (a bridge; no cluster, a rede dos Pods)
     e.bus = [];
-    for (const l of ['rede', 'k8s'] as const) {
+    for (const l of ['rede', 'docker', 'k8s'] as const) {
       const bus = this.caixa(1, l === 'rede' ? 0.16 : 0.1, l === 'rede' ? 0.16 : 0.5, TOM.conduit, 0x1a2c4a, 2.6);
       e.forma[l].add(bus.g); e.bus.push(bus.g);
     }
@@ -254,11 +278,11 @@ export class Viewport3D {
   }
 
   private montarGateway() {
-    const e = this.ent(GATEWAY, 'gw', { fisico: [0, 2.3, 0], rede: [0, 0, 0], k8s: [0, 0, 0] });
+    const e = this.ent(GATEWAY, 'gw', { fisico: [0, 2.3, 0], rede: [0, 0, 0], docker: [0, 0, 0], k8s: [0, 0, 0] });
     const pe = this.caixa(0.2, 0.7, 0.2, TOM.muted); pe.g.position.y = 0.35; e.forma.fisico.add(pe.g);
     const tela = this.caixa(1.6, 1.05, 0.12, TOM.gateway, 0x0d1a30); tela.g.position.y = 1.2; e.forma.fisico.add(tela.g);
     e.forma.fisico.add(this.plaquinha(1.4, 0.85, 0x1b3d70, 0.07, 0, 1.2));
-    for (const l of ['rede', 'k8s'] as const) {
+    for (const l of ['rede', 'docker', 'k8s'] as const) {
       const card = this.caixa(l === 'rede' ? CARD : 2.2, 0.9, 0.16, TOM.gateway, 0x182540, 2.4); e.forma[l].add(card.g);
       const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.forma[l].add(nic.g);
     }
@@ -271,6 +295,20 @@ export class Viewport3D {
     e.forma.k8s.add(this.tracejada(2.0, 0.24, 1.7, TOM.controller));
     for (let i = 0; i < 3; i++) { const p = this.tracejada(0.5, 0.5, 0.5, TOM.controller); p.position.set(-0.6 + i * 0.6, 0.4, 0); e.forma.k8s.add(p); }
     html(e.label!.el, `${icone('controle')}<b>control plane</b><br/><small>apiserver · etcd · scheduler<br/>você monta no Ato 2</small>`);
+    return e;
+  }
+
+  /** Só no Docker: a laje do Docker Engine, onde todos os containers ficam.
+   *  É a sua máquina: os "servidores" do jogo moram todos nela. */
+  private montarMotor() {
+    const e = this.ent(MOTOR, 'motor', { docker: [0, 0.1, 1.1] }) as Ent & { laje: THREE.Group };
+    e.laje = new THREE.Group();
+    const laje = this.caixa(1, 0.2, DOCKER.fundo + 0.5, TOM.conduit, 0x0e1a30, 2.2);
+    laje.g.position.y = DOCKER.laje; e.laje.add(laje.g);
+    // a faixa da frente, com as luzes do daemon
+    e.laje.add(this.plaquinha(0.96, 0.06, 0x16345e, (DOCKER.fundo + 0.5) / 2 + 0.003, 0, DOCKER.laje));
+    e.forma.docker.add(e.laje);
+    html(e.label!.el, `${icone('motor')}<b>Docker Engine</b> <small>· dockerd · a sua máquina</small>`);
     return e;
   }
 
@@ -291,12 +329,12 @@ export class Viewport3D {
   }
 
   private montarHost(h: Host): HostEnt {
-    const e = this.ent(h.id, 'node', { fisico: [-RACK.w / 2 - 0.2, 0, 0.4], rede: [0, 0.02, 0], k8s: [0, -0.02, 0.95] }) as HostEnt;
+    const e = this.ent(h.id, 'node', { fisico: [-RACK.w / 2 - 0.2, 0, 0.4], rede: [0, 0.02, 0], docker: [0, DOCKER.alto * 0.86, DOCKER.fundo / 2], k8s: [0, -0.02, 0.95] }) as HostEnt;
     e.achata = true;
     e.alvo = {};
     // físico: o servidor 2U, com LED de status, um LED por processo e grade de ventilação
     const srv = this.caixa(SERVIDOR.w, SERVIDOR.h, SERVIDOR.d, TOM.container);
-    srv.mesh.userData.node = h.id; e.alvo.fisico = srv.mesh; e.outline = srv.mat;
+    srv.mesh.userData.node = h.id; e.alvo.fisico = srv.mesh; e.outline = [srv.mat];
     e.forma.fisico.add(srv.g);
     const fz = SERVIDOR.d / 2 + 0.003;
     e.forma.fisico.add(this.plaquinha(SERVIDOR.w - 0.1, SERVIDOR.h - 0.08, 0x0c1424, fz));
@@ -307,29 +345,40 @@ export class Viewport3D {
     e.leds = new THREE.Group(); e.forma.fisico.add(e.leds);
     // rede: o card do IP, com a placa de rede embaixo (de onde sai o fio)
     const card = this.caixa(CARD, 0.9, 0.16, TOM.container, 0x182540, 2.4);
-    card.mesh.userData.node = h.id; e.alvo.rede = card.mesh; e.forma.rede.add(card.g);
+    card.mesh.userData.node = h.id; e.alvo.rede = card.mesh; e.forma.rede.add(card.g); e.outline.push(card.mat);
     const nic = this.caixa(0.5, 0.16, 0.18, TOM.conduit, 0x111b2f); nic.g.position.y = -0.42; e.forma.rede.add(nic.g);
     e.chips = new THREE.Group(); e.forma.rede.add(e.chips);
     // kubernetes: o Node é a base onde os Pods ficam, com o kubelet na frente
     const node = this.caixa(K8S.passo - 0.6, 0.24, 1.7, TOM.container, 0x182540, 2.4);
-    node.mesh.userData.node = h.id; e.alvo.k8s = node.mesh; e.forma.k8s.add(node.g);
+    node.mesh.userData.node = h.id; e.alvo.k8s = node.mesh; e.forma.k8s.add(node.g); e.outline.push(node.mat);
     const kubelet = this.caixa(0.42, 0.14, 0.14, TOM.controller, 0x2a2410, 1.6); kubelet.g.position.set(-(K8S.passo - 0.6) / 2 + 0.4, 0, 0.86); e.forma.k8s.add(kubelet.g);
+    // docker: o container é uma caixa de vidro com tampa; os processos ficam dentro
+    const W = DOCKER.passo - 0.6;
+    const ctr = this.vidro(W, DOCKER.alto, DOCKER.fundo, TOM.container);
+    ctr.g.position.y = DOCKER.alto / 2; ctr.mesh.userData.node = h.id;
+    e.alvo.docker = ctr.mesh; e.forma.docker.add(ctr.g); e.outline.push(ctr.mat);
+    const tampa = this.caixa(W, 0.05, DOCKER.fundo, TOM.container, 0x182540, 1.4); tampa.g.position.y = DOCKER.alto; e.forma.docker.add(tampa.g);
+    const piso = this.caixa(W, 0.04, DOCKER.fundo, TOM.conduit, 0x101a2c, 1.2); piso.g.position.y = 0.02; e.forma.docker.add(piso.g);
+    // a placa de rede virtual (veth) na frente, de onde sai o fio para a sj-net
+    const veth = this.caixa(0.36, 0.12, 0.08, TOM.conduit, 0x111b2f, 1.4); veth.g.position.set(0, 0.12, DOCKER.fundo / 2); e.forma.docker.add(veth.g);
     e.procsKey = '';
     return e;
   }
 
   private montarPod(p: Pod): Ent {
-    const e = this.ent(p.id, 'pod', { k8s: [0, 0.48, 0] });
+    const e = this.ent(p.id, 'pod', { docker: [0, -0.36, 0.35], k8s: [0, 0.48, 0] });
     e.g.userData.node = p.host;
     // o Pod é uma caixa com o container dentro: o programa de verdade
     e.forma.k8s.add(this.tracejada(0.84, 0.66, 0.84, TOM.processor));
     const ctr = this.caixa(0.56, 0.42, 0.56, TOM.processor, 0x0f2a28, 2); e.forma.k8s.add(ctr.g);
-    html(e.label!.el, `${icone('pod')}pod <b>${p.nome}</b>`);
+    // docker: o processo, um chip sólido dentro do vidro
+    const chip = this.caixa(0.46, 0.38, 0.46, TOM.processor, 0x0f2a28, 1.8); e.forma.docker.add(chip.g);
+    html(e.label!.el, `<span class="so-k8s">${icone('pod')}pod <b>${p.nome}</b></span><span class="so-docker">${icone('processo')}<b>${p.nome}</b> <small>pid ${p.pid}</small></span>`);
     return e;
   }
 
   private montarPorta(p: Porta): Ent {
-    const e = this.ent(p.id, 'port', { fisico: [0, 0.2, 0], rede: [0, 0.42, 0], k8s: [0, 0.3, 0] });
+    const e = this.ent(p.id, 'port', { fisico: [0, 0.2, 0], rede: [0, 0.42, 0], docker: [0, 0.3, 0], k8s: [0, 0.3, 0] });
     e.g.userData.node = p.host;
     // físico: o RJ45 na frente do servidor, com o LED de link
     const jack = this.caixa(0.14, 0.11, 0.04, TOM.processor, 0x05080e, 1.4); e.forma.fisico.add(jack.g);
@@ -349,6 +398,12 @@ export class Viewport3D {
     const hk = K8S.porta - K8S.pod - 0.33 - 0.13;
     const haste2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, Math.max(0.05, hk), 6), new THREE.MeshBasicMaterial({ color: cor }));
     haste2.position.y = -hk / 2 - 0.13; e.forma.k8s.add(haste2);
+    // docker: a porta no teto do container, onde o -p publica
+    const anel3 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: cor }));
+    e.forma.docker.add(anel3);
+    const hd = DOCKER.porta - DOCKER.base - DOCKER.alto - 0.15;
+    const haste3 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, Math.max(0.05, hd), 6), new THREE.MeshBasicMaterial({ color: cor }));
+    haste3.position.y = -hd / 2 - 0.15; e.forma.docker.add(haste3);
     // nasce com um pulo: porta nova é notícia
     e.g.scale.setScalar(0.01);
     this.animar(700, (k) => e.g.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.6 - (1 - k) * (1 - k) * 0.99)));
@@ -395,12 +450,13 @@ export class Viewport3D {
         if (!pe) { pe = this.montarPorta(p); this.portas.set(p.id, pe); }
         html(pe.label!.el, `<span class="so-fisico">:${p.port}</span>` +
           `<span class="so-rede">${icone('porta')}:${p.port}${p.proc ? ` <em>${icone('processo')}${p.proc}</em>` : ''}</span>` +
+          `<span class="so-docker">${icone('porta')}<b>${p.port}</b>/tcp${p.proc ? ` <em>${p.proc}</em>` : ''}</span>` +
           `<span class="so-k8s">containerPort <b>${p.port}</b></span>`);
       }
     }
     for (const f of g.fios) if (!this.fios.has(f.id)) this.fios.set(f.id, this.montarFio(f.id));
-    html(this.bridge.label!.el, `${icone('bridge')}<b>br0</b><span class="so-fisico"> switch</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span><span class="so-k8s"> · rede dos Pods (CNI) · ${g.bridge.rede}</span>`);
-    html(this.gateway.label!.el, `${icone('gateway')}<span class="so-fisico">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span><span class="so-k8s"><b>você</b><br/><small>kubectl · navegador</small></span>`);
+    html(this.bridge.label!.el, `${icone('bridge')}<b>br0</b><span class="so-fisico"> switch</span><span class="so-rede"> · ${g.bridge.rede} · bridge (L2)</span><span class="so-docker"> · rede <b>${g.hosts[0]?.rede ?? 'sj-net'}</b> · bridge do Docker · ${g.bridge.rede}</span><span class="so-k8s"> · rede dos Pods (CNI) · ${g.bridge.rede}</span>`);
+    html(this.gateway.label!.el, `${icone('gateway')}<span class="so-fisico">navegador · sua máquina</span><span class="so-rede"><b>sua máquina</b><br/><small>gateway ${g.gateway.ip}</small></span><span class="so-docker"><b>você</b><br/><small>docker CLI · navegador</small></span><span class="so-k8s"><b>você</b><br/><small>kubectl · navegador</small></span>`);
     this.sincLuzes();
 
     // mudou a forma do mundo (máquina, porta ou Pod novo)? reorganiza, animando
@@ -416,7 +472,10 @@ export class Viewport3D {
     const frac = h.memMaxMB ? Math.min(1, h.memMB / h.memMaxMB) : 0;
     const nomes = h.procs.map((p) => p.name).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
     html(e.label!.el, `<div class="lb">` +
-      `<div class="nm">${icone('host')}${h.id}<span class="so-k8s tipo"> Node</span></div>` +
+      `<div class="nm">${icone('host')}${h.id}<span class="so-k8s tipo"> Node</span><span class="so-docker tipo"> container</span></div>` +
+      `<div class="so-docker ctn">${h.container}${h.imagem ? ` · <i>${h.imagem.replace(/^.*\//, '')}</i>` : ''}</div>` +
+      `<div class="so-docker nic"><b>${h.ip}</b> · ${h.cpus ? `${h.cpus} CPU · ` : ''}${h.memMB}/${h.memMaxMB} MB</div>` +
+      `<div class="so-docker membar${frac > 0.8 ? ' hot' : ''}"><i style="width:${Math.max(2, frac * 100)}%"></i></div>` +
       `<div class="so-fisico ip">${h.ip}</div><div class="so-fisico pr">${nomes}</div>` +
       `<div class="so-fisico membar${frac > 0.8 ? ' hot' : ''}" title="RAM ${h.memMB} / ${h.memMaxMB} MB"><i style="width:${Math.max(2, frac * 100)}%"></i></div>` +
       `<div class="so-rede nic">eth0 · <b>${h.ip}</b>/24</div>` +
@@ -463,13 +522,13 @@ export class Viewport3D {
 
   /** Mergulho: a câmera voa para dentro da máquina (a do cluster, quando o
    *  kubectl escolhe o contexto). null volta para o enquadramento da lente. */
-  mergulhar(id: string | null) {
+  mergulhar(id: string | null, longe = 1.6) {
     if (!id) { this.irPara(this.layout, false, true); return; }
     const p = this.layout.pos[id];
     if (!p) return;
     const camDe = this.persp.position.clone(), alvoDe = this.controls.target.clone();
-    const alvo = new THREE.Vector3(p[0], p[1], p[2]);
-    const cam = alvo.clone().add(new THREE.Vector3(0.25, 0.35, 1.6));
+    const alvo = new THREE.Vector3(p[0], p[1] + (longe > 2 ? 0.5 : 0), p[2]);
+    const cam = alvo.clone().add(new THREE.Vector3(0.25, 0.35, 1.6).multiplyScalar(longe / 1.6));
     const mhDe = this.meiaAltura, ortoDe = this.orto.position.clone();
     this.tween = {
       t0: performance.now(), dur: 800, step: (k0) => {
@@ -477,7 +536,7 @@ export class Viewport3D {
         this.controls.target.lerpVectors(alvoDe, alvo, k);
         if (this.plano) {
           this.orto.position.lerpVectors(ortoDe, alvo.clone().setZ(alvo.z + ORTO_Z), k);
-          this.meiaAltura = mhDe + (0.5 - mhDe) * k; this.meiaLargura = this.meiaAltura; this.ajustarOrto();
+          this.meiaAltura = mhDe + ((longe > 2 ? 1.8 : 0.5) - mhDe) * k; this.meiaLargura = this.meiaAltura; this.ajustarOrto();
         } else this.persp.position.lerpVectors(camDe, cam, k);
       },
     };
@@ -579,7 +638,7 @@ export class Viewport3D {
 
   /** Leva todas as peças, fios, forma e câmera até o layout novo. */
   private irPara(alvo: Layout, instantaneo: boolean, moverCamera = instantaneo) {
-    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp];
+    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp, this.motor];
     const de = new Map(ents.map((e) => [e.id, [e.g.position.x, e.g.position.y, e.g.position.z] as V3]));
     const novos = new Set(ents.filter((e) => this.layout.pos[e.id] === undefined && !instantaneo).map((e) => e.id));
     const fiosDe = new Map([...this.fios.values()].map((f) => [f.id, f.pts.length ? f.pts : alvo.rotas[f.id]]));
@@ -591,6 +650,9 @@ export class Viewport3D {
     const mhDe = this.meiaAltura, mhPara = alvo.plano.meiaAltura;
     const mlDe = this.meiaLargura, mlPara = alvo.plano.meiaLargura;
     const barDe = this.bridge.bus.map((b) => b.scale.x), barPara = Math.max(1, alvo.barramento);
+    const lajeDe = this.motor.laje.scale.x, lajePara = Math.max(1, alvo.motor || lajeDe);
+    // o nome do engine fica na ponta esquerda da laje, longe do nome da rede
+    if (alvo.lente === 'docker') this.motor.labelOff = { docker: [-alvo.motor / 2 + 1.5, 0.1, (DOCKER.fundo + 0.5) / 2] };
     // os nomes das camadas ficam à esquerda do barramento, fora das peças
     if (alvo.lente === 'rede') {
       const x0 = alvo.pos[BRIDGE][0] - alvo.barramento / 2 - 0.7;
@@ -616,6 +678,7 @@ export class Viewport3D {
       for (const l of IDS) pk[l] = p0[l] + (p1[l] - p0[l]) * k;
       this.aplicarForma(pk);
       this.bridge.bus.forEach((b, i) => (b.scale.x = barDe[i] + (barPara - barDe[i]) * k));
+      this.motor.laje.scale.x = lajeDe + (lajePara - lajeDe) * k;
       if (moverCamera) {
         this.controls.target.lerpVectors(alvoDe, alvoPara, k);
         if (this.plano) { this.orto.position.lerpVectors(ortoDe, ortoPara, k); this.meiaAltura = mhDe + (mhPara - mhDe) * k; this.meiaLargura = mlDe + (mlPara - mlDe) * k; this.ajustarOrto(); }
@@ -635,7 +698,7 @@ export class Viewport3D {
   /** Cada forma aparece com o peso da sua lente; no meio, elas se trocam. */
   private aplicarForma(p: Peso) {
     this.peso = p;
-    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp];
+    const ents: Ent[] = [...this.hosts.values(), ...this.portas.values(), ...this.pods.values(), ...this.racks.values(), this.bridge, this.gateway, this.cp, this.motor];
     for (const e of ents) {
       let lx = 0, ly = 0, lz = 0, vis = 0;
       for (const l of IDS) {
@@ -657,7 +720,7 @@ export class Viewport3D {
     this.guias.mats.forEach((mt) => (mt.opacity = 0.7 * m));
     this.guias.els.forEach((el) => (el.style.opacity = String(m)));
     this.guias.g.visible = m > EPS;
-    const cls = `labels3d lente-${this.dominante}`;
+    const cls = `labels3d lente-${this.dominante}${this.selected && this.hosts.has(this.selected) ? ' foco' : ''}`;
     if (this.labels.domElement.className !== cls) this.labels.domElement.className = cls;
     this.dirty = true;
   }
@@ -785,9 +848,13 @@ export class Viewport3D {
   setSelected(node: string | null) {
     this.selected = node;
     for (const e of this.hosts.values()) {
-      e.outline!.color.setHex(e.id === node ? TOM.live : e.id === this.hover ? 0x9cc3ff : TOM.container);
+      const cor = e.id === node ? TOM.live : e.id === this.hover ? 0x9cc3ff : TOM.container;
+      e.outline!.forEach((m) => m.color.setHex(cor));
       e.label!.el.classList.toggle('sel', e.id === node);
     }
+    // o resto apaga um pouco: o olho vai para a máquina escolhida e o que é dela
+    for (const m of [this.portas, this.pods]) for (const e of m.values()) e.label?.el.classList.toggle('sel', e.g.userData.node === node);
+    this.labels.domElement.classList.toggle('foco', !!node && this.hosts.has(node));
     this.dirty = true;
   }
 
@@ -798,6 +865,7 @@ export class Viewport3D {
   }
 
   private loop = () => {
+    if (!this.visivel) { this.raf = 0; return; }
     this.raf = requestAnimationFrame(this.loop);
     const moving = this.controls.update();
     const now = performance.now();
@@ -859,9 +927,14 @@ export class Viewport3D {
   }
   private onMove = (ev: PointerEvent) => {
     const h = this.pick(ev);
-    if (h !== this.hover) { this.hover = h; this.renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; this.setSelected(this.selected); }
+    if (h !== this.hover) { this.hover = h; this.renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; this.setSelected(this.selected); this.onHover(h); }
   };
   private onClick = (ev: MouseEvent) => { const h = this.pick(ev); if (h) this.onSelect(h); };
+  // duplo clique: a câmera vai até a máquina
+  private onDbl = (ev: MouseEvent) => { const h = this.pick(ev); if (h) { this.onSelect(h); this.focar(h); } };
+  /** Chega perto de uma máquina sem entrar nela (duplo clique, Tab). */
+  focar(id: string) { this.mergulhar(id, 5.2); }
+  private onLeave = () => { if (this.hover) { this.hover = null; this.onHover(null); this.setSelected(this.selected); } };
 
   // no OLED o fundo do mundo é preto puro (o pixel apaga); nos outros, o azul-noite
   private semTema = () => {};
@@ -875,6 +948,7 @@ export class Viewport3D {
     this.semTema();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.io.disconnect();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

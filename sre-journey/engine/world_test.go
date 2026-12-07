@@ -108,3 +108,11 @@ LISTEN 0 128 0.0.0.0:22 0.0.0.0:*`
 		t.Fatalf("parseSockets = %+v", got)
 	}
 }
+
+func TestEstadoInicialDizQueEContainer(t *testing.T) {
+	ln := LevelNode{Nome: "node-1", IP: "10.77.0.11"}
+	st := estadoInicial(ln, NodeSpec{Name: "node-1", Image: "sre-journey/node:0.3", Network: netName, CPUs: 1})
+	if st.Container != "sj-node-1" || st.Imagem != "sre-journey/node:0.3" || st.Rede != "sj-net" || st.CPUs != 1 || st.IP != "10.77.0.11" {
+		t.Fatalf("estado inicial: %+v", st)
+	}
+}
