@@ -387,3 +387,38 @@
 }
 .k8s-vista :is(.cs-cab, .cs-faixa, .cr-dica) code { background: none; border: 0; padding: 0; font-family: var(--mono, monospace); font-size: 12.5px; color: #e6eef8; }
 .k8s-vista .cr-dica code { font-size: 10.5px; color: #8fb4e8; }
+
+/* ---------- o pedido do kubectl: sua máquina → apiserver → etcd ---------- */
+.chip.recebe rect { animation: k8s-chip-recebe 1.4s ease-out 1; }
+.chip.grava rect { animation: k8s-chip-grava 1.4s ease-out .9s 1 both; }
+@keyframes k8s-chip-recebe { 0%, 30% { stroke: var(--k-progressing); stroke-width: 3; filter: drop-shadow(0 0 10px var(--k-progressing)); } 100% {} }
+@keyframes k8s-chip-grava { 0%, 30% { stroke: var(--k-healthy); stroke-width: 3; filter: drop-shadow(0 0 10px var(--k-healthy)); } 100% {} }
+.k8s-pedido { position: absolute; left: 10px; bottom: 10px; z-index: 3; pointer-events: none; max-width: min(620px, calc(100% - 20px));
+  padding: 8px 12px 9px; border: 1px solid #1d3150; border-radius: 10px; background: color-mix(in oklab, #07101f 88%, transparent);
+  color: #cfe0ff; font: 12px/1.35 "DejaVu Sans Mono", ui-monospace, monospace; box-shadow: 0 6px 22px #0009;
+  animation: k8s-pedido-entra .25s ease-out both, k8s-pedido-sai .5s ease-in 3.7s forwards; }
+.k8s-pedido.observa { animation: k8s-pedido-entra .25s ease-out both, k8s-pedido-sai .5s ease-in 5.5s forwards; }
+@keyframes k8s-pedido-entra { from { opacity: 0; translate: 0 8px; } }
+@keyframes k8s-pedido-sai { to { opacity: 0; translate: 0 6px; } }
+.kp-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kp-linha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6efff; }
+.kp-metodo { flex: none; padding: 1px 7px; border-radius: 4px; font-weight: 700; letter-spacing: .04em; color: #061019; background: var(--k-progressing); }
+.kp-metodo.m-post, .kp-metodo.m-put, .kp-metodo.m-patch { background: var(--k-healthy); }
+.kp-metodo.m-delete { background: var(--k-degraded); }
+.kp-trilha { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.kp-no { display: inline-flex; flex-direction: column; flex: none; padding: 3px 8px; border: 1px solid #2a4266; border-radius: 6px; background: #0b1a30; color: #e6efff; }
+.kp-no small { color: #8ea6c8; font-size: 10px; }
+.kp-no.api { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 5px; border-color: var(--k-progressing); }
+.kp-no.api small { flex-basis: 100%; }
+.kp-no.etcd { border-color: var(--k-healthy); opacity: 0; animation: k8s-pedido-entra .3s ease-out 1s forwards; }
+.kp-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.kp-fio { position: relative; flex: 1; min-width: 46px; height: 2px; background: #22385a; border-radius: 2px; }
+.kp-fio i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--k-progressing); box-shadow: 0 0 8px var(--k-progressing);
+  animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards; }
+.k8s-pedido.le .kp-fio i { animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards, k8s-fio-volta .8s cubic-bezier(.4, 0, .2, 1) .9s forwards; }
+.k8s-pedido.observa .kp-fio i { animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards, k8s-fio-volta .8s cubic-bezier(.4, 0, .2, 1) .9s infinite alternate; }
+.kp-fio.f2 i { background: var(--k-healthy); box-shadow: 0 0 8px var(--k-healthy); opacity: 0; animation: k8s-fio-vai .7s cubic-bezier(.4, 0, .2, 1) .9s forwards; }
+@keyframes k8s-fio-vai { from { left: 0; opacity: 1; } to { left: calc(100% - 8px); opacity: 1; } }
+@keyframes k8s-fio-volta { from { left: calc(100% - 8px); background: var(--k-healthy); } to { left: 0; background: var(--k-healthy); } }
+.kp-nota { margin-top: 6px; color: #8ea6c8; font: 11px system-ui, sans-serif; }
+@media (prefers-reduced-motion: reduce) { .k8s-pedido, .kp-fio i, .kp-no.etcd, .chip.recebe rect, .chip.grava rect { animation: none !important; opacity: 1; } }

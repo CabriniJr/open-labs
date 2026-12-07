@@ -8,12 +8,13 @@
 // descida de nível dos labs do OpenLabs). Cada evento da API vira uma ficha
 // que sai de quem agiu (scheduler, controller-manager) e chega em quem mudou.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KubeEvent, KubeObj, KubeState } from '../world';
+import { world, type KubeEvent, type KubeObj, type KubeState } from '../world';
+import { pedidosDe, type Pedido } from './pedido';
 import { CARD, VISTA, cameraPara, encaixar, deLonge, duracaoDoVoo, mundoDe, subidaDoVoo, vooEntre, type Arvore, type Cartao, type Dimensao, type Mundo, type Retangulo, type Tile } from './modelo';
 import { ICONES_K8S, ICONE_DO_TIPO, type IconeK8s } from './icones';
 import { SAUDE_ICONE, SAUDE_NOME, curto, linhaDe } from './texto';
 import { respostaDe } from './consulta';
-import { Carrossel, ConsultaFaixa, ConsultaLista, DocaNamespaces, consultaAtual, useConsulta } from './Consulta';
+import { Carrossel, ConsultaFaixa, ConsultaLista, DocaNamespaces, IconeK8sSvg, consultaAtual, useConsulta } from './Consulta';
 export { curto } from './texto';
 
 
@@ -156,6 +157,16 @@ export function ClusterView({ kube, dim, onEntrar, carrossel = false }: { kube: 
   const [flashes, setFlashes] = useState(new Map<string, number>());
   const [eventos, setEventos] = useState<KubeEvent[]>([]);
   const [pulsos, setPulsos] = useState(new Map<string, number>());   // o namespace onde a API mexeu acende
+  // o kubectl que você digitou, viajando até a API (e até o etcd, se escreve)
+  const [pedido, setPedido] = useState<(Pedido & { id: number; de: string }) | null>(null);
+  const nsAtual = useRef(kube.namespace);
+  nsAtual.current = kube.namespace;
+  useEffect(() => world.onEvent((e) => {
+    if (e.kind !== 'cmd' || !e.text.includes('kubectl')) return;
+    const ps = pedidosDe(e.text, nsAtual.current || 'default');
+    ps.forEach((p, i) => setTimeout(() => setPedido({ ...p, id: ++seq.current, de: e.node ?? 'você' }), i * 1800));
+  }), []);
+  useEffect(() => { if (!pedido) return; const t = setTimeout(() => setPedido(null), pedido.observa ? 6000 : 4200); return () => clearTimeout(t); }, [pedido]);
   // a última consulta do kubectl: lista vira painel, um recurso vira família
   const resposta = useMemo(() => (consulta ? respostaDe(consulta, kube.objetos, kube.namespace) : null), [consulta, kube.objetos, kube.namespace]);
   const familia = resposta?.modo === 'familia' ? resposta : null;
@@ -304,7 +315,8 @@ export function ClusterView({ kube, dim, onEntrar, carrossel = false }: { kube: 
         <g className="k8s-plano">
           <text className="banda" x={mundo.plano.w} y={-12} textAnchor="end">control plane · {kube.maquina}</text>
           {cs.map((c) => (
-            <g key={c.id} className={`chip chip-${c.id}`}>
+            <g key={c.id + (pedido && (c.id === 'apiserver' || (c.id === 'etcd' && pedido.escreve)) ? ':' + pedido.id : '')}
+              className={`chip chip-${c.id}${pedido && c.id === 'apiserver' ? ' recebe' : ''}${pedido?.escreve && c.id === 'etcd' ? ' grava' : ''}`}>
               <rect x={c.x} y={c.y} width={c.w} height={c.h} rx={12} />
               <Glifo nome={c.icone} x={c.x + 24} y={c.y + c.h / 2} s={18} />
               <text className="chip-nome" x={c.x + 44} y={c.y + c.h / 2 - 3}>{c.nome}</text>
@@ -356,6 +368,7 @@ export function ClusterView({ kube, dim, onEntrar, carrossel = false }: { kube: 
       {consulta && resposta && resposta.modo !== 'lista' && dim.nivel !== 'datacenter' && (
         <ConsultaFaixa c={consulta} r={resposta} onFechar={() => consultaAtual.set(null)} />
       )}
+      {pedido && <TrilhaPedido key={pedido.id} p={pedido} />}
       <div key={eventos[0] ? `${eventos[0].t}${eventos[0].reason}${eventos[0].name}` : 'nada'} className="k8s-letreiro" aria-live="polite">
         {eventos.map((e) => (
           <div key={`${e.t}${e.reason}${e.name}`} className={e.type === 'Warning' ? 'quente' : ''}>
@@ -377,6 +390,28 @@ export function ClusterView({ kube, dim, onEntrar, carrossel = false }: { kube: 
           <code>kubectl describe {sel.kind.toLowerCase()} {sel.name}{sel.ns ? ` -n ${sel.ns}` : ''}</code>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A viagem do kubectl: sua máquina → kube-apiserver → etcd (escrita) ou de
+ *  volta com a resposta (leitura). Fica no canto, em qualquer dimensão. */
+function TrilhaPedido({ p }: { p: Pedido & { de: string } }) {
+  return (
+    <div className={`k8s-pedido ${p.escreve ? 'escreve' : 'le'}${p.observa ? ' observa' : ''}`} aria-live="polite">
+      <div className="kp-linha">
+        <span className={`kp-metodo m-${p.metodo.toLowerCase()}`}>{p.metodo}</span>
+        <code title={p.caminho}>{p.caminho}</code>
+      </div>
+      <div className="kp-trilha">
+        <span className="kp-no">⌨ {p.de}<small>kubectl {p.verbo}</small></span>
+        <span className="kp-fio"><i /></span>
+        <span className="kp-no api"><IconeK8sSvg n="apiserver" className="kp-ico" />kube-apiserver<small>{p.escreve ? 'valida e grava' : 'responde'}</small></span>
+        {p.escreve && <><span className="kp-fio f2"><i /></span><span className="kp-no etcd">etcd<small>o estado novo</small></span></>}
+      </div>
+      <div className="kp-nota">{p.escreve
+        ? 'gravou o estado desejado: agora o controller e o scheduler correm atrás'
+        : p.observa ? 'conexão aberta (watch): cada mudança chega sozinha' : 'só leitura: nada muda no cluster'}</div>
     </div>
   );
 }

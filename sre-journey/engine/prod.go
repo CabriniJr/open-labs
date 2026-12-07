@@ -216,6 +216,9 @@ func (g *Game) plataformaProd(ctx context.Context, id string) error {
 
 	passo(2, "Argo CD")
 	argo, _ := prodFS.ReadFile("prod/vendor/argocd-v3.2.1.yaml")
+	// as imagens já foram levadas ao nó (passo 1): com Always o kubelet
+	// voltaria ao quay.io a cada Pod, e o prod não subiria sem internet
+	argo = bytes.ReplaceAll(argo, []byte("imagePullPolicy: Always"), []byte("imagePullPolicy: IfNotPresent"))
 	steps := [][]string{
 		{"create", "namespace", "argocd"},
 	}
