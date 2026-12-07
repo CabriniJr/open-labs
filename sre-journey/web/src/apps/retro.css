@@ -83,3 +83,5 @@
 .la-fita:hover { background: linear-gradient(#c8333a, #a2222a); }
 @keyframes la-fundo { from { opacity: 0; } }
 @keyframes la-abre { from { transform: perspective(1600px) rotateY(-28deg) scale(.92); opacity: 0; } }
+.rt-fogo { position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit; overflow: hidden; }
+.rt-fogo .fogo-placar { top: 18px; right: 30px; }

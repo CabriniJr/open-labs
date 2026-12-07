@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { Foguinho } from './Foguinho';
 import '@xterm/xterm/css/xterm.css';
 import { useWorld } from '../world';
 import { tecla } from '../som/som';
@@ -45,6 +46,7 @@ export function Terminals({ nodes, trancadas = [], tab, onTab, events }: { nodes
       </div>
       <div className="xp-tabpage">
         {nodes.map((n) => <Term key={n} node={n} visible={n === cur} />)}
+        {cur !== 'eventos' && <Foguinho />}
         {cur === 'eventos' && <Events events={events} />}
       </div>
     </div>

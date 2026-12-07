@@ -311,6 +311,31 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 - **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
   tarefas (com o cronômetro da estrela de tempo), e as estrelas somadas viram
   um cargo na **carreira**: Estagiário, Júnior I, II, III, Pleno, Sênior, Staff.
+- **Foguinho**: comandos certos em sequência fazem o pé do terminal pegar
+  fogo, em pixel art (faísca com 3, foguinho com 5, fogo com 10 e fogo azul com
+  20; os dois últimos viram conquista). O certo é o **código de saída de
+  verdade**: a engine instala na máquina um gancho que grava o `$?` de cada
+  comando ao lado do histórico (`/var/lib/sj/saidas`). Um erro apaga o fogo com
+  fumaça. Comando trivial (`ls`, `cd`, `clear`) não conta, e Ctrl+C não pune.
+  Objetivo cumprido vale 3. O recorde fica guardado.
+- **Certificados em pixel art**: cada certificação tem o seu diploma desenhado
+  em canvas, com moldura na cor do emissor, selo com a sigla e a assinatura do
+  Marcão. Dá para baixar o PNG ampliado. Trancado, aparece a silhueta cinza.
+- **Loja do seu canto** (na 🏢 Empresa): a grana do tycoon compra itens
+  (pato de borracha, cacto, lâmpada de lava, gato, servidor 1U de leilão…), e
+  o botão **Decorar** põe cada um onde você quiser no seu canto: a bancada da
+  garagem no começo, a salinha "SEU CANTO" no escritório depois. Os
+  certificados obtidos viram quadrinho para pendurar. O catálogo e os preços
+  ficam em `engine/loja.yaml`; os desenhos, em `web/src/apps/empresa/decor.ts`.
+- **A empresa reage**: moedas sobem quando entra dinheiro, fumaça quando sai,
+  confete na promoção e no certificado, brilho no item novo e na peça que entra
+  em prod. A luz muda com a hora do expediente (manhã fria, sol laranja no fim
+  da tarde). As etiquetas usam uma fonte pixel 3×5 própria, nítida em qualquer
+  escala.
+- **Progresso** (ícone 📈): a jornada num número só, como a média de campanha,
+  certificações, conquistas e coleção. Mostra o cargo e quanto falta para o
+  próximo, a campanha ato por ato e o recorde do foguinho. O **próximo passo**
+  aponta a frente mais atrasada.
 
 ## O que é real
 

@@ -149,9 +149,9 @@ type Eco struct {
 	Partidas   int                `json:"partidas"` // quantas vezes já recomeçou
 	Correndo   bool               `json:"correndo"` // o relógio está andando agora
 	// carreira (carreira.go)
-	Empresa        string          `json:"empresa,omitempty"`
+	Empresa string `json:"empresa,omitempty"`
 	// o tycoon de plataforma (roteiro.go): a empresa, as peças, o Tims
-	Plataforma *EstadoEmpresa `json:"plataforma,omitempty"`
+	Plataforma     *EstadoEmpresa  `json:"plataforma,omitempty"`
 	Salario        float64         `json:"salario,omitempty"` // o negociado (0: o da tabela)
 	Advertencias   int             `json:"advertencias"`
 	Trilha         string          `json:"trilha,omitempty"`
@@ -162,6 +162,9 @@ type Eco struct {
 	Contas         bool            `json:"contas,omitempty"`      // acabou o tutorial: contas fixas todo mês
 	// certificações (certificacao.go): id → dia em que passou na prova
 	Certificados map[string]float64 `json:"certificados,omitempty"`
+	// a loja do seu canto (loja.go): o que você comprou e onde pôs
+	Itens map[string]int `json:"itens,omitempty"`
+	Decor []Posto        `json:"decor,omitempty"`
 }
 
 func NovaEco() *Eco {
@@ -565,7 +568,8 @@ func finalRuim(d int, e *Eco) *Fim {
 func (e *Eco) Recomecar() *Eco {
 	n := NovaEco()
 	n.Partidas = e.Partidas + 1
-	n.Certificados = e.Certificados // certificação é conhecimento: sobrevive ao Recomeçar
+	n.Certificados = e.Certificados     // certificação é conhecimento: sobrevive ao Recomeçar
+	n.Itens, n.Decor = e.Itens, e.Decor // o seu canto também: o que você comprou é seu
 	return n
 }
 

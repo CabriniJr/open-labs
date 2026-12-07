@@ -23,6 +23,8 @@ export const MEDALS: Medal[] = [
   { id: 'copia-e-cola', nome: 'Ctrl+C, Ctrl+V', desc: 'Colou vários comandos de uma vez. O Marcão viu.', glyph: '^V', tier: 'bronze', secreta: true },
   { id: 'pausa-pro-cafe', nome: 'Pausa pro café', desc: 'Irritou o Marcão até ele largar tudo e ir tomar café.', glyph: 'BRB', tier: 'prata', secreta: true },
   { id: 'auditado', nome: 'Auditado e absolvido', desc: 'Fase sem nenhum erro, sem dica e em um terço do tempo. Ele achou que você estava roubando.', glyph: '🔍', tier: 'ouro', secreta: true },
+  { id: 'pegando-fogo', nome: 'Pegando fogo', desc: 'Dez acertos seguidos no terminal, sem um erro no meio.', glyph: '🔥', tier: 'prata' },
+  { id: 'fogo-azul', nome: 'Fogo azul', desc: 'Vinte acertos seguidos. O terminal ficou azul de tão quente.', glyph: '🔥20', tier: 'ouro' },
   { id: 'plantao', nome: 'Plantão da madrugada', desc: 'Jogou entre meia-noite e cinco da manhã.', glyph: '03:00', tier: 'prata', roupa: 'plantao' },
   { id: 'jaqueta-dourada', nome: 'Jaqueta Dourada', desc: 'Três estrelas em todas as fases do Ato 0.', glyph: 'Au', tier: 'ouro', roupa: 'dourada' },
   { id: 'astronauta', nome: 'Astronauta', desc: 'Subiu o primeiro cluster Kubernetes, do zero.', glyph: 'k8s', tier: 'ouro', roupa: 'astronauta', futura: 'Ato 2' },

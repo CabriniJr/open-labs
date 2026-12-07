@@ -996,6 +996,8 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			continue // o nó do cluster você opera pelo kubectl, não por shell
 		}
 		outras = append(outras, n)
+		// o código de saída de cada comando (a sequência de acertos); sem ele, o jogo segue
+		_, _, _ = g.docker.Run(c, id, "bash", "-c", ganchoSaidas)
 		go g.packetLoop(ctx, n)
 		go g.historyLoop(ctx, n)
 	}

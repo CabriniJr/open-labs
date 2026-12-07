@@ -20,7 +20,7 @@ code { font-family: var(--mono); font-size: .92em; }
 .desk { position: absolute; inset: 0 0 var(--task-h) 0; }
 
 /* ícones */
-.icons { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 12px; }
+.icons { position: absolute; left: 8px; top: 8px; bottom: 40px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 12px 4px; }
 .icon { width: 80px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; background: none;
   border: 1px dotted transparent; text-shadow: 1px 1px 2px #000c; cursor: default; font: 12px var(--ui); padding: 4px 2px; }
 .icon .ico { font-size: 32px; line-height: 1; filter: drop-shadow(1px 2px 1px #0006); }

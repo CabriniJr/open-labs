@@ -1,0 +1,29 @@
+.pg { height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #15132a; color: #eee; font-size: 13px; }
+.pg-topo { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.pg-total { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 96px; height: 96px; border: 3px solid #ffd479; box-shadow: 4px 4px 0 #000; background: #241f3d; }
+.pg-total b { font: bold 30px monospace; color: #ffd479; }
+.pg-total small { color: #c9b8ff; }
+.pg-cargo { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 4px; }
+.pg-cargo b { font-size: 18px; }
+.pg-cargo small { color: #bbb; }
+.pg-barra { display: inline-flex; gap: 2px; }
+.pg-barra i { width: 8px; height: 10px; background: #2f2a52; box-shadow: inset -1px -1px 0 rgba(0,0,0,.4); }
+.pg-barra i.on { background: #35d46a; box-shadow: inset -1px -1px 0 #1d8a40, inset 1px 1px 0 #8dffb1; }
+.pg-prox { all: unset; cursor: pointer; padding: 6px 10px; background: #2b2250; border-left: 4px solid #ffd479; }
+.pg-prox span { color: #ffd479; font-weight: bold; margin-right: 6px; }
+.pg-prox:hover { background: #3a2f6a; }
+.pg-frentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.pg-frente { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 10px; background: #241f3d; border: 2px solid #000; box-shadow: 3px 3px 0 rgba(0,0,0,.45); cursor: pointer; }
+.pg-frente:hover:not(:disabled):not(div) { background: #2f2952; }
+.pg-frente:disabled { opacity: .5; cursor: default; }
+div.pg-frente { cursor: default; }
+.pg-frente .pg-barra, .pg-frente small { grid-column: 1 / -1; }
+.pg-frente small { color: #aaa; }
+.pg-ico { font-size: 20px; }
+.pg-num { font: bold 15px monospace; color: #ffd479; }
+.pg-fogo.nv2 { border-color: #ff9f1a; } .pg-fogo.nv3 { border-color: #ff5a1f; } .pg-fogo.nv4 { border-color: #3aa0ff; }
+.pg-atos { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: #1d1a35; }
+.pg-ato { display: grid; grid-template-columns: minmax(160px, 280px) auto 1fr; gap: 10px; align-items: center; }
+.pg-ato-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-ato small { color: #aaa; }
+.pg-ato.cheio .pg-ato-nome::after { content: ' ★'; color: #ffd479; }

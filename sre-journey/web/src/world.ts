@@ -7,7 +7,8 @@ export type NodeState = { name: string; ip: string; up: boolean; procs: Proc[]; 
   /** ainda sem aba: a primeira vez nesta máquina é por `ssh` (engine/ssh.go) */ trancada?: boolean;
   /** a máquina como o que ela é: um container no Docker da sua máquina (lente Docker) */
   container?: string; imagem?: string; rede?: string; cpus?: number; tipo?: string };
-export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number };
+export type Ev = { kind: string; node?: string; from?: string; port?: number; ok: boolean; text: string; t: number;
+  /** cmd: o código de saída (-1 ou ausente: não se sabe) */ code?: number };
 export type Objective = { id: string; texto: string; done: boolean; fala?: string; dica?: string };
 export type Armadilha = { cmd?: string; saida?: string; fala: string[]; boa?: boolean };
 export type Mentor = { intro: string[] | null; objetivos: Record<string, string> | null; eventos: Record<string, string> | null; perguntas: { pergunta: string; resposta: string[] }[] | null; armadilhas?: Armadilha[] };

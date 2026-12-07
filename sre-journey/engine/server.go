@@ -262,6 +262,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.empresaAPI(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/eco/"):
 		s.economia(w, r)
+	case r.URL.Path == "/api/loja" || strings.HasPrefix(r.URL.Path, "/api/loja/"):
+		s.loja(w, r)
 	case r.URL.Path == "/api/fs/list":
 		s.fsList(w, r)
 	case r.URL.Path == "/api/fs/file" && r.Method == "GET":

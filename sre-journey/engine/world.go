@@ -57,13 +57,15 @@ func estadoInicial(ln LevelNode, spec NodeSpec) NodeState {
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
 // uma porta que abriu, um processo que nasceu.
 type Event struct {
-	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo
+	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo | loja
 	Node string `json:"node,omitempty"`
 	From string `json:"from,omitempty"` // nome do nó ou "navegador"
 	Port int    `json:"port,omitempty"`
 	OK   bool   `json:"ok"`
 	Text string `json:"text"`
 	T    int64  `json:"t"`
+	// cmd: o código de saída do comando (-1: não se sabe). OK é código 0.
+	Code int `json:"code,omitempty"`
 }
 
 // Portas de origem reservadas ao juiz: o tráfego dele não vira partícula.
@@ -333,8 +335,14 @@ func (g *Game) historyLoop(ctx context.Context, n *node) {
 			continue
 		}
 		lines := newCommands(out, &seen)
-		for _, l := range lines {
-			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: true, Text: l})
+		var codigos []int
+		if len(lines) > 0 {
+			sa, _, _ := g.docker.Run(ctx, n.id, "cat", saidasArquivo)
+			codigos = codigosDe(sa, len(lines))
+		}
+		for i, l := range lines {
+			c := codigos[i]
+			g.emit(Event{Kind: "cmd", Node: n.spec.Name, OK: c <= 0, Code: c, Text: l})
 			g.gastarTempo(n.spec.Name, l)
 			g.collect(n.spec.Name, l)
 			if reKubeConfig.MatchString(l) {

@@ -13,6 +13,7 @@ import { ColasApp } from '../apps/Colas';
 import { Faculdade } from '../apps/Faculdade';
 import { Kit } from '../apps/Kit';
 import { Certificacoes } from '../apps/Certificacoes';
+import { Progresso } from '../apps/Progresso';
 import { Tims } from '../apps/Tims';
 import { Empresa } from '../apps/empresa/Empresa';
 import { Chamada } from './Chamada';
@@ -37,7 +38,7 @@ import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 import { TEMAS, proximoTema, setTema, useTema } from '../tema';
 
-export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'concluida';
+export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'progresso' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
@@ -54,6 +55,7 @@ const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?:
   certificacoes: { title: 'Certificações', icon: '🎓', short: 'Certificações' },
   tims: { title: 'Tims — chat da firma', icon: '💬', short: 'Tims' },
   empresa: { title: 'Empresa — a sua plataforma em prod', icon: '🏢', short: 'Empresa' },
+  progresso: { title: 'Progresso — a sua jornada', icon: '📈', short: 'Progresso' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -74,6 +76,7 @@ function defaultGeom(app: AppId, tela = { w: innerWidth, h: innerHeight }): Geom
     case 'navegador': { const w = Math.min(M(960), W - 140), h = Math.min(M(640), H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(M(820), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'grana': { const w = Math.min(M(560), W - 40), h = Math.min(M(680), H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
+    case 'progresso': { const w = Math.min(M(760), W - 140), h = Math.min(M(620), H - 30); return { x: Math.max(110, (W - w) / 2), y: 14, w, h }; }
     case 'certificacoes': { const w = Math.min(M(760), W - 140), h = Math.min(M(640), H - 30); return { x: Math.max(110, (W - w) / 2), y: 14, w, h }; }
     case 'kit': { const w = Math.min(M(720), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'nuvem': { const w = Math.min(M(820), W - 140), h = Math.min(M(700), H - 20); return { x: Math.max(110, (W - w) / 2), y: 10, w, h }; }
@@ -288,6 +291,7 @@ export function Desktop() {
           <DeskIcon ico="🎓" label="Certificações" onOpen={() => open('certificacoes')} />
           <DeskIcon ico="💬" label="Tims" onOpen={() => open('tims')} />
           <DeskIcon ico="🏢" label="Empresa" onOpen={() => open('empresa')} />
+          <DeskIcon ico="📈" label="Progresso" onOpen={() => open('progresso')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -323,6 +327,7 @@ export function Desktop() {
               {app === 'nuvem' && <Nuvem />}
               {app === 'kit' && <Kit />}
               {app === 'certificacoes' && <Certificacoes />}
+              {app === 'progresso' && <Progresso />}
               {app === 'tims' && <Tims />}
               {app === 'empresa' && <Empresa />}
               {app === 'concluida' && <LevelDone />}
@@ -360,6 +365,7 @@ export function Desktop() {
               <MenuItem ico="☁️" label="Nuvenzinha" sub="o que você pôs em prod" onClick={() => open('nuvem')} />
               <MenuItem ico="💬" label="Tims" sub="o chat da firma: times, alertas, Marcão" onClick={() => open('tims')} />
               <MenuItem ico="🏢" label="Empresa" sub="a plataforma que você montou" onClick={() => open('empresa')} />
+              <MenuItem ico="📈" label="Progresso" sub="tudo o que você já fez" onClick={() => open('progresso')} />
             </div>
             <div className="mc2">
               <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 2" disabled />

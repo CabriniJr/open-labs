@@ -10,6 +10,7 @@
 import type { EmpresaInfo, Placar } from '../../game/empresa';
 
 export const W = 320; // largura máxima da arte
+export const CANTO_W = 64, CANTO_H = 40;
 export const MW = 8, MH = 12; // um minion
 const CEL_W = 12, CEL_H = 18; // uma mesa
 const TOPO = 22, MARGEM = 6;
@@ -32,6 +33,8 @@ export type Telao = 'cego' | EstadoSala;
 export type Cena = {
   W: number; H: number; estagio: Estagio;
   salao?: Caixa; servidor?: Caixa; copa?: Caixa; command?: Caixa & { teloes: Telao[] }; garagem?: Caixa;
+  /** o seu canto (64×40): onde ficam os itens da loja; na empresa é uma salinha sua */
+  canto?: Caixa;
   salas: Sala[]; racks: Rack[]; vazias: { x: number; y: number }[]; ferias: { x: number; y: number }[];
   corredorY: number; minions: Minion[];
 };
@@ -106,11 +109,13 @@ export function montarCena(info: EmpresaInfo | null, t: number, dia = 0): Cena {
   // embaixo do corredor: a copa (esquerda) e o command center fechado (direita)
   const corredorY = salao.y + salao.h + 8;
   const y2 = corredorY + 32; // o corredor, e embaixo as etiquetas das salas
-  const largura = Math.max(salao.x + salao.w + MARGEM, MARGEM + 70 + 24 + 84 + MARGEM);
+  const largura = Math.max(salao.x + salao.w + MARGEM, MARGEM + 70 + 12 + CANTO_W + 12 + 84 + MARGEM);
   const copa = { x: MARGEM, y: y2, w: 70, h: 42 };
   const olho = info.vagas.find((v) => v.id === 'observabilidade')?.peca;
   const teloes: Telao[] = salas.map((s) => (!olho || olho.saude <= 0 ? 'cego' : s.estado));
   const command = { x: largura - MARGEM - 84, y: y2, w: 84, h: 42, teloes: teloes.length ? teloes : (['cego'] as Telao[]) };
+  // entre a copa e o command center: o seu canto, com a sua mesa
+  const canto = { x: Math.round((copa.x + copa.w + command.x - CANTO_W) / 2), y: y2 + 1, w: CANTO_W, h: CANTO_H };
 
   const minions: Minion[] = [];
   const ferias: { x: number; y: number }[] = [];
@@ -128,6 +133,7 @@ export function montarCena(info: EmpresaInfo | null, t: number, dia = 0): Cena {
   }));
   flowState(minions, t);
   // o command center: dois de plantão, olhando os telões
+  minions.push(gente('voce', 'voce', canto.x + MESA_CANTO.x + 2, canto.y + MESA_CANTO.y, 'mesa', { nome: 'Você' }));
   minions.push(gente('noc-0', 'noc', command.x + 22, command.y + 22, 'console'), gente('noc-1', 'noc', command.x + 52, command.y + 22, 'console'));
   // o corredor: mais gente, mais circulação. O Marcão de café na mão. Quem
   // saiu de férias neste mês passa de mala nos primeiros dias.
@@ -139,10 +145,13 @@ export function montarCena(info: EmpresaInfo | null, t: number, dia = 0): Cena {
     const p = (t * 7) % (largura - 16); // vai da direita até a porta, de mala
     minions.push(gente(quem, 'ferias', largura - 8 - MW - p + 4, corredorY + 2, 'anda'));
   }
-  return { W: largura, H: y2 + 42 + 8, estagio: porte, salao, servidor, copa, command, salas, racks, vazias, ferias, corredorY, minions };
+  return { W: largura, H: y2 + 42 + 8, estagio: porte, salao, servidor, copa, command, canto, salas, racks, vazias, ferias, corredorY, minions };
 }
 
 // lugares na copa: 4 em volta da mesa, 2 de pé na máquina de café
+/** a sua mesa dentro do canto da empresa */
+export const MESA_CANTO = { x: 26, y: 2 };
+
 const LUGARES_COPA: [number, number][] = [[14, 20], [30, 20], [14, 30], [30, 30], [52, 8], [60, 8]];
 
 /** de vez em quando alguém entra em flow: fogo na cabeça, gritando e
@@ -190,7 +199,9 @@ function garagem(t: number): Cena {
   const g = { x: MARGEM, y: 10, w: 150, h: 70 };
   const voce = gente('voce', 'voce', g.x + 34, g.y + 30, 'mesa', { nome: 'Você' });
   void t;
-  return { W: g.x + g.w + MARGEM, H: g.y + g.h + 10, estagio: "garagem", garagem: g, salas: [], racks: [], vazias: [], ferias: [], corredorY: g.y + g.h, minions: [voce] };
+  // na garagem o canto é o lado da bancada: o que você compra vai para lá
+  const canto = { x: g.x + 4, y: g.y + 26, w: CANTO_W, h: CANTO_H };
+  return { W: g.x + g.w + MARGEM, H: g.y + g.h + 10, estagio: "garagem", garagem: g, canto, salas: [], racks: [], vazias: [], ferias: [], corredorY: g.y + g.h, minions: [voce] };
 }
 
 /** quem está debaixo do mouse (coordenadas da arte); o da frente ganha */

@@ -92,3 +92,16 @@ func TestDicaDaAulaFechaOPasso(t *testing.T) {
 		}
 	}
 }
+
+func TestCodigosDeAlinhaPeloFim(t *testing.T) {
+	got := codigosDe("0\n127\n0\n1\n", 2)
+	if got[0] != 0 || got[1] != 1 {
+		t.Fatalf("%v", got)
+	}
+	if g := codigosDe("", 2); g[0] != -1 || g[1] != -1 {
+		t.Fatalf("sem saídas: %v", g)
+	}
+	if g := codigosDe("0\n", 3); g[0] != -1 || g[2] != 0 {
+		t.Fatalf("saídas a menos: %v", g)
+	}
+}

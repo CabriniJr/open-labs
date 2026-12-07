@@ -1,7 +1,8 @@
 // Certificações: trilhas fora do tycoon. O mesmo fluxo de ensino (aula com o
 // Marcão, desafio, prova) mais fundo que a campanha. Passar na prova dá o
 // diploma, aura e conhecimento.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CERT_W, CERT_H, pintarCertificado, pngDoCertificado } from './certificado';
 import { api, useWorld, type CertInfo, type Certificacoes as Certs, type PassoCert } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { proximoPasso } from '../game/certificacoes';
@@ -14,13 +15,26 @@ const PAPEL: Record<PassoCert['papel'], { ico: string; nome: string; dica: strin
 };
 
 function Diploma({ c }: { c: CertInfo }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { const ctx = cv.current?.getContext('2d'); if (ctx) pintarCertificado(ctx, c, c.obtida); }, [c]);
+  const baixar = () => { const a = document.createElement('a'); a.href = pngDoCertificado(c); a.download = `certificado-${c.id}.png`; a.click(); };
   return (
-    <div className="ct-diploma">
-      <div className="ct-dip-selo">{c.sigla}</div>
+    <div className={`ct-diploma${c.obtida ? '' : ' trancado'}`}>
+      <canvas ref={cv} width={CERT_W} height={CERT_H} className="ct-pixel" aria-label={c.obtida ? `Certificado ${c.titulo}` : 'Certificado ainda trancado'} />
       <div className="ct-dip-txt">
-        <small>{c.emissor} certifica que você domina</small>
-        <b>{c.titulo}</b>
-        <span>+{c.aura} de aura{c.habilita?.length ? ` · conhecimento: ${c.habilita.join(', ')}` : ''}</span>
+        {c.obtida ? <>
+          <small>{c.emissor} certifica que você domina</small>
+          <b>{c.titulo}</b>
+          <span>+{c.aura} de aura{c.habilita?.length ? ` · conhecimento: ${c.habilita.join(', ')}` : ''}</span>
+          <span className="ct-acoes">
+            <button className="xpbtn" onClick={baixar}>⬇ Baixar PNG</button>
+            <small>e o quadro já está na sua loja do canto (🏢 Empresa · Decorar)</small>
+          </span>
+        </> : <>
+          <small>o que você ganha passando na prova</small>
+          <b>Certificado {c.sigla}</b>
+          <span>+{c.aura} de aura · o quadro para pendurar no seu canto</span>
+        </>}
       </div>
     </div>
   );
@@ -64,7 +78,8 @@ export function Certificacoes() {
                 </li>
               ))}
             </ol>
-            {c.obtida ? <Diploma c={c} /> : <p className="dim ct-rodape">A prova certifica quem termina sem dica e dentro do tempo. Fora do tempo, dá para refazer.</p>}
+            <Diploma c={c} />
+            {!c.obtida && <p className="dim ct-rodape">A prova certifica quem termina sem dica e dentro do tempo. Fora do tempo, dá para refazer.</p>}
           </section>
         );
       })}

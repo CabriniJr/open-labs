@@ -24,3 +24,11 @@
 .ct-dip-txt { display: flex; flex-direction: column; gap: 2px; }
 .ct-dip-txt b { font-size: 15px; }
 .ct-dip-txt span { color: #7a6420; }
+/* o certificado em pixel art (apps/certificado.ts): 112×76 ampliado 3× sem suavizar */
+.ct-pixel { width: 336px; height: 228px; image-rendering: pixelated; flex: none; box-shadow: 0 4px 0 #0002, 0 8px 18px #0003; transition: transform .2s; }
+.ct-diploma:not(.trancado) .ct-pixel:hover { transform: rotate(-1deg) scale(1.02); }
+.ct-diploma.trancado { border-style: dashed; border-color: #b9b2a2; background: #f4f2ec; }
+.ct-diploma.trancado .ct-pixel { width: 168px; height: 114px; opacity: .85; }
+.ct-acoes { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; align-items: flex-start; }
+.ct-acoes small { color: #8a7a55; }
+@media (max-width: 720px) { .ct-diploma { flex-direction: column; align-items: flex-start; } }
