@@ -284,6 +284,10 @@ func (g *Game) esperarPlataforma(ctx context.Context, id string) error {
 		{"-n", "gitea", "rollout", "status", "deploy/gitea", "--timeout=300s"},
 		{"-n", "argocd", "rollout", "status", "deploy/argocd-repo-server", "--timeout=300s"},
 		{"-n", "argocd", "rollout", "status", "statefulset/argocd-application-controller", "--timeout=300s"},
+		// logo depois de ligar, o rollout ainda conta os Pods de antes de desligar:
+		// espera os Pods de agora estarem prontos
+		{"-n", "gitea", "wait", "--for=condition=Ready", "pod", "-l", "app=gitea", "--timeout=300s"},
+		{"-n", "argocd", "wait", "--for=condition=Ready", "pod", "-l", "app.kubernetes.io/name=argocd-repo-server", "--timeout=300s"},
 	} {
 		if _, err := g.kubectlNo(ctx, id, nil, r...); err != nil {
 			return fmt.Errorf("esperando a plataforma do prod: %w", err)

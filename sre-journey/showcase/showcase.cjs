@@ -121,6 +121,10 @@ const agora = () => (Date.now() - t0) / 1000;
     await sleep(2200);
     await p.click('.fc-app .lb-vai, button:has-text("Começar o desafio"), button:has-text("Começar a aula em par")');
     no = primeiraMaquina;
+    // o terminal da fase anterior pode ainda estar na tela (mesma máquina):
+    // espera a janela "Iniciando a fase" aparecer e sumir antes de procurar o novo
+    await p.waitForSelector('.win:has-text("Iniciando a fase")', { timeout: 15000 }).catch(() => {});
+    await espera('máquinas subindo', () => p.waitForSelector('.win:has-text("Iniciando a fase")', { timeout: 900000, state: 'detached' }));
     await espera('máquinas subindo', () => p.waitForSelector(`.xp-term[data-node="${no}"] .xterm-rows`, { timeout: 900000, state: 'attached' }));
     await sleep(3000); await ok();
   }
