@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O SRE Journey no celular: um WebView em pé falando com o engine, que roda
+     num serviço em primeiro plano e sobe as máquinas em proot. targetSdk 28:
+     a partir do 29 o Android não deixa executar os binários do Ubuntu que
+     moram na pasta do app (é o mesmo motivo do Termux). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.srejourney" android:versionCode="1" android:versionName="0.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application android:label="SRE Journey" android:icon="@drawable/icone"
+      android:extractNativeLibs="true" android:usesCleartextTraffic="true"
+      android:theme="@android:style/Theme.Material.NoActionBar">
+    <activity android:name=".Jogo" android:exported="true" android:screenOrientation="portrait"
+        android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|screenSize|orientation|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service android:name=".Motor" android:exported="false" />
+  </application>
+</manifest>

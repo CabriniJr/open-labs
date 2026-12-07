@@ -5,6 +5,11 @@ import { Boot } from './desktop/Boot';
 import './desktop/desktop.css';
 import './apps/apps.css';
 import './diag';
+import { Celular } from './celular/Celular';
+
+// o app do Android abre com ?celular: o jogo em pé, com o teclado embutido
+const celular = new URLSearchParams(location.search).has('celular') || localStorage.getItem('sj-celular') === '1';
+if (celular) localStorage.setItem('sj-celular', '1');
 
 // Liga → escolhe o usuário (o save) → o desktop monta embaixo da intro, já
 // com o save certo carregado pela engine → a intro some.
@@ -19,4 +24,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(celular ? <Celular /> : <App />);

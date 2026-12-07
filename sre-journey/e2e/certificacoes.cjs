@@ -136,7 +136,9 @@ const PASSOS = TRILHA === 'OTP-1' ? OTP : TRILHA === 'LEP-1' ? LEP : LPP;
   await p.click('.ch-atender', { timeout: 20000, force: true }).catch(() => {}); await sleep(2500);
   const ok = async () => { while (await p.locator('.win.dialog button:has-text("OK")').count()) { await p.click('.win.dialog button:has-text("OK")'); await sleep(300); } };
   const card = () => p.locator(`.ct-card:has(.ct-sigla:text-is("${TRILHA}"))`);
+  const DESDE = Number(process.env.SJ_DESDE || 1); // retoma a trilha a partir da fase N (1 = do começo)
   for (const [i, [papel, cmds]] of PASSOS.entries()) {
+    if (i + 1 < DESDE) continue;
     const t0 = Date.now();
     await ok();
     await p.dblclick('.icons button.icon:has-text("Certificações")'); await sleep(1500);

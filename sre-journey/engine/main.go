@@ -38,7 +38,17 @@ func main() {
 	devtools := flag.Bool("devtools", false, "com -janela: liga o inspetor do WebKit")
 	diagFlag := flag.String("diag", "", "mede o desempenho da UI e escreve no log (auto:<usuario> pula a intro)")
 	clean := flag.Bool("limpar", false, "remove as máquinas e a rede do jogo e sai")
+	agenteAddr := flag.String("agente", "", "uso interno: roda como o agente de dentro da máquina proot")
+	prootDados := flag.String("proot", "", "modo celular: máquinas em proot, com os dados nesta pasta (sem Docker)")
+	prootBin := flag.String("proot-bin", "", "modo celular: o binário do proot")
+	prootLoader := flag.String("proot-loader", "", "modo celular: o loader do proot")
+	prootLib := flag.String("proot-lib", "", "modo celular: a pasta das bibliotecas do proot")
+	prootPacote := flag.String("proot-ubuntu", "", "modo celular: o pacote .tgz do Ubuntu das máquinas")
 	flag.Parse()
+
+	if *agenteAddr != "" {
+		log.Fatal(rodarAgente(*agenteAddr))
+	}
 
 	var lfs fs.FS
 	if *niveis != "" {
@@ -51,12 +61,28 @@ func main() {
 		log.Fatalf("fases: %v", err)
 	}
 
-	d := NewDocker(*sock)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	if err := d.Ping(ctx); err != nil {
-		log.Fatalf("o Docker não respondeu em %s: %v", *sock, err)
+	var maq Maquinas
+	home, _ := os.UserHomeDir()
+	if *prootDados != "" {
+		eu, _ := os.Executable()
+		pr := &Proot{Bin: *prootBin, Loader: *prootLoader, Lib: *prootLib, Dados: *prootDados,
+			Raiz: filepath.Join(*prootDados, "ubuntu"), Agente: eu}
+		if err := extrairUbuntu(*prootPacote, pr.Raiz); err != nil {
+			log.Fatalf("abrindo o Ubuntu das máquinas: %v", err)
+		}
+		levels = soNoCelular(levels)
+		maq, home = pr, *prootDados
+		log.Printf("modo celular: %d fases que rodam em proot", len(levels))
 	}
-	cancel()
+	d := NewDocker(*sock)
+	if maq == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := d.Ping(ctx); err != nil {
+			log.Fatalf("o Docker não respondeu em %s: %v", *sock, err)
+		}
+		cancel()
+		maq = d
+	}
 
 	if *clean {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -76,8 +102,7 @@ func main() {
 		return
 	}
 
-	home, _ := os.UserHomeDir()
-	g := NewGame(d, *image, levels, filepath.Join(home, ".sre-journey", "progresso.json"), *unlock, *memMax)
+	g := NewGame(maq, *image, levels, filepath.Join(home, ".sre-journey", "progresso.json"), *unlock, *memMax)
 
 	sub, _ := fs.Sub(uiFS, "ui/dist")
 	ui := http.FileServer(http.FS(sub))

@@ -1,0 +1,94 @@
+/* O jogo em pé no celular: tela escura, letra de terminal, botões do tamanho do dedo. */
+html, body, #root { height: 100%; margin: 0; background: #0b0f0c; overscroll-behavior: none; }
+.cel { --verde: #5dff8b; --fundo: #0b0f0c; --painel: #121a14; --borda: #24362a; --texto: #d6e6da; --dim: #7c9483;
+  height: 100dvh; display: flex; flex-direction: column; color: var(--texto); font: 15px/1.45 system-ui, sans-serif;
+  background: var(--fundo); -webkit-tap-highlight-color: transparent; user-select: none; }
+.cel button { font: inherit; color: inherit; cursor: pointer; }
+.cel-off { position: fixed; top: 0; left: 0; right: 0; z-index: 9; text-align: center; background: #5a3b00; color: #ffd27a; font-size: 13px; padding: 2px; }
+.cel-dim { color: var(--dim); padding: 0 16px; }
+.cel-erro { color: #ff8a8a; margin: 4px 0; font-size: 13px; }
+
+.cel-topo { display: flex; align-items: center; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+  background: var(--painel); border-bottom: 1px solid var(--borda); flex: none; }
+.cel-topo b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cel-topo small { color: var(--dim); }
+.cel-voltar { background: none; border: 0; font-size: 26px !important; line-height: 1; padding: 0 8px 0 0; color: var(--verde) !important; }
+.cel-mini { background: #1b271f; border: 1px solid var(--borda); border-radius: 6px; padding: 2px 8px; font-size: 13px !important; }
+.cel-relogio { font-family: monospace; color: var(--verde); }
+.cel-relogio.estourou { color: #ffb36b; }
+
+/* entrar */
+.cel-entrar { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; }
+.cel-entrar h1 { font: 700 34px monospace; color: var(--verde); margin: 0; text-shadow: 0 0 12px #5dff8b55; }
+.cel-sub { color: var(--dim); margin: 0 0 16px; }
+.cel-usuario { text-align: left; padding: 14px 16px; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; font-size: 17px !important; }
+.cel-novo { display: flex; gap: 8px; margin-top: 8px; }
+.cel-novo input { flex: 1; min-width: 0; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid var(--borda); background: #070a08; color: var(--texto); }
+.cel-novo button, .cel-comecar { background: var(--verde); color: #04140a !important; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; }
+.cel-comecar { width: 100%; padding: 15px; font-size: 17px !important; }
+.cel-comecar:disabled { opacity: .6; }
+
+/* fases */
+.cel-fases { flex: 1; overflow-y: auto; padding-bottom: 24px; }
+.cel-fases h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 18px 16px 8px; }
+.cel-fase { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px 8px; padding: 14px; text-align: left;
+  background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; }
+.cel-fase.tranca { opacity: .45; }
+.cel-fase-papel { font-size: 11px; text-transform: uppercase; color: #04140a; background: var(--verde); border-radius: 4px; padding: 1px 6px; flex: none; }
+.cel-fase-titulo { flex: 1; }
+.cel-estrelas { color: #ffd45e; letter-spacing: 1px; flex: none; }
+.cel-estrelas.grande { font-size: 32px; margin: 8px 0; }
+
+/* aula */
+.cel-aula, .cel-jogo { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cel-rolagem { flex: 1; overflow-y: auto; padding: 12px 14px 20px; user-select: text; }
+.cel-pedido { background: #1c2a3a; border-left: 3px solid #6fb2ff; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px; }
+.cel-briefing { color: var(--texto); }
+.cel-pagina { border-top: 1px solid var(--borda); padding-top: 10px; margin-top: 14px; }
+.cel-pagina h3 { color: var(--verde); margin: 0 0 8px; font-size: 18px; }
+.cel-anotar { background: #f4ecd2; color: #2b2410; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+.cel-anotar ul { margin: 4px 0 0; padding-left: 18px; }
+.cel-texto p { margin: 8px 0; }
+.cel code { font-family: "DejaVu Sans Mono", monospace; font-size: .92em; background: #1b271f; padding: 0 4px; border-radius: 3px; }
+.cel-anotar code { background: #e4d9b4; }
+.cel-snip { margin: 10px 0; background: #050806; border: 1px solid var(--borda); border-radius: 6px; padding: 8px; overflow-x: auto; }
+.cel-snip > code { background: none; color: var(--verde); white-space: pre-wrap; }
+.cel-snip pre { margin: 6px 0 0; font-size: 12px; color: #b9c9bd; white-space: pre; }
+.cel-snip figcaption { font-size: 13px; color: var(--dim); margin-top: 6px; }
+.cel-rodape { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--borda); background: var(--painel); flex: none; }
+
+/* jogo */
+.cel-objetivo { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px 12px; text-align: left; flex: none;
+  background: #0f1a12; border: 0; border-bottom: 1px solid var(--borda); font-size: 14px !important; }
+.cel-objetivo:not(.aberto) .cel-obj-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cel-conta { color: #04140a; background: var(--verde); border-radius: 4px; padding: 0 6px; font: 700 12px monospace; flex: none; margin-top: 2px; }
+.cel-obj-texto { flex: 1; }
+.cel-seta { color: var(--dim); }
+.cel-gaveta { max-height: 38vh; overflow-y: auto; padding: 6px 12px 10px; background: #0f1a12; border-bottom: 1px solid var(--borda); font-size: 14px; flex: none; user-select: text; }
+.cel-lista { list-style: none; margin: 0; padding: 0; }
+.cel-lista li { padding: 3px 0; }
+.cel-lista li.feito { color: var(--dim); text-decoration: line-through; }
+.cel-dica-bt { margin-top: 8px; background: #2b2410; border: 1px solid #5a4a1a; border-radius: 8px; padding: 6px 10px; color: #ffd27a !important; }
+.cel-dica, .cel-dica-par { background: #1f1a0c; border-radius: 6px; padding: 6px 8px; margin: 6px 0 0; color: #ffe2a1; }
+.cel-term { flex: 1; min-height: 0; background: #000; padding: 4px 2px 0 6px; }
+.cel-term .xp-term { height: 100%; }
+
+.cel-atalhos { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; background: #0a120c; border-top: 1px solid var(--borda); flex: none; scrollbar-width: none; }
+.cel-atalhos button { flex: none; white-space: nowrap; font: 13px "DejaVu Sans Mono", monospace !important; color: var(--verde) !important;
+  background: #102016; border: 1px solid #2a5a38; border-radius: 14px; padding: 5px 10px; }
+
+.cel-teclado { background: #161d18; padding: 4px 3px; padding-bottom: max(4px, env(safe-area-inset-bottom)); flex: none; touch-action: manipulation; }
+.cel-linha { display: flex; gap: 4px; margin: 3px 0; }
+.cel-linha button { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 6px; background: #26302a; box-shadow: 0 2px 0 #0a0f0b;
+  font: 600 15px "DejaVu Sans Mono", monospace !important; color: #e8f2ea !important; padding: 0; }
+.cel-linha button:active { background: #3a4a3f; transform: translateY(1px); box-shadow: none; }
+.cel-linha button.mod.uma { background: #2d6b40; color: #fff !important; }
+.cel-linha button.mod.preso { background: var(--verde); color: #04140a !important; }
+.cel-combos button { height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; background: #1e2a22; }
+.cel-combos small { font: 400 9px system-ui !important; color: var(--dim); }
+
+.cel-feito { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
+.cel-feito-caixa { background: var(--painel); border: 1px solid var(--verde); border-radius: 14px; padding: 20px; text-align: center; max-width: 420px; }
+.cel-feito-caixa h2 { color: var(--verde); margin: 0; }
+.cel-link { background: none; border: 0; color: var(--dim) !important; margin-top: 10px; text-decoration: underline; }
+.cel-feito-mini { position: fixed; top: 52px; right: 10px; z-index: 20; background: var(--verde); color: #04140a !important; border: 0; border-radius: 14px; padding: 4px 12px; font-weight: 700; }

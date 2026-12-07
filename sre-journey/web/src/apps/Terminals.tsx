@@ -77,17 +77,21 @@ const VERDE = { background: '#00000000', foreground: '#5dff8b', cursor: '#7dffa4
   brightBlack: '#2f8f4c', brightRed: '#c8ffd8', brightGreen: '#a8ffc0', brightYellow: '#e0ffe8', brightBlue: '#6cff98', brightMagenta: '#b0ffc6', brightCyan: '#a8ffc0', brightWhite: '#d8ffe4' };
 
 /** Um bash de verdade numa máquina. `retro`: o monitor de fósforo da parte 1 do tutorial. */
-export function Term({ node, visible, retro = false }: { node: string; visible: boolean; retro?: boolean }) {
+export function Term({ node, visible, retro = false, fonte, filtro }: { node: string; visible: boolean; retro?: boolean;
+  /** tamanho da letra (o celular usa outro) */ fonte?: number;
+  /** o teclado do celular: Ctrl/Alt presos mudam o que o teclado do sistema digita */ filtro?: (d: string) => string }) {
+  const filtroRef = useRef(filtro);
+  filtroRef.current = filtro;
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ fit: () => void; focus: () => void } | null>(null);
 
   useEffect(() => {
     const term = retro ? new Terminal({
-      fontFamily: '"DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace', fontSize: 17, fontWeight: '500', lineHeight: 1.12,
+      fontFamily: '"DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace', fontSize: fonte ?? 17, fontWeight: '500', lineHeight: 1.12,
       cursorBlink: true, cursorStyle: 'block', allowTransparency: true, theme: VERDE, scrollback: 5000, allowProposedApi: false,
     }) : new Terminal({
       // console clássico: fundo preto, texto cinza, cursor em bloco
-      fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', fontSize: 13, cursorBlink: true, cursorStyle: 'block',
+      fontFamily: '"Lucida Console", Consolas, "Courier New", monospace', fontSize: fonte ?? 13, cursorBlink: true, cursorStyle: 'block',
       theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#c0c0c0', cursorAccent: '#000000', selectionBackground: '#c0c0c066',
         green: '#3fcf3f', brightGreen: '#5fff5f', blue: '#3b78ff', brightBlue: '#6fa0ff' },
       scrollback: 5000, allowProposedApi: false,
@@ -116,7 +120,8 @@ export function Term({ node, visible, retro = false }: { node: string; visible: 
       ws.onclose = () => { if (!closed) term.write('\r\n\x1b[2m[sessão encerrada: Enter para abrir outra]\x1b[0m\r\n'); ws = null; };
     };
     if (retro) term.onKey(({ domEvent }) => tecla(domEvent.key === 'Enter'));
-    term.onData((d) => {
+    term.onData((d0) => {
+      const d = filtroRef.current ? filtroRef.current(d0) : d0;
       if (!ws) { if (d === '\r') connect(); return; }
       if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d));
     });
@@ -132,8 +137,16 @@ export function Term({ node, visible, retro = false }: { node: string; visible: 
       setTimeout(() => { term.paste(cmd); term.focus(); }, 60);
     };
     window.addEventListener('sj-digitar', colar);
+    // o teclado do celular manda teclas prontas (Esc, Tab, setas, Ctrl+C)
+    const teclaCel = (e: Event) => {
+      const { data, no } = (e as CustomEvent<{ data: string; no?: string }>).detail;
+      if (no && no !== node) return;
+      if (!ws) { if (data === '\r') connect(); return; }
+      if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(data));
+    };
+    window.addEventListener('sj-tecla', teclaCel);
     connect();
-    return () => { closed = true; window.removeEventListener('sj-digitar', colar); ro.disconnect(); ws?.close(); term.dispose(); };
+    return () => { closed = true; window.removeEventListener('sj-digitar', colar); window.removeEventListener('sj-tecla', teclaCel); ro.disconnect(); ws?.close(); term.dispose(); };
   }, [node, retro]);
 
   useEffect(() => { if (visible) { api.current?.fit(); api.current?.focus(); } }, [visible]);
