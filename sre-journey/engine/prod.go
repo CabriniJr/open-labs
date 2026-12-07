@@ -148,7 +148,13 @@ func (g *Game) importarImagensProd(ctx context.Context, id string) error {
 		tem[l] = true
 	}
 	var faltam []string
-	for _, r := range append(append([]string{}, prodImagens...), "docker.io/"+g.image) {
+	// as do próprio k3s (pause, coredns) também: sem elas nenhum Pod nasce
+	// sem internet ou atrás de um proxy que o containerd do nó não atravessa
+	refs := append([]string{}, prodImagens...)
+	for _, r := range k3sAirgap {
+		refs = append(refs, "docker.io/"+r)
+	}
+	for _, r := range append(refs, "docker.io/"+g.image) {
 		if tem[r] {
 			continue
 		}
