@@ -56,6 +56,7 @@ func main() {
 	} else {
 		lfs, _ = fs.Sub(levelsFS, "niveis")
 	}
+	textoDoCelular = *prootDados != ""
 	levels, err := LoadLevels(lfs)
 	if err != nil {
 		log.Fatalf("fases: %v", err)

@@ -2,9 +2,10 @@ package main
 
 // As máquinas do celular: cada uma é uma cópia de um Ubuntu limpo rodando em
 // proot (root de mentira, sem container), com o agente dentro (agente.go).
-// Serve às fases de uma máquina só, sem k3s, sem systemd e sem rede entre
-// máquinas (o proot não isola rede nem processo): o tutorial do terminal e a
-// LEP-1. O que precisa de Docker responde "só no PC".
+// Serve às fases de máquinas comuns, sem k3s e sem systemd: o Ato 0 (Linux
+// e Go) e a LEP-1. O proot não isola rede nem processo: cada máquina ouve
+// num endereço de loopback seu (soNoCelular) e se acha pelo /etc/hosts. O que
+// precisa de Docker responde "só no PC".
 
 import (
 	"archive/tar"
@@ -25,6 +26,8 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,7 +83,14 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	}
 	_ = p.RemoveNamed(ctx, s.Name)
 	dir := filepath.Join(p.Dados, "maquinas", s.Name)
-	if err := copiarArvore(p.Raiz, dir); err != nil {
+	// o Go (centenas de MB que ninguém altera) é do Ubuntu limpo, emprestado
+	comp, _ := filepath.Glob(filepath.Join(p.Raiz, "usr", "lib", "go-*"))
+	pula := map[string]bool{}
+	for _, c := range comp {
+		rel, _ := filepath.Rel(p.Raiz, c)
+		pula[rel] = true
+	}
+	if err := copiarArvore(p.Raiz, dir, pula); err != nil {
 		return "", fmt.Errorf("copiando o Ubuntu da máquina: %w", err)
 	}
 	for caminho, conteudo := range s.Antes {
@@ -93,11 +103,23 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	// o proot não muda o nome da máquina (uname): o prompt e o hostname
 	// mostram o nome da fase pelo /etc/hostname
 	_ = os.WriteFile(filepath.Join(dir, "etc", "hostname"), []byte(s.Name+"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "usr", "local", "bin", "ss"), []byte(ssDoCelular), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "etc", "motd"), []byte("\x1b[2mSRE Journey · uma máquina Ubuntu de verdade, no seu celular.\nTudo o que você digitar aqui roda de fato.\x1b[0m\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "usr", "local", "bin", "hostname"),
 		[]byte("#!/bin/sh\n# proot: o nome da máquina do jogo mora em /etc/hostname\n[ $# -eq 0 ] && exec cat /etc/hostname\nexec /usr/bin/hostname \"$@\"\n"), 0o755)
 	if rc, err := os.ReadFile(filepath.Join(dir, "root", ".bashrc")); err == nil {
 		_ = os.WriteFile(filepath.Join(dir, "root", ".bashrc"), []byte(strings.ReplaceAll(string(rc), `aluno@\h`, "aluno@"+s.Name)), 0o644)
 	}
+	hosts := "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n"
+	nomes := make([]string, 0, len(s.Hosts))
+	for nome := range s.Hosts {
+		nomes = append(nomes, nome)
+	}
+	sort.Strings(nomes)
+	for _, nome := range nomes {
+		hosts += s.Hosts[nome] + "\t" + nome + "\n"
+	}
+	_ = os.WriteFile(filepath.Join(dir, "etc", "hosts"), []byte(hosts), 0o644)
 	_ = os.MkdirAll(filepath.Join(dir, "sj"), 0o755)
 	tmp := filepath.Join(p.Dados, "tmp")
 	_ = os.MkdirAll(tmp, 0o755)
@@ -110,13 +132,19 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	porta := 7790 + p.porta%200
 	p.mu.Unlock()
 
-	c := exec.Command(p.Bin, "--kill-on-exit", "-0", "-r", dir,
+	args := append([]string{}, "--kill-on-exit", "-0", "-r", dir,
 		"-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/dev/urandom:/dev/random",
-		"-b", p.Agente+":/sj/agente", "-w", "/root",
+		"-b", p.Agente+":/sj/agente", "-w", "/root")
+	for _, c := range comp {
+		rel, _ := filepath.Rel(p.Raiz, c)
+		args = append(args, "-b", c+":/"+filepath.ToSlash(rel))
+	}
+	args = append(args,
 		"/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"LANG=C.UTF-8", "HOSTNAME="+s.Name, "TERM=xterm-256color",
 		"/sj/agente", "-agente", "127.0.0.1:"+strconv.Itoa(porta))
+	c := exec.Command(p.Bin, args...)
 	c.Env = append(os.Environ(), "LD_LIBRARY_PATH="+p.Lib, "PROOT_LOADER="+p.Loader, "PROOT_TMP_DIR="+tmp)
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var errb bytes.Buffer
@@ -382,7 +410,7 @@ func (p *Proot) RunOnce(ctx context.Context, s NodeSpec) (string, int, error) {
 	return "", -1, errSoNoPC
 }
 func (p *Proot) ImageExists(ctx context.Context, ref string) (bool, error) { return true, nil }
-func (p *Proot) ImagePull(ctx context.Context, ref string) error          { return nil }
+func (p *Proot) ImagePull(ctx context.Context, ref string) error           { return nil }
 func (p *Proot) ImageSave(ctx context.Context, refs ...string) (io.ReadCloser, error) {
 	return nil, errSoNoPC
 }
@@ -399,7 +427,7 @@ func (p *Proot) Desligar(ctx context.Context, id string) error { return nil }
 
 // copiarArvore copia o Ubuntu limpo para a pasta da máquina, com os links
 // simbólicos e as permissões (o Android não deixa fazer hardlink).
-func copiarArvore(de, para string) error {
+func copiarArvore(de, para string, pula map[string]bool) error {
 	_ = os.RemoveAll(para)
 	t0 := time.Now()
 	err := filepath.WalkDir(de, func(p string, d fs.DirEntry, err error) error {
@@ -408,6 +436,12 @@ func copiarArvore(de, para string) error {
 		}
 		rel, _ := filepath.Rel(de, p)
 		alvo := filepath.Join(para, rel)
+		if pula[rel] { // fica uma pasta vazia, onde o proot monta o original
+			if err := os.MkdirAll(alvo, 0o755); err != nil {
+				return err
+			}
+			return fs.SkipDir
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err
@@ -445,20 +479,92 @@ func copiarArvore(de, para string) error {
 
 // ---------- o modo celular ----------
 
-// cabeNoCelular: uma máquina só, comum (sem k3s, systemd ou download) e do
-// tutorial no terminal ou da LEP-1, o que roda num proot sem rede própria.
+// ssDoCelular: o Android não deixa um app ler /proc/net nem abrir o netlink
+// de sockets, então o ss de verdade não vê porta nenhuma. Este testa as
+// portas conectando nelas (no 127.0.0.1 e no endereço da máquina) e responde
+// no formato do ss; o dono da porta o Android esconde. Sem -l, vai o ss de
+// verdade. SS_PORTAS troca a lista (o motor passa só as que as fases usam).
+const ssDoCelular = `#!/usr/bin/python3
+# ss do celular: o Android esconde /proc/net dos apps; as portas em LISTEN
+# são achadas conectando nelas. O dono (-p) o Android não mostra: use ps.
+import os, socket, sys
+args = sys.argv[1:]
+flags = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+if "l" not in flags:
+    os.execv("/usr/bin/ss", ["ss"] + args)
+meu = "127.0.0.1"
+try:
+    meu = socket.gethostbyname(open("/etc/hostname").read().strip())
+except Exception:
+    pass
+motor = {7778} | set(range(7790, 7990))
+lista = os.environ.get("SS_PORTAS")
+portas = [int(p) for p in lista.split(",") if p] if lista else list(range(1, 10001))
+def abre(ip, p):
+    s = socket.socket()
+    s.settimeout(0.2)
+    try:
+        return s.connect_ex((ip, p)) == 0
+    except OSError:
+        return False
+    finally:
+        s.close()
+linhas = []
+for p in portas:
+    if p in motor:
+        continue
+    lo, eu = abre("127.0.0.1", p), meu != "127.0.0.1" and abre(meu, p)
+    if lo or eu:
+        end = "*" if lo and eu else ("127.0.0.1" if lo else meu)
+        linhas.append("LISTEN 0      4096   %22s %22s" % ("%s:%d" % (end, p), "*:*"))
+if "H" not in flags:
+    print("State  Recv-Q Send-Q    Local Address:Port      Peer Address:Port")
+print("\n".join(linhas)) if linhas else None
+if "p" in flags and "H" not in flags:
+    print("(celular: o Android esconde o dono da porta; ache com ps aux ou pgrep)", file=sys.stderr)
+`
+
+// textoDoCelular: no celular não tem o editor do Workspace, edita-se no
+// terminal (o nano tem fase própria no tutorial).
+var textoDoCelular bool
+
+func paraOCelular(b []byte) []byte {
+	return []byte(strings.NewReplacer(" no editor", " no nano", "No editor:", "No nano:").Replace(string(b)))
+}
+
+// soNoPC: fases de máquinas comuns que o proot não ensina direito, e por quê.
+var soNoPC = map[string]string{
+	"linux-permissoes": "o proot finge o root: outro usuário lê o arquivo trancado",
+	"linux-rede":       "o proot usa a rede do celular: sem IP próprio nem ping entre máquinas",
+	"linux-container":  "sem cgroup nem namespace: o proot não é container",
+}
+
+// cabeNoCelular: máquinas comuns (sem k3s, systemd ou download), da campanha
+// do Ato 0 (Linux e Go) ou da LEP-1, fora as que só ensinam no PC.
 func (l *Level) cabeNoCelular() bool {
-	return len(l.Nos) == 1 && l.Nos[0].Tipo == "" && len(l.Baixar) == 0 &&
-		(l.Interface == "terminal" || l.Certificacao == "lep-1")
+	if len(l.Nos) == 0 || len(l.Baixar) > 0 || soNoPC[l.ID] != "" {
+		return false
+	}
+	for _, n := range l.Nos {
+		if n.Tipo != "" {
+			return false
+		}
+	}
+	return l.Certificacao == "lep-1" || l.Certificacao == "" && l.Ato == 0
 }
 
 // soNoCelular: as fases que rodam no celular, e só as certificações inteiras
-// dentro delas (o "tutorial feito" passa a ser o tutorial do terminal).
+// dentro delas. Cada máquina ganha um endereço de loopback (127.77.0.x no
+// lugar de 10.77.0.x): o proot não tem rede própria, mas o 127.0.0.0/8
+// inteiro é do aparelho, então node-1 e node-2 se acham pelo /etc/hosts.
 func soNoCelular(levels []*Level) []*Level {
 	var out []*Level
 	tem := map[string]bool{}
 	for _, l := range levels {
 		if l.cabeNoCelular() {
+			for i := range l.Nos {
+				l.Nos[i].IP = ipDeLoopback(l.Nos[i].IP, i)
+			}
 			out = append(out, l)
 			tem[l.ID] = true
 		}
@@ -474,7 +580,71 @@ func soNoCelular(levels []*Level) []*Level {
 		}
 	}
 	certificacoes = certs
+	semTycoon = true
+	portasDoCelular = portasDasFases(out)
 	return out
+}
+
+// portasDaMaquina: no proot as máquinas dividem a rede do celular. Ficam as
+// portas ouvindo em todos os endereços ou no da máquina, fora o motor e os
+// agentes (o ss do celular já as tira, quando não tem dono para olhar).
+func portasDaMaquina(out, ip string) string {
+	var ok []string
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		m := ssUser.FindStringSubmatch(l)
+		if len(f) < 4 || m != nil && (m[1] == "agente" || strings.Contains(m[1], "sjengine") || strings.Contains(m[1], "proot")) {
+			continue
+		}
+		end := f[3][:max(0, strings.LastIndex(f[3], ":"))]
+		switch strings.Trim(end, "[]") {
+		case "0.0.0.0", "*", "::", "127.0.0.1", "::1", "localhost", ip:
+			ok = append(ok, l)
+		}
+	}
+	return strings.Join(ok, "\n")
+}
+
+// portasDoCelular: as portas que o motor testa em cada máquina (as das
+// fases e as de sempre), para o ss do celular não varrer dez mil.
+var portasDoCelular string
+
+func portasDasFases(levels []*Level) string {
+	tem := map[int]bool{80: true, 3000: true, 5000: true, 8000: true, 8080: true, 8081: true, 8888: true, 9000: true, 9090: true}
+	porta := regexp.MustCompile(`:(\d{2,5})\b`)
+	for _, l := range levels {
+		for _, o := range l.Objetivos {
+			if o.Check.Porta > 0 {
+				tem[o.Check.Porta] = true
+			}
+			for _, m := range porta.FindAllStringSubmatch(o.Check.URL+" "+o.Check.Regex+" "+o.Check.Comando, -1) {
+				if n, _ := strconv.Atoi(m[1]); n > 0 && n < 65536 {
+					tem[n] = true
+				}
+			}
+		}
+	}
+	var ps []int
+	for p := range tem {
+		ps = append(ps, p)
+	}
+	sort.Ints(ps)
+	var b strings.Builder
+	for i, p := range ps {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.Itoa(p))
+	}
+	return b.String()
+}
+
+// ipDeLoopback: 10.77.0.11 vira 127.77.0.11 (sem IP, a ordem da máquina).
+func ipDeLoopback(ip string, i int) string {
+	if partes := strings.Split(ip, "."); len(partes) == 4 {
+		return "127." + strings.Join(partes[1:], ".")
+	}
+	return fmt.Sprintf("127.77.0.%d", 11+i)
 }
 
 // extrairUbuntu abre o pacote do Ubuntu na raiz, uma vez (a marca guarda o

@@ -2,40 +2,77 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
 
-// No celular só entram as fases de uma máquina comum: o tutorial do
-// terminal e a LEP-1 inteira (a certificação some se faltar uma fase dela).
+// No celular entram o Ato 0 (Linux e Go, o tutorial inteiro que não é
+// Kubernetes) e a LEP-1 inteira, fora o que só ensina no PC. Cada máquina
+// ganha um endereço de loopback, e os desafios abrem sem o tycoon.
 func TestSoNoCelular(t *testing.T) {
 	sub, _ := fs.Sub(levelsFS, "niveis")
 	ls, err := LoadLevels(sub)
 	if err != nil {
 		t.Fatal(err)
 	}
-	antes := certificacoes
-	defer func() { certificacoes = antes }()
+	antes, antesTycoon := certificacoes, semTycoon
+	defer func() { certificacoes, semTycoon = antes, antesTycoon }()
 	cel := soNoCelular(ls)
+	ids := map[string]bool{}
 	for _, l := range cel {
-		if len(l.Nos) != 1 || l.Nos[0].Tipo != "" {
-			t.Errorf("%s não cabe num proot", l.ID)
+		ids[l.ID] = true
+		for _, n := range l.Nos {
+			if n.Tipo != "" || !strings.HasPrefix(n.IP, "127.77.0.") {
+				t.Errorf("%s: %s (%s, %q) não cabe num proot", l.ID, n.Nome, n.IP, n.Tipo)
+			}
 		}
 	}
 	if len(certificacoes) != 1 || certificacoes[0].Sigla != "LEP-1" {
 		t.Errorf("certificações no celular: %+v", certificacoes)
 	}
-	terminal := 0
-	for _, l := range cel {
-		if l.Interface == "terminal" {
-			terminal++
+	for _, id := range []string{"linux-01-ola-maquina", "linux-nano", "tour-go-1-programa", "tour-go-3-rotas",
+		"linux-02-primeiro-servico", "linux-texto", "linux-cliente", "linux-quando-cai", "lep1-01-aula-maquina"} {
+		if !ids[id] {
+			t.Errorf("%s devia rodar no celular", id)
 		}
 	}
-	if terminal != 4 || len(cel) != 4+len(certificacoes[0].Fases) {
-		t.Errorf("fases no celular: %d (%d do terminal)", len(cel), terminal)
+	for id := range soNoPC {
+		if ids[id] {
+			t.Errorf("%s só ensina no PC", id)
+		}
+	}
+	tut := 0
+	for _, l := range cel {
+		if l.Tutorial > 0 {
+			tut++
+		}
+	}
+	if tut != 8 {
+		t.Errorf("tutorial no celular: %d fases, queria as 8 de Linux e Go", tut)
+	}
+	// tutorial feito: o primeiro desafio abre sem entrevista nem empresa
+	prog := map[string]int{}
+	for _, l := range cel {
+		if l.Tutorial > 0 {
+			prog[l.ID] = 1
+		}
+	}
+	trava := destravas(cel, prog, 0, false)
+	for i, l := range cel {
+		if l.ID == "linux-texto" && trava[i] != "" {
+			t.Errorf("linux-texto trancada no celular: %s", trava[i])
+		}
+		if l.ID == "linux-ambiente" && trava[i] != TravaAnterior {
+			t.Errorf("linux-ambiente devia esperar a anterior: %q", trava[i])
+		}
 	}
 }
 
@@ -68,5 +105,82 @@ func TestAgenteNaoEsperaQuemFicouNoFundo(t *testing.T) {
 	}
 	if err := p.PutFile(ctx, "m", t.TempDir(), "x.txt", []byte("oi")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// O Go do Ubuntu limpo não é copiado em cada máquina: fica a pasta vazia,
+// onde o proot monta o original.
+func TestCopiarArvorePulaOEmprestado(t *testing.T) {
+	de, para := t.TempDir(), t.TempDir()+"/m"
+	for _, f := range []string{"usr/lib/go-1.22/bin/go", "usr/bin/ls"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(de, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(de, f), []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := copiarArvore(de, para, map[string]bool{"usr/lib/go-1.22": true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(para, "usr/bin/ls")); err != nil {
+		t.Error("ls não foi copiado")
+	}
+	if st, err := os.Stat(filepath.Join(para, "usr/lib/go-1.22")); err != nil || !st.IsDir() {
+		t.Error("a pasta do Go devia existir, vazia")
+	}
+	if _, err := os.Stat(filepath.Join(para, "usr/lib/go-1.22/bin/go")); err == nil {
+		t.Error("o Go foi copiado")
+	}
+}
+
+// O ss no proot vê o celular inteiro: ficam as portas da máquina.
+func TestPortasDaMaquina(t *testing.T) {
+	out := `LISTEN 0 0 127.0.0.1:7792 0.0.0.0:* users:(("agente",pid=1,fd=3))
+LISTEN 0 0 127.0.0.1:7778 0.0.0.0:* users:(("libsjengine.so",pid=2,fd=3))
+LISTEN 0 0 127.0.0.1:3000 0.0.0.0:*
+LISTEN 0 0 *:8080 *:* users:(("site",pid=3,fd=3))
+LISTEN 0 0 127.77.0.12:9000 0.0.0.0:* users:(("nc",pid=4,fd=3))
+LISTEN 0 0 127.77.0.11:9090 0.0.0.0:* users:(("python3",pid=5,fd=3))`
+	if got := parseSs(portasDaMaquina(out, "127.77.0.11")); fmt.Sprint(got) != "[3000 8080 9090]" {
+		t.Errorf("portas do node-1: %v", got)
+	}
+}
+
+// No celular o editor do Workspace vira o nano nos textos das fases.
+func TestParaOCelular(t *testing.T) {
+	got := string(paraOCelular([]byte("fala: 'Abre o ola.go no editor e roda'\ndica: 'No editor: x'")))
+	if got != "fala: 'Abre o ola.go no nano e roda'\ndica: 'No nano: x'" {
+		t.Errorf("%q", got)
+	}
+}
+
+// O ss do celular acha a porta conectando nela (o Android esconde /proc/net).
+func TestSsDoCelular(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("sem python3")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	porta := ln.Addr().(*net.TCPAddr).Port
+	f := filepath.Join(t.TempDir(), "ss")
+	if err := os.WriteFile(f, []byte(ssDoCelular), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command(py, f, "-Hltn")
+	c.Env = append(os.Environ(), fmt.Sprintf("SS_PORTAS=%d,%d", porta, porta+1))
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parseSs(string(out)); fmt.Sprint(got) != fmt.Sprintf("[%d]", porta) {
+		t.Errorf("ss achou %v em %q", got, out)
+	}
+	if !strings.Contains(portasDasFases(nil), "8080") {
+		t.Error("8080 devia estar sempre na lista")
 	}
 }

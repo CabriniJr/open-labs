@@ -129,6 +129,9 @@ type NodeSpec struct {
 	// rótulos no lugar dos de sempre (a sandbox não pode ter o "sre-journey":
 	// o começo de cada fase remove tudo o que tem esse rótulo)
 	Labels map[string]string
+	// as máquinas da fase, nome → IP: no Docker quem responde é o DNS da
+	// rede; o proot, sem rede própria, grava no /etc/hosts
+	Hosts map[string]string
 }
 
 func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
