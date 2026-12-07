@@ -1,0 +1,189 @@
+id: lep1-10-healthcheck
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 10
+certificacao: lep-1
+pedido:
+  de: Time de monitoramento
+  texto: 'O painel diz que está tudo verde, mas o cache está fora do ar desde ontem. O healthcheck.sh que o monitoramento chama sempre diz ok, e o checa-todos.sh trava quando o pagamento não responde. Conserta o healthcheck e manda o status de todos os serviços em /root/monitor/status.txt.'
+titulo: 'O healthcheck que sempre diz ok'
+briefing: >
+  Em /root/monitor estão o healthcheck.sh (que testa se HOST PORTA responde),
+  o checa-todos.sh (que chama o healthcheck para cada serviço de
+  servicos.txt) e a lista de serviços. O monitoramento só olha o código de
+  saída do healthcheck: 0 é no ar, 1 é fora do ar, 2 é chamado errado. Faça
+  o healthcheck dizer a verdade, depressa, e gere o status.txt.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    monitor/healthcheck.sh: |
+      #!/bin/bash
+      # healthcheck.sh HOST PORTA: diz se a porta responde.
+      # Contrato com o monitoramento:
+      #   no ar        -> imprime "ok HOST:PORTA",    código 0
+      #   fora do ar   -> imprime "falha HOST:PORTA", código 1
+      #   chamado errado -> mostra o uso no stderr,   código 2
+      # TODO (estagiário): terminar
+      echo > /dev/tcp/$1/$2
+      echo "ok $1:$2"
+    monitor/checa-todos.sh: |
+      #!/bin/bash
+      # Roda o healthcheck para cada serviço de servicos.txt.
+      # Uso: ./checa-todos.sh > status.txt
+      cd "$(dirname "$0")"
+      falhas=0
+      while read -r nome host porta; do
+        [ -z "$nome" ] && continue
+        case "$nome" in \#*) continue ;; esac
+        if ./healthcheck.sh "$host" "$porta" > /dev/null 2>&1; then
+          echo "$nome ok"
+        else
+          echo "$nome falha"
+          falhas=$((falhas + 1))
+        fi
+      done < servicos.txt
+      [ "$falhas" -eq 0 ]
+    monitor/servicos.txt: |
+      # nome       host           porta
+      loja         127.0.0.1      8080
+      banco        127.0.0.1      5432
+      cache        127.0.0.1      6379
+      pagamento    10.255.255.1   443
+    /usr/local/bin/sj-porta: |
+      #!/usr/bin/python3
+      # Um serviço de mentira: aceita conexões na porta e não diz nada.
+      import socket, sys
+      s = socket.socket()
+      s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+      s.bind(("127.0.0.1", int(sys.argv[1])))
+      s.listen(16)
+      while True:
+          c, _ = s.accept()
+          c.close()
+preparo:
+  node-1:
+    - 'chmod +x /root/monitor/checa-todos.sh /usr/local/bin/sj-porta && mkdir -p /var/www && echo "<h1>loja</h1>" > /var/www/index.html'
+    - 'setsid python3 -m http.server 8080 --bind 127.0.0.1 -d /var/www > /dev/null 2>&1 < /dev/null & setsid /usr/local/bin/sj-porta 5432 > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 1'
+objetivos:
+  - id: roda
+    texto: O healthcheck.sh pode ser rodado direto pelo checa-todos
+    check: { tipo: arquivo, no: node-1, caminho: monitor/healthcheck.sh, executavel: true }
+  - id: falha
+    texto: 'Com o serviço fora do ar (o cache), o healthcheck diz falha e sai com 1'
+    check: { tipo: comando, no: node-1, comando: 'out=$(timeout 8 bash /root/monitor/healthcheck.sh 127.0.0.1 6379 2>/dev/null < /dev/null); [ $? = 1 ] && echo "$out" | grep -q "^falha"' }
+  - id: ok
+    texto: 'Com o serviço no ar (a loja), ele diz ok e sai com 0'
+    check: { tipo: comando, no: node-1, comando: 'out=$(timeout 8 bash /root/monitor/healthcheck.sh 127.0.0.1 8080 2>/dev/null < /dev/null) && echo "$out" | grep -q "^ok"', depois: falha }
+  - id: uso
+    texto: Chamado sem os dois argumentos, ele mostra o uso e sai com 2
+    check: { tipo: comando, no: node-1, comando: 'timeout 8 bash /root/monitor/healthcheck.sh < /dev/null > /dev/null 2>&1; a=$?; timeout 8 bash /root/monitor/healthcheck.sh 127.0.0.1 < /dev/null > /dev/null 2>&1; b=$?; [ $a = 2 ] && [ $b = 2 ]' }
+  - id: depressa
+    texto: 'Com o host que não responde (o pagamento), ele desiste em poucos segundos e diz falha'
+    check: { tipo: comando, no: node-1, comando: 'timeout 8 bash /root/monitor/healthcheck.sh 10.255.255.1 443 > /dev/null 2>&1 < /dev/null; [ $? = 1 ]', depois: falha }
+  - id: status
+    texto: O status de todos os serviços em /root/monitor/status.txt
+    check: { tipo: comando, no: node-1, comando: 'f=/root/monitor/status.txt; grep -qE "^loja\s+ok" $f && grep -qE "^banco\s+ok" $f && grep -qE "^cache\s+falha" $f && grep -qE "^pagamento\s+falha" $f', depois: depressa }
+dicas:
+  - 'O checa-todos esconde os erros do healthcheck (o > /dev/null 2>&1). Rode o healthcheck.sh direto, como ele roda: ./healthcheck.sh 127.0.0.1 8080.'
+  - 'O script sempre chega no echo "ok". Teste o código do echo > /dev/tcp com if: se deu certo, ok e exit 0; se não, falha e exit 1.'
+  - 'Sem argumento: if [ $# -ne 2 ]; then echo "uso: $0 HOST PORTA" >&2; exit 2; fi. Para não travar: timeout 2 bash -c "echo > /dev/tcp/$1/$2" (ou nc -z -w 2 "$1" "$2").'
+  - 'Depois: cd /root/monitor && ./checa-todos.sh > status.txt'
+tempo_max: 720
+conclusao: >
+  O healthcheck mentia porque não olhava o código do próprio teste, e
+  travava porque esperava a rede para sempre. Com if, exit e timeout ele
+  cumpre o contrato, e o painel volta a ficar vermelho quando deve: é para
+  isso que ele existe.
+desbloqueia: 'Prova: O plantão de sexta'
+mentor:
+  intro:
+    - 'Caso da banca. O contrato do healthcheck está no comentário do próprio script: lê antes de mexer.'
+    - 'Roda o checa-todos.sh uma vez para ver o estrago. Se travar, Ctrl+C.'
+  objetivos:
+    roda: 'Agora o checa-todos consegue chamar ele. Era o Permission denied que o `> /dev/null 2>&1` escondia.'
+    falha: 'Primeira verdade: o cache está fora. O painel ficou verde um dia inteiro por causa de um `if` que faltava.'
+    ok: 'E continua dizendo ok para quem está no ar. Healthcheck que só diz falha também não serve.'
+    uso: 'Chamado errado, código 2. O monitoramento separa "serviço caiu" de "configuraram o check errado".'
+    depressa: 'Desistiu a tempo. Sem limite, o pacote para o pagamento fica sem resposta e o script espera mais de dois minutos.'
+    status: 'O status real: dois no ar, dois fora. Agora alguém vai olhar o cache e o pagamento.'
+  perguntas:
+    - pergunta: 'Por que o pagamento trava e o cache não?'
+      resposta:
+        - 'O cache está na mesma máquina, sem ninguém na porta: o kernel responde na hora "conexão recusada".'
+        - 'O pagamento é um endereço que não responde nada: o pacote some, e quem conecta fica esperando a resposta que não vem. Por isso todo teste de rede leva um timeout.'
+    - pergunta: 'O que é esse /dev/tcp?'
+      resposta:
+        - 'Um truque do bash: redirecionar para `/dev/tcp/HOST/PORTA` abre uma conexão TCP. Se abriu, o código é 0. Não é um arquivo de verdade, é o bash que entende esse nome.'
+        - 'O `nc -z HOST PORTA` faz o mesmo teste, com `-w 2` de limite de tempo.'
+  armadilhas:
+    - saida: 'healthcheck\.sh: Permission denied'
+      boa: true
+      fala: ['O checa-todos chama `./healthcheck.sh`, e ele não tem o x. `chmod +x`.']
+    - saida: 'Connection refused'
+      boa: true
+      fala: ['Recusou: ninguém na porta. O teste falhou, mas olha o que o script fez depois: disse ok. É o `if` que falta.']
+manual:
+  - titulo: 'Revisão: o contrato de um healthcheck'
+    figura: script-anatomia
+    legenda: 'O mesmo esqueleto da aula: confere os argumentos, testa, e responde pelo código.'
+    anotar:
+      - 'healthcheck fala pelo código: 0 no ar, 1 fora, 2 chamado errado'
+      - '`if timeout 2 bash -c "echo > /dev/tcp/$1/$2"; then …`'
+      - '`nc -z -w 2 host porta`: o mesmo teste com o netcat'
+      - '`> /dev/null 2>&1` esconde o erro: bom no check, péssimo para debugar'
+    texto: |
+      Healthcheck é o script mais simples e mais importante de um monitoramento. Um bom segue sempre o mesmo esqueleto:
+
+      - **Confere os argumentos** e sai com 2 se faltar algum, mostrando o uso no stderr.
+      - **Testa com limite de tempo.** `timeout 2 comando` mata o comando depois de 2 segundos (e sai com 124). Teste de rede sem limite trava quando o outro lado some.
+      - **Responde pelo código**: `exit 0` se passou, `exit 1` se não. O texto (`ok`, `falha`) é para gente; o código é para o programa.
+
+      O defeito deste caso é o mais comum: o script testava, mas não olhava o resultado do teste. A linha seguinte rodava sempre.
+    destaques:
+      - linha: 'if timeout 2 bash -c "echo > /dev/tcp/$1/$2" 2>/dev/null; then'
+        partes:
+          - { trecho: 'timeout 2', nota: 'desiste em 2 segundos' }
+          - { trecho: 'bash -c', nota: 'roda o teste num bash à parte, para o timeout poder matá-lo' }
+          - { trecho: '/dev/tcp/$1/$2', nota: 'abre a conexão TCP em HOST PORTA' }
+          - { trecho: '2>/dev/null', nota: 'esconde o "Connection refused": quem fala é o código' }
+    snippets:
+      - cmd: 'echo > /dev/tcp/127.0.0.1/8080; echo rc=$?; echo > /dev/tcp/127.0.0.1/6379; echo rc=$?'
+        no: node-1
+        saida: |
+          rc=0
+          bash: connect: Connection refused
+          bash: /dev/tcp/127.0.0.1/6379: Connection refused
+          rc=1
+        nota: 'a loja aceita (0), o cache recusa (1)'
+      - cmd: 'time (timeout 2 bash -c ''echo > /dev/tcp/10.255.255.1/443''; echo rc=$?)'
+        no: node-1
+        saida: |
+          rc=124
+
+          real	0m2.001s
+        nota: 'o pagamento não responde: o timeout corta em 2 s e sai com 124'
+  - titulo: Em produção
+    anotar:
+      - 'porta aberta ≠ serviço funcionando: o check bom pergunta algo de verdade'
+      - '`curl -fsS --max-time 2 http://host/saude`: check de HTTP que falha com código'
+    texto: |
+      Um teste de porta só diz que tem alguém ouvindo. O serviço pode estar aberto e respondendo erro, travado ou sem banco. Por isso os checks maduros perguntam algo de verdade: uma rota `/saude` que testa as dependências, uma consulta simples no banco.
+
+      É o mesmo contrato em todo lugar: o `HEALTHCHECK` do Docker, a liveness e a readiness probe do Kubernetes, os checks do Nagios e do Consul. Todos rodam um comando, olham o código de saída e respeitam um timeout. Quem sabe escrever este script sabe configurar todos eles.
+    demo:
+      - cmd: 'curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8080/; echo rc=$?; curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8080/naoexiste; echo rc=$?'
+        no: node-1
+        saida: |
+          rc=0
+          curl: (22) The requested URL returned error: 404
+          rc=22
+        nota: 'com -f, o curl transforma resposta de erro em código de saída'
+cola:
+  - { cmd: 'if [ $# -ne 2 ]; then echo "uso: $0 HOST PORTA" >&2; exit 2; fi', faz: 'conferir os argumentos' }
+  - { cmd: 'timeout 2 bash -c "echo > /dev/tcp/$1/$2"', faz: 'testar a porta com limite' }
+  - { cmd: 'nc -z -w 2 host porta', faz: 'o mesmo teste com netcat' }
+  - { cmd: 'curl -fsS --max-time 2 URL', faz: 'check de HTTP pelo código' }
+  - { cmd: 'echo $?', faz: 'o código do último comando (124 = timeout)' }
+  - { cmd: './checa-todos.sh > status.txt', faz: 'gerar o status' }

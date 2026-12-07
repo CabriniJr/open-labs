@@ -129,6 +129,7 @@ imagem existe no nó (`docker.io/sre-journey/node:0.1`).
 | `historico` | um comando digitado no nó | `no`, `regex` |
 | `arquivo` | conteúdo de um arquivo; ou que sumiu; ou a permissão exata; ou que é pasta / executável | `no`, `caminho`, `regex`, `ausente: true`, `modo: '600'`, `dir: true`, `executavel: true` |
 | `pasta` | algum terminal da máquina está nessa pasta (o `cd`) | `no`, `caminho` |
+| `comando` | o juiz roda um teste (bash -c) e vale se sair com 0 (e a saída casar a `regex`) | `no`, `comando`, `regex` |
 | `porta` | algo em LISTEN | `no`, `porta` |
 | `processo` | processo rodando (ou não, com `ausente: true`) | `no`, `regex` (na linha de comando) |
 | `http` | o juiz repete a requisição | `de`, `url`, `status`, `contem` |
@@ -244,7 +245,11 @@ humilha. Ele **explica o que acabou de acontecer**, não o que fazer a seguir.
 - `perguntas`: 2–3 que o jogador pode clicar; respostas em 2 falas.
 - `armadilhas`: **os erros previsíveis do conceito**, cada um com a dica certa,
   ditos na hora do erro. Gatilho `cmd` (regex no comando) ou `saida` (regex na
-  saída do terminal). A dica aponta o caminho sem entregar a resposta inteira.
+  saída do terminal), **um ou outro**: cada um dispara sozinho, então os dois
+  juntos viram um "ou" e o Marcão fala na hora errada (a validação recusa).
+  Erro que a aula pede de propósito (`ls /naoexiste`) ganha uma armadilha
+  `boa: true` da fase, senão a genérica reclama. A dica aponta o caminho sem
+  entregar a resposta inteira.
   Pense: o que um iniciante digita errado aqui? (`sleep 300` sem `&`,
   `curl localhost` no nó errado, `kubectl delete pod` para "consertar",
   `cat etc/os-release` sem a barra.) Erros genéricos (`command not found`,

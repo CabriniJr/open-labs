@@ -1,0 +1,306 @@
+id: lep1-05-aula-arquivos
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 5
+modo: par
+certificacao: lep-1
+pedido:
+  de: Marcão
+  texto: 'Módulo 3. Arquivo é o que mais se mexe num servidor: log que gira, release que chega, configuração que muda. Hoje é caminho, curinga e link. O deploy de verdade de muita empresa é só isso: uma pasta por versão e um link apontando para a que está no ar.'
+titulo: 'Arquivos, caminhos e curingas (aula)'
+briefing: >
+  Aula em par da LEP-1, módulo 3. Andar pelo sistema de arquivos por
+  caminho absoluto e relativo, criar uma árvore de pastas de uma vez, achar
+  os arquivos ocultos, mover dezenas de arquivos com um curinga, copiar uma
+  pasta inteira e trocar de versão com um link simbólico.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'mkdir -p /root/logs-antigos && cd /root/logs-antigos && for d in $(seq -w 1 30); do echo "pedido ok" > app-2026-11-$d.log; done && for d in 01 02 03 04 05; do echo "pedido ok" > app-2026-12-$d.log; done'
+objetivos:
+  - id: absoluto
+    texto: Entre em /var/log pelo caminho absoluto
+    fala: 'Caminho absoluto começa na raiz, com `/`, e funciona de qualquer lugar. Vai para `/var/log`, onde moram os logs do sistema.'
+    dica: '`cd /var/log`'
+    check: { tipo: pasta, no: node-1, caminho: /var/log }
+  - id: casa
+    texto: Volte para a sua pasta pessoal
+    fala: 'Agora volta para casa. O `~` é a sua pasta pessoal (aqui, /root). O `cd` sozinho também leva para lá.'
+    dica: '`cd ~` (ou só `cd`)'
+    check: { tipo: pasta, no: node-1, caminho: /root, depois: absoluto }
+  - id: arvore
+    texto: Crie loja/config e loja/logs num comando só
+    fala: 'Cria a pasta `loja` com duas dentro, `config` e `logs`, numa linha. O `-p` cria o caminho inteiro, e as chaves geram os dois nomes.'
+    dica: '`mkdir -p loja/{config,logs}`'
+    check: { tipo: comando, no: node-1, comando: 'test -d /root/loja/config && test -d /root/loja/logs' }
+  - id: oculto
+    texto: Crie o arquivo oculto loja/.env com a linha DB=teste
+    fala: 'Arquivo que começa com ponto é **oculto**: o `ls` não mostra. É onde mora configuração, como o `.env`. Cria um com `DB=teste`.'
+    dica: '`echo "DB=teste" > loja/.env`'
+    check: { tipo: arquivo, no: node-1, caminho: loja/.env, regex: 'DB=' }
+  - id: lista
+    texto: Liste a loja com os detalhes e os ocultos
+    fala: 'Lista a loja com `-l` (detalhes) e `-a` (ocultos também). Repara no `.` e no `..`: a própria pasta e a de cima.'
+    dica: '`ls -la loja`'
+    check: { tipo: historico, no: node-1, regex: '^\s*ls\s+(.*\s)?-\S*[aA]', depois: oculto }
+  - id: move
+    texto: Mova só os logs de novembro para loja/logs
+    fala: 'Em `logs-antigos` tem 35 logs, de novembro e dezembro. Move só os 30 de novembro para `loja/logs`, com um curinga. Ninguém digita trinta nomes.'
+    dica: '`mv logs-antigos/app-2026-11-* loja/logs/`'
+    check: { tipo: comando, no: node-1, comando: 'cd /root && ! ls logs-antigos/app-2026-11-* >/dev/null 2>&1 && [ "$(ls loja/logs/app-2026-11-*.log | wc -l)" = 30 ] && [ "$(ls logs-antigos/app-2026-12-*.log | wc -l)" = 5 ]' }
+  - id: copia
+    texto: Copie a loja inteira para loja-v2, com o oculto junto
+    fala: 'Agora uma "versão 2": copia a pasta inteira para `loja-v2`. Pasta pede `-r` (ou `-a`, que ainda preserva datas). Confere se o `.env` foi junto.'
+    dica: '`cp -a loja loja-v2` e depois `ls -A loja-v2`'
+    check: { tipo: comando, no: node-1, comando: 'test -f /root/loja-v2/.env && test -d /root/loja-v2/logs' }
+  - id: link
+    texto: Crie o link current apontando para loja-v2
+    fala: 'O link simbólico é um atalho: um arquivo que aponta para outro caminho. Cria o `current` apontando para `loja-v2`. Primeiro o alvo, depois o nome do link.'
+    dica: '`ln -s loja-v2 current` e `ls -l current`'
+    check: { tipo: comando, no: node-1, comando: 'test -L /root/current && [ "$(readlink -f /root/current)" = /root/loja-v2 ]' }
+  - id: troca
+    texto: Troque o current para loja, sem apagar o link
+    fala: 'Deu ruim na v2, volta para a `loja`. Troca a seta do `current`. Cuidado: o `current` aponta para uma pasta, e o `ln` tem uma pegadinha com isso. Confere com `ls -l`.'
+    dica: '`ln -sfn loja current` (o -n não entra na pasta apontada)'
+    check: { tipo: comando, no: node-1, comando: 'test -L /root/current && [ "$(readlink -f /root/current)" = /root/loja ]', depois: link }
+  - id: acha
+    texto: Ache com find todos os logs de dezembro
+    fala: 'Por último, procurar. O `find` anda pela árvore e testa cada arquivo: `-name` com curinga (entre aspas, para o shell não expandir antes), `-type f`, `-size +5M`, `-mtime -1`.'
+    dica: '`find ~ -name "app-2026-12-*"`'
+    check: { tipo: historico, no: node-1, regex: '^\s*find\s+.*-i?name\s' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  Caminho absoluto começa em /, relativo começa de onde você está. O curinga
+  é o shell montando a lista (e ele pula os ocultos), o find procura pela
+  árvore, e o link simbólico é a seta que troca de versão: com -n, para não
+  entrar na pasta. No desafio, um deploy que quebrou exatamente aí.
+desbloqueia: 'Desafio: O deploy das releases'
+mentor:
+  intro:
+    - 'Módulo 3 da LEP-1. Aula, sem relógio.'
+    - 'Começa andando: o terminal está sempre em alguma pasta, e todo caminho relativo parte dela.'
+  objetivos:
+    absoluto: 'Absoluto: começa com `/`. Funciona de qualquer lugar, por isso é o que vai em script.'
+    casa: 'Em casa. O `cd -` volta para a pasta anterior, que salva a vida quando você foi longe demais.'
+    arvore: 'Duas pastas e a de cima, numa linha. Sem o `-p`, o mkdir reclamava que a `loja` não existia.'
+    oculto: 'O `ls` puro não mostra. É por isso que tanto deploy esquece o `.env`.'
+    lista: 'O `.` é a própria pasta e o `..` é a de cima. E a primeira coluna (o d ou o -) diz se é pasta ou arquivo.'
+    move: 'Trinta arquivos, um comando. O shell trocou o `*` pelos 30 nomes antes do mv nascer.'
+    copia: 'Foi inteira, com o oculto. Copiar a pasta com `-a` leva tudo; copiar com `pasta/*` não levaria o `.env`.'
+    link: 'O `->` no ls -l é a seta. Apagar o link não apaga a pasta: é só o atalho.'
+    troca: 'Trocou. Sem o `-n`, o ln veria que current é uma pasta (pela seta) e criaria o link novo LÁ DENTRO. Clássico de deploy quebrado.'
+    acha: 'O find é o jeito de procurar quando você não sabe onde está. Com `-exec` ou `-delete` ele ainda age em cada um, mas aí é com muito cuidado.'
+  perguntas:
+    - pergunta: 'Qual a diferença entre link simbólico e link físico?'
+      resposta:
+        - 'O simbólico (`ln -s`) guarda um caminho: se o alvo some, ele fica quebrado. Funciona para pastas e entre discos.'
+        - 'O físico (`ln` sem -s) é outro nome para o mesmo arquivo no disco (o mesmo inode). Só para arquivo e só no mesmo disco. O arquivo só some quando o último nome some.'
+    - pergunta: 'O Linux diferencia maiúscula de minúscula?'
+      resposta:
+        - 'Sim: `Nota.txt` e `nota.txt` são dois arquivos diferentes. Quem vem do Windows tropeça nisso.'
+        - 'E nome pode ter espaço, acento, quase tudo, menos `/`. Pode, mas em servidor evite: script agradece.'
+  armadilhas:
+    - cmd: '^\s*ln\s+-[sf]+\s+\S+\s+(\S*/)?current/?\s*$'
+      fala: ['Cuidado: o current aponta para uma pasta. Sem o `-n`, o ln entra nela e cria o link novo lá dentro, e o current não muda.', 'Confere com `ls -l current`. O certo é `ln -sfn alvo current`.']
+    - cmd: '^\s*cp\s+(-\w+\s+)*\S*loja/\*\s'
+      fala: ['O `*` não pega os ocultos: o `.env` fica para trás. Copia a pasta inteira (`cp -a loja loja-v2`) ou com `loja/.`.']
+    - saida: 'mkdir: cannot create directory .*No such file or directory'
+      fala: ['A pasta de cima não existe ainda. O `-p` cria o caminho inteiro de uma vez.']
+manual:
+  - titulo: 'Caminhos: de onde você está'
+    figura: arvore-de-pastas
+    legenda: 'Tudo pendura na raiz, /. O caminho absoluto sai dela; o relativo sai da pasta onde o terminal está.'
+    links:
+      - titulo: 'man7.org: hier(7), o mapa das pastas'
+        url: https://man7.org/linux/man-pages/man7/hier.7.html
+    anotar:
+      - 'absoluto começa em `/` · relativo parte do `pwd`'
+      - '`~` casa · `.` aqui · `..` a de cima · `cd -` a anterior'
+      - '`ls -la`: detalhes e ocultos (nome com . na frente)'
+      - 'Nota.txt ≠ nota.txt (maiúscula importa)'
+    texto: |
+      Todo o sistema é uma árvore só, pendurada na **raiz** `/`. Não tem "C:" nem "D:": outro disco aparece como uma pasta dentro da árvore.
+
+      - Caminho **absoluto** começa com `/` e descreve o endereço inteiro: `/var/log/syslog`. Funciona de qualquer lugar.
+      - Caminho **relativo** começa da pasta onde você está (o `pwd`): `logs/app.log` quer dizer "a pasta logs aqui dentro".
+      - Atalhos: `~` é a sua pasta pessoal (`/root` para o root, `/home/ana` para a Ana), `.` é a pasta atual, `..` é a de cima, `cd -` volta para a anterior.
+
+      Arquivo cujo nome começa com ponto é **oculto**: o `ls` esconde, o `ls -a` mostra. É onde mora configuração (`.bashrc`, `.env`, `.ssh`). E o Linux diferencia maiúscula de minúscula: `Nota.txt` e `nota.txt` são dois arquivos.
+    destaques:
+      - linha: '-rw-r--r--. 1 root root  9 Dec  6 03:55 .env'
+        partes:
+          - { trecho: '-', nota: 'o tipo: - arquivo, d pasta, l link' }
+          - { trecho: 'rw-r--r--', nota: 'as permissões (o módulo de permissões da LEP-2 abre isso)' }
+          - { trecho: '1', nota: 'quantos nomes (links físicos) esse arquivo tem' }
+          - { trecho: 'root root', nota: 'o dono e o grupo' }
+          - { trecho: '9', nota: 'o tamanho em bytes (-h deixa legível: 4.0K, 6.0M)' }
+          - { trecho: 'Dec  6 03:55', nota: 'a data da última modificação' }
+          - { trecho: '.env', nota: 'o nome; o ponto na frente faz dele oculto' }
+    snippets:
+      - cmd: 'cd /var/log; pwd; cd ~; pwd'
+        no: node-1
+        saida: |
+          /var/log
+          /root
+        nota: 'o pwd diz onde o terminal está'
+      - cmd: 'ls -la loja'
+        no: node-1
+        saida: |
+          total 4
+          drwxr-xr-x. 1 root root 28 Dec  6 03:55 .
+          drwx------. 1 root root 32 Dec  6 03:55 ..
+          -rw-r--r--. 1 root root  9 Dec  6 03:55 .env
+          drwxr-xr-x. 1 root root  0 Dec  6 03:55 config
+          drwxr-xr-x. 1 root root  0 Dec  6 03:55 logs
+        nota: 'o . e o .., o oculto e as duas pastas (d na frente)'
+  - titulo: Criar, copiar, mover, apagar
+    anotar:
+      - '`mkdir -p a/b/c` cria o caminho inteiro · `touch arq` cria vazio'
+      - '`cp -a pasta destino`: pasta inteira, com ocultos e datas'
+      - '`mv` move E renomeia · `rm -r pasta` apaga (sem lixeira!)'
+      - '`rmdir` só apaga pasta vazia'
+    texto: |
+      - **Criar**: `mkdir pasta`; com `-p`, o caminho inteiro de uma vez (e sem erro se já existe). `touch arquivo` cria um vazio (ou atualiza a data de um que existe).
+      - **Copiar**: `cp origem destino`. Pasta pede `-r` (recursivo). O `-a` (arquivo) é o `-r` que ainda preserva datas, dono e links: é o que você quer para backup e deploy.
+      - **Mover e renomear** é o mesmo comando: `mv velho.txt novo.txt` renomeia, `mv *.log logs/` move.
+      - **Apagar**: `rm arquivo`; pasta com conteúdo pede `rm -r`. **Não tem lixeira**: o `-i` pergunta antes, o `-f` não pergunta nada. O `rmdir` só apaga pasta vazia, e é por isso que ele é seguro.
+
+      A pegadinha que derruba deploy: `cp pasta/* destino/` **não copia os ocultos**, porque o `*` não casa com nome que começa com ponto. Para levar tudo: `cp -a pasta destino` ou `cp -a pasta/. destino/`.
+    destaques:
+      - linha: 'cp -a releases/2026-12-04/. releases/2026-12-05/'
+        partes:
+          - { trecho: '-a', nota: 'recursivo e preservando tudo (datas, dono, links)' }
+          - { trecho: 'releases/2026-12-04/.', nota: 'o "." no fim: o conteúdo da pasta, ocultos inclusive' }
+          - { trecho: 'releases/2026-12-05/', nota: 'o destino, que já existe' }
+    snippets:
+      - cmd: 'mkdir -p loja/{config,logs}; ls loja'
+        no: node-1
+        saida: |
+          config
+          logs
+        nota: 'o caminho inteiro e dois nomes de uma vez'
+      - cmd: 'cp -r loja loja-v2; ls -A loja-v2'
+        no: node-1
+        saida: |
+          .env
+          config
+          logs
+        nota: 'o -A mostra os ocultos sem o . e o ..: o .env foi junto'
+      - cmd: 'rmdir loja'
+        no: node-1
+        saida: "rmdir: failed to remove 'loja': Directory not empty"
+        nota: 'o rmdir se recusa: tem coisa dentro. É a trava de segurança'
+  - titulo: 'Curingas e o find'
+    figura: curingas
+    legenda: 'O curinga é o shell montando a lista de nomes antes do comando nascer. Nome com ponto na frente fica de fora.'
+    links:
+      - titulo: 'man7.org: glob(7)'
+        url: https://man7.org/linux/man-pages/man7/glob.7.html
+      - titulo: 'man7.org: find(1)'
+        url: https://man7.org/linux/man-pages/man1/find.1.html
+    anotar:
+      - '`*` qualquer coisa · `?` um caractere · `[12]` um da lista'
+      - 'o `*` NÃO casa com oculto (nome com . na frente)'
+      - '`find ~ -name "*.log" -type f -size +5M -mtime -1`'
+    texto: |
+      Os **curingas** são do shell, não do comando: o shell troca o padrão pela lista de nomes que casam e só então chama o comando. O `mv app-2026-11-* logs/` vira um mv com trinta nomes.
+
+      - `*` casa com qualquer sequência (até vazia);
+      - `?` casa com exatamente um caractere;
+      - `[abc]` com um dos listados, `[0-9]` com um da faixa;
+      - e as chaves `{a,b}` não procuram nada: **geram** os nomes (`loja/{config,logs}`).
+
+      Para procurar pela árvore inteira, o `find`: `find onde testes`. Os testes mais usados: `-name "padrão"` (entre aspas, para o shell não expandir antes), `-iname` (sem ligar para maiúscula), `-type f` (arquivo) ou `-type d` (pasta), `-size +5M` (maior que 5 MB), `-mtime -1` (mudado nas últimas 24 h).
+    snippets:
+      - cmd: 'ls logs-antigos | head -3'
+        no: node-1
+        saida: |
+          app-2026-11-01.log
+          app-2026-11-02.log
+          app-2026-11-03.log
+        nota: 'trinta de novembro e cinco de dezembro'
+      - cmd: 'mv logs-antigos/app-2026-11-* loja/logs/; ls loja/logs | wc -l'
+        no: node-1
+        saida: '30'
+        nota: 'trinta nomes, um padrão'
+      - cmd: 'find ~ -name "app-2026-12-*.log" | sort | head -3'
+        no: node-1
+        saida: |
+          /root/logs-antigos/app-2026-12-01.log
+          /root/logs-antigos/app-2026-12-02.log
+          /root/logs-antigos/app-2026-12-03.log
+        nota: 'o find devolve o caminho de cada um'
+  - titulo: 'Links: a seta que troca de versão'
+    figura: link-simbolico
+    legenda: 'Deploy por link: cada versão numa pasta, e o current aponta para a que está no ar. Voltar é trocar a seta.'
+    links:
+      - titulo: 'man7.org: ln(1)'
+        url: https://man7.org/linux/man-pages/man1/ln.1.html
+      - titulo: 'man7.org: symlink(7)'
+        url: https://man7.org/linux/man-pages/man7/symlink.7.html
+    anotar:
+      - '`ln -s ALVO NOME`: link simbólico (guarda um caminho)'
+      - '`ln -sfn ALVO current`: troca a seta (-n: não entra na pasta)'
+      - '`readlink -f current`: para onde aponta de verdade'
+      - '`ln ARQ NOME` sem -s: link físico (mesmo inode)'
+    texto: |
+      Um **link simbólico** é um arquivo pequeno que guarda um caminho. Quem abre o link abre o alvo. No `ls -l` ele aparece com `l` na frente e uma seta: `current -> loja-v2`. Apagar o link não apaga o alvo; apagar o alvo deixa o link **quebrado**.
+
+      O **link físico** (`ln` sem `-s`) é outra coisa: um segundo nome para o mesmo arquivo no disco (o mesmo **inode**, que o `ls -i` mostra). O arquivo só some quando o último nome some. Não serve para pasta nem atravessa disco.
+
+      O uso mais importante em servidor é o **deploy por link**: cada versão numa pasta (`releases/2026-12-04`), e um link `current` apontando para a que está no ar. Publicar e voltar atrás é só trocar a seta.
+
+      A pegadinha: quando o `current` aponta para uma **pasta**, um `ln -sf nova current` segue a seta, entra na pasta e cria o link novo **lá dentro**. O `current` nem muda. O `-n` manda o ln tratar o current como arquivo: `ln -sfn nova current`.
+    destaques:
+      - linha: 'lrwxrwxrwx. 1 root root 7 Dec  6 03:55 current -> loja-v2'
+        partes:
+          - { trecho: 'l', nota: 'o tipo: link simbólico' }
+          - { trecho: 'rwxrwxrwx', nota: 'link sempre mostra tudo liberado; quem vale é a permissão do alvo' }
+          - { trecho: 'current', nota: 'o nome do link' }
+          - { trecho: '-> loja-v2', nota: 'para onde ele aponta' }
+    snippets:
+      - cmd: 'ln -s loja-v2 current; ls -l current'
+        no: node-1
+        saida: 'lrwxrwxrwx. 1 root root 7 Dec  6 03:55 current -> loja-v2'
+        nota: 'a seta aponta para a v2'
+      - cmd: 'ln -sf loja current; ls -l current loja-v2/loja'
+        no: node-1
+        saida: |
+          lrwxrwxrwx. 1 root root 7 Dec  6 03:55 current -> loja-v2
+          lrwxrwxrwx. 1 root root 4 Dec  6 03:55 loja-v2/loja -> loja
+        nota: 'a pegadinha: o current não mudou, e nasceu um link lixo dentro da v2'
+      - cmd: 'rm loja-v2/loja; ln -sfn loja current; readlink -f current'
+        no: node-1
+        saida: '/root/loja'
+        nota: 'com -n, trocou. O readlink -f diz o destino final'
+  - titulo: Em produção
+    anotar:
+      - 'deploy por link: publicar e voltar atrás = trocar a seta'
+      - 'antes de apagar com curinga: `ls` o mesmo padrão'
+    texto: |
+      O deploy por link é usado há décadas (Capistrano, Deployer, muito script caseiro) porque a troca é **instantânea**: o servidor web lê `current/` e, de uma requisição para a outra, passa a ler a versão nova. Voltar atrás (o **rollback**) é a mesma troca ao contrário, em um segundo, sem copiar nada.
+
+      Duas regras de quem já apagou o que não devia:
+
+      - Antes de um `rm` com curinga, rode um `ls` com o **mesmo** padrão e leia a lista.
+      - Nunca `rm -rf $PASTA/*` com variável que pode estar vazia: vira `rm -rf /*`.
+    demo:
+      - cmd: 'ls -l /srv/loja'
+        no: notebook
+        saida: |
+          total 0
+          lrwxrwxrwx. 1 root root 19 Dec  6 03:54 current -> releases/2026-12-04
+          drwxr-xr-x. 1 root root 100 Dec  6 03:54 releases
+        nota: 'o desenho de um deploy por link: as releases e a seta para a que está no ar'
+cola:
+  - { cmd: 'cd /abs ; cd rel ; cd ~ ; cd - ; cd ..', faz: 'andar: absoluto, relativo, casa, anterior, acima' }
+  - { cmd: 'ls -la', faz: 'detalhes e ocultos' }
+  - { cmd: 'mkdir -p a/{b,c}', faz: 'árvore inteira de uma vez' }
+  - { cmd: 'cp -a pasta destino', faz: 'cópia completa (ocultos, datas, links)' }
+  - { cmd: 'mv origem destino', faz: 'mover ou renomear' }
+  - { cmd: 'rm -r pasta  (sem lixeira!)', faz: 'apagar pasta com conteúdo' }
+  - { cmd: 'mv app-2026-11-* logs/', faz: 'curinga: o shell monta a lista' }
+  - { cmd: 'find ~ -name "*.log" -size +5M', faz: 'procurar pela árvore' }
+  - { cmd: 'ln -sfn nova current ; readlink -f current', faz: 'trocar a seta do deploy e conferir' }

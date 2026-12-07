@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" font-family="monospace" font-size="12">
+  <rect width="600" height="240" fill="#fffdf6"/>
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker></defs>
+  <rect x="18" y="24" width="250" height="196" rx="8" fill="#eef1f5" stroke="#556" stroke-width="2"/>
+  <text x="32" y="44" font-weight="bold">o seu shell (o pai)</text>
+  <rect x="32" y="58" width="222" height="58" rx="5" fill="#fff" stroke="#888"/>
+  <text x="44" y="76">DESTINO=/srv/backup</text>
+  <text x="44" y="92" font-size="10" fill="#777">variável do shell: só ele vê</text>
+  <text x="44" y="106" font-size="10" fill="#777">(set mostra; env não)</text>
+  <rect x="32" y="130" width="222" height="58" rx="5" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/>
+  <text x="44" y="148" font-weight="bold">export DESTINO</text>
+  <text x="44" y="164" font-size="10">vira variável de ambiente:</text>
+  <text x="44" y="178" font-size="10">vai junto para cada filho</text>
+  <text x="32" y="208" font-size="11">./backup.sh → é um processo filho</text>
+  <path d="M254 159 H336" stroke="#556" stroke-width="2" fill="none" marker-end="url(#s)"/>
+  <text x="298" y="138" text-anchor="middle" font-size="10" fill="#556">cópia do</text><text x="298" y="150" text-anchor="middle" font-size="10" fill="#556">ambiente</text>
+  <rect x="340" y="24" width="242" height="196" rx="8" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="461" y="46" text-anchor="middle" font-weight="bold" fill="#1d4f9a">o filho (./backup.sh)</text>
+  <text x="356" y="76" font-size="11">sem export:</text>
+  <text x="356" y="94" font-size="11" fill="#b5452c">$DESTINO vazio → "não definido"</text>
+  <text x="356" y="130" font-size="11">com export:</text>
+  <text x="356" y="148" font-size="11" fill="#1e6b33">$DESTINO=/srv/backup ✓</text>
+  <text x="356" y="184" font-size="10" fill="#555">só para um comando, sem export:</text>
+  <text x="356" y="200" font-size="10" fill="#555">DESTINO=/srv/backup ./backup.sh</text>
+</svg>

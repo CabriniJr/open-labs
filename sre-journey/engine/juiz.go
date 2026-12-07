@@ -106,7 +106,34 @@ func (g *Game) checarPasta(ctx context.Context, n *node, caminho string) bool {
 // arquivo citado nele. Se o arquivo existe mas ainda não confere, avisa o que
 // falta (uma vez por passo e por estado do arquivo).
 func (g *Game) quaseLa(ctx context.Context, n *node, cmd string) {
+	// espera o checador e os processos da fase (um vigia que escreve o status
+	// a cada segundo) alcançarem o comando, sem segurar a leitura do histórico
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(quaseEspera):
+		}
+		g.quaseAgora(ctx, n, cmd)
+	}()
+}
+
+// quaseEspera: quanto o "quase" espera antes de olhar; quaseRecente: se um
+// passo fechou há menos que isso, o comando era desse passo, e cobrar o
+// próximo agora seria atropelar o Marcão.
+const (
+	quaseEspera  = 2 * time.Second
+	quaseRecente = 4 * time.Second
+)
+
+func (g *Game) quaseAgora(ctx context.Context, n *node, cmd string) {
 	g.mu.Lock()
+	for _, t := range g.doneAt {
+		if time.Since(t) < quaseRecente {
+			g.mu.Unlock()
+			return
+		}
+	}
 	l, completed := g.level, g.completed
 	var alvos []*Objective
 	if l != nil && !completed {
@@ -156,4 +183,52 @@ func quaseTexto(o *Objective) string {
 		falta, ver = "mas as permissões ainda não são as do passo", "ls -l "+c.Caminho
 	}
 	return fmt.Sprintf("Quase: o `%s` existe, %s (“%s”). Confere com `%s`.", c.Caminho, falta, o.Texto, ver)
+}
+
+// checarChave: no arquivo, a linha `chave=valor` (ou `chave: valor`) tem o
+// mesmo valor que a saída do comando (sem espaços nas pontas, sem diferença
+// de maiúscula). Sem comando, basta a chave ter algum valor que case a regex.
+func (g *Game) checarChave(ctx context.Context, n *node, p string, c Check) bool {
+	out, code, err := g.docker.Run(ctx, n.id, "cat", p)
+	if err != nil || code != 0 {
+		return false
+	}
+	valor, ok := valorDaChave(out, c.Chave)
+	if !ok || valor == "" {
+		return false
+	}
+	if c.Regex != "" && !regexp.MustCompile(c.Regex).MatchString(valor) || c.Sem != "" && regexp.MustCompile(c.Sem).MatchString(valor) {
+		return false
+	}
+	if c.Comando == "" {
+		return true
+	}
+	certo, code, err := g.docker.Run(ctx, n.id, "bash", "-c", c.Comando)
+	return err == nil && code == 0 && strings.EqualFold(strings.TrimSpace(certo), valor)
+}
+
+var reChave = regexp.MustCompile(`^\s*([\w.-]+)\s*[=:]\s*(.*?)\s*$`)
+
+// valorDaChave: o valor da última linha `chave=…` do texto (aspas em volta saem).
+func valorDaChave(texto, chave string) (string, bool) {
+	valor, achou := "", false
+	for _, l := range strings.Split(texto, "\n") {
+		m := reChave.FindStringSubmatch(l)
+		if m != nil && strings.EqualFold(m[1], chave) {
+			valor, achou = strings.Trim(m[2], `"'`), true
+		}
+	}
+	return valor, achou
+}
+
+// checarComando: o juiz roda um teste na máquina (bash -c) e o passo vale
+// se ele sai com 0 (e, com regex, se a saída casa). É o jeito de conferir o
+// resultado quando ele não é um arquivo só: "as cópias têm a data original",
+// "o serviço está habilitado", "a ana está no grupo deploy".
+func (g *Game) checarComando(ctx context.Context, n *node, c Check) bool {
+	out, code, err := g.docker.Run(ctx, n.id, "bash", "-c", c.Comando)
+	if err != nil || code != 0 {
+		return false
+	}
+	return c.Regex == "" || regexp.MustCompile(c.Regex).MatchString(out)
 }

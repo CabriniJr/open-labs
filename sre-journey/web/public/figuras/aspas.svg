@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 230" font-family="monospace" font-size="12">
+  <rect width="600" height="230" fill="#fffdf6"/>
+  <text x="300" y="22" text-anchor="middle" font-weight="bold">o que o shell faz com o texto ANTES de chamar o comando</text>
+  <text x="20" y="50" fill="#555">arq='relatório final.csv'</text>
+  <rect x="18" y="64" width="182" height="146" rx="8" fill="#ffd9d0" stroke="#b5452c" stroke-width="2"/>
+  <text x="109" y="84" text-anchor="middle" font-weight="bold">sem aspas</text>
+  <text x="109" y="104" text-anchor="middle">cp $arq /bkp</text>
+  <text x="32" y="130" font-size="11">expande $arq e quebra</text>
+  <text x="32" y="146" font-size="11">nos espaços:</text>
+  <text x="32" y="168" font-size="11" fill="#b5452c">cp [relatório]</text>
+  <text x="32" y="184" font-size="11" fill="#b5452c">   [final.csv] [/bkp]</text>
+  <text x="32" y="202" font-size="10" fill="#555">3 argumentos: erro</text>
+  <rect x="210" y="64" width="182" height="146" rx="8" fill="#dff3e4" stroke="#2a8a3e" stroke-width="2"/>
+  <text x="301" y="84" text-anchor="middle" font-weight="bold">aspas duplas</text>
+  <text x="301" y="104" text-anchor="middle">cp "$arq" /bkp</text>
+  <text x="224" y="130" font-size="11">expande $arq e NÃO</text>
+  <text x="224" y="146" font-size="11">quebra:</text>
+  <text x="224" y="168" font-size="10" fill="#1e6b33">cp [relatório final.csv]</text>
+  <text x="224" y="184" font-size="11" fill="#1e6b33">   [/bkp]</text>
+  <text x="224" y="202" font-size="10" fill="#555">o jeito certo com variável</text>
+  <rect x="402" y="64" width="182" height="146" rx="8" fill="#e8e1f7" stroke="#6b4fb3" stroke-width="2"/>
+  <text x="493" y="84" text-anchor="middle" font-weight="bold">aspas simples</text>
+  <text x="493" y="104" text-anchor="middle">echo '$arq'</text>
+  <text x="416" y="130" font-size="11">não expande nada:</text>
+  <text x="416" y="146" font-size="11">o texto vai literal</text>
+  <text x="416" y="168" font-size="11" fill="#6b4fb3">echo [$arq]</text>
+  <text x="416" y="202" font-size="10" fill="#555">\ escapa um caractere só</text>
+</svg>

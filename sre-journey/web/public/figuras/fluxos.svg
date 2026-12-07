@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" font-family="monospace" font-size="12">
+  <rect width="600" height="260" fill="#fffdf6"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker></defs>
+  <text x="300" y="22" text-anchor="middle" font-weight="bold">todo processo nasce com três canais</text>
+  <rect x="220" y="90" width="160" height="70" rx="10" fill="#e8e1f7" stroke="#6b4fb3" stroke-width="2"/>
+  <text x="300" y="122" text-anchor="middle" font-weight="bold">comando</text>
+  <text x="300" y="140" text-anchor="middle" font-size="10">ls, grep, cp…</text>
+  <text x="30" y="118" font-weight="bold">0 stdin</text><text x="30" y="134" font-size="10" fill="#555">entrada (teclado,</text><text x="30" y="146" font-size="10" fill="#555">ou &lt; arquivo, ou |)</text>
+  <path d="M120 125 L216 125" stroke="#556" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M384 108 L470 70" stroke="#2a8a3e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="476" y="62" font-weight="bold" fill="#1e6b33">1 stdout</text><text x="476" y="77" font-size="10" fill="#555">o resultado</text>
+  <path d="M384 142 L470 182" stroke="#b5452c" stroke-width="2" marker-end="url(#a)"/>
+  <text x="476" y="186" font-weight="bold" fill="#b5452c">2 stderr</text><text x="476" y="201" font-size="10" fill="#555">os erros</text>
+  <rect x="18" y="212" width="564" height="40" rx="6" fill="#fff" stroke="#888"/>
+  <text x="30" y="229" font-size="10"><tspan font-weight="bold" fill="#1e6b33">&gt; arq</tspan> o 1 num arquivo (apaga antes) · <tspan font-weight="bold" fill="#1e6b33">&gt;&gt; arq</tspan> acrescenta · <tspan font-weight="bold">| cmd</tspan> o 1 vira o 0 do próximo</text>
+  <text x="30" y="245" font-size="10"><tspan font-weight="bold" fill="#b5452c">2&gt; arq</tspan> os erros num arquivo · <tspan font-weight="bold" fill="#b5452c">2&gt;&amp;1</tspan> o 2 vai para onde o 1 já foi · <tspan font-weight="bold">2&gt;/dev/null</tspan> joga fora</text>
+</svg>

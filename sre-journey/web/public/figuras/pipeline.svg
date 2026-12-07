@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 270" font-family="monospace" font-size="11">
+  <rect width="600" height="270" fill="#fffdf6"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker></defs>
+  <text x="300" y="20" text-anchor="middle" font-size="12" font-weight="bold">um pipeline: cada programa faz uma coisa, o | liga um no outro</text>
+  <g>
+    <rect x="14" y="34" width="132" height="26" rx="5" fill="#ffe7a8" stroke="#8a6d1c"/><text x="80" y="51" text-anchor="middle" font-weight="bold">grep ' 500 ' log</text>
+    <text x="14" y="76" font-size="9" fill="#555">10.0.3.7 … / … 500</text>
+    <text x="14" y="88" font-size="9" fill="#555">10.0.1.5 … /checkout … 500</text>
+    <text x="14" y="100" font-size="9" fill="#555">só as linhas com 500</text>
+  </g>
+  <path d="M146 47 L166 47" stroke="#556" stroke-width="2" marker-end="url(#a)"/>
+  <g>
+    <rect x="168" y="34" width="132" height="26" rx="5" fill="#ffe7a8" stroke="#8a6d1c"/><text x="234" y="51" text-anchor="middle" font-weight="bold">awk '{print $7}'</text>
+    <text x="170" y="76" font-size="9" fill="#555">/</text><text x="170" y="88" font-size="9" fill="#555">/checkout</text><text x="170" y="100" font-size="9" fill="#555">só a 7ª coluna: a rota</text>
+  </g>
+  <path d="M300 47 L320 47" stroke="#556" stroke-width="2" marker-end="url(#a)"/>
+  <g>
+    <rect x="322" y="34" width="60" height="26" rx="5" fill="#ffe7a8" stroke="#8a6d1c"/><text x="352" y="51" text-anchor="middle" font-weight="bold">sort</text>
+    <text x="322" y="76" font-size="9" fill="#555">/</text><text x="322" y="88" font-size="9" fill="#555">/</text><text x="322" y="100" font-size="9" fill="#555">agrupa</text>
+  </g>
+  <path d="M382 47 L398 47" stroke="#556" stroke-width="2" marker-end="url(#a)"/>
+  <g>
+    <rect x="400" y="34" width="80" height="26" rx="5" fill="#ffe7a8" stroke="#8a6d1c"/><text x="440" y="51" text-anchor="middle" font-weight="bold">uniq -c</text>
+    <text x="400" y="76" font-size="9" fill="#555">4 /</text><text x="400" y="88" font-size="9" fill="#555">21 /checkout</text><text x="400" y="100" font-size="9" fill="#555">conta as vizinhas</text>
+  </g>
+  <path d="M480 47 L496 47" stroke="#556" stroke-width="2" marker-end="url(#a)"/>
+  <g>
+    <rect x="498" y="34" width="90" height="26" rx="5" fill="#dff3e4" stroke="#2a8a3e" stroke-width="2"/><text x="543" y="51" text-anchor="middle" font-weight="bold">sort -rn</text>
+    <text x="498" y="76" font-size="9" fill="#1e6b33">21 /checkout</text><text x="498" y="88" font-size="9" fill="#1e6b33">4 /</text><text x="498" y="100" font-size="9" fill="#555">o maior em cima</text>
+  </g>
+  <rect x="14" y="124" width="572" height="134" rx="8" fill="#fff" stroke="#888"/>
+  <text x="26" y="144" font-weight="bold" font-size="12">a caixa de ferramentas</text>
+  <text font-size="10" x="26" y="164"><tspan font-weight="bold">grep</tspan> escolhe linhas   · <tspan font-weight="bold">grep -v</tspan> as que NÃO casam · <tspan font-weight="bold">grep -c</tspan> conta · <tspan font-weight="bold">grep -E</tspan> regex estendida</text>
+  <text font-size="10" x="26" y="184"><tspan font-weight="bold">cut -d' ' -f1</tspan> uma coluna · <tspan font-weight="bold">awk '{print $7}'</tspan> uma coluna (separada por espaços)</text>
+  <text font-size="10" x="26" y="204"><tspan font-weight="bold">sort</tspan> ordena · <tspan font-weight="bold">sort -n</tspan> como número · <tspan font-weight="bold">uniq -c</tspan> conta repetidas VIZINHAS (sort antes!)</text>
+  <text font-size="10" x="26" y="224"><tspan font-weight="bold">head -n 3</tspan> / <tspan font-weight="bold">tail -n 3</tspan> começo e fim · <tspan font-weight="bold">tail -f</tspan> acompanha ao vivo · <tspan font-weight="bold">wc -l</tspan> conta linhas</text>
+  <text font-size="10" x="26" y="244"><tspan font-weight="bold">zcat</tspan> / <tspan font-weight="bold">zgrep</tspan> leem o .gz sem descomprimir · <tspan font-weight="bold">tee arq</tspan> grava e passa adiante</text>
+</svg>

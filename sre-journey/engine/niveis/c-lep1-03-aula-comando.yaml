@@ -1,0 +1,289 @@
+id: lep1-03-aula-comando
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 3
+modo: par
+certificacao: lep-1
+pedido:
+  de: Marcão
+  texto: 'Módulo 2. Metade dos chamados de "o script não funciona" é o shell fazendo exatamente o que você escreveu: quebrando nome com espaço, esquecendo variável que não foi exportada. A outra metade se resolve lendo o manual. Hoje é isso.'
+titulo: 'A linha de comando e a ajuda (aula)'
+briefing: >
+  Aula em par da LEP-1, módulo 2. Como o shell lê uma linha antes de rodar:
+  comando, opções e argumentos; o que é do shell e o que é programa; o que
+  as aspas mudam; variável que só o shell vê e variável que vai para os
+  filhos. E as três ajudas que você tem sempre: --help, man e help.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    relatorios/relatório final.csv: "resumo;total\nvendas;1200\n"
+objetivos:
+  - id: tipo
+    texto: Descubra o que é do shell e o que é programa, com type
+    fala: 'Nem todo comando é um programa. O `cd` é do próprio shell (builtin); o `ls` é um arquivo em /usr/bin. O `type` diz qual é qual. Pergunta pelos dois de uma vez.'
+    dica: '`type cd ls`'
+    check: { tipo: historico, no: node-1, regex: '^\s*type\s+(-\S+\s+)*\S+' }
+  - id: quebra
+    texto: Tente ler o arquivo com espaço no nome, sem aspas
+    fala: 'Tem um arquivo `relatorios/relatório final.csv`. Tenta um `cat` nele SEM aspas e lê o erro: o shell quebra a linha nos espaços antes do cat nascer.'
+    dica: '`cat relatorios/relatório final.csv`'
+    check: { tipo: historico, no: node-1, regex: '^\s*cat\s+\S*relat\S*\s+final' }
+  - id: aspas
+    texto: Leia o mesmo arquivo com aspas
+    fala: 'Agora com aspas duplas em volta do caminho. Vira um argumento só.'
+    dica: '`cat "relatorios/relatório final.csv"`'
+    check: { tipo: historico, no: node-1, regex: '^\s*(cat|less|head|tail)\s+(-\S+\s+)*["''][^"'']*final\.csv["'']|^\s*(cat|less|head|tail)\s+\S*relat\S*\\\s+final', depois: quebra }
+  - id: simples
+    texto: Veja a diferença entre aspas duplas e simples com $HOME
+    fala: 'Aspas duplas ainda trocam `$HOME` pelo valor; aspas simples não trocam nada. Faz um `echo` com cada uma e compara.'
+    dica: '`echo "casa: $HOME"` e depois `echo ''casa: $HOME''`'
+    check: { tipo: historico, no: node-1, regex: '^\s*echo\s+.*''[^'']*\$\w+' }
+  - id: filho
+    texto: Crie uma variável e veja que um shell filho não enxerga
+    fala: 'Cria `CIDADE=Recife` (sem espaço em volta do =) e pergunta a um shell filho: `bash -c ''echo $CIDADE''`. Volta vazio.'
+    dica: '`CIDADE=Recife` e depois `bash -c ''echo $CIDADE''`'
+    check: { tipo: historico, no: node-1, regex: '^\s*bash\s+-c\s+.*\$\{?CIDADE' }
+  - id: exporta
+    texto: Exporte a variável e prove que o filho enxerga
+    fala: 'O `export` transforma a variável do shell em variável de ambiente, que vai junto para cada filho. Exporta e repete o `bash -c`.'
+    dica: '`export CIDADE` e de novo `bash -c ''echo $CIDADE''`'
+    check: { tipo: historico, no: node-1, regex: '^\s*export\s+(-\S+\s+)*(\w+=?\S*\s+)*CIDADE\b|^\s*declare\s+-x\s+CIDADE\b', depois: filho }
+  - id: help
+    texto: Ache no --help do cp a opção que preserva a data
+    fala: 'Ajuda número 1: quase todo programa tem `--help`. Pede o do `cp` e filtra o que fala de preservar (`preserve`).'
+    dica: '`cp --help | grep preserve`'
+    check: { tipo: historico, no: node-1, regex: '^\s*cp\s+--help\b' }
+  - id: man
+    texto: Abra o manual do cp e ache a mesma opção
+    fala: 'Ajuda número 2: o manual. `man cp`. Dentro dele, `/` busca (digita `/-p` e Enter), `n` vai para a próxima, `q` sai.'
+    dica: '`man cp`, depois `/preserve` e `q` para sair'
+    check: { tipo: historico, no: node-1, regex: '^\s*man\s+(-\S+\s+)*(1\s+)?cp\b' }
+  - id: secao
+    texto: Leia uma seção do manual que não é a 1
+    fala: 'O manual tem seções: 1 é comando, 5 é formato de arquivo, 8 é administração. `passwd` existe em mais de uma. O `man -f passwd` lista; o `man 5 passwd` abre a de arquivo.'
+    dica: '`man -f passwd` e depois `man 5 passwd`'
+    check: { tipo: historico, no: node-1, regex: '^\s*man\s+(-s\s*)?[2-8]\w*\s+\S+' }
+  - id: builtin
+    texto: Peça ajuda de um comando do shell com help
+    fala: 'Ajuda número 3: o `cd` não tem manual próprio, porque é do bash. Para builtin é o `help`.'
+    dica: '`help cd`'
+    check: { tipo: historico, no: node-1, regex: '^\s*help\s+\S+' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  O shell lê a linha antes do comando: quebra nos espaços (as aspas seguram),
+  troca $VARIÁVEL (as aspas simples não deixam) e só passa para os filhos o
+  que foi exportado. E quem não sabe a opção pergunta: --help, man (com
+  seção) e help. No desafio, um backup que quebra exatamente nisso.
+desbloqueia: 'Desafio: O backup que ninguém consegue rodar'
+mentor:
+  intro:
+    - 'Módulo 2 da LEP-1. Aula, sem relógio. Um passo de cada vez.'
+    - 'Hoje você vai errar de propósito duas vezes. É o jeito mais rápido de entender o shell.'
+  objetivos:
+    tipo: 'cd é builtin (do bash), ls é arquivo. Builtin não tem man próprio: é por isso que existe o `help`.'
+    quebra: 'Dois erros, um para cada pedaço. O cat recebeu `relatório` e `final.csv` como dois arquivos, porque o shell quebrou no espaço.'
+    aspas: 'Um argumento só. Toda variável que guarda nome de arquivo vai entre aspas duplas: é a regra que mais evita incidente em script.'
+    simples: 'Dupla troca o $, simples deixa literal. Para mandar um $ para outro programa (um awk, um bash -c), aspas simples.'
+    filho: 'Vazio. A variável existe no seu shell, mas o filho nasce com uma cópia só do ambiente, e ela não está lá.'
+    exporta: 'Agora sim. É o export que faz a variável viajar. O `env` lista as de ambiente; o `set`, todas.'
+    help: '`-p`: preserva modo, dono e data. O `-a` faz isso e ainda copia pastas inteiras.'
+    man: 'O manual tem a mesma opção, com mais detalhe. Busca com `/`, sai com `q`. Vale para o less também.'
+    secao: 'Seção 5 é o formato do arquivo /etc/passwd; a 1 é o comando passwd. Quando o nome é ambíguo, a seção resolve.'
+    builtin: 'Fechou as três ajudas. Ninguém decora opção: sabe onde perguntar.'
+  perguntas:
+    - pergunta: 'Qual a diferença entre opção curta e longa?'
+      resposta:
+        - 'Curta é um traço e uma letra (`-p`), e dá para juntar (`ls -la` = `ls -l -a`). Longa é dois traços e uma palavra (`--preserve`).'
+        - 'Em script, prefira a longa: quem lê daqui a um ano entende sem abrir o manual.'
+    - pergunta: 'E o histórico, como eu uso?'
+      resposta:
+        - '`history` lista o que você digitou; `!!` repete o último; `!42` repete o número 42; Ctrl+R procura enquanto você digita.'
+        - 'O clássico: `sudo !!` quando você esqueceu o sudo. Aqui você já é root, então não precisa.'
+  armadilhas:
+    - cmd: '^\s*\w+\s+=\s*\S|^\s*\w+=\s+\S'
+      fala: ['Variável não pode ter espaço em volta do `=`: o shell acha que o nome é um comando.', 'É `CIDADE=Recife`, tudo grudado.']
+    - saida: 'No such file or directory'
+      boa: true
+      fala: ['Repara: o erro veio duas vezes, um para cada pedaço do nome. O shell quebrou no espaço.', 'Põe o caminho entre aspas duplas.']
+    - cmd: '^\s*man\s+cd\b'
+      boa: true
+      fala: ['O `cd` é do bash: não tem manual próprio. Para builtin, `help cd`.']
+manual:
+  - titulo: Como o shell lê uma linha
+    figura: aspas
+    legenda: 'O shell troca as variáveis e quebra nos espaços antes de chamar o comando. As aspas controlam essas duas coisas.'
+    links:
+      - titulo: 'GNU Bash: Quoting'
+        url: https://www.gnu.org/software/bash/manual/html_node/Quoting.html
+    anotar:
+      - 'comando **opções** argumentos: `ls -l /etc`'
+      - '`type cmd`: builtin (do shell) ou arquivo'
+      - '"dupla" troca $VAR, não quebra · ''simples'' literal · \ escapa um'
+      - 'variável com nome de arquivo: sempre `"$arq"`'
+    texto: |
+      Uma linha de comando tem três partes: o **comando**, as **opções** (que mudam o jeito, `-l` ou `--long`) e os **argumentos** (em que ele trabalha). Em `ls -l /etc`, o `ls` lista, o `-l` pede o formato longo e o `/etc` é o que listar.
+
+      O comando pode ser do próprio shell (**builtin**: `cd`, `echo`, `export`, `help`) ou um **programa** em algum lugar do PATH (`ls` em `/usr/bin/ls`). O `type` diz qual é.
+
+      Antes de rodar, o shell **reescreve** a linha:
+
+      - troca `$VARIÁVEL` pelo valor (e `~` pela sua pasta);
+      - quebra o resultado nos espaços: cada pedaço vira um argumento;
+      - expande os curingas (`*.csv`), que o módulo 3 mostra.
+
+      As aspas controlam isso. **Duplas** deixam trocar a variável, mas seguram os espaços: `"$arq"` vira um argumento só, mesmo com espaço no nome. **Simples** não deixam nada acontecer: `'$HOME'` chega literal ao comando. A **barra invertida** escapa um caractere só (`relatório\ final.csv`).
+    destaques:
+      - linha: 'cp -p "relatórios/relatório final.csv" /srv/backup/'
+        partes:
+          - { trecho: 'cp', nota: 'o comando (um programa: type cp diz /usr/bin/cp)' }
+          - { trecho: '-p', nota: 'a opção: preserva modo, dono e data' }
+          - { trecho: '"relatórios/relatório final.csv"', nota: 'o 1º argumento; as aspas seguram o espaço' }
+          - { trecho: '/srv/backup/', nota: 'o 2º argumento: o destino' }
+    snippets:
+      - cmd: 'type cd ls'
+        no: node-1
+        saida: |
+          cd is a shell builtin
+          ls is /usr/bin/ls
+        nota: 'builtin é do shell; o ls é um arquivo (depois de usado, aparece como hashed: o shell guardou onde ele mora)'
+      - cmd: 'cat relatorios/relatório final.csv'
+        no: node-1
+        saida: |
+          cat: relatorios/relatório: No such file or directory
+          cat: final.csv: No such file or directory
+        nota: 'dois erros: o shell quebrou o nome em dois'
+      - cmd: 'cat "relatorios/relatório final.csv"'
+        no: node-1
+        saida: |
+          resumo;total
+          vendas;1200
+        nota: 'com aspas: um argumento só'
+      - cmd: 'echo "casa: $HOME"; echo ''casa: $HOME'''
+        no: node-1
+        saida: |
+          casa: /root
+          casa: $HOME
+        nota: 'dupla troca, simples não'
+  - titulo: Variáveis do shell e de ambiente
+    figura: variaveis-export
+    legenda: 'O filho nasce com uma cópia do ambiente do pai. Só o que foi exportado está nessa cópia.'
+    links:
+      - titulo: 'GNU Bash: Shell Parameters'
+        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Parameters.html
+    anotar:
+      - '`NOME=valor` (sem espaço no =): só este shell vê'
+      - '`export NOME`: vai para os filhos (scripts, programas)'
+      - '`NOME=valor ./script`: só para aquele comando'
+      - '`env`: as de ambiente · `unset NOME`: apaga'
+    texto: |
+      `CIDADE=Recife` cria uma **variável do shell**: existe só no shell onde você digitou. Todo programa que você roda (um script, o `python3`, outro `bash`) é um **processo filho**, e o filho nasce com uma cópia das **variáveis de ambiente** do pai, não das do shell.
+
+      O `export` promove a variável a ambiente. Daí em diante, todo filho recebe. É assim que `PATH`, `HOME` e `LANG` chegam a todos os programas.
+
+      Para um comando só, sem mexer no seu shell: `DESTINO=/srv/backup ./backup.sh`. A variável vai para aquele filho e some depois.
+
+      `echo $CIDADE` mostra o valor, `env` lista as de ambiente, `set` lista todas (inclusive as funções), `unset CIDADE` apaga. E o **histórico**: `history` lista o que você digitou, `!!` repete o último, Ctrl+R procura.
+    snippets:
+      - cmd: 'CIDADE=Recife; bash -c ''echo "filho: [$CIDADE]"'''
+        no: node-1
+        saida: 'filho: []'
+        nota: 'o filho não recebeu'
+      - cmd: 'export CIDADE; bash -c ''echo "filho: [$CIDADE]"'''
+        no: node-1
+        saida: 'filho: [Recife]'
+        nota: 'exportada, vai junto'
+      - cmd: 'env | grep CIDADE'
+        no: node-1
+        saida: 'CIDADE=Recife'
+        nota: 'agora ela está no ambiente'
+  - titulo: 'As três ajudas: --help, man e help'
+    links:
+      - titulo: 'man7.org: man(1)'
+        url: https://man7.org/linux/man-pages/man1/man.1.html
+      - titulo: 'man7.org: man-pages(7), as seções'
+        url: https://man7.org/linux/man-pages/man7/man-pages.7.html
+    anotar:
+      - '`cmd --help`: o resumo rápido (filtra com `| grep`)'
+      - '`man cmd`: `/` busca · `n` próxima · `q` sai'
+      - 'seções: 1 comandos · 5 arquivos · 8 administração · `man -f x` lista'
+      - '`help builtin`: ajuda dos comandos do shell'
+    texto: |
+      Ninguém decora opção. O sênior sabe **onde perguntar**, nesta ordem:
+
+      - **`--help`**: o resumo que o próprio programa imprime. Rápido, cabe num `grep`.
+      - **`man`**: o manual completo. Dentro dele você navega como no `less`: setas e espaço para andar, `/palavra` para buscar, `n` para a próxima ocorrência, `q` para sair. As partes de sempre: NAME, SYNOPSIS (como chamar: o que está entre `[ ]` é opcional, `...` é "um ou mais"), DESCRIPTION, OPTIONS, EXAMPLES, SEE ALSO.
+      - **`help`**: para os builtins (`cd`, `export`, `read`), que não têm manual próprio.
+
+      O manual tem **seções**. A 1 é de comandos, a 5 de formatos de arquivo, a 8 de administração. O mesmo nome pode existir em mais de uma: `passwd` é o comando (1) e o arquivo `/etc/passwd` (5). `man -f passwd` lista as seções; `man 5 passwd` abre a de arquivo; `man -k palavra` procura pelo assunto.
+    destaques:
+      - linha: 'cp [OPTION]... SOURCE... DIRECTORY'
+        partes:
+          - { trecho: '[OPTION]...', nota: 'entre colchetes: opcional; os três pontos: pode repetir' }
+          - { trecho: 'SOURCE...', nota: 'uma ou mais origens' }
+          - { trecho: 'DIRECTORY', nota: 'o destino, quando são várias origens: uma pasta' }
+    snippets:
+      - cmd: 'cp --help | grep -E "^ +-p |preserve="'
+        no: node-1
+        saida: |2
+            -a, --archive                same as -dR --preserve=all
+            -d                           same as --no-dereference --preserve=links
+            -p                           same as --preserve=mode,ownership,timestamps
+                --no-preserve=ATTR_LIST  don't preserve the specified attributes
+        nota: 'o -p preserva a data (timestamps)'
+      - cmd: 'man -f passwd'
+        no: node-1
+        saida: |
+          passwd (1)           - change user password
+          passwd (1ssl)        - OpenSSL application commands
+          passwd (5)           - the password file
+        nota: 'o mesmo nome em seções diferentes'
+      - cmd: 'help cd | head -2'
+        no: node-1
+        saida: |
+          cd: cd [-L|[-P [-e]] [-@]] [dir]
+              Change the shell working directory.
+        nota: 'builtin pede help'
+    demo:
+      - cmd: 'man cp'
+        no: node-1
+        saida: |
+          CP(1)                            User Commands                           CP(1)
+
+          NAME
+                 cp - copy files and directories
+
+          SYNOPSIS
+                 cp [OPTION]... [-T] SOURCE DEST
+                 cp [OPTION]... SOURCE... DIRECTORY
+        nota: 'o começo do manual: o nome, a seção (1) e como chamar. Daqui é /preserve e Enter'
+  - titulo: Em produção
+    anotar:
+      - 'script de produção: toda variável entre aspas · `"$arq"`'
+      - 'configuração por variável de ambiente (o jeito dos containers)'
+      - '`man` e `--help` funcionam offline, no servidor sem internet'
+      - '`env | grep PORTA`: a variável chegou ao processo?'
+    texto: |
+      Duas coisas desta aula aparecem toda semana em produção.
+
+      **Configuração por ambiente.** Serviços modernos leem a configuração de variáveis de ambiente: o endereço do banco, a porta, o nível de log. É o padrão dos containers (`docker run -e PORTA=8080`) e do Kubernetes (`env:` no Pod). Quando o serviço "não acha a configuração", a primeira pergunta é se a variável chegou ao processo, e ela só chega se foi exportada para ele.
+
+      **Nome com espaço.** Arquivo que vem de usuário (relatório, planilha, upload) tem espaço, acento e parêntese. Script que não põe aspas funciona no teste e quebra na sexta à noite. A regra é simples: variável sempre entre aspas duplas.
+
+      E o servidor de produção quase nunca tem navegador nem internet aberta: o `man` e o `--help` estão lá, sempre.
+    demo:
+      - cmd: 'docker run --rm -e PORTA=8080 ubuntu:24.04 env | grep PORTA'
+        no: notebook
+        saida: 'PORTA=8080'
+        nota: 'o -e do docker põe a variável no ambiente do processo do container'
+cola:
+  - { cmd: 'type <cmd>', faz: 'builtin do shell ou programa (e onde)' }
+  - { cmd: 'cat "nome com espaço.txt"', faz: 'aspas duplas seguram o espaço (e trocam $VAR)' }
+  - { cmd: "echo '$HOME'", faz: 'aspas simples: literal, sem trocar nada' }
+  - { cmd: 'export NOME=valor', faz: 'variável de ambiente: os filhos recebem' }
+  - { cmd: 'NOME=valor ./script.sh', faz: 'variável só para aquele comando' }
+  - { cmd: 'cmd --help | grep palavra', faz: 'a opção que você procura, rápido' }
+  - { cmd: 'man cmd   (/busca  n  q)', faz: 'o manual completo' }
+  - { cmd: 'man -f nome ; man 5 nome', faz: 'as seções; abrir a de arquivo' }
+  - { cmd: 'help cd', faz: 'ajuda de builtin' }

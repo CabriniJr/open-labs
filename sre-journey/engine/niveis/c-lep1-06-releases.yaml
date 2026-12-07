@@ -1,0 +1,179 @@
+id: lep1-06-releases
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 6
+certificacao: lep-1
+pedido:
+  de: Plantão da loja
+  texto: 'A loja caiu no deploy de hoje (release 2026-12-05). O vigia diz que faltou o .env. Volta para a de ontem AGORA, conserta a de hoje e põe ela no ar de novo. E o disco do node-1 está quase cheio: deixa só as três releases mais novas e some com os core dumps.'
+titulo: 'O deploy das releases'
+briefing: >
+  A loja roda o que está em /srv/loja/current, um link para uma pasta de
+  /srv/loja/releases. O vigia escreve o estado em /run/loja.status. O deploy
+  de hoje subiu sem o .env. Primeiro a loja no ar, depois a release de hoje
+  consertada e publicada, depois o disco: só as três releases mais novas e
+  nenhum core dump.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    /usr/local/bin/loja-vigia: |
+      #!/bin/bash
+      # O vigia da loja: confere a release do current a cada segundo.
+      ultimo=""
+      while true; do
+        r=$(readlink -f /srv/loja/current)
+        if [ -f "$r/.env" ] && [ -f "$r/app.py" ]; then
+          estado="ok release=$(basename "$r")"
+        else
+          estado="erro: faltou o .env em $r"
+        fi
+        echo "$estado" > /run/loja.status
+        if [ "$estado" != "$ultimo" ]; then
+          echo "$(date '+%F %T') $estado" >> /var/log/loja.log
+          ultimo=$estado
+        fi
+        sleep 1
+      done
+preparo:
+  node-1:
+    - |
+      set -e
+      cd /srv && mkdir -p loja/releases && cd loja/releases
+      for r in 2026-11-20 2026-11-28 2026-12-01 2026-12-04 2026-12-05; do
+        mkdir -p $r && printf 'print("loja %s")\n' $r > $r/app.py
+        [ $r != 2026-12-05 ] && printf 'DB=postgres://loja@10.77.0.30/loja\nPAGAMENTO_CHAVE=pk_live_7f3a\n' > $r/.env
+        touch -d "$r 18:00" $r
+      done
+      head -c 15M /dev/zero > 2026-12-05/core.4211
+      head -c 15M /dev/zero > 2026-12-01/core.1877
+      head -c 15M /dev/zero > ../core.3999
+      cd /srv/loja && ln -s releases/2026-12-05 current
+    - 'chmod +x /usr/local/bin/loja-vigia && setsid /usr/local/bin/loja-vigia > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 2'
+objetivos:
+  - id: noar
+    texto: A loja volta ao ar
+    check: { tipo: arquivo, no: node-1, caminho: /run/loja.status, regex: '^ok release=' }
+  - id: env
+    texto: A release 2026-12-05 ganha o .env que faltou (igual ao da 2026-12-04)
+    check: { tipo: comando, no: node-1, comando: 'cmp -s /srv/loja/releases/2026-12-04/.env /srv/loja/releases/2026-12-05/.env' }
+  - id: hoje
+    texto: A loja fica no ar com a release de hoje (2026-12-05)
+    check: { tipo: comando, no: node-1, comando: 'test -L /srv/loja/current && [ "$(readlink -f /srv/loja/current)" = /srv/loja/releases/2026-12-05 ] && grep -q "^ok release=2026-12-05" /run/loja.status', depois: env }
+  - id: lixo
+    texto: Nenhum link perdido dentro das releases
+    check: { tipo: comando, no: node-1, comando: '[ -z "$(find /srv/loja/releases -mindepth 2 -type l)" ]', depois: hoje }
+  - id: velhas
+    texto: Ficam só as três releases mais novas
+    check: { tipo: comando, no: node-1, comando: '[ "$(ls /srv/loja/releases | tr "\n" " ")" = "2026-12-01 2026-12-04 2026-12-05 " ]' }
+  - id: cores
+    texto: Os core dumps somem do disco
+    check: { tipo: comando, no: node-1, comando: '[ -z "$(find /srv/loja -name "core.*" -type f)" ]' }
+dicas:
+  - 'O current é um link: trocar a seta para a release de ontem põe a loja no ar. Mas o current aponta para uma pasta: lembre do -n.'
+  - 'O .env é oculto: um cp com * não leva. Copie ele pelo nome, ou a pasta com /. no fim.'
+  - 'ln -sfn releases/2026-12-04 current (dentro de /srv/loja), depois cp -a releases/2026-12-04/.env releases/2026-12-05/ e ln -sfn releases/2026-12-05 current.'
+  - 'rm -r releases/2026-11-* e find /srv/loja -name "core.*" -type f (confira a lista antes de apagar).'
+tempo_max: 600
+conclusao: >
+  Rollback em um segundo (trocar a seta), conserto com o oculto copiado pelo
+  nome, publicação de novo, e o disco limpo com curinga e find, conferindo a
+  lista antes. É o dia a dia de quem cuida de deploy, e cada passo é um
+  comando de arquivo.
+desbloqueia: 'Aula: Dados: redirecionar, filtrar e empacotar'
+mentor:
+  intro:
+    - 'Caso da banca, e com cliente esperando: primeiro a loja no ar, depois o resto.'
+    - 'O vigia escreve o estado em /run/loja.status a cada segundo. Lê ele quantas vezes quiser.'
+  objetivos:
+    noar: 'No ar. Rollback primeiro, investigação depois: é a ordem de todo plantão.'
+    env: 'Agora a de hoje tem o .env. Ele era oculto, e o deploy copiou com `*`: é exatamente o que deu errado hoje cedo.'
+    hoje: 'Release de hoje no ar. Publicar foi trocar a seta de novo.'
+    lixo: 'Nenhum link perdido. Se tivesse algum, era de um ln sem o -n.'
+    velhas: 'Três releases: a de hoje, a de ontem para rollback e mais uma de folga.'
+    cores: 'Core dump é a memória inteira de um processo que morreu. Útil para debugar, péssimo para o disco.'
+  perguntas:
+    - pergunta: 'Por que deixar três releases e não só a atual?'
+      resposta:
+        - 'Rollback. Se a de hoje der problema de noite, a de ontem precisa estar lá para a seta voltar.'
+        - 'Três é o número que muita ferramenta de deploy usa por padrão: equilíbrio entre disco e segurança.'
+    - pergunta: 'O que é um core dump?'
+      resposta:
+        - 'Quando um processo morre por erro grave, o kernel pode gravar a memória dele num arquivo `core`. Dá para abrir com um depurador e ver onde morreu.'
+        - 'Em servidor, guarde um se precisar investigar; deixar acumulando enche o disco.'
+  armadilhas:
+    - cmd: '^\s*ln\s+-[sf]+\s+\S+\s+(\S*/)?current/?\s*$'
+      fala: ['O current aponta para uma pasta. Sem o `-n`, o ln entra nela e cria o link lá dentro, e o current não muda.', 'Confere com `ls -l current` e usa `ln -sfn`.']
+    - cmd: '^\s*cp\s+(-\w+\s+)*\S*2026-12-04/\*\s'
+      fala: ['O `*` não casa com o `.env`: ele é oculto. Copia pelo nome, ou com `2026-12-04/.` no lugar do `*`.']
+    - cmd: '^\s*rm\s+(-\w+\s+)*\S*current/?\s*$'
+      fala: ['Apagar o current derruba a loja na hora: o vigia não acha release nenhuma. Troca a seta com `ln -sfn`, não apaga.']
+    - cmd: '^\s*rm\s+-\w*r\w*\s+(\S*/)?releases/?\*?\s*$'
+      fala: ['Isso apaga TODAS as releases, inclusive a que está no ar. Curinga com o começo fixo: `releases/2026-11-*`. E antes, um `ls` com o mesmo padrão.']
+manual:
+  - titulo: 'Revisão: rollback, conserto, publicação'
+    figura: link-simbolico
+    legenda: 'Voltar e publicar é trocar a seta. O .env oculto é o que faltou.'
+    anotar:
+      - '`ln -sfn releases/X current`: rollback e publicação'
+      - '`cp -a velha/.env nova/`: o oculto pelo nome'
+      - 'limpar: `ls padrão` antes do `rm -r padrão`'
+      - '`find /srv -name "core.*" -type f`: achar os core dumps'
+    texto: |
+      A ordem de um plantão de deploy:
+
+      - **Rollback**: a loja no ar com a última release boa. Com deploy por link é trocar a seta: `ln -sfn releases/2026-12-04 current` (de dentro de `/srv/loja`).
+      - **Conserto**: o que faltou na release nova. Aqui, o `.env` oculto, que o `*` não copia: `cp -a releases/2026-12-04/.env releases/2026-12-05/`.
+      - **Publicação**: a seta de volta para a nova, e conferir o vigia.
+      - **Limpeza**: as releases velhas por curinga (`releases/2026-11-*`), conferindo antes com `ls`; os core dumps pelo `find`, onde quer que estejam.
+    snippets:
+      - cmd: 'cat /run/loja.status'
+        no: node-1
+        saida: 'erro: faltou o .env em /srv/loja/releases/2026-12-05'
+        nota: 'o vigia diz o que falta e onde'
+      - cmd: 'ls -A /srv/loja/releases/2026-12-04 /srv/loja/releases/2026-12-05'
+        no: node-1
+        saida: |
+          /srv/loja/releases/2026-12-04:
+          .env
+          app.py
+
+          /srv/loja/releases/2026-12-05:
+          app.py
+          core.4211
+        nota: 'o .env existe ontem e não existe hoje (e tem um core dump de brinde)'
+      - cmd: 'find /srv/loja -name "core.*" -type f'
+        no: node-1
+        saida: |
+          /srv/loja/releases/2026-12-01/core.1877
+          /srv/loja/releases/2026-12-05/core.4211
+          /srv/loja/core.3999
+        nota: 'três, em três lugares diferentes'
+  - titulo: Em produção
+    anotar:
+      - 'deploy não copia na mão: a ferramenta monta a release e troca a seta'
+      - '`du -sh /srv/loja/releases/*`: quem ocupa o disco'
+    texto: |
+      Na empresa, ninguém monta release copiando arquivo. O pipeline de deploy cria a pasta da release, copia o código **e a configuração** (de um lugar seguro, nunca do repositório), confere se a release sobe e só então troca a seta. A limpeza das velhas também é automática.
+
+      O defeito de hoje (o `.env` esquecido) é o tipo de coisa que um **check de saúde** antes da troca pega: se a release nova não responde, a seta não troca. Em Kubernetes é a mesma ideia com outro nome: a readiness probe segura o tráfego até a versão nova responder.
+    demo:
+      - cmd: 'du -sh /srv/loja/releases/*'
+        no: node-1
+        saida: |
+          8.0K	/srv/loja/releases/2026-11-20
+          8.0K	/srv/loja/releases/2026-11-28
+          16M	/srv/loja/releases/2026-12-01
+          8.0K	/srv/loja/releases/2026-12-04
+          16M	/srv/loja/releases/2026-12-05
+        nota: 'o du por release: quem tem core dump pesa duas mil vezes mais'
+cola:
+  - { cmd: 'ln -sfn releases/X current', faz: 'rollback ou publicação (trocar a seta)' }
+  - { cmd: 'readlink -f current', faz: 'qual release está no ar' }
+  - { cmd: 'cp -a velha/.env nova/', faz: 'o oculto pelo nome' }
+  - { cmd: 'cp -a velha/. nova/', faz: 'a pasta inteira, ocultos inclusive' }
+  - { cmd: 'ls releases/2026-11-* -d', faz: 'conferir o padrão antes de apagar' }
+  - { cmd: 'rm -r releases/2026-11-*', faz: 'apagar as velhas' }
+  - { cmd: 'find /srv -name "core.*" -type f -delete', faz: 'achar (e, conferido, apagar) core dumps' }
+  - { cmd: 'du -sh /srv/loja/releases/*', faz: 'quem ocupa o disco' }

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 270" font-family="monospace" font-size="12">
+  <rect width="600" height="270" fill="#fffdf6"/>
+  <text x="300" y="22" text-anchor="middle" font-weight="bold">um computador, um kernel, várias distros por cima</text>
+  <rect x="20" y="36" width="176" height="112" rx="8" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/>
+  <text x="108" y="56" text-anchor="middle" font-weight="bold">node-1</text>
+  <text x="108" y="74" text-anchor="middle" font-size="11">Ubuntu 24.04</text>
+  <text x="108" y="96" text-anchor="middle" font-size="10" fill="#555">bash, ls, dpkg, python3</text>
+  <text x="108" y="112" text-anchor="middle" font-size="10" fill="#555">/etc/os-release</text>
+  <text x="108" y="136" text-anchor="middle" font-size="10" fill="#8a6d1c">espaço do usuário</text>
+  <rect x="212" y="36" width="176" height="112" rx="8" fill="#dff3e4" stroke="#2a8a3e" stroke-width="2"/>
+  <text x="300" y="56" text-anchor="middle" font-weight="bold">outro container</text>
+  <text x="300" y="74" text-anchor="middle" font-size="11">Debian 12</text>
+  <text x="300" y="96" text-anchor="middle" font-size="10" fill="#555">bash, ls, apt</text>
+  <text x="300" y="136" text-anchor="middle" font-size="10" fill="#2a8a3e">espaço do usuário</text>
+  <rect x="404" y="36" width="176" height="112" rx="8" fill="#e8e1f7" stroke="#6b4fb3" stroke-width="2"/>
+  <text x="492" y="56" text-anchor="middle" font-weight="bold">mais um</text>
+  <text x="492" y="74" text-anchor="middle" font-size="11">Alpine 3.20</text>
+  <text x="492" y="96" text-anchor="middle" font-size="10" fill="#555">sh (busybox), apk</text>
+  <text x="492" y="136" text-anchor="middle" font-size="10" fill="#6b4fb3">espaço do usuário</text>
+  <text x="300" y="170" text-anchor="middle" font-size="11" fill="#556">↓ chamadas de sistema (abrir arquivo, criar processo, usar a rede) ↓</text>
+  <rect x="20" y="180" width="560" height="42" rx="8" fill="#d6e6fb" stroke="#3a7bd5" stroke-width="2"/>
+  <text x="300" y="198" text-anchor="middle" font-weight="bold" fill="#1d4f9a">kernel Linux (um só: o do computador)</text>
+  <text x="300" y="214" text-anchor="middle" font-size="11">uname -r mostra a mesma versão nos três</text>
+  <rect x="20" y="230" width="560" height="30" rx="8" fill="#eef1f5" stroke="#556" stroke-width="2"/>
+  <text x="300" y="250" text-anchor="middle">hardware: CPU, memória, disco, placa de rede</text>
+</svg>

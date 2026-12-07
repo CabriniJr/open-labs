@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" font-family="monospace" font-size="12">
+  <rect width="600" height="240" fill="#fffdf6"/>
+  <text x="300" y="22" text-anchor="middle" font-weight="bold">você mudou o código e vai distribuir: o que a licença pede?</text>
+  <rect x="18" y="38" width="272" height="186" rx="8" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/>
+  <text x="154" y="58" text-anchor="middle" font-weight="bold">copyleft</text>
+  <text x="154" y="76" text-anchor="middle" font-size="11">GPL · LGPL · AGPL</text>
+  <text x="32" y="102" font-size="11">✓ usar, estudar, mudar</text>
+  <text x="32" y="120" font-size="11">✓ distribuir, até vender</text>
+  <text x="32" y="138" font-size="11" fill="#8a3b12">! a versão mudada sai com a</text>
+  <text x="32" y="154" font-size="11" fill="#8a3b12">  MESMA licença, com o código</text>
+  <text x="32" y="178" font-size="10" fill="#555">AGPL: oferecer pela rede (um site)</text>
+  <text x="32" y="192" font-size="10" fill="#555">já conta como distribuir</text>
+  <text x="32" y="212" font-size="10" fill="#555">ex.: bash (GPL-3+), iproute2 (GPL-2)</text>
+  <rect x="310" y="38" width="272" height="186" rx="8" fill="#dff3e4" stroke="#2a8a3e" stroke-width="2"/>
+  <text x="446" y="58" text-anchor="middle" font-weight="bold">permissiva</text>
+  <text x="446" y="76" text-anchor="middle" font-size="11">MIT · BSD · Apache-2.0</text>
+  <text x="324" y="102" font-size="11">✓ usar, estudar, mudar</text>
+  <text x="324" y="120" font-size="11">✓ distribuir, até fechado</text>
+  <text x="324" y="138" font-size="11" fill="#1e6b33">! só manter o aviso de</text>
+  <text x="324" y="154" font-size="11" fill="#1e6b33">  copyright e a licença</text>
+  <text x="324" y="178" font-size="10" fill="#555">Apache-2.0 ainda dá licença das</text>
+  <text x="324" y="192" font-size="10" fill="#555">patentes de quem contribuiu</text>
+  <text x="324" y="212" font-size="10" fill="#555">ex.: openssl 3 (Apache-2.0)</text>
+</svg>

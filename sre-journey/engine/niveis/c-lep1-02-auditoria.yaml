@@ -1,0 +1,168 @@
+id: lep1-02-auditoria
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 2
+certificacao: lep-1
+pedido:
+  de: Segurança da Informação
+  texto: 'Auditoria trimestral. Preciso da ficha do node-1 preenchida até o fim do dia: distro, versão, kernel, se é LTS, a versão do openssl e a licença dele, e de que pacote vem o ss. O inventário de 2019 está na pasta, mas ninguém confia nele.'
+titulo: 'A ficha da auditoria'
+briefing: >
+  A Segurança quer a ficha do node-1 em /root/auditoria/ficha.txt. A máquina
+  foi mexida por muita gente: o banner, um programa largado no PATH e um
+  inventário antigo contam histórias diferentes. Preencha cada linha com o
+  que a máquina é de verdade.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    auditoria/ficha.txt: |
+      # Ficha de auditoria do node-1. Uma resposta por linha, depois do =
+      # (a Segurança confere cada uma com a máquina)
+      distro=
+      versao=
+      kernel=
+      lts=
+      openssl=
+      licenca_openssl=
+      pacote_do_ss=
+    auditoria/inventario-2019.txt: |
+      INVENTÁRIO DE SERVIDORES (planilha exportada em 03/2019)
+      host      sistema              kernel           openssl
+      node-1    Debian GNU/Linux 9   4.9.0-19-amd64   1.0.2k
+      node-2    Debian GNU/Linux 9   4.9.0-19-amd64   1.0.2k
+preparo:
+  node-1:
+    # o banner do login foi trocado à mão anos atrás
+    - 'printf "Debian GNU/Linux 9 \\\\n \\\\l\n\n" > /etc/issue'
+    # um openssl antigo, largado por alguém num lugar que vem antes no PATH
+    - 'printf "#!/bin/sh\necho \"OpenSSL 1.0.2k-fips  26 Jan 2017\"\n" > /usr/local/bin/openssl && chmod +x /usr/local/bin/openssl'
+objetivos:
+  - id: distro
+    texto: 'Ficha: a distribuição (distro=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: distro, regex: '(?i)ubuntu', sem: '(?i)debian' }
+  - id: versao
+    texto: 'Ficha: a versão da distribuição (versao=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: versao, regex: '^24\.04', sem: '^9\b' }
+  - id: kernel
+    texto: 'Ficha: a versão do kernel que roda agora (kernel=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: kernel, comando: 'uname -r' }
+  - id: lts
+    texto: 'Ficha: a versão é LTS? (lts=sim ou lts=nao)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: lts, regex: '(?i)^(sim|s|yes|y|true)$' }
+  - id: openssl
+    texto: 'Ficha: a versão do pacote openssl instalado (openssl=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: openssl, regex: '^3\.0\.\d+', sem: '1\.0\.2' }
+  - id: licenca
+    texto: 'Ficha: a licença do openssl (licenca_openssl=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: licenca_openssl, regex: '(?i)apache' }
+  - id: pacote
+    texto: 'Ficha: o pacote de onde vem o comando ss (pacote_do_ss=)'
+    check: { tipo: arquivo, no: node-1, caminho: auditoria/ficha.txt, chave: pacote_do_ss, regex: '(?i)^iproute2$' }
+dicas:
+  - 'Não acredite no banner nem no inventário: a distro se descreve num arquivo em /etc que a aula mostrou.'
+  - 'O kernel é o que o uname diz agora. Se o openssl diz 1.0.2, pergunte ao shell qual openssl ele está rodando.'
+  - 'type -a openssl mostra um /usr/local/bin/openssl na frente. A versão que vale é a do pacote: dpkg -l openssl.'
+  - 'dpkg -S /bin/ss (o pacote gravou o caminho com /bin). A licença: grep License: /usr/share/doc/openssl/copyright.'
+tempo_max: 420
+conclusao: >
+  A ficha saiu da máquina, não de papel: os-release para a distro, uname
+  para o kernel, dpkg para pacote e versão, copyright para a licença. E o
+  openssl falso no /usr/local/bin vira achado da própria auditoria.
+desbloqueia: 'Aula: A linha de comando e a ajuda'
+mentor:
+  intro:
+    - 'Caso de treino da banca: relógio, estrela e dica que custa estrela.'
+    - 'Abre a ficha com o nano, mas antes de escrever, pergunta para a máquina. Ela vai mentir em uns três lugares.'
+  objetivos:
+    distro: 'Ubuntu. O banner diz Debian 9 porque alguém editou o /etc/issue. Banner é enfeite.'
+    versao: '24.04. O inventário de 2019 é de outra máquina, ou de outra vida desta.'
+    kernel: 'O do uname, o que roda agora. O 4.9 do inventário nem existe mais aqui.'
+    lts: 'LTS: correção de segurança por anos. É a resposta que deixa a Segurança dormir.'
+    openssl: 'A do pacote. O `openssl version` mentiu porque o shell roda o do /usr/local/bin primeiro. Anota isso: é um achado da auditoria.'
+    licenca: 'Apache-2.0, permissiva. O jurídico sorri.'
+    pacote: 'iproute2, o mesmo pacote do `ip`. Pelo caminho que o pacote gravou.'
+  perguntas:
+    - pergunta: 'O openssl falso no /usr/local/bin é um problema?'
+      resposta:
+        - 'É um achado de segurança: qualquer script que chame `openssl` roda aquilo, e o dpkg nem sabe que ele existe. Nenhuma atualização da distro vai corrigir.'
+        - 'Na vida real você anota, descobre quem pôs (data do arquivo, `ls -l`) e remove com o dono do serviço. Na ficha, a versão que vale é a do pacote.'
+    - pergunta: 'Por que o kernel não é o do Ubuntu?'
+      resposta:
+        - 'Porque a máquina é um container: ele usa o kernel do computador onde roda. A distro (o espaço do usuário) é Ubuntu.'
+        - 'Numa VM ou num servidor físico, o kernel viria do próprio Ubuntu, com "generic" no nome.'
+  armadilhas:
+    - cmd: '^\s*cat\s+(\S*/)?inventario-2019\.txt'
+      boa: true
+      fala: ['Lê, mas desconfia: é de 2019, e a máquina mudou de distro desde então. Cada linha da ficha tem que sair da máquina, não da planilha.']
+    - cmd: '^\s*cat\s+/etc/issue'
+      boa: true
+      fala: ['Debian 9? O /etc/issue é o banner do login, e qualquer um edita. A distro de verdade está no /etc/os-release.']
+    - cmd: '^\s*openssl\s+version'
+      boa: true
+      fala: ['1.0.2 de 2017? Desconfia. Qual openssl o shell está rodando? `type -a openssl`.']
+    - saida: 'no path found matching pattern /usr/bin/ss'
+      boa: true
+      fala: ['A pegadinha da aula: o pacote gravou `/bin/ss`. Pergunta por esse caminho.']
+    - cmd: '^\s*rm\s+.*(/usr/local/bin/openssl|/etc/issue)'
+      fala: ['Calma: auditoria anota, não conserta. Remover sem falar com o dono do serviço quebra o script de alguém às 3h.', 'Preenche a ficha com a versão do pacote e deixa o achado registrado.']
+manual:
+  - titulo: 'Revisão: a ficha sai da máquina'
+    anotar:
+      - 'distro e versão: `/etc/os-release` (nunca o /etc/issue)'
+      - 'kernel: `uname -r` (nunca o inventário)'
+      - 'versão de pacote: `dpkg -l` · o que roda: `type -a`'
+      - 'pacote do arquivo: `dpkg -S /bin/x` · licença: `/usr/share/doc/<p>/copyright`'
+    texto: |
+      Para cada pergunta da ficha existe uma fonte de verdade, e ela está na máquina:
+
+      - **distro, versão, LTS**: `/etc/os-release`. Não confie no `/etc/issue` (é o banner) nem na planilha.
+      - **kernel**: `uname -r`. Não confie no inventário antigo.
+      - **versão instalada**: `dpkg -l` ou `dpkg -s`. Não confie no `programa --version`: pode estar rodando outro programa.
+      - **de que pacote**: `dpkg -S`, com o caminho que o pacote gravou.
+      - **licença**: `/usr/share/doc/<pacote>/copyright`. O site do projeto pode já ter mudado de licença.
+
+      Quando duas fontes discordam (o `openssl version` diz 1.0.2 e o `dpkg` diz 3.0.13), a discordância **é** a informação: alguém pôs um programa fora do gerenciador de pacotes.
+    snippets:
+      - cmd: 'type -a openssl'
+        no: node-1
+        saida: |
+          openssl is /usr/local/bin/openssl
+          openssl is /usr/bin/openssl
+          openssl is /bin/openssl
+        nota: 'um intruso na frente da fila'
+      - cmd: 'dpkg -S /usr/local/bin/openssl'
+        no: node-1
+        saida: 'dpkg-query: no path found matching pattern /usr/local/bin/openssl'
+        nota: 'nenhum pacote instalou isso: veio na mão'
+    demo:
+      - cmd: 'dpkg-query -W -f=''${Version}\n'' openssl'
+        no: node-1
+        saida: '3.0.13-0ubuntu3.18'
+        nota: 'só a versão, do jeito que um script de auditoria pega'
+  - titulo: Em produção
+    anotar:
+      - 'auditoria de verdade é script: as mesmas perguntas, em todas as máquinas'
+      - 'programa fora do pacote = sem atualização de segurança'
+      - "`dpkg-query -W -f='${Version}' <pacote>`: só a versão, para script"
+      - '`. /etc/os-release; echo $VERSION_ID`: a versão da distro num script'
+    texto: |
+      Ninguém preenche ficha na mão em cem servidores. A auditoria vira um script (ou um playbook do Ansible) que faz as mesmas perguntas em todas as máquinas e junta as respostas: o `os-release`, o `uname -r`, o `dpkg-query -W`.
+
+      E o achado de hoje é clássico: um binário instalado à mão em `/usr/local/bin` fica para sempre na versão em que chegou. A distro corrige o openssl do pacote, e o script continua chamando o velho. Por isso a regra das empresas: programa em servidor entra por pacote ou por imagem de container, nunca copiado na mão.
+    demo:
+      - cmd: 'for i in ubuntu:22.04 ubuntu:24.04 debian:12; do docker run --rm $i sh -c ''. /etc/os-release; echo "$ID $VERSION_ID libc6=$(dpkg-query -W -f="${Version}" libc6)"''; done'
+        no: notebook
+        saida: |
+          ubuntu 22.04 libc6=2.35-0ubuntu3.18
+          ubuntu 24.04 libc6=2.39-0ubuntu8.12
+          debian 12 libc6=2.36-9+deb12u14
+        nota: 'a mesma pergunta em três imagens, uma linha cada: é assim que a auditoria em massa enxerga'
+cola:
+  - { cmd: 'cat /etc/os-release', faz: 'distro, versão, LTS' }
+  - { cmd: 'uname -r', faz: 'o kernel que roda agora' }
+  - { cmd: 'dpkg -l <pacote>', faz: 'versão instalada pelo pacote' }
+  - { cmd: "dpkg-query -W -f='${Version}\\n' <pacote>", faz: 'só a versão (para script)' }
+  - { cmd: 'type -a <comando>', faz: 'qual o shell roda (intruso no PATH?)' }
+  - { cmd: 'dpkg -S /bin/<comando>', faz: 'de que pacote veio' }
+  - { cmd: 'grep License: /usr/share/doc/<pacote>/copyright', faz: 'a licença' }
