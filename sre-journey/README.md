@@ -65,6 +65,28 @@ cluster baixam o k3s na primeira vez que aparecem.
   (`sha256sum -c SHA256SUMS --ignore-missing`).
 - A release é refeita a cada mudança no jogo que entra na `main`.
 
+### No Windows, pelo WSL
+
+O jogo roda no WSL2 numa máquina Intel/AMD (x86-64), e serve qualquer um dos
+binários acima. Também tem uma build pronta no repositório:
+[`builds/sre-journey-linux-amd64.tar.gz`](builds/sre-journey-linux-amd64.tar.gz).
+Ela traz os dois binários e o `SHA256SUMS`, e foi gerada do commit `acd7151`.
+A release acima é mais nova.
+
+```bash
+tar xzf sre-journey-linux-amd64.tar.gz
+sha256sum -c SHA256SUMS
+./sre-journey-linux-amd64        # e abra http://127.0.0.1:7777 no navegador do Windows
+```
+
+- **Docker:** Docker Desktop com a integração WSL ligada para a sua distro, ou
+  o Docker Engine instalado dentro do WSL. `docker ps` tem que responder sem `sudo`.
+- **Janela própria:** `sre-journey-desktop-linux-amd64` abre pelo WSLg
+  (Windows 11). Antes, rode `sudo apt install libwebkit2gtk-4.1-0`. Precisa de
+  glibc 2.34+, ou seja, Ubuntu 22.04 ou mais novo.
+- **Ato 3 (DNS no cluster):** depende do módulo `br_netfilter`, que o kernel
+  do WSL nem sempre traz. Se o DNS falhar, rode `sudo modprobe br_netfilter`.
+
 ## Rodar a partir do código
 
 Requisitos: **Linux**, Docker, Go 1.24+ e Node 22+. Para a janela nativa,
