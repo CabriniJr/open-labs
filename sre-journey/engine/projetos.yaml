@@ -76,9 +76,6 @@
     montar. O prod é um só e fica entre as fases: o que você commita hoje
     continua lá amanhã. O alerta toca, você acha no log, conserta pelo git.
   ferramentas: [k3s, Gitea, Argo CD, Prometheus, Alertmanager, Grafana]
-  em_breve:
-    - 'Conhecendo o prod: o repositório plataforma, o Argo sincronizando e o drift'
-    - 'Black Friday: o checkout cai, o alerta toca e o conserto vai pelo git'
 
 - id: a-esteira
   titulo: A esteira

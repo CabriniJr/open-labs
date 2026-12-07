@@ -69,6 +69,8 @@ type Level struct {
 	Lentes map[string]string `yaml:"lentes" json:"lentes,omitempty"`
 	// par: a POC guiada pelo Marcão (par.go); vazio: desafio normal
 	Modo string `yaml:"modo" json:"modo,omitempty"`
+	// prod_falha: o commit ruim que o engine empurra no prod ao abrir a fase
+	ProdFalha *ProdFalha `yaml:"prod_falha" json:"-"`
 	// interface: terminal = a fase é jogada só no terminal (o começo do
 	// tutorial, antes de o jogador ganhar o Workspace). Vazio = o Workspace.
 	Interface string `yaml:"interface" json:"interface,omitempty"`
@@ -386,6 +388,12 @@ func (l *Level) validate() error {
 		// o prod é um container só, de todas as fases: o nome e o IP não mudam
 		if n.prod() && (n.Nome != prodNome || n.IP != prodIP) {
 			return fmt.Errorf("nó %s: o prod se chama %q e tem o IP %s", n.Nome, prodNome, prodIP)
+		}
+		if l.ProdFalha != nil && !l.temProd() {
+			return fmt.Errorf("prod_falha pede uma máquina tipo: prod")
+		}
+		if f := l.ProdFalha; f != nil && (f.Autor == "" || f.Email == "" || f.Mensagem == "" || f.Script == "") {
+			return fmt.Errorf("prod_falha: autor, email, mensagem e script são obrigatórios")
 		}
 		// o nó do k3s não tem bash, e o prod é de todas as fases: o que a fase
 		// muda nele vai pela estação, com kubectl (ou um commit no Gitea)
@@ -921,6 +929,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			}
 			cp, cancelP := context.WithTimeout(ctx, 20*time.Minute)
 			err = g.plataformaProd(cp, id)
+			if err == nil && l.ProdFalha != nil {
+				err = g.falhaProd(cp, id, l.ProdFalha)
+			}
 			cancelP()
 			if err != nil {
 				return fmt.Errorf("prod: %w", err)

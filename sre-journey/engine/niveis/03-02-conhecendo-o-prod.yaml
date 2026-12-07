@@ -1,0 +1,282 @@
+id: prod-02-gitops
+ato: 3
+ato_titulo: Prod da Nuvenzinha
+ordem: 2
+modo: par
+projeto: plantao-prod
+pedido:
+  de: Marcão
+  texto: 'Vem Black Friday e a loja precisa de duas réplicas do nginx. Aqui ninguém mexe no cluster na mão: a mudança vai pelo git e o Argo aplica. Te mostro o caminho, e o que acontece com quem tenta o atalho.'
+titulo: Conhecendo o prod (git manda no cluster)
+briefing: >
+  Aula em par no prod da Nuvenzinha. O que roda no cluster está escrito num
+  repositório, o plataforma, no Gitea; o Argo CD olha esse repositório e faz
+  o cluster ficar igual. Você clona, muda uma linha, faz commit e push, e
+  vê o Argo aplicar. Depois tenta o atalho com kubectl e vê ele ser desfeito.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: prod, ip: 10.77.0.50, tipo: prod }
+objetivos:
+  - id: app
+    texto: Veja a Application do Argo CD no prod
+    fala: 'Contexto `nuvenzinha` de novo. Agora olha quem manda aqui: o Argo CD mora no namespace `argocd`, e cada coisa que ele cuida é uma **Application**. Lista elas.'
+    dica: '`kubectl config use-context nuvenzinha` e `kubectl -n argocd get applications`.'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s.*\bget\s+(applications?|apps?\.argoproj\.io)\b' }
+  - id: tunel
+    texto: Abra um túnel até o Gitea (porta 3000)
+    fala: 'A Application aponta pra um repositório no Gitea, que roda dentro do cluster. Da sua estação você chega nele por um túnel: `port-forward` no Service `gitea`, namespace `gitea`, porta 3000, no fundo com `&`.'
+    dica: '`kubectl -n gitea port-forward svc/gitea 3000:3000 &`'
+    check: { tipo: historico, no: estacao, regex: 'kubectl\s.*port-forward\s.*gitea.*3000' }
+  - id: clone
+    texto: Clone o repositório plataforma
+    fala: 'Agora clona. O usuário do plantão é `plantao`, senha `plantao123` (em prod seria um token, anota isso). O repositório é `plantao/plataforma`.'
+    dica: '`git clone http://plantao:plantao123@localhost:3000/plantao/plataforma.git` e `cd plataforma`.'
+    check: { tipo: arquivo, no: estacao, caminho: plataforma/loja/loja.yaml, regex: 'name: nginx' }
+  - id: identidade
+    texto: Diga ao git quem você é (nome e e-mail)
+    fala: 'Antes do primeiro commit, o git quer saber quem você é: é o nome que fica no histórico pra sempre. `git config --global` com `user.name` e `user.email`.'
+    dica: '`git config --global user.name "Seu Nome"` e `git config --global user.email voce@nuvenzinha.local`.'
+    check: { tipo: comando, no: estacao, comando: 'git config --global user.name && git config --global user.email' }
+  - id: muda
+    texto: Mude o nginx para 2 réplicas no loja/loja.yaml e confira com git diff
+    fala: 'Abre o `loja/loja.yaml` no editor, acha o Deployment `nginx` e troca `replicas: 1` por `replicas: 2`. Salva e pede o `git diff`: é o que você vai mandar pra prod, linha por linha.'
+    dica: 'No editor, ou `sed -i ''0,/replicas: 1/s//replicas: 2/'' loja/loja.yaml`. Depois `git diff`.'
+    check: { tipo: historico, no: estacao, regex: '^\s*git\s+(-C\s+\S+\s+)?diff\b' }
+  - id: push
+    texto: Faça o commit e o push da mudança
+    fala: 'Commit com uma mensagem que diz o porquê, não o quê: daqui a seis meses alguém lê isso às 3 da manhã. E push, que é o que chega no Gitea.'
+    dica: '`git commit -am "loja: duas réplicas do nginx para a Black Friday"` e `git push`.'
+    check: { tipo: comando, no: estacao, comando: 'cd /root/plataforma && git fetch -q origin && git diff --quiet HEAD origin/main && test "$(git log -1 --format=%ct origin/main)" -gt "$(stat -c %Y .git/description)"' }
+  - id: aplicou
+    texto: Veja o Argo aplicar (o nginx com 2 réplicas prontas)
+    fala: 'Agora você não faz nada. O Argo olha o repositório a cada 15 segundos, vê o commit novo e faz o cluster ficar igual. Fica de olho no `kubectl -n loja get deploy nginx`.'
+    dica: '`kubectl -n loja get deploy nginx -w` (Ctrl+C sai) ou repita `kubectl -n loja get deploy nginx`.'
+    check: { tipo: kube, recurso: deployment/nginx, namespace: loja, replicas: 2, desejadas: 2 }
+  - id: atalho
+    texto: Tente o atalho e escale o nginx para 5 na mão
+    fala: 'Agora o atalho que todo mundo tenta no primeiro plantão: escala na mão, pra 5, com `kubectl scale`. Vai lá, eu deixo.'
+    dica: '`kubectl -n loja scale deploy/nginx --replicas=5`'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s.*\bscale\s.*nginx.*--replicas[= ]?\d+' }
+  - id: desfeito
+    texto: Veja nos eventos o Argo desfazer o atalho
+    fala: 'Olha de novo o Deployment: voltou pra 2. Os eventos contam a briga: alguém subiu pra 5, e um segundo depois o Argo desceu pra 2. Isso é o **selfHeal**.'
+    dica: '`kubectl -n loja get events --field-selector involvedObject.name=nginx --sort-by=.lastTimestamp | tail -4`'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s.*\bget\s+(events?|ev)\b' }
+dicas:
+  - 'Cada passo tem a dica dele no painel da esquerda.'
+tempo_max: 0
+conclusao: >
+  No prod, o git é a verdade e o cluster corre atrás: você mudou uma linha,
+  fez push e o Argo aplicou; tentou o atalho e o Argo desfez em um segundo.
+  É por isso que o conserto de um incidente só termina quando vira commit.
+desbloqueia: 'Desafio: Black Friday na Nuvenzinha'
+viewport: k8s
+mentor:
+  intro:
+    - 'Pergunta de entrevista: o que está rodando em prod? Resposta errada: "deixa eu ver no cluster". Resposta certa: "está no git".'
+    - 'Hoje você vai mudar prod pela porta da frente. Começa vendo quem é o porteiro.'
+  objetivos:
+    app: '`Synced` quer dizer que o cluster está igual ao git. `Healthy`, que o que foi aplicado está de pé. Os dois verdes é o normal.'
+    tunel: 'Túnel aberto. O Gitea não tem porta pra fora do cluster; o port-forward é a sua escada até ele.'
+    clone: 'Esse repositório é o prod inteiro: a loja e a observabilidade. Se o cluster pegar fogo, ele sobe de novo daqui.'
+    identidade: 'Agora o seu nome vai junto de tudo o que você mandar. Em prod isso é auditoria: quem mudou, quando e por quê.'
+    muda: 'Uma linha. O diff é o seu contrato com prod: só isso vai mudar, e mais nada.'
+    push: 'Chegou no Gitea. Repara que você não rodou nenhum kubectl apply. Nem vai.'
+    aplicou: 'Duas réplicas, e você nem encostou no cluster. Esse é o deploy de uma empresa média: commit, push, e o Argo faz o resto.'
+    atalho: 'Escalou? Olha de novo. Rápido.'
+    desfeito: 'O Argo desfez em um segundo. O que não está no git não existe. Guarda isso pro próximo incidente: o hotfix na mão resolve agora e some depois.'
+  perguntas:
+    - pergunta: 'E se eu precisar mudar rápido, no meio de um incidente?'
+      resposta:
+        - 'Muda pelo git mesmo: um commit pequeno chega em 15 segundos. É mais rápido que discutir com o Argo.'
+        - 'Se não tiver jeito, dá pra pausar o selfHeal da Application. Mas aí alguém precisa lembrar de voltar, e ninguém lembra.'
+    - pergunta: 'Por que a senha no endereço do clone?'
+      resposta:
+        - 'Atalho de aula. Em prod é um token de acesso com prazo, guardado num gerenciador de segredos, nunca no histórico do terminal.'
+        - 'Dá até pra ver: `history | grep clone` mostra a senha. Por isso não se faz isso de verdade.'
+  armadilhas:
+    - saida: 'Please tell me who you are'
+      fala: ['O git não sabe quem você é: commit sem autor não entra.', 'Configura uma vez: `git config --global user.name` e `user.email`.']
+    - saida: "Couldn't connect to server|Failed to connect to localhost port 3000"
+      fala: ['Não tem ninguém na 3000 da sua estação: o túnel caiu ou não foi aberto.', 'Abre de novo, no fundo: `kubectl -n gitea port-forward svc/gitea 3000:3000 &`.']
+    - saida: 'Everything up-to-date'
+      fala: ['Nada pra mandar: o commit não foi feito, ou já foi enviado.', 'Confere com `git status` e `git log --oneline -3`.']
+    - cmd: '^\s*kubectl\s.*\b(apply|edit)\b.*(loja|nginx)'
+      fala: ['Isso é o atalho: o Argo vai desfazer assim que perceber que o cluster ficou diferente do git.', 'A mudança que fica é pelo repositório: commit e push.']
+    - saida: 'deployment.apps/nginx scaled'
+      boa: true
+      fala: ['Escalou. Agora olha o `kubectl -n loja get deploy nginx` e me diz quantas tem.']
+manual:
+  - titulo: Quem manda no prod (a Application do Argo CD)
+    anotar:
+      - 'GitOps: o git é a verdade; o Argo CD faz o cluster ficar igual'
+      - '`kubectl -n argocd get applications`: Synced (igual ao git) e Healthy (de pé)'
+    marcao: 'Numa empresa média ninguém aplica YAML na mão em prod. Tem um porteiro, e ele se chama Argo.'
+    texto: |
+      Na loja da cooperativa você aplicava YAML com `kubectl apply`. Funciona,
+      até três pessoas aplicarem três versões diferentes e ninguém saber o que
+      está rodando de verdade.
+
+      **GitOps** resolve isso com uma regra: o que roda no cluster está
+      escrito num repositório git, e um programa, o **Argo CD**, fica olhando
+      o repositório e faz o cluster ficar igual. Cada conjunto que ele cuida é
+      uma **Application**:
+
+      - **SYNC STATUS** `Synced`: o cluster está igual ao git;
+      - **HEALTH STATUS** `Healthy`: o que foi aplicado está de pé.
+    snippets:
+      - cmd: 'kubectl config use-context nuvenzinha'
+        no: estacao
+        saida: 'Switched to context "nuvenzinha".'
+        nota: 'O prod de sempre.'
+      - cmd: 'kubectl -n argocd get applications'
+        no: estacao
+        saida: |
+          NAME         SYNC STATUS   HEALTH STATUS
+          plataforma   Synced        Healthy
+        nota: 'Uma Application só, a plataforma. Os dois verdes é o normal.'
+  - titulo: O repositório (túnel, clone e identidade)
+    anotar:
+      - '`kubectl -n gitea port-forward svc/gitea 3000:3000 &`: túnel até o Gitea'
+      - '`git clone http://usuario:senha@localhost:3000/dono/repo.git` (em prod: token)'
+      - '`git config --global user.name / user.email`: uma vez, antes do 1º commit'
+    texto: |
+      O repositório mora no **Gitea**, um servidor git que roda dentro do
+      próprio cluster. Ele não tem porta para fora; da sua estação você chega
+      por um túnel, o `port-forward` que você já usou no Prometheus.
+
+      Clonado, o repositório é o prod inteiro em dois arquivos: a loja e a
+      observabilidade. Se o cluster pegar fogo, ele sobe de novo daqui.
+
+      Antes do primeiro commit o git precisa saber **quem você é**. Esse nome
+      vai para o histórico, e em prod histórico é auditoria.
+    snippets:
+      - cmd: 'kubectl -n gitea port-forward svc/gitea 3000:3000 &'
+        no: estacao
+        saida: |
+          Forwarding from 127.0.0.1:3000 -> 3000
+          Forwarding from [::1]:3000 -> 3000
+        nota: 'O túnel no fundo. A 3000 da sua estação agora é o Gitea.'
+      - cmd: 'git clone http://plantao:plantao123@localhost:3000/plantao/plataforma.git'
+        no: estacao
+        saida: "Cloning into 'plataforma'..."
+        nota: 'Senha no endereço é atalho de aula. Em prod é um token.'
+      - cmd: 'cd plataforma && git log --oneline'
+        no: estacao
+        saida: '2820c9c plataforma: a loja e a observabilidade de prod'
+        nota: 'O histórico do prod. Hoje ele ganha um commit seu.'
+      - cmd: 'git config --global user.name "Seu Nome"'
+        no: estacao
+        saida: ''
+        nota: 'Sem nome, o git recusa o commit com "Please tell me who you are".'
+  - titulo: Mudar prod pela porta da frente
+    anotar:
+      - '`git diff`: o que vai para prod, linha por linha (confira antes)'
+      - '`git commit -am "o porquê"` e `git push`: o Argo aplica em até 15 s'
+      - 'nunca `kubectl apply` em prod: a mudança é o commit'
+    marcao: 'Repara no que você não vai digitar: nenhum kubectl apply.'
+    texto: |
+      A mudança é uma linha no `loja/loja.yaml`: o Deployment `nginx` passa de
+      1 para 2 réplicas. Antes de mandar, `git diff` mostra exatamente o que
+      vai mudar. É o seu contrato com prod.
+
+      Depois, commit (com uma mensagem que diz o **porquê**) e push. O Argo
+      olha o repositório a cada 15 segundos, vê o commit novo e aplica. A
+      revisão que ele aplicou é o hash do seu commit.
+    snippets:
+      - cmd: 'git diff'
+        no: estacao
+        saida: |
+          diff --git a/loja/loja.yaml b/loja/loja.yaml
+          index 4a554ce..e7115fa 100644
+          --- a/loja/loja.yaml
+          +++ b/loja/loja.yaml
+          @@ -23,7 +23,7 @@ apiVersion: apps/v1
+           kind: Deployment
+           metadata: { name: nginx, namespace: loja }
+           spec:
+          -  replicas: 1
+          +  replicas: 2
+             selector: { matchLabels: { app: nginx } }
+             template:
+               metadata: { labels: { app: nginx } }
+        nota: 'O menos é o que sai, o mais é o que entra. Uma linha.'
+      - cmd: 'git commit -am "loja: duas réplicas do nginx para a Black Friday"'
+        no: estacao
+        saida: |
+          [main 30a9c9c] loja: duas réplicas do nginx para a Black Friday
+           1 file changed, 1 insertion(+), 1 deletion(-)
+        nota: 'A mensagem diz o porquê. O quê, o diff já diz.'
+      - cmd: 'git push'
+        no: estacao
+        saida: |
+          To http://localhost:3000/plantao/plataforma.git
+             2820c9c..30a9c9c  main -> main
+        nota: 'Do commit velho pro novo. Agora é com o Argo.'
+      - cmd: 'kubectl -n loja get deploy nginx'
+        no: estacao
+        saida: |
+          NAME    READY   UP-TO-DATE   AVAILABLE   AGE
+          nginx   2/2     2            2           87m
+        nota: 'Uns 12 segundos depois do push: duas prontas, sem kubectl apply.'
+  - titulo: O atalho e o drift (selfHeal)
+    anotar:
+      - 'drift: o cluster diferente do git. Com selfHeal, o Argo desfaz em segundos'
+      - '`kubectl get events --field-selector involvedObject.name=X`: a história do objeto'
+      - 'hotfix na mão resolve agora e some depois: o conserto termina no commit'
+    texto: |
+      Quando alguém muda o cluster na mão, ele fica diferente do git: isso é
+      **drift**. A Application da plataforma tem **selfHeal** ligado: o Argo
+      vigia os objetos e desfaz o drift assim que percebe, em menos de um
+      segundo.
+
+      Os eventos do Deployment contam a briga: alguém subiu para 5, e logo
+      depois o Argo desceu para 2.
+
+      No meio de um incidente isso pega muita gente: o hotfix com `kubectl`
+      resolve, todo mundo vai dormir, e o Argo desfaz. O conserto só termina
+      quando vira commit.
+    snippets:
+      - cmd: 'kubectl -n loja scale deploy/nginx --replicas=5'
+        no: estacao
+        saida: 'deployment.apps/nginx scaled'
+        nota: 'O kubectl aceitou. O Argo não.'
+      - cmd: 'kubectl -n loja get events --field-selector involvedObject.kind=Deployment,involvedObject.name=nginx --sort-by=.lastTimestamp | tail -4'
+        no: estacao
+        saida: |
+          LAST SEEN   TYPE     REASON              OBJECT             MESSAGE
+          20s         Normal   ScalingReplicaSet   deployment/nginx   Scaled up replica set nginx-6d7f4f6d9c to 2 from 1
+          3s          Normal   ScalingReplicaSet   deployment/nginx   Scaled up replica set nginx-6d7f4f6d9c to 5 from 2
+          2s          Normal   ScalingReplicaSet   deployment/nginx   Scaled down replica set nginx-6d7f4f6d9c to 2 from 5
+        nota: 'O seu commit (1 para 2), o atalho (2 para 5) e o Argo um segundo depois (5 para 2).'
+  - titulo: Em produção
+    anotar:
+      - 'alertas: Alertmanager `/api/v2/alerts` (`[]` = nada tocando)'
+      - 'a conf do Grafana (datasource, painel) também mora no git'
+    texto: |
+      No prod da Nuvenzinha tudo passa pelo mesmo repositório, inclusive a
+      observabilidade: as regras de alerta do Prometheus, o Alertmanager e a
+      configuração do **Grafana** (o datasource e o painel da loja) estão em
+      `monitoring/monitoring.yaml`.
+
+      Para saber se tem alerta tocando, pergunte ao Alertmanager: a lista
+      vazia, `[]`, é a melhor resposta do plantão. Na próxima fase ela não vai
+      vir vazia.
+    demo:
+      - cmd: 'kubectl -n monitoring port-forward svc/alertmanager 9093:9093 & sleep 2; curl -s localhost:9093/api/v2/alerts'
+        no: estacao
+        saida: '[]'
+        nota: 'Nenhum alerta tocando. Aproveita, que dura pouco.'
+      - cmd: 'kubectl -n monitoring port-forward svc/grafana 3001:3000 & sleep 2; curl -s -u admin:plantao localhost:3001/api/datasources | head -c 160'
+        no: estacao
+        saida: '[{"id":1,"uid":"prometheus","orgId":1,"name":"Prometheus","type":"prometheus","typeName":"Prometheus","typeLogoUrl":"public/plugins/prometheus/img/prometheus_lo'
+        nota: 'O datasource do Grafana, que veio do git. Guarda o endereço dele.'
+cola:
+  - { cmd: 'kubectl -n argocd get applications', faz: 'O que o Argo cuida: Synced e Healthy' }
+  - { cmd: 'kubectl -n gitea port-forward svc/gitea 3000:3000 &', faz: 'Túnel até o Gitea' }
+  - { cmd: 'git clone http://plantao:plantao123@localhost:3000/plantao/plataforma.git', faz: 'Clona o prod' }
+  - { cmd: 'git config --global user.name "Nome"', faz: 'Quem você é (uma vez)' }
+  - { cmd: 'git diff', faz: 'O que vai para prod, linha por linha' }
+  - { cmd: 'git commit -am "o porquê" && git push', faz: 'Manda a mudança; o Argo aplica' }
+  - { cmd: 'kubectl get events --field-selector involvedObject.name=X', faz: 'A história de um objeto' }
+  - { cmd: 'curl -s localhost:9093/api/v2/alerts', faz: 'Alertas tocando (com o túnel aberto)' }

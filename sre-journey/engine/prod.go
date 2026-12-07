@@ -60,6 +60,14 @@ var prodImagens = []string{
 
 func (n LevelNode) prod() bool { return n.Tipo == "prod" }
 
+// ProdFalha: o commit ruim que abre o incidente (prod_falha: na fase).
+type ProdFalha struct {
+	Autor    string `yaml:"autor"`
+	Email    string `yaml:"email"`
+	Mensagem string `yaml:"mensagem"`
+	Script   string `yaml:"script"` // bash, na raiz do repositório plataforma
+}
+
 // temProd: a fase roda no prod da Nuvenzinha.
 func (l *Level) temProd() bool {
 	for _, n := range l.Nos {
@@ -261,6 +269,20 @@ func (g *Game) plataformaProd(ctx context.Context, id string) error {
 	return nil
 }
 
+// esperarPlataforma espera o Gitea e o Argo CD responderem (depois de ligar o prod).
+func (g *Game) esperarPlataforma(ctx context.Context, id string) error {
+	for _, r := range [][]string{
+		{"-n", "gitea", "rollout", "status", "deploy/gitea", "--timeout=300s"},
+		{"-n", "argocd", "rollout", "status", "deploy/argocd-repo-server", "--timeout=300s"},
+		{"-n", "argocd", "rollout", "status", "statefulset/argocd-application-controller", "--timeout=300s"},
+	} {
+		if _, err := g.kubectlNo(ctx, id, nil, r...); err != nil {
+			return fmt.Errorf("esperando a plataforma do prod: %w", err)
+		}
+	}
+	return nil
+}
+
 // semearRepo cria o repositório plataforma no Gitea e faz o primeiro push, a
 // partir de um Pod descartável com git (a imagem das máquinas do jogo).
 func (g *Game) semearRepo(ctx context.Context, id string) error {
@@ -268,27 +290,67 @@ func (g *Game) semearRepo(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, _ = g.kubectlNo(ctx, id, nil, "-n", "gitea", "delete", "pod", "sj-semeia", "--now", "--ignore-not-found")
-	if _, err := g.kubectlNo(ctx, id, nil, "-n", "gitea", "run", "sj-semeia", "--image=docker.io/"+g.image, "--image-pull-policy=Never",
-		"--restart=Never", "--command", "--", "sleep", "600"); err != nil {
-		return err
-	}
-	defer g.kubectlNo(context.Background(), id, nil, "-n", "gitea", "delete", "pod", "sj-semeia", "--now", "--ignore-not-found")
-	if _, err := g.kubectlNo(ctx, id, nil, "-n", "gitea", "wait", "--for=condition=Ready", "pod/sj-semeia", "--timeout=120s"); err != nil {
-		return err
-	}
-	if _, err := g.kubectlNo(ctx, id, conteudo, "-n", "gitea", "exec", "-i", "sj-semeia", "--", "bash", "-c", "mkdir -p /plataforma && tar -C /plataforma -xf -"); err != nil {
-		return err
-	}
 	script := fmt.Sprintf(`set -e
+mkdir -p /plataforma && tar -C /plataforma -xf -
 curl -s -o /dev/null -u %[1]s:%[2]s -H 'Content-Type: application/json' -d '{"name":"plataforma","private":false,"default_branch":"main"}' http://gitea.gitea.svc:3000/api/v1/user/repos
 git config --global user.name 'Plataforma'; git config --global user.email plataforma@nuvenzinha.local; git config --global init.defaultBranch main
 cd /plataforma && git init -q && git add -A && git commit -qm 'plataforma: a loja e a observabilidade de prod'
 git push -q http://%[1]s:%[2]s@gitea.gitea.svc:3000/%[1]s/plataforma.git main`, prodGitUsuario, prodGitSenha)
-	if _, err := g.kubectlNo(ctx, id, nil, "-n", "gitea", "exec", "sj-semeia", "--", "bash", "-c", script); err != nil {
+	if _, err := g.podGit(ctx, id, conteudo, script); err != nil {
 		return fmt.Errorf("semeando o repositório plataforma: %w", err)
 	}
 	return nil
+}
+
+// podGit roda um script num Pod descartável com git (a imagem do jogo),
+// dentro do prod: é por ele que o engine escreve no Gitea.
+func (g *Game) podGit(ctx context.Context, id string, stdin []byte, script string) (string, error) {
+	_, _ = g.kubectlNo(ctx, id, nil, "-n", "gitea", "delete", "pod", "sj-git", "--now", "--ignore-not-found")
+	if _, err := g.kubectlNo(ctx, id, nil, "-n", "gitea", "run", "sj-git", "--image=docker.io/"+g.image, "--image-pull-policy=Never",
+		"--restart=Never", "--command", "--", "sleep", "600"); err != nil {
+		return "", err
+	}
+	defer g.kubectlNo(context.Background(), id, nil, "-n", "gitea", "delete", "pod", "sj-git", "--now", "--ignore-not-found")
+	if _, err := g.kubectlNo(ctx, id, nil, "-n", "gitea", "wait", "--for=condition=Ready", "pod/sj-git", "--timeout=120s"); err != nil {
+		return "", err
+	}
+	args := []string{"-n", "gitea", "exec", "sj-git", "--", "bash", "-c", script}
+	if stdin != nil {
+		args = []string{"-n", "gitea", "exec", "-i", "sj-git", "--", "bash", "-c", script}
+	}
+	return g.kubectlNo(ctx, id, stdin, args...)
+}
+
+// falhaProd: o incidente da fase chega como um commit no repositório plataforma
+// (com selfHeal, é o único jeito de uma falha ficar de pé). O script roda com
+// o repositório clonado na pasta atual e o git configurado; o engine faz o push.
+func (g *Game) falhaProd(ctx context.Context, id string, f *ProdFalha) error {
+	// o prod pode ter acabado de ligar: o Gitea e o Argo precisam estar de pé
+	// para o commit chegar e ser aplicado
+	if err := g.esperarPlataforma(ctx, id); err != nil {
+		return err
+	}
+	script := fmt.Sprintf(`set -e
+git config --global user.name %[3]q; git config --global user.email %[4]q
+git clone -q http://%[1]s:%[2]s@gitea.gitea.svc:3000/%[1]s/plataforma.git /plataforma
+cd /plataforma
+%[5]s
+git add -A && git commit -qm %[6]q && git push -q origin main`, prodGitUsuario, prodGitSenha, f.Autor, f.Email, f.Script, f.Mensagem)
+	var err error
+	for tentativa := 0; tentativa < 4; tentativa++ {
+		var out string
+		if out, err = g.podGit(ctx, id, nil, script); err == nil {
+			return nil
+		}
+		err = fmt.Errorf("aplicando a falha da fase: %w (%s)", err, strings.TrimSpace(out))
+		log.Printf("prod: %v; tentando de novo", err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(10 * time.Second):
+		}
+	}
+	return err
 }
 
 // tarDoRepo empacota prod/repo, trocando a imagem das máquinas pela do jogo.
@@ -332,15 +394,11 @@ func (g *Game) DesligarProd(ctx context.Context) {
 // RecriarProd apaga o prod e o volume: a próxima fase sobe tudo do zero.
 func (g *Game) RecriarProd(ctx context.Context) error {
 	g.mu.Lock()
-	emProd := false
-	if g.level != nil {
-		for _, ln := range g.level.Nos {
-			emProd = emProd || ln.prod()
-		}
-	}
+	// no meio de uma fase do prod, não: o jogador perderia o que está fazendo
+	emJogo := g.level != nil && g.level.temProd() && !g.completed
 	g.mu.Unlock()
-	if emProd {
-		return fmt.Errorf("saia da fase que usa o prod antes de recriá-lo")
+	if emJogo {
+		return fmt.Errorf("termine (ou troque) a fase do prod antes de recriá-lo")
 	}
 	if err := g.docker.RemoveNamed(ctx, prodNome); err != nil {
 		return err

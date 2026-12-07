@@ -188,3 +188,9 @@
 @keyframes gasto-sobe { 0% { opacity: 0; transform: translate(10px, -50%); } 12% { opacity: 1; transform: translate(0, -50%); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-14px, -50%); } }
 .nv-marcao { margin-left: auto; }
 .done-presente { margin: 8px 0 0; padding: 8px 10px; border: 1px solid #c9a227; border-radius: 4px; background: linear-gradient(#fff8d8, #fdeeb0); }
+
+.nv-recriar { margin: 14px 10px 10px; padding: 10px 12px; border: 1px dashed #b9c3d6; border-radius: 6px; font-size: 12px; color: #33415c; }
+.nv-recriar p { margin: 4px 0 8px; }
+.nv-recriar-conf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nv-recriar-conf span { flex: 1 1 260px; color: #8a2a12; }
+.nv-recriar-erro { margin-top: 6px; color: #b3261e; }

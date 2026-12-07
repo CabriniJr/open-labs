@@ -1,0 +1,254 @@
+id: prod-03-black-friday
+ato: 3
+ato_titulo: Prod da Nuvenzinha
+ordem: 3
+projeto: plantao-prod
+pedido:
+  de: Plantão (Alertmanager)
+  texto: 'ALERTA CheckoutComErro: mais de 5% dos checkouts falhando. Black Friday, 20h. O Léo fez deploy há dois minutos e foi jantar. As 3 réplicas da API que ele subiu têm que ficar.'
+titulo: Black Friday na Nuvenzinha
+briefing: >
+  O alerta tocou de verdade no prod. O Léo mandou um commit com três
+  mudanças: uma certa e duas erradas. O checkout está caindo e o painel do
+  Grafana está sem dados. Ache no log e no git o que quebrou, conserte pelo
+  repositório (o Argo desfaz o atalho), mantenha as 3 réplicas da API e só
+  termine quando os alertas baixarem.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: prod, ip: 10.77.0.50, tipo: prod }
+prod_falha:
+  autor: Léo Deploy
+  email: leo@nuvenzinha.local
+  mensagem: 'black friday: 3 réplicas da API, porta nova da API e o Prometheus novo'
+  script: |
+    python3 - <<'PY'
+    import re, time
+    marca = str(int(time.time()))
+    def anota(s, app):
+        return re.sub(r'metadata: \{ labels: \{ app: %s \}(, annotations: \{[^}]*\})? \}' % app,
+                      'metadata: { labels: { app: %s }, annotations: { nuvenzinha/config: "%s" } }' % (app, marca), s, count=1)
+    p = 'loja/loja.yaml'; s = open(p).read()
+    s = re.sub(r'server api\.loja\.svc\.cluster\.local:\d+;', 'server api.loja.svc.cluster.local:8080;', s)
+    s = re.sub(r'(metadata: \{ name: api, namespace: loja \}\nspec:\n  replicas: )\d+', r'\g<1>3', s)
+    open(p, 'w').write(anota(s, 'nginx'))
+    p = 'monitoring/monitoring.yaml'; s = open(p).read()
+    s = re.sub(r'url: http://prometheus\.monitoring\.svc:\d+', 'url: http://prometheus.monitoring.svc:9091', s)
+    open(p, 'w').write(anota(s, 'grafana'))
+    PY
+objetivos:
+  - id: alerta
+    texto: Confirme no Alertmanager que o CheckoutComErro está tocando
+    check: { tipo: api, caminho: '/api/v1/namespaces/monitoring/services/alertmanager:9093/proxy/api/v2/alerts?active=true', regex: 'CheckoutComErro' }
+  - id: logs
+    texto: Ache nos logs do nginx os pedidos que falham (5xx) e para onde eles iam
+    check: { tipo: historico, no: estacao, regex: 'kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*\|\s*grep\s.*5\d\d|kubectl\s+(?:(?:-n|--namespace|--context)[ =]\S+\s+|-\S+\s+)*logs\s.*\|\s*grep\s.*upstream' }
+  - id: culpado
+    texto: Ache o commit do Léo e veja o que ele mudou
+    check: { tipo: historico, no: estacao, regex: '^\s*git\s+(-C\s+\S+\s+)?(show|log\s.*(-p|--patch|--stat)|diff\s+\S+)' }
+  - id: upstream
+    texto: Volte o nginx para a porta certa da API, pelo git
+    check: { tipo: api, caminho: /api/v1/namespaces/loja/configmaps/nginx, regex: 'api\.loja\.svc\.cluster\.local:8000;', depois: alerta }
+  - id: grafana
+    texto: Faça o datasource do Grafana voltar a falar com o Prometheus
+    check: { tipo: api, caminho: '/api/v1/namespaces/monitoring/services/grafana:3000/proxy/api/datasources/uid/prometheus/health', regex: '"status":"OK"', depois: alerta }
+  - id: replicas
+    texto: Mantenha as 3 réplicas da API que o Léo subiu
+    check: { tipo: kube, recurso: deployment/api, namespace: loja, replicas: 3, desejadas: 3, depois: upstream }
+  - id: resolvido
+    texto: Espere os alertas baixarem (nenhum alerta ativo)
+    check: { tipo: api, caminho: '/api/v1/namespaces/monitoring/services/alertmanager:9093/proxy/api/v2/alerts?active=true', regex: '^\[\]\s*$', depois: upstream }
+  - id: sincronizado
+    texto: Termine com o Argo sincronizado (o cluster igual ao git)
+    check: { tipo: api, caminho: /apis/argoproj.io/v1alpha1/namespaces/argocd/applications/plataforma, regex: '"sync":\{"comparedTo":.*?"revision":"[0-9a-f]+","status":"Synced"\}', depois: resolvido }
+dicas:
+  - 'Comece pelo que o cliente vê: o alerta no Alertmanager, depois o log do nginx (o código e o `upstream=` de cada pedido que falha).'
+  - 'O `git log` mostra o commit do Léo; `git show` mostra as três mudanças. A porta da API está no Service `api` (`kubectl -n loja get svc api`), e a do Prometheus no Service `prometheus` do namespace `monitoring`.'
+  - 'ConfigMap novo não reinicia Pod: o nginx e o Grafana só leem a conf quando nascem. Por isso o Léo mexeu na anotação `nuvenzinha/config` do template; o seu conserto precisa de uma anotação nova também (ou de um `rollout restart`).'
+  - 'Conserte as duas linhas no loja.yaml e no monitoring.yaml, mude o valor das duas anotações, `git commit -am` e `git push`. Não use `git revert` sem mais nada: ele leva junto as 3 réplicas da API.'
+tempo_max: 1200
+conclusao: >
+  Você atendeu um incidente de prod do jeito de uma empresa média: o
+  alerta disse que o cliente sofria, o log disse onde (o upstream errado),
+  o git disse quem e quando, e o conserto foi um commit que o Argo
+  aplicou. O hotfix na mão teria durado um segundo.
+desbloqueia: 'Projeto: Plantão no prod da Nuvenzinha (concluído)'
+viewport: k8s
+mentor:
+  intro:
+    - 'Black Friday, alerta tocando, o Léo jantando. Bem-vindo à vida.'
+    - 'Respira e segue o método: o que o cliente vê, onde quebra, o que mudou. Nessa ordem.'
+  objetivos:
+    alerta: 'Tá tocando. Agora você sabe que é real e que é o checkout. O resto é achar o porquê.'
+    logs: 'Viu o `upstream=` com a porta errada? O nginx manda o pedido pra uma porta onde ninguém ouve, espera 2 segundos e devolve 504.'
+    culpado: 'Três mudanças num commit só, numa Black Friday. Uma certa e duas erradas. Commit pequeno existe por isso.'
+    upstream: 'nginx na porta certa. Se você fez isso pelo git, ficou. Se foi na mão, o Argo já desfez.'
+    grafana: 'Grafana voltou a enxergar. Ninguém percebe painel quebrado até precisar dele no meio de um incidente.'
+    replicas: 'As 3 réplicas ficaram. Consertar sem jogar fora o trabalho certo dos outros é coisa de gente grande.'
+    resolvido: 'Alertas baixaram. O cliente está comprando de novo.'
+    sincronizado: 'Cluster igual ao git. Amanhã você escreve o post-mortem, e o Léo paga o café.'
+  perguntas:
+    - pergunta: 'Por que não reverter o commit inteiro?'
+      resposta:
+        - 'Porque ele leva junto as 3 réplicas da API, que a Black Friday precisa. O revert é ótimo quando o commit inteiro está errado.'
+        - 'Dá pra reverter e depois refazer só a parte certa, também. O que importa é o estado final no git.'
+    - pergunta: 'Por que o painel do Grafana também quebrou?'
+      resposta:
+        - 'O Léo apontou o datasource pra um Prometheus "novo" na 9091 que ainda não existe. Quem olha o painel vê "sem dados" e acha que está tudo calmo.'
+        - 'Painel mentindo é pior que painel nenhum. Por isso o datasource também tem que estar certo no git.'
+  armadilhas:
+    - cmd: '^\s*kubectl\s.*\b(edit|apply|patch|set)\b.*(configmap|cm|nginx|grafana)'
+      fala: ['Isso é o atalho: o Argo desfaz em um segundo, e o alerta volta.', 'O conserto que fica é no repositório: commit e push.']
+    - cmd: '^\s*git\s+revert\b'
+      fala: ['Cuidado: o revert desfaz o commit inteiro, inclusive as 3 réplicas da API que o pedido mandou manter.', 'Se reverter, refaça as 3 réplicas antes do push.']
+    - saida: 'upstream timed out'
+      boa: true
+      fala: ['Achou. Lê o fim da linha: para onde o nginx estava mandando o pedido.']
+manual:
+  - titulo: O método do plantão (o que o cliente vê, onde, o que mudou)
+    anotar:
+      - '1º o que o cliente vê (alerta, painel); 2º onde quebra (log); 3º o que mudou (git)'
+      - 'alertas: `curl -s localhost:9093/api/v2/alerts` com o túnel no alertmanager'
+    marcao: 'Incidente não é hora de criatividade. É hora de método.'
+    texto: |
+      Todo incidente tem a mesma pergunta embaixo: **o que mudou?** Mas antes
+      de procurar, confirme o tamanho do problema, sempre nesta ordem:
+
+      - **O que o cliente vê.** O alerta diz qual sintoma e desde quando.
+        O Alertmanager responde pela API a lista do que está tocando.
+      - **Onde quebra.** O log de quem está na frente (o nginx) diz o código
+        de cada pedido e para onde ele foi mandado.
+      - **O que mudou.** No GitOps, toda mudança em prod é um commit. O
+        `git log` é a lista de suspeitos, com nome e horário.
+    snippets:
+      - cmd: 'kubectl -n monitoring port-forward svc/alertmanager 9093:9093 &'
+        no: estacao
+        saida: |
+          Forwarding from 127.0.0.1:9093 -> 9093
+          Forwarding from [::1]:9093 -> 9093
+        nota: 'O túnel até o Alertmanager.'
+      - cmd: 'curl -s localhost:9093/api/v2/alerts | grep -o ''"alertname":"[A-Za-z]*"'''
+        no: estacao
+        saida: '"alertname":"CheckoutComErro"'
+        nota: 'O nome de cada alerta tocando.'
+  - titulo: Onde quebra (o 504 e o upstream)
+    anotar:
+      - '504 = o nginx esperou o upstream e desistiu; 502 = o upstream respondeu errado'
+      - 'o `upstream=` da linha é para onde o nginx mandou: compare com a porta do Service'
+      - '`kubectl -n loja get svc api`: a porta de verdade da API'
+    texto: |
+      O nginx não sabe fazer checkout: ele repassa o pedido para a API (o
+      **upstream**) e devolve o que ela responder. Quando a API não atende:
+
+      - **504 Gateway Timeout**: o nginx esperou e desistiu (ninguém ouvindo
+        naquela porta);
+      - **502 Bad Gateway**: o upstream respondeu, mas quebrado.
+
+      Cada linha do log mostra o `upstream=` para onde o pedido foi. Compare
+      com a porta que o Service da API realmente tem.
+    snippets:
+      - cmd: 'kubectl -n loja logs -l app=nginx --since=1m --tail=-1 | grep '' 504 '' | tail -2'
+        no: estacao
+        saida: |
+          10.42.0.56 - [07/Dec/2026:03:07:20 +0000] "GET /wp-login.php HTTP/1.1" 504 167 upstream=10.43.144.126:8080 tempo=2.002
+          10.42.0.56 - [07/Dec/2026:03:07:32 +0000] "GET /.env HTTP/1.1" 504 167 upstream=10.43.144.126:8080 tempo=2.002
+        nota: 'O código, e o fim da linha: para onde ele mandou.'
+      - cmd: 'kubectl -n loja get svc api'
+        no: estacao
+        saida: |
+          NAME   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+          api    ClusterIP   10.43.144.126   <none>        8000/TCP   16m
+        nota: 'A porta de verdade da API.'
+  - titulo: O que mudou (git log e git show)
+    anotar:
+      - '`git log --oneline -5`: os últimos commits, com autor no `git log`'
+      - '`git show <commit>`: o diff de um commit (o que entrou e o que saiu)'
+      - 'commit com várias mudanças: conserte só as erradas; `git revert` leva tudo'
+    texto: |
+      Com o repositório clonado (o túnel e o clone da aula anterior), o
+      `git log` é a lista de suspeitos. O `git show` mostra exatamente o que
+      um commit mudou.
+
+      Commit com várias mudanças misturadas é armadilha de incidente: o
+      `git revert` desfaz todas, inclusive as certas. Às vezes é o melhor
+      remédio; quando não é, conserte só as linhas erradas num commit novo.
+    snippets:
+      - cmd: 'git pull -q && git log --oneline -3'
+        no: estacao
+        saida: |
+          c9e3c3e black friday: 3 réplicas da API, porta nova da API e o Prometheus novo
+          88713d5 loja: duas réplicas do nginx para a Black Friday
+          7ed6948 plataforma: a loja e a observabilidade de prod
+        nota: 'O último commit é o do Léo.'
+      - cmd: 'git show --stat HEAD'
+        no: estacao
+        saida: |
+          commit c9e3c3e6385782f3a86d58672804685a2721b36e
+          Author: Léo Deploy <leo@nuvenzinha.local>
+          Date:   Mon Dec 7 03:06:09 2026 +0000
+
+              black friday: 3 réplicas da API, porta nova da API e o Prometheus novo
+
+           loja/loja.yaml             | 6 +++---
+           monitoring/monitoring.yaml | 4 ++--
+           2 files changed, 5 insertions(+), 5 deletions(-)
+        nota: 'Dois arquivos: a loja e a observabilidade. Agora olha o diff inteiro com git show.'
+  - titulo: Configuração só vale quando o Pod nasce
+    anotar:
+      - 'ConfigMap novo não reinicia Pod: nginx e Grafana leem a conf ao nascer'
+      - 'mude a anotação do template (`nuvenzinha/config`) e o Deployment recria os Pods'
+      - 'datasource do Grafana: `/api/datasources/uid/<uid>/health` diz se ele alcança'
+    marcao: 'Essa pegadinha derruba sênior também. ConfigMap muda, Pod nem fica sabendo.'
+    texto: |
+      O Argo aplica o ConfigMap novo, mas o nginx e o Grafana leram a conf
+      quando o Pod nasceu, e continuam com a velha. Para o Deployment criar
+      Pods novos, o **template** precisa mudar. O jeito GitOps é uma
+      anotação no template, versionada: o Léo usou `nuvenzinha/config`.
+      Valor novo, Pods novos.
+
+      O Grafana tem uma API que diz se o datasource alcança o Prometheus.
+      `"status":"OK"` é o que você quer ver.
+    snippets:
+      - cmd: 'kubectl -n monitoring port-forward svc/grafana 3001:3000 &'
+        no: estacao
+        saida: |
+          Forwarding from 127.0.0.1:3001 -> 3000
+          Forwarding from [::1]:3001 -> 3000
+        nota: 'O Grafana na 3001 da estação (a 3000 já é do Gitea).'
+      - cmd: 'curl -s localhost:3001/api/datasources/uid/prometheus/health'
+        no: estacao
+        saida: '{"message":"Post \"http://prometheus.monitoring.svc:9091/api/v1/query\": dial tcp 10.43.183.82:9091: i/o timeout - There was an error returned querying the Prometheus API.","status":"ERROR"}'
+        nota: 'O datasource tentando um Prometheus que não existe.'
+      - cmd: 'kubectl -n monitoring get svc prometheus'
+        no: estacao
+        saida: |
+          NAME         TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+          prometheus   ClusterIP   10.43.183.82   <none>        9090/TCP   16m
+        nota: 'A porta de verdade do Prometheus.'
+  - titulo: Em produção
+    anotar:
+      - 'só acabou quando: alerta resolvido E o conserto no git E o Argo Synced'
+      - 'post-mortem sem culpado: o que aconteceu, por que, o que muda'
+    texto: |
+      O alerta baixar não é o fim. O incidente termina quando o conserto está
+      **no git** e o Argo mostra **Synced**: senão o próximo sync traz o
+      problema de volta, ou o hotfix some na madrugada.
+
+      Depois vem o **post-mortem**: o que aconteceu, por que, e o que muda
+      para não repetir (commit menor, revisão em par, um alerta para painel
+      sem dados). Sem caçar culpado: o Léo errou porque o processo deixou.
+    demo:
+      - cmd: 'kubectl -n argocd get application plataforma'
+        no: estacao
+        saida: |
+          NAME         SYNC STATUS   HEALTH STATUS
+          plataforma   Synced        Healthy
+        nota: 'Synced e Healthy, com o seu commit. Agora sim acabou.'
+cola:
+  - { cmd: 'curl -s localhost:9093/api/v2/alerts', faz: 'O que está tocando (túnel no alertmanager)' }
+  - { cmd: "kubectl -n loja logs -l app=nginx --since=1m --tail=-1 | grep ' 50[24] '", faz: 'Os pedidos que falham e o upstream' }
+  - { cmd: 'kubectl -n loja get svc api', faz: 'A porta de verdade da API' }
+  - { cmd: 'git log --oneline -5', faz: 'Os suspeitos' }
+  - { cmd: 'git show <commit>', faz: 'O que um commit mudou' }
+  - { cmd: 'curl -s localhost:3001/api/datasources/uid/prometheus/health', faz: 'O Grafana alcança o Prometheus?' }
+  - { cmd: 'nuvenzinha/config: "N+1" no template', faz: 'Faz o Deployment recriar os Pods (conf nova)' }
+  - { cmd: 'kubectl -n argocd get application plataforma', faz: 'Synced e Healthy: acabou' }
