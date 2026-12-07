@@ -8,6 +8,9 @@ import { api, useOnline, type LevelInfo, type ProjetoInfo } from '../world';
 import { cliqueRetro } from '../som/som';
 import { JogoCel } from './JogoCel';
 import { LivroCel, SumarioCel } from './LivroCel';
+// a letra de caderno vem junto: o Android não tem fonte manuscrita (o `cursive`
+// dele é fininho e some no papel pautado)
+import '@fontsource/patrick-hand/latin-400.css';
 import './celular.css';
 
 type Usuario = { id: string; nome: string; avatar?: string };

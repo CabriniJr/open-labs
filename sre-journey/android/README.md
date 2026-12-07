@@ -8,8 +8,9 @@ dentro fazendo o papel do `docker exec` (`engine/proot.go`,
 (`web/src/celular`): os níveis em cartões, o Livro em formato de livro (com
 as figuras e os marca-textos), o monitor de fósforo verde com o som das
 teclas, uma aba por máquina e o navegador do jogo, e um teclado embutido
-(Esc, Tab, Ctrl/Alt presos, setas, símbolos do shell, `^C ^D ^R ^L ^O ^X
-^W ^K` e os comandos que a aula mandou anotar). Edita-se no terminal (nano).
+(Esc, Tab, Ctrl/Alt presos, setas, símbolos do shell, `^C ^D ^R ^L` e os comandos
+que a aula mandou anotar). Edita-se no terminal (nano): os atalhos dele
+(`^O`, `^X`, `^W`, `^K`) são o Ctrl da barra seguido da letra.
 
 Duas máquinas na mesma fase funcionam: o proot não tem rede própria, mas o
 `127.0.0.0/8` inteiro é do aparelho, então cada máquina ouve no seu

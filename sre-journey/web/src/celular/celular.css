@@ -89,7 +89,7 @@ html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
 .lc-figura img { max-width: 100%; height: auto; background: #fff; border: 1px solid #d8cdaf; border-radius: 4px; }
 .lc-figura figcaption { font-size: 13px; font-style: italic; color: #6b6150; margin-top: 4px; }
 .lc-anotar { margin: 4px 0 14px; padding: 8px 12px 8px 30px; color: var(--tinta); transform: rotate(-.6deg);
-  font: 15px/26px "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", cursive;
+  font: 17px/26px "Patrick Hand", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
   background: linear-gradient(90deg, #0000 22px, #e58b8b 22px 23px, #0000 23px), repeating-linear-gradient(#fbf6e2 0 25px, #9bb7d6 25px 26px);
   box-shadow: 0 4px 10px #0003; }
 .lc-anotar ul { margin: 0; padding-left: 16px; }
@@ -134,7 +134,7 @@ html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
 
 /* a folha do caderno com o que a fase pede */
 .cel-papel { flex: none; margin: 0 8px 8px; padding: 6px 10px 6px 30px; color: var(--tinta); border-radius: 2px; max-height: 45vh; overflow-y: auto;
-  font: 15px/24px "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", cursive;
+  font: 17px/24px "Patrick Hand", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
   background: linear-gradient(90deg, #0000 22px, #e58b8b 22px 23px, #0000 23px), repeating-linear-gradient(#fbf6e2 0 23px, #9bb7d6 23px 24px);
   box-shadow: 0 8px 18px #0008; }
 .cel-papel-linha { display: flex; align-items: flex-start; gap: 8px; }
