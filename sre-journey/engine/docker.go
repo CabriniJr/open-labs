@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -487,6 +488,10 @@ func (d *Docker) ImagePull(ctx context.Context, ref string) error {
 // ImageSave devolve o tar (formato docker save) das imagens pedidas.
 func (d *Docker) ImageSave(ctx context.Context, refs ...string) (io.ReadCloser, error) {
 	q := url.Values{"names": refs}
+	// só a plataforma desta máquina: sem isso o Docker 28+ exporta o índice
+	// multi-arquitetura inteiro, e o "ctr images import" do k3s falha com
+	// "content digest not found" (versões antigas ignoram o parâmetro)
+	q.Set("platform", `{"os":"linux","architecture":"`+runtime.GOARCH+`"}`)
 	req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/images/get?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
@@ -529,4 +534,40 @@ func (d *Docker) RunStdin(ctx context.Context, id string, stdin io.Reader, cmd .
 		return out.String(), -1, ctx.Err()
 	}
 	return out.String() + errb.String(), d.execExit(ctx, ex), nil
+}
+
+// ---------- containers que sobrevivem à fase (o prod) ----------
+
+// EstadoDe procura um container pelo nome: o id, se existe e se está rodando.
+func (d *Docker) EstadoDe(ctx context.Context, nome string) (id string, existe, rodando bool, err error) {
+	var out struct {
+		Id    string
+		State struct{ Running bool }
+	}
+	err = d.do(ctx, "GET", "/containers/"+url.PathEscape(nome)+"/json", nil, &out)
+	if isStatus(err, 404) {
+		return "", false, false, nil
+	}
+	if err != nil {
+		return "", false, false, err
+	}
+	return out.Id, true, out.State.Running, nil
+}
+
+// Ligar dá start num container parado (se já está rodando, nada acontece).
+func (d *Docker) Ligar(ctx context.Context, id string) error {
+	err := d.do(ctx, "POST", "/containers/"+id+"/start", nil, nil)
+	if isStatus(err, 304) {
+		return nil
+	}
+	return err
+}
+
+// Desligar para o container sem apagar (o que está no volume continua).
+func (d *Docker) Desligar(ctx context.Context, id string) error {
+	err := d.do(ctx, "POST", "/containers/"+id+"/stop?t=20", nil, nil)
+	if isStatus(err, 304) || isStatus(err, 404) {
+		return nil
+	}
+	return err
 }

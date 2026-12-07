@@ -10,7 +10,7 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
       bash-completion ca-certificates curl iproute2 iputils-ping procps \
       tcpdump python3 less vim-tiny nano netcat-openbsd dnsutils kmod golang-go \
       systemd systemd-sysv dbus openssh-client openssh-server sudo \
-      bzip2 xz-utils zip unzip file tree man-db manpages \
+      bzip2 xz-utils zip unzip file tree man-db manpages git \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-install-recommends \
       coreutils bash grep sed tar gzip findutils util-linux mount procps passwd login \
       iproute2 iputils-ping less dpkg apt base-files \

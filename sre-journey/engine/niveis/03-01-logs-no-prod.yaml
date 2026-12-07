@@ -1,0 +1,222 @@
+id: prod-01-logs
+ato: 3
+ato_titulo: Prod da Nuvenzinha
+ordem: 1
+modo: par
+projeto: plantao-prod
+pedido:
+  de: Marcão
+  texto: 'Primeiro plantão no prod de verdade. Antes de mexer em qualquer coisa, você aprende a ler o que a loja está dizendo: os logs do nginx, filtrados com o grep que você já sabe.'
+titulo: Ler o prod (logs com grep)
+briefing: >
+  Aula em par no prod da Nuvenzinha: um cluster que já existe, com a loja,
+  o Gitea, o Argo CD e a observabilidade rodando. Você não instala nada:
+  lê. O nginx escreve uma linha por pedido, e com kubectl logs mais o
+  pipeline da LEP-1 você acha os robôs que estão caçando segredo na loja.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: prod, ip: 10.77.0.50, tipo: prod }
+objetivos:
+  - id: ctx
+    texto: Aponte o kubectl para o prod, no namespace loja
+    fala: 'Aqui não é laboratório: o contexto se chama `nuvenzinha`, e é prod. Escolhe ele e fixa no namespace `loja`, que é onde mora a loja. Ninguém cria nada hoje.'
+    dica: '`kubectl config use-context nuvenzinha` e `kubectl config set-context --current --namespace=loja`.'
+    check: { tipo: contexto, contexto: nuvenzinha, namespace: loja }
+  - id: tail
+    texto: Leia as últimas linhas do log do nginx
+    fala: 'O nginx está na frente de tudo: todo pedido passa por ele e vira uma linha de log. Pede só o fim, as últimas 10. Log de prod inteiro é um rio, você não quer ele na tela.'
+    dica: '`kubectl logs deploy/nginx --tail=10`'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*--tail[= ]\d+' }
+  - id: seletor
+    texto: Leia o log pelo rótulo, só do último minuto
+    fala: 'Em prod são várias réplicas, e o nome do Pod muda a cada deploy. Então a gente pede pelo rótulo, `-l app=nginx`, e pela janela de tempo: `--since=1m`. É assim que se lê o log da hora do incidente.'
+    dica: '`kubectl logs -l app=nginx --since=1m --tail=-1 | head`'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*(-l\s*|--selector[= ])app=nginx.*--since[= ]\S+|^\s*kubectl\s+logs\s.*--since[= ]\S+.*(-l\s*|--selector[= ])app=nginx' }
+  - id: conta
+    texto: Conte quantos pedidos deram 404 no último minuto
+    fala: 'Agora o grep da LEP-1, em cima do log. O código de status é a palavra depois do pedido entre aspas. Filtra os ` 404 ` e conta. Espaço dos dois lados, senão você pega 404 no meio de um número.'
+    dica: '`kubectl logs -l app=nginx --since=1m --tail=-1 | grep -c '' 404 ''`'
+    check: { tipo: historico, no: estacao, regex: 'kubectl\s+logs\s.*\|\s*grep\s.*404.*(-c|\|\s*wc\s+-l)|kubectl\s+logs\s.*\|\s*grep\s+-c\s.*404' }
+  - id: rotas
+    texto: Grave em bots.txt as rotas dos 404, da mais pedida para a menos
+    fala: 'Quem está dando 404? A rota é o segundo pedaço do pedido. Separa com awk, conta com sort e uniq -c, ordena do maior pro menor e grava em `bots.txt`. É a mesma receita do incidente da LEP-1.'
+    dica: '`kubectl logs -l app=nginx --since=5m --tail=-1 | grep '' 404 '' | awk ''{print $6}'' | sort | uniq -c | sort -rn > bots.txt` e depois `cat bots.txt`.'
+    check: { tipo: arquivo, no: estacao, caminho: bots.txt, regex: '^\s*\d+\s+/\.env\s*\n\s*\d+\s+/wp-login\.php' }
+  - id: segue
+    texto: Acompanhe o log ao vivo, só com os 404
+    fala: 'Último truque: `-f` segue o log enquanto ele é escrito, igual ao `tail -f`. Com o grep na frente, você vê cada robô chegar. Olha uns segundos e sai com Ctrl+C.'
+    dica: '`kubectl logs -f -l app=nginx --tail=0 | grep '' 404 ''` e Ctrl+C para sair.'
+    check: { tipo: historico, no: estacao, regex: '^\s*kubectl\s+logs\s.*(-f\b|--follow).*\|\s*grep' }
+dicas:
+  - 'Cada passo tem a dica dele no painel da esquerda.'
+tempo_max: 0
+conclusao: >
+  Você leu prod sem tocar em nada: pelo rótulo, pela janela de tempo e com
+  o pipeline de sempre (grep, awk, sort, uniq). Robô caçando .env é ruído
+  de todo dia; no próximo plantão o mesmo método acha o 502 que derruba o
+  checkout.
+desbloqueia: 'Desafio: conhecendo o prod'
+viewport: k8s
+mentor:
+  intro:
+    - 'Bem-vindo ao prod da Nuvenzinha. Ele não some quando a fase acaba: o que acontecer aqui, fica.'
+    - 'Hoje é só leitura. Plantonista bom primeiro escuta o sistema, depois mexe. Começa pelo contexto.'
+  objetivos:
+    ctx: 'Prod na mão. Repara: nenhum comando seu hoje vai criar ou apagar nada. Só `get` e `logs`.'
+    tail: 'Cada linha é um pedido: quem pediu, quando, o quê, o código, e pra qual upstream o nginx mandou. Esse `upstream=` vai salvar o seu plantão um dia.'
+    seletor: 'Pelo rótulo você lê todas as réplicas de uma vez, e sobrevive ao próximo deploy. Nome de Pod é descartável.'
+    conta: 'Esse número sozinho não diz nada. Diz quando você compara: o mesmo minuto ontem, ou o minuto antes do alerta.'
+    rotas: '`/.env` e `/wp-login.php`: robô procurando senha esquecida e WordPress. Toda loja na internet recebe isso. Não é incidente, é a internet.'
+    segue: 'Ao vivo, filtrado. É assim que você vê se o conserto funcionou: as linhas ruins param de chegar.'
+  perguntas:
+    - pergunta: 'Por que não usar o nome do Pod?'
+      resposta:
+        - 'Porque ele muda a cada deploy e cada réplica tem um. Amanhã o seu comando não acha mais nada.'
+        - 'O rótulo (`app=nginx`) é o que o Deployment e o Service usam pra achar os Pods. Usa o mesmo.'
+    - pergunta: 'E se o Pod reiniciou e o log sumiu?'
+      resposta:
+        - 'O kubectl guarda o log da vida anterior do container: `kubectl logs <pod> --previous`.'
+        - 'Mais que isso, só com um lugar que guarda log (Loki, por exemplo). Fica pra outro projeto.'
+  armadilhas:
+    - cmd: '^\s*kubectl\s+(delete|edit|apply|scale|rollout\s+restart)\b'
+      fala: ['Calma, isso aqui é prod e hoje é só leitura.', 'Mexer vem depois, e pelo git: o Argo desfaz o que não está lá.']
+    - saida: 'error: a container name must be specified'
+      fala: ['O Pod tem mais de um container: diz qual com `-c <nome>`.', 'Os nomes estão no `kubectl get pod <pod> -o jsonpath=''{.spec.containers[*].name}''`.']
+    - cmd: 'kubectl\s+logs\s.*\|\s*grep\s+(-c\s+)?404\b'
+      fala: ['Sem espaço em volta, `404` casa no meio de qualquer coisa: um tamanho de 1404 bytes, um tempo.', 'Põe as aspas com espaço dos dois lados: `grep '' 404 ''`.']
+manual:
+  - titulo: O log do nginx (o que tem numa linha)
+    anotar:
+      - 'Uma linha por pedido: IP - [hora] "MÉTODO /rota HTTP" CÓDIGO bytes upstream= tempo='
+      - '`kubectl logs deploy/nginx --tail=10`: só o fim do log'
+    marcao: 'Antes de filtrar, lê uma linha devagar. Cada pedaço responde uma pergunta do plantão.'
+    texto: |
+      O nginx fica na frente da loja: todo pedido passa por ele, e ele escreve
+      **uma linha por pedido** na saída padrão. O Kubernetes guarda essa saída,
+      e o `kubectl logs` lê de volta.
+
+      No prod da Nuvenzinha a linha tem este formato:
+
+      - o **IP** de quem pediu e a **hora**;
+      - o **pedido** entre aspas: método, rota e protocolo;
+      - o **código** (200 deu certo, 404 não existe, 5xx o servidor falhou);
+      - os **bytes** da resposta;
+      - `upstream=` (para onde o nginx mandou o pedido) e `tempo=` (quanto o upstream demorou).
+
+      Log de prod é um rio. `--tail=10` pede só as últimas 10 linhas.
+    snippets:
+      - cmd: 'kubectl config use-context nuvenzinha'
+        no: estacao
+        saida: 'Switched to context "nuvenzinha".'
+        nota: 'O contexto com nome de empresa. Daqui pra frente é prod.'
+      - cmd: 'kubectl logs deploy/nginx --tail=3'
+        no: estacao
+        saida: |
+          10.42.0.15 - [07/Dec/2026:01:25:15 +0000] "GET / HTTP/1.1" 200 67 upstream=10.43.244.1:8000 tempo=0.001
+          10.42.0.15 - [07/Dec/2026:01:25:15 +0000] "GET /produto HTTP/1.1" 200 74 upstream=10.43.244.1:8000 tempo=0.000
+          10.42.0.15 - [07/Dec/2026:01:25:16 +0000] "GET /carrinho HTTP/1.1" 200 75 upstream=10.43.244.1:8000 tempo=0.000
+        nota: 'Olha o código depois das aspas e o upstream no fim.'
+  - titulo: Pelo rótulo e pela janela de tempo
+    anotar:
+      - '`-l app=nginx`: todas as réplicas, sobrevive ao deploy'
+      - '`--since=1m` (ou 5m, 1h): só a janela do incidente'
+      - 'com `-l`, o kubectl corta em 10 linhas: `--tail=-1` traz tudo'
+    texto: |
+      Em produção você quase nunca sabe o nome do Pod: são várias réplicas, e
+      cada deploy cria Pods novos com nomes novos. O que não muda é o
+      **rótulo**, o mesmo que o Service usa para achar os Pods.
+
+      `kubectl logs -l app=nginx` lê o log de todos os Pods com esse rótulo.
+      Com `-l`, o kubectl mostra só as últimas 10 linhas de cada Pod;
+      `--tail=-1` tira esse limite.
+
+      E o plantão sempre pergunta "o que aconteceu às 14h03?". `--since=1m`
+      corta o log na janela que importa.
+    snippets:
+      - cmd: 'kubectl config set-context --current --namespace=loja'
+        no: estacao
+        saida: 'Context "nuvenzinha" modified.'
+        nota: 'Fixa no namespace da loja, pra não repetir -n a cada comando.'
+      - cmd: 'kubectl logs -l app=nginx --since=1m --tail=-1 | wc -l'
+        no: estacao
+        saida: '238'
+        nota: 'Pedidos no último minuto. Uns quatro por segundo: é o cliente sintético comprando.'
+  - titulo: O pipeline em cima do log
+    anotar:
+      - '`| grep '' 404 ''`: espaço dos dois lados (senão casa 1404)'
+      - '`| grep -c`: conta em vez de mostrar'
+      - '`awk ''{print $6}''`: a rota (6º pedaço da linha)'
+      - '`sort | uniq -c | sort -rn`: ranking, do mais para o menos'
+    marcao: 'É exatamente a receita da LEP-1. Só mudou de onde vem o texto: do kubectl em vez do arquivo.'
+    texto: |
+      O `kubectl logs` escreve texto na saída padrão. Então tudo o que você
+      aprendeu com arquivos funciona igual, depois de um `|`.
+
+      Contar os 404: `grep -c ' 404 '`. As aspas com espaço dos dois lados
+      garantem que é o código, e não um pedaço de outro número.
+
+      Descobrir **quem** está dando 404: o `awk` separa a linha por espaços,
+      e a rota é o 6º pedaço. Depois `sort | uniq -c` conta as repetidas e
+      `sort -rn` põe a maior em cima.
+    snippets:
+      - cmd: 'kubectl logs -l app=nginx --since=1m --tail=-1 | grep -c '' 404 '''
+        no: estacao
+        saida: '28'
+        nota: 'Quantos 404 no último minuto.'
+      - cmd: 'kubectl logs -l app=nginx --since=5m --tail=-1 | grep '' 404 '' | awk ''{print $6}'' | sort | uniq -c | sort -rn'
+        no: estacao
+        saida: |2
+              118 /.env
+               24 /wp-login.php
+        nota: 'Robô procurando senha esquecida (.env) e WordPress. Ruído de toda loja na internet.'
+  - titulo: Ao vivo (e o que vem depois)
+    anotar:
+      - '`kubectl logs -f`: segue ao vivo (Ctrl+C sai); `--tail=0` só o que chegar'
+      - '`--previous`: o log da vida anterior do container (depois de um restart)'
+      - '`-c <container>`: quando o Pod tem mais de um'
+    texto: |
+      `-f` segue o log enquanto ele é escrito, como o `tail -f`. Com
+      `--tail=0`, você vê só o que chegar daqui pra frente. Com o grep na
+      frente, só o que interessa. É assim que se confere um conserto: as
+      linhas ruins param de aparecer.
+
+      Mais dois que salvam plantão:
+
+      - **`--previous`**: se o container reiniciou, o log atual começa do
+        zero; o da vida anterior, onde está o erro, sai com `--previous`.
+      - **`-c`**: Pod com mais de um container pede o nome de qual.
+    snippets:
+      - cmd: 'timeout 5 kubectl logs -f -l app=nginx --tail=0 | grep '' 404 '''
+        no: estacao
+        saida: |
+          10.42.0.15 - [07/Dec/2026:01:20:05 +0000] "GET /.env HTTP/1.1" 404 5 upstream=10.43.244.1:8000 tempo=0.000
+          10.42.0.15 - [07/Dec/2026:01:20:07 +0000] "GET /.env HTTP/1.1" 404 5 upstream=10.43.244.1:8000 tempo=0.000
+        nota: 'Cada linha chega na hora. O timeout corta em 5 segundos; você sai com Ctrl+C.'
+  - titulo: Em produção
+    anotar:
+      - 'Primeiro ler, depois mexer: plantão começa por logs e métricas'
+      - 'kubectl logs é o agora; histórico de dias mora num agregador (Loki)'
+    texto: |
+      Num cluster de empresa, o `kubectl logs` responde "o que está
+      acontecendo agora?". Para "o que aconteceu ontem às 3h" o log precisa
+      estar guardado fora dos Pods, num agregador como o **Loki**, e você
+      busca com a mesma ideia: rótulo, janela de tempo e filtro.
+
+      No próximo plantão o mesmo método acha o problema de verdade: um
+      **502** com o `upstream=` apontando para o lugar errado.
+    demo:
+      - cmd: 'kubectl get pods -l app=nginx -o wide'
+        no: estacao
+        saida: |
+          NAME                     READY   STATUS    RESTARTS   AGE   IP           NODE   NOMINATED NODE   READINESS GATES
+          nginx-6d7f4f6d9c-27l88   1/1     Running   0          19s   10.42.0.16   prod   <none>           <none>
+        nota: 'O Pod do nginx tem nome descartável. O rótulo é o que fica.'
+cola:
+  - { cmd: 'kubectl config use-context nuvenzinha', faz: 'Entra no prod da Nuvenzinha' }
+  - { cmd: 'kubectl logs deploy/nginx --tail=10', faz: 'As últimas 10 linhas do nginx' }
+  - { cmd: 'kubectl logs -l app=nginx --since=5m --tail=-1', faz: 'Todas as réplicas, só os últimos 5 minutos' }
+  - { cmd: "kubectl logs -l app=X --since=1m --tail=-1 | grep -c ' 404 '", faz: 'Conta os 404 do último minuto' }
+  - { cmd: "... | awk '{print $6}' | sort | uniq -c | sort -rn", faz: 'Ranking das rotas' }
+  - { cmd: 'kubectl logs -f -l app=X --tail=0', faz: 'Segue ao vivo (Ctrl+C sai)' }
+  - { cmd: 'kubectl logs <pod> --previous', faz: 'O log de antes do restart' }
+  - { cmd: 'kubectl logs <pod> -c <container>', faz: 'Pod com mais de um container' }

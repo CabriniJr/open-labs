@@ -1,0 +1,15 @@
+# A Application que liga o repositório plataforma (no Gitea) ao cluster: o
+# Argo CD aplica o que está no git e desfaz o que mudarem na mão (selfHeal).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: plataforma, namespace: argocd }
+spec:
+  project: default
+  source:
+    repoURL: http://gitea.gitea.svc:3000/plantao/plataforma.git
+    targetRevision: main
+    path: .
+    directory: { recurse: true }
+  destination: { server: https://kubernetes.default.svc }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

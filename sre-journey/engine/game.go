@@ -208,6 +208,9 @@ func (n LevelNode) mem() int {
 	if n.MemMB > 0 {
 		return n.MemMB
 	}
+	if n.prod() {
+		return 4096 // o k3s com a plataforma inteira (mede ~1,3 GB; folga para a loja crescer)
+	}
 	if n.k3s() {
 		return 1024 // o control plane inteiro do k3s, mais os seus Pods
 	}
@@ -378,7 +381,16 @@ func (l *Level) validate() error {
 		names[n.Nome] = true
 		temK3s = temK3s || n.k3s()
 		if n.Tipo != "" && !n.k3s() && !n.systemd() {
-			return fmt.Errorf("nó %s: tipo %q desconhecido (k3s ou systemd)", n.Nome, n.Tipo)
+			return fmt.Errorf("nó %s: tipo %q desconhecido (k3s, prod ou systemd)", n.Nome, n.Tipo)
+		}
+		// o prod é um container só, de todas as fases: o nome e o IP não mudam
+		if n.prod() && (n.Nome != prodNome || n.IP != prodIP) {
+			return fmt.Errorf("nó %s: o prod se chama %q e tem o IP %s", n.Nome, prodNome, prodIP)
+		}
+		// o nó do k3s não tem bash, e o prod é de todas as fases: o que a fase
+		// muda nele vai pela estação, com kubectl (ou um commit no Gitea)
+		if n.prod() && (len(l.Preparo[n.Nome]) > 0 || len(l.Arquivos[n.Nome]) > 0) {
+			return fmt.Errorf("nó %s: o prod não leva preparo nem arquivos; mude pela estação, com kubectl ou git", n.Nome)
 		}
 	}
 	for _, o := range l.Objetivos {
@@ -663,6 +675,7 @@ type LevelInfo struct {
 	// a lente da fase e se ela tem cluster: a demonstração desenha igual ao viewport
 	Viewport     string `json:"viewport,omitempty"`
 	Cluster      bool   `json:"cluster,omitempty"`
+	Prod         bool   `json:"prod,omitempty"` // a fase usa o prod da Nuvenzinha (prod.go)
 	Modo         string `json:"modo,omitempty"`
 	Interface    string `json:"interface,omitempty"`
 	Certificacao string `json:"certificacao,omitempty"`
@@ -787,7 +800,7 @@ func (g *Game) Levels() []LevelInfo {
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
 			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
-			Viewport: l.Viewport, Cluster: l.temCluster(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
+			Viewport: l.Viewport, Cluster: l.temCluster(), Prod: l.temProd(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -833,7 +846,8 @@ func (g *Game) StartLevel(id string) error {
 	g.kube = nil
 	for _, ln := range l.Nos {
 		if ln.k3s() {
-			g.kube = &kube{st: KubeState{Fase: "subindo", Cluster: kubeCluster, Maquina: ln.Nome}}
+			nomeCluster, _ := nomesDoCluster(ln.prod())
+			g.kube = &kube{st: KubeState{Fase: "subindo", Cluster: nomeCluster, Maquina: ln.Nome}}
 		}
 	}
 	g.mu.Unlock()
@@ -881,6 +895,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		spec := NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, IP: ln.IP, MemMB: ln.mem(), CPUs: ln.cpus()}
 		if ln.k3s() {
 			spec = k3sSpec(ln)
+			if ln.prod() {
+				spec = prodSpec(ln)
+			}
 			g.prepararKernel(c)
 			if ok, _ := g.docker.ImageExists(c, k3sImage); !ok {
 				g.emit(Event{Kind: "info", Text: "baixando " + k3sImage + " (só da primeira vez)"})
@@ -895,8 +912,20 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 				spec.Binds = append(spec.Binds, kubeVolume+":"+kubeBinDir+":ro")
 			}
 		}
-		id, err := g.docker.CreateNode(c, spec)
-		if err != nil {
+		var id string
+		var err error
+		if ln.prod() {
+			// o prod já pode existir (de outra fase): reaproveita e garante a plataforma
+			if id, spec, err = g.subirProd(c, ln); err != nil {
+				return err
+			}
+			cp, cancelP := context.WithTimeout(ctx, 20*time.Minute)
+			err = g.plataformaProd(cp, id)
+			cancelP()
+			if err != nil {
+				return fmt.Errorf("prod: %w", err)
+			}
+		} else if id, err = g.docker.CreateNode(c, spec); err != nil {
 			return fmt.Errorf("subindo %s: %w", ln.Nome, err)
 		}
 		if spec.Systemd {
@@ -960,6 +989,7 @@ func (g *Game) Stop() {
 	defer cancel()
 	_ = g.docker.RemoveLabeled(c)
 	_ = g.docker.RemoveNamed(c, sandboxNome)
+	g.DesligarProd(c) // desliga, não apaga: o prod continua no volume
 }
 
 func (g *Game) node(name string) *node {

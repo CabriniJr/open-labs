@@ -161,6 +161,18 @@ func contextoAtual(b []byte) (ctxName, ns string) {
 // contexto pronto mas não escolhido. Sem current-context, o kubectl não sabe
 // com quem falar até você mandar `kubectl config use-context sj`.
 func kubeconfigDoJogador(admin kubeconfig, maquina string) string {
+	return kubeconfigCom(admin, maquina, kubeCluster, kubeContext)
+}
+
+// nomesDoCluster: o prod da Nuvenzinha tem nome de empresa, não de laboratório.
+func nomesDoCluster(prod bool) (cluster, contexto string) {
+	if prod {
+		return prodCluster, prodContexto
+	}
+	return kubeCluster, kubeContext
+}
+
+func kubeconfigCom(admin kubeconfig, maquina, cluster, contexto string) string {
 	if len(admin.Clusters) == 0 || len(admin.Users) == 0 {
 		return ""
 	}
@@ -182,7 +194,7 @@ contexts:
     cluster: %s
     user: admin
 current-context: ""
-`, kubeCluster, maquina, admin.Clusters[0].Cluster.CA, admin.Users[0].User.Cert, admin.Users[0].User.Key, kubeContext, kubeCluster)
+`, cluster, maquina, admin.Clusters[0].Cluster.CA, admin.Users[0].User.Cert, admin.Users[0].User.Key, contexto, cluster)
 }
 
 func clienteDaAPI(c kubeconfig) (*http.Client, error) {
@@ -203,7 +215,8 @@ func clienteDaAPI(c kubeconfig) (*http.Client, error) {
 
 // ---------- subir o cluster ----------
 
-func (n LevelNode) k3s() bool { return n.Tipo == "k3s" }
+// k3s: o nó é um Kubernetes de verdade; o prod (prod.go) é um k3s que fica.
+func (n LevelNode) k3s() bool { return n.Tipo == "k3s" || n.Tipo == "prod" }
 
 // A config do containerd do k3s, igual à que ele gera, com uma linha a mais:
 // restrict_oom_score_adj. O kubelet pede oom_score_adj -998 para o sandbox
@@ -300,7 +313,9 @@ func (g *Game) clusterLoop(ctx context.Context, n *node, outras []*node) {
 	if _, code, err := g.docker.Run(c, n.id, "cp", "/bin/k3s", kubeBinDir+"/kubectl"); err != nil || code != 0 {
 		log.Printf("cluster: copiando o kubectl: %v (código %d)", err, code)
 	}
-	cfgJogador := kubeconfigDoJogador(cfg, n.spec.Name)
+	ehProd := n.spec.Labels["sre-journey-prod"] != ""
+	nomeCluster, nomeContexto := nomesDoCluster(ehProd)
+	cfgJogador := kubeconfigCom(cfg, n.spec.Name, nomeCluster, nomeContexto)
 	for _, o := range outras {
 		_, _, _ = g.docker.Run(c, o.id, "sh", "-c", "mkdir -p /root/.kube && ln -sf "+kubeBinDir+"/kubectl /usr/local/bin/kubectl")
 		_ = g.docker.PutFile(c, o.id, "/root/.kube", "config", []byte(cfgJogador))
@@ -309,9 +324,12 @@ func (g *Game) clusterLoop(ctx context.Context, n *node, outras []*node) {
 	}
 	cancel()
 	set(func(s *KubeState) { s.Fase = "pronto" })
-	g.emit(Event{Kind: "kube", Node: n.spec.Name, OK: true, Text: "cluster " + kubeCluster + " no ar: kubectl config use-context " + kubeContext})
+	g.emit(Event{Kind: "kube", Node: n.spec.Name, OK: true, Text: "cluster " + nomeCluster + " no ar: kubectl config use-context " + nomeContexto})
 
-	go g.importarImagens(ctx, n)
+	// o prod importa as dele uma vez só, no bootstrap (prod.go)
+	if !ehProd {
+		go g.importarImagens(ctx, n)
+	}
 
 	t := time.NewTicker(time.Second)
 	defer t.Stop()

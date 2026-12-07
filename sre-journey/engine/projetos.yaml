@@ -66,6 +66,20 @@
     - 'Rollout, rollback e o histórico do Deployment (no k9s)'
     - 'Canary e feature flag: soltar para 10% antes de todo mundo'
 
+- id: plantao-prod
+  titulo: Plantão no prod da Nuvenzinha
+  area: sre
+  nivel: Júnior II
+  case: >
+    Empresa média, primeiro plantão: a plataforma já existe (cluster, Gitea,
+    Argo CD, Prometheus, Alertmanager e Grafana) e é sua de operar, não de
+    montar. O prod é um só e fica entre as fases: o que você commita hoje
+    continua lá amanhã. O alerta toca, você acha no log, conserta pelo git.
+  ferramentas: [k3s, Gitea, Argo CD, Prometheus, Alertmanager, Grafana]
+  em_breve:
+    - 'Conhecendo o prod: o repositório plataforma, o Argo sincronizando e o drift'
+    - 'Black Friday: o checkout cai, o alerta toca e o conserto vai pelo git'
+
 - id: a-esteira
   titulo: A esteira
   area: automacao
