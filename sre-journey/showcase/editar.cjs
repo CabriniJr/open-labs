@@ -32,13 +32,19 @@ for (const e of esperas) {
 if (t < dur) trechos.push([t, dur, 1]);
 
 const fonte = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf'].find((f) => fs.existsSync(f));
-const filtros = trechos.map(([a, z, v, r], i) => {
-  let f = `[0:v]trim=start=${a.toFixed(3)}:end=${z.toFixed(3)},setpts=(PTS-STARTPTS)/${v}`;
+// um trecho por vez (cortar tudo num filtro só decodifica o vídeo inteiro uma
+// vez por trecho e estoura a memória), depois junta sem recodificar
+const tmp = fs.mkdtempSync(path.join(pasta, 'trechos-'));
+const lista = trechos.map(([a, z, v, r], i) => {
+  let f = `setpts=(PTS-STARTPTS)/${v},fps=30`;
   if (v > 1 && fonte) f += `,drawtext=fontfile=${fonte}:text='⏩ ${v}x  ${r.replace(/[':]/g, '')}':x=24:y=h-th-24:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10`;
-  return `${f}[v${i}]`;
+  const out = path.join(tmp, `${String(i).padStart(3, '0')}.mp4`);
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-threads', '2', '-ss', a.toFixed(3), '-to', z.toFixed(3), '-i', bruto, '-an', '-vf', f,
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', out], { stdio: 'inherit' });
+  return `file '${out}'`;
 });
-const filtro = `${filtros.join(';')};${trechos.map((_, i) => `[v${i}]`).join('')}concat=n=${trechos.length}:v=1:a=0[out]`;
-execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', bruto, '-filter_complex', filtro, '-map', '[out]',
-  '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', saida], { stdio: 'inherit' });
+fs.writeFileSync(path.join(tmp, 'lista.txt'), lista.join('\n') + '\n');
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'lista.txt'), '-c', 'copy', '-movflags', '+faststart', saida], { stdio: 'inherit' });
+fs.rmSync(tmp, { recursive: true, force: true });
 const final = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', saida]).toString().trim());
 console.log(`${saida}\n  bruto ${Math.round(dur)} s → final ${Math.round(final)} s (${esperas.length} esperas aceleradas ${ACELERA}x)`);

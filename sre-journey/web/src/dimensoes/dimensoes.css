@@ -401,16 +401,17 @@
 @keyframes k8s-pedido-entra { from { opacity: 0; translate: 0 8px; } }
 @keyframes k8s-pedido-sai { to { opacity: 0; translate: 0 6px; } }
 .kp-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.kp-linha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6efff; }
+.kp-linha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6efff; background: none; border: 0; padding: 0; font: inherit; }
 .kp-metodo { flex: none; padding: 1px 7px; border-radius: 4px; font-weight: 700; letter-spacing: .04em; color: #061019; background: var(--k-progressing); }
 .kp-metodo.m-post, .kp-metodo.m-put, .kp-metodo.m-patch { background: var(--k-healthy); }
 .kp-metodo.m-delete { background: var(--k-degraded); }
 .kp-trilha { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
 .kp-no { display: inline-flex; flex-direction: column; flex: none; padding: 3px 8px; border: 1px solid #2a4266; border-radius: 6px; background: #0b1a30; color: #e6efff; }
 .kp-no small { color: #8ea6c8; font-size: 10px; }
-.kp-no.api { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 5px; border-color: var(--k-progressing); }
-.kp-no.api small { flex-basis: 100%; }
-.kp-no.etcd { border-color: var(--k-healthy); opacity: 0; animation: k8s-pedido-entra .3s ease-out 1s forwards; }
+.kp-no.api { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 5px; border-color: var(--k-progressing); }
+.kp-no.api small { grid-column: 1 / -1; }
+.kp-no.etcd { border-color: var(--k-healthy); opacity: 0; animation: k8s-etcd-entra .3s ease-out 1s forwards; }
+@keyframes k8s-etcd-entra { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 .kp-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .kp-fio { position: relative; flex: 1; min-width: 46px; height: 2px; background: #22385a; border-radius: 2px; }
 .kp-fio i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--k-progressing); box-shadow: 0 0 8px var(--k-progressing);
