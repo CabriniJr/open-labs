@@ -17,3 +17,12 @@
   aura: 200
   habilita: [otel-collector]
   fases: [otp1-01-aula, otp1-02-tudo-verde, otp1-03-juridico, otp1-04-prova]
+
+- id: lep-1
+  sigla: LEP-1
+  titulo: 'Linux Essencial de Plantão 1: o terminal de trabalho'
+  emissor: Instituto Pinguim de Plantão
+  descricao: 'A primeira metade do Linux Essentials, na prática: que máquina é essa, a linha de comando e a ajuda, arquivos e curingas, dados com redirecionamento e regex, e scripts. Cada módulo é uma aula com o Marcão e um caso real de trabalho.'
+  aura: 120
+  habilita: [linux-essencial-terminal]
+  fases: [lep1-01-aula-maquina, lep1-02-auditoria, lep1-03-aula-comando, lep1-04-backup, lep1-05-aula-arquivos, lep1-06-releases, lep1-07-aula-dados, lep1-08-incidente, lep1-09-aula-scripts, lep1-10-healthcheck, lep1-11-prova]

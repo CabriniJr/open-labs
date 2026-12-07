@@ -1,0 +1,319 @@
+id: lep1-01-aula-maquina
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 1
+modo: par
+certificacao: lep-1
+pedido:
+  de: Marcão
+  texto: 'PDI de certificação, módulo 1. Antes de mexer numa máquina, você precisa saber o que ela é: que distro, que kernel, que pacotes, sob que licença. A auditoria pergunta isso toda semana, e quem chuta a resposta passa vergonha.'
+titulo: 'Que máquina é essa? (aula)'
+briefing: >
+  Aula em par da LEP-1, módulo 1. Uma máquina Linux é um kernel com uma
+  distribuição por cima. Você descobre qual distro é, qual kernel roda, que
+  pacotes estão instalados, de que pacote vem um comando e qual a licença
+  dele. É a ficha que toda auditoria pede.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: distro
+    texto: Descubra que distribuição é esta máquina
+    fala: 'Toda distro moderna descreve a si mesma num arquivo: `/etc/os-release`. Lê ele. Repara em `ID`, `VERSION_ID` e `ID_LIKE` (de quem ela deriva).'
+    dica: '`cat /etc/os-release`'
+    check: { tipo: historico, no: node-1, regex: '\S*/etc/os-release' }
+  - id: kernel
+    texto: Veja a versão do kernel com uname
+    fala: 'Agora o kernel. O `uname -r` diz a versão dele, o `uname -a` diz tudo. Compara com a distro: bate?'
+    dica: '`uname -r` (ou `uname -a`)'
+    check: { tipo: historico, no: node-1, regex: '^\s*uname\b' }
+  - id: anota
+    texto: Guarde a versão do kernel no arquivo kernel.txt
+    fala: 'Não bate, né? A distro é Ubuntu e o kernel é de outro sistema: o do computador onde o container roda. Guarda essa versão num arquivo `kernel.txt`, a gente usa na ficha da auditoria.'
+    dica: '`uname -r > kernel.txt`'
+    check: { tipo: arquivo, no: node-1, caminho: kernel.txt, regex: '\d+\.\d+' }
+  - id: versao
+    texto: Veja que versão do openssl está instalada, pelo gerenciador de pacotes
+    fala: 'Pacote é o jeito de a distro instalar programa. No Ubuntu quem guarda a lista é o `dpkg`. Pergunta a ele pelo `openssl`: a linha começa com `ii` (instalado) e traz a versão do pacote.'
+    dica: '`dpkg -l openssl` (ou `dpkg -s openssl`)'
+    check: { tipo: historico, no: node-1, regex: '\bdpkg(-query)?\s+(-\S+\s+)*(-l|-s|-W|--list|--status|--show)\b.*\bopenssl\b|\bapt(-cache)?\s+(policy|show)\s+openssl\b' }
+  - id: qual
+    texto: Descubra qual openssl o shell roda de verdade
+    fala: 'O pacote diz o que foi instalado. Mas quem o shell roda quando você digita `openssl`? O `type -a` mostra todos os candidatos, na ordem do PATH. O primeiro ganha.'
+    dica: '`type -a openssl`'
+    check: { tipo: historico, no: node-1, regex: '\b(type|which|command)\b.*\bopenssl\b' }
+  - id: dono
+    texto: Descubra de que pacote vem o comando ss
+    fala: 'O contrário: dado um arquivo, de que pacote ele veio? É o `dpkg -S`. Tenta com `/usr/bin/ss` e lê o que ele responde.'
+    dica: '`dpkg -S /usr/bin/ss`, e se ele não achar: `dpkg -S /bin/ss`'
+    check: { tipo: historico, no: node-1, regex: '\bdpkg(-query)?\s+(-S|--search)\s+\S*\bss\b' }
+  - id: licenca
+    texto: Leia a licença do openssl
+    fala: 'Por último, a licença. Todo pacote do Debian e do Ubuntu traz o arquivo `copyright` em `/usr/share/doc/<pacote>/`. Procura as linhas `License:`.'
+    dica: '`grep License: /usr/share/doc/openssl/copyright`'
+    check: { tipo: historico, no: node-1, regex: '/usr/share/doc/\S+/copyright' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  A distro é o espaço do usuário (o /etc/os-release diz qual); o kernel é o do
+  computador (o uname diz qual); o dpkg sabe cada pacote, cada versão e cada
+  arquivo; e o copyright diz a licença. No desafio, a máquina mente em três
+  lugares, e a auditoria quer a verdade.
+desbloqueia: 'Desafio: A ficha da auditoria'
+mentor:
+  intro:
+    - 'Módulo 1 da LEP-1. Sem relógio: é aula. Um passo de cada vez, no painel da esquerda.'
+    - 'A pergunta do dia é simples e derruba muita gente: que máquina é essa?'
+  objetivos:
+    distro: 'Ubuntu 24.04, `ID_LIKE=debian`: é da família Debian. Por isso o gerenciador de pacotes é o dpkg/apt e não o dnf.'
+    kernel: 'Viu? A distro é Ubuntu e o kernel diz outra coisa. O container usa o kernel do computador. Distro é o espaço do usuário; kernel é outra camada.'
+    anota: 'Guardado. Na auditoria, a resposta do kernel é a do `uname`, nunca a de um papel antigo.'
+    versao: '`ii` quer dizer instalado e ok. A versão do pacote tem a do projeto (3.0.13) e a revisão da distro (-0ubuntu3...): é essa que a segurança cruza com as falhas conhecidas.'
+    qual: 'Três caminhos e o mesmo programa: o `/bin` é um link para o `/usr/bin`. Se alguém puser um `openssl` em `/usr/local/bin`, ele ganha de todos. No desafio isso acontece.'
+    dono: 'Pegadinha boa: o pacote registrou `/bin/ss`, e você perguntou `/usr/bin/ss`. É o mesmo arquivo (o /bin é link), mas o dpkg compara o texto do caminho.'
+    licenca: 'Apache-2.0: permissiva. Dá para usar até em produto fechado, mantendo o aviso. Já o bash é GPL: quem distribui uma versão mudada distribui o código junto.'
+  perguntas:
+    - pergunta: 'Então qual é o "sistema operacional" desta máquina?'
+      resposta:
+        - 'Depende de quem pergunta. Para os programas (o espaço do usuário), é Ubuntu 24.04: as bibliotecas, o dpkg, o bash daqui.'
+        - 'Para o hardware, quem manda é o kernel do computador. Numa VM ou num servidor de verdade os dois vêm juntos; no container, não.'
+    - pergunta: 'E o Android, é Linux?'
+      resposta:
+        - 'O kernel é Linux, sim. O espaço do usuário não é GNU: não tem bash, não tem dpkg, os apps rodam numa máquina virtual própria.'
+        - 'Por isso dá para dizer que o Linux mais instalado do mundo está no bolso das pessoas.'
+    - pergunta: 'Por que tanta distro?'
+      resposta:
+        - 'Cada uma escolhe um equilíbrio: estabilidade por anos (Debian, Ubuntu LTS, RHEL), novidade (Fedora, rolling), tamanho mínimo (Alpine, para container).'
+        - 'Em empresa, o que pesa é o tempo de suporte: ninguém quer reinstalar o servidor a cada seis meses.'
+  armadilhas:
+    - saida: 'no path found matching pattern /usr/bin/'
+      boa: true
+      fala: ['É a pegadinha: o dpkg guarda o caminho como o pacote instalou (`/bin/ss`), e compara o texto. O `/bin` é link para o `/usr/bin`.', 'Tenta `dpkg -S /bin/ss`.']
+    - cmd: '^\s*cat\s+/etc/issue'
+      boa: true
+      fala: ['O `/etc/issue` é só o banner do login: qualquer um edita. Para saber a distro de verdade, o `/etc/os-release`.']
+    - cmd: '^\s*(sudo\s+)?apt(-get)?\s+(install|remove|purge|upgrade)\b'
+      fala: ['Hoje a gente só olha, não instala nem remove nada: a auditoria quer a máquina como ela está.', 'Para olhar: `dpkg -l`, `dpkg -s`, `dpkg -L`, `dpkg -S`.']
+manual:
+  - titulo: Kernel e espaço do usuário
+    figura: kernel-userspace
+    legenda: 'O kernel fala com o hardware e é um só. Cada container traz o seu espaço do usuário: as bibliotecas, os comandos e o jeito de instalar pacotes.'
+    links:
+      - titulo: 'man7.org: os-release(5)'
+        url: https://man7.org/linux/man-pages/man5/os-release.5.html
+      - titulo: 'man7.org: uname(1)'
+        url: https://man7.org/linux/man-pages/man1/uname.1.html
+    anotar:
+      - '**kernel**: o núcleo, fala com o hardware · `uname -r`'
+      - '**espaço do usuário**: os programas (bash, dpkg…) · a distro'
+      - '`/etc/os-release`: ID, VERSION_ID, ID_LIKE'
+    texto: |
+      Um sistema Linux tem duas camadas que vale separar na cabeça.
+
+      - O **kernel** é o núcleo privilegiado. Ele divide a CPU entre os processos, dá memória, fala com o disco e com a placa de rede, e impõe quem pode o quê. Programa nenhum toca o hardware direto: ele **pede** ao kernel (as chamadas de sistema).
+      - O **espaço do usuário** é tudo o resto: o shell, o `ls`, o `python3`, o servidor web, o gerenciador de pacotes. Ele roda com menos privilégio, e uma falha nele não derruba o kernel.
+
+      Uma **distribuição** (Ubuntu, Debian, Fedora, Alpine…) é o kernel Linux mais um espaço do usuário escolhido, testado e empacotado por alguém. Ela se descreve em `/etc/os-release`.
+
+      Aqui tem uma coisa que só container mostra: o kernel é o **do computador**. O `os-release` diz Ubuntu, e o `uname -r` diz a versão do kernel de quem está rodando o container. Em produção, é por isso que um container de Alpine e um de Ubuntu rodam lado a lado no mesmo servidor.
+    destaques:
+      - linha: 'Linux node-1 7.2.9-101.fc43.x86_64 #1 SMP PREEMPT_DYNAMIC Fri Oct  9 16:34:47 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux'
+        partes:
+          - { trecho: 'Linux', nota: 'o nome do kernel (-s)' }
+          - { trecho: 'node-1', nota: 'o nome da máquina na rede (-n)' }
+          - { trecho: '7.2.9-101.fc43.x86_64', nota: 'a versão do kernel (-r): repara no fc43, é o do computador, não do Ubuntu' }
+          - { trecho: 'Fri Oct  9 16:34:47 UTC 2026', nota: 'quando esse kernel foi compilado (-v)' }
+          - { trecho: 'x86_64', nota: 'a arquitetura (-m): 64 bits da Intel/AMD; num Raspberry Pi seria aarch64' }
+          - { trecho: 'GNU/Linux', nota: 'o sistema (-o): kernel Linux com as ferramentas GNU' }
+    snippets:
+      - cmd: 'grep -E "^(ID|ID_LIKE|VERSION_ID)=" /etc/os-release'
+        no: node-1
+        saida: |
+          ID=ubuntu
+          ID_LIKE=debian
+          VERSION_ID="24.04"
+        nota: 'o que é, de quem deriva e qual versão'
+      - cmd: 'uname -r'
+        no: node-1
+        saida: '7.2.9-101.fc43.x86_64'
+        nota: 'o kernel; na sua máquina o número muda, e é ele que vale'
+    demo:
+      - cmd: 'for d in debian:12 alpine:3.20 fedora:41; do docker run --rm $d sh -c ''grep ^PRETTY_NAME /etc/os-release; uname -r''; done'
+        no: notebook
+        saida: |
+          PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+          7.2.9-101.fc43.x86_64
+          PRETTY_NAME="Alpine Linux v3.20"
+          7.2.9-101.fc43.x86_64
+          PRETTY_NAME="Fedora Linux 41 (Container Image)"
+          7.2.9-101.fc43.x86_64
+        nota: 'três distros, um kernel só. O uname -r é o mesmo nos três'
+  - titulo: Distribuições e o tempo de vida delas
+    figura: familias-distros
+    legenda: 'As famílias se reconhecem pelo pacote: .deb (Debian, Ubuntu), .rpm (Red Hat, SUSE), .apk (Alpine).'
+    links:
+      - titulo: 'Ubuntu: ciclo de lançamentos'
+        url: https://ubuntu.com/about/release-cycle
+      - titulo: 'Debian: releases'
+        url: https://www.debian.org/releases/
+    anotar:
+      - 'família pelo pacote: .deb (dpkg/apt) · .rpm (dnf, zypper) · .apk'
+      - '**LTS** = anos de correção, sem mudar a versão · rolling = sempre a última'
+      - 'servidor: estável/LTS · desktop de quem testa: novidade'
+      - '`grep VERSION /etc/os-release`: o LTS aparece no nome'
+    texto: |
+      Distro nenhuma nasce do zero: elas derivam umas das outras e se agrupam em **famílias**, que você reconhece pelo formato do pacote.
+
+      - **Debian**: pacote `.deb`, ferramentas `dpkg` e `apt`. Daqui vêm o Ubuntu e o Raspberry Pi OS.
+      - **Red Hat**: pacote `.rpm`, ferramentas `rpm` e `dnf`. O RHEL é o comercial; o Fedora e o CentOS Stream vêm antes dele (onde as novidades entram); AlmaLinux e Rocky são reconstruções compatíveis.
+      - **SUSE**: também `.rpm`, com o `zypper`. openSUSE Leap é o estável; Tumbleweed é rolling.
+      - **Alpine**: minúsculo, pacote `.apk`. Muito usado como base de container. Tem o ramo `main` (estável) e o `edge` (o que vem por aí).
+
+      O **ciclo de vida** é o que decide a distro de um servidor. Uma versão **LTS** (suporte longo) recebe correções de segurança por anos sem trocar a versão dos programas: o Ubuntu lança uma LTS a cada dois anos, em abril de ano par, com cinco anos de suporte padrão. O Debian tem **stable**, **testing** e **unstable**. Uma distro **rolling** não tem versão: atualiza para sempre. Versões **alpha** e **beta** são para testar, nunca para produção.
+
+      Quando a versão sai do suporte (**fim de vida**), as falhas de segurança param de ser corrigidas. Em auditoria, máquina fora do suporte é achado grave.
+    snippets:
+      - cmd: 'grep -E "^(VERSION|UBUNTU_CODENAME)=" /etc/os-release'
+        no: node-1
+        saida: |
+          VERSION="24.04.5 LTS (Noble Numbat)"
+          UBUNTU_CODENAME=noble
+        nota: 'o LTS no nome é o que a auditoria procura; o codinome aparece nos repositórios'
+    demo:
+      - cmd: 'docker run --rm fedora:41 rpm -qf /usr/bin/ls'
+        no: notebook
+        saida: 'coreutils-9.5-12.fc41.x86_64'
+        nota: 'no Fedora a pergunta "de que pacote vem" é o rpm -qf. Mesma ideia, outra família'
+  - titulo: 'Pacotes: quem instalou o quê'
+    links:
+      - titulo: 'man7.org: dpkg(1)'
+        url: https://man7.org/linux/man-pages/man1/dpkg.1.html
+      - titulo: 'man7.org: dpkg-query(1)'
+        url: https://man7.org/linux/man-pages/man1/dpkg-query.1.html
+    anotar:
+      - '`dpkg -l <pacote>`: instalado? (ii) e a versão'
+      - '`dpkg -L <pacote>`: os arquivos dele · `dpkg -S <arquivo>`: de que pacote'
+      - '`type -a <cmd>`: qual o shell roda (o 1º do PATH ganha)'
+      - 'o `/bin` é link pro `/usr/bin`: o dpkg -S compara o texto'
+    texto: |
+      O programa que vem de uma distro chega num **pacote**: os arquivos, a versão e a lista do que ele precisa (as dependências). O `apt install` baixa do **repositório** e resolve as dependências; o `apt remove` tira o programa e o `apt purge` tira também a configuração. Por baixo de tudo, quem anota o que está instalado é o `dpkg`.
+
+      Para auditar, você só **pergunta** ao dpkg:
+
+      - `dpkg -l openssl`: está instalado? Qual versão?
+      - `dpkg -L iproute2`: que arquivos esse pacote pôs na máquina?
+      - `dpkg -S /bin/ss`: este arquivo veio de que pacote?
+
+      E tem a diferença entre o que está **instalado** e o que o shell **roda**. O shell procura o comando nas pastas do `PATH`, na ordem, e roda o primeiro que acha. O `type -a` mostra a fila inteira. Um programa largado em `/usr/local/bin` (que vem antes) ganha do que o pacote instalou, e o `dpkg` nem sabe que ele existe.
+    destaques:
+      - linha: 'ii  openssl        3.0.13-0ubuntu3.18 amd64        Secure Sockets Layer toolkit'
+        partes:
+          - { trecho: 'ii', nota: 'desejado: instalar (i) · estado: instalado (i). rc = removido, sobrou a configuração' }
+          - { trecho: 'openssl', nota: 'o nome do pacote' }
+          - { trecho: '3.0.13-0ubuntu3.18', nota: 'a versão do projeto (3.0.13) e a revisão da distro (-0ubuntu3.18)' }
+          - { trecho: 'amd64', nota: 'a arquitetura do pacote' }
+    snippets:
+      - cmd: 'dpkg -l openssl | tail -1'
+        no: node-1
+        saida: 'ii  openssl        3.0.13-0ubuntu3.18 amd64        Secure Sockets Layer toolkit - cryptographic utility'
+        nota: 'ii: instalado. A versão é a do pacote'
+      - cmd: 'dpkg -L iproute2 | grep bin/ | head -3'
+        no: node-1
+        saida: |
+          /bin/ip
+          /bin/ss
+          /sbin/bridge
+        nota: 'os comandos que o pacote iproute2 instalou'
+      - cmd: 'dpkg -S /bin/ss'
+        no: node-1
+        saida: 'iproute2: /bin/ss'
+        nota: 'o caminho do jeito que o pacote registrou'
+      - cmd: 'type -a openssl'
+        no: node-1
+        saida: |
+          openssl is /usr/bin/openssl
+          openssl is /bin/openssl
+        nota: 'a fila do PATH: o primeiro é o que roda'
+    demo:
+      - cmd: 'dpkg -S /usr/bin/ss'
+        no: node-1
+        saida: 'dpkg-query: no path found matching pattern /usr/bin/ss'
+        nota: 'a pegadinha: mesmo arquivo, outro texto. O /bin é link pro /usr/bin'
+      - cmd: 'ls -ld /bin'
+        no: node-1
+        saida: 'lrwxrwxrwx. 1 root root 7 Apr 22  2024 /bin -> usr/bin'
+        nota: 'aí está o link. O pacote gravou /bin/ss, então é por esse caminho que o dpkg acha'
+  - titulo: 'Licenças: o que você pode fazer com o código'
+    figura: licencas
+    legenda: 'As duas grandes famílias. A diferença aparece quando você distribui uma versão modificada.'
+    links:
+      - titulo: 'GNU: o que é o software livre'
+        url: https://www.gnu.org/philosophy/free-sw.pt-br.html
+      - titulo: 'Open Source Initiative: licenças aprovadas'
+        url: https://opensource.org/licenses
+    anotar:
+      - 'software livre: usar, estudar, mudar, redistribuir (as 4 liberdades)'
+      - '**copyleft** (GPL): a versão mudada sai com a mesma licença'
+      - '**permissiva** (MIT, BSD, Apache): pode fechar, mantém o aviso'
+      - 'a licença: `grep License: /usr/share/doc/<pacote>/copyright`'
+    texto: |
+      **Software livre** (a definição da Free Software Foundation) garante quatro liberdades: **usar** para qualquer fim, **estudar** como funciona, **mudar** e **redistribuir**, inclusive a versão mudada. **Código aberto** (a definição da Open Source Initiative) chega quase no mesmo lugar por outro caminho: o argumento é prático (código aberto dá software melhor), não ético. Daí o nome FOSS, que junta os dois.
+
+      As licenças se dividem pelo que pedem de quem **distribui** uma versão modificada:
+
+      - **Copyleft**: a GPL obriga a versão modificada a sair com a mesma licença e com o código. A LGPL é mais leve (bibliotecas: dá para usar a partir de programa fechado). A AGPL fecha a brecha do serviço web: oferecer o programa pela rede já conta.
+      - **Permissivas**: MIT, BSD e Apache deixam até fechar o código, desde que o aviso de copyright e a licença continuem lá. A Apache-2.0 ainda dá a licença das patentes de quem contribuiu.
+
+      Usar internamente, sem distribuir, não aciona nenhuma dessas obrigações. É na hora de **vender um produto** ou **entregar um binário** que o jurídico pergunta. Para conteúdo (texto, imagem), as licenças são as **Creative Commons**: a apostila do LPI, por exemplo, é CC BY-NC-ND (cite o autor, sem uso comercial, sem obra derivada).
+
+      As empresas ganham dinheiro com software livre vendendo **suporte**, **serviço gerenciado** (a nuvem) ou **licença dupla** (o mesmo código em GPL e em licença comercial).
+    snippets:
+      - cmd: 'grep -m1 "^License:" /usr/share/doc/openssl/copyright'
+        no: node-1
+        saida: 'License: Apache-2.0'
+        nota: 'permissiva'
+      - cmd: 'grep -m1 "^License:" /usr/share/doc/bash/copyright /usr/share/doc/iproute2/copyright'
+        no: node-1
+        saida: |
+          /usr/share/doc/bash/copyright:License: GPL-3+
+          /usr/share/doc/iproute2/copyright:License: GPL-2
+        nota: 'copyleft. O + quer dizer "ou versão mais nova"'
+    demo:
+      - cmd: 'grep -h "^License:" /usr/share/doc/*/copyright | sort | uniq -c | sort -rn | head -5'
+        no: node-1
+        saida: |2
+             343 License: GPL-2
+             292 License: GPL-2+
+             176 License: LGPL-2.1+
+             173 License: BSD-3-clause
+             166 License: GPL-1+ or Artistic
+        nota: 'a máquina inteira, por licença (contando cada trecho de cada pacote): GPL e LGPL dominam'
+  - titulo: Em produção
+    anotar:
+      - 'scanner de segurança = versão do pacote × falhas conhecidas (CVE)'
+      - 'imagem base de container: distro com suporte (LTS) e pequena'
+      - 'servidor sem dono: a ficha começa pelo os-release, uname e dpkg'
+      - '`dpkg -l | grep -c ^ii`: quantos pacotes a imagem tem'
+    texto: |
+      Na empresa, essa ficha vira rotina por três motivos.
+
+      - **Segurança**: o scanner de vulnerabilidade (Trivy, Grype, o da nuvem) lê o banco de pacotes da imagem e cruza cada versão com a lista de falhas conhecidas, as **CVE**. É a versão do `dpkg`, com a revisão da distro, que conta: um `openssl 3.0.13-0ubuntu3.18` pode já ter a correção que o 3.0.13 puro não tem.
+      - **Suporte**: imagem base fora do ciclo de vida não recebe correção. Por isso o `FROM ubuntu:24.04` (LTS) e não uma versão intermediária.
+      - **Licença**: a lista de componentes com versão e licença (o **SBOM**) vai junto de produto vendido. O jurídico olha as GPL.
+
+      O Linux roda em quase tudo: servidores e nuvem (a maioria), roteadores e TVs (embarcados), celulares (o kernel do Android), supercomputadores (todos) e desktops. Em servidor ele trabalha como **servidor** (atende pedidos: web, banco, SSH) ou como **cliente** (o mesmo `curl` que você usa). E ninguém configura mil servidores na mão: **Ansible**, **Puppet**, **Chef** e **Salt** aplicam a mesma configuração em todos.
+    demo:
+      - cmd: 'docker run --rm ubuntu:24.04 sh -c ''grep ^VERSION= /etc/os-release; dpkg -l | grep -c ^ii'''
+        no: notebook
+        saida: |
+          VERSION="24.04.5 LTS (Noble Numbat)"
+          92
+        nota: 'a imagem base oficial: LTS e uns noventa pacotes. É isso que o scanner lê'
+cola:
+  - { cmd: 'cat /etc/os-release', faz: 'que distro e versão (ID, VERSION_ID, ID_LIKE)' }
+  - { cmd: 'uname -r', faz: 'a versão do kernel (-a: tudo; -m: arquitetura)' }
+  - { cmd: 'dpkg -l <pacote>', faz: 'instalado (ii)? qual versão' }
+  - { cmd: 'dpkg -s <pacote>', faz: 'tudo sobre o pacote (Version, Homepage…)' }
+  - { cmd: 'dpkg -L <pacote>', faz: 'os arquivos que o pacote instalou' }
+  - { cmd: 'dpkg -S /bin/ss', faz: 'de que pacote veio o arquivo (caminho como o pacote gravou)' }
+  - { cmd: 'type -a <comando>', faz: 'qual o shell roda, na ordem do PATH' }
+  - { cmd: 'grep License: /usr/share/doc/<pacote>/copyright', faz: 'a licença do pacote' }

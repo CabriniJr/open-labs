@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 250" font-family="monospace" font-size="12">
+  <rect width="600" height="250" fill="#fffdf6"/>
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#556"/></marker>
+  <marker id="v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2a8a3e"/></marker></defs>
+  <text x="300" y="22" text-anchor="middle" font-weight="bold">o deploy por link: trocar de versão é trocar a seta</text>
+  <rect x="24" y="96" width="130" height="44" rx="7" fill="#ffe7a8" stroke="#8a6d1c" stroke-width="2"/>
+  <text x="89" y="115" text-anchor="middle" font-weight="bold">current</text>
+  <text x="89" y="131" text-anchor="middle" font-size="10">link simbólico</text>
+  <rect x="300" y="40" width="190" height="36" rx="6" fill="#fff" stroke="#888"/><text x="395" y="63" text-anchor="middle">releases/2026-12-01</text>
+  <rect x="300" y="100" width="190" height="36" rx="6" fill="#dff3e4" stroke="#2a8a3e" stroke-width="2"/><text x="395" y="123" text-anchor="middle">releases/2026-12-04</text>
+  <rect x="300" y="160" width="190" height="36" rx="6" fill="#ffd9d0" stroke="#b5452c" stroke-width="2"/><text x="395" y="183" text-anchor="middle">releases/2026-12-05</text>
+  <text x="500" y="123" font-size="10" fill="#1e6b33">.env ✓</text>
+  <text x="500" y="183" font-size="10" fill="#b5452c">.env ✗</text>
+  <path d="M154 112 C220 112 240 118 296 118" stroke="#2a8a3e" stroke-width="2.5" fill="none" marker-end="url(#v)"/>
+  <path d="M154 126 C220 150 240 178 296 178" stroke="#b5452c" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#s)"/>
+  <text x="300" y="222" text-anchor="middle" font-size="11">ln -sfn releases/2026-12-04 current   (o -n troca a seta)</text>
+  <text x="300" y="240" text-anchor="middle" font-size="10" fill="#b5452c">sem o -n: o ln entra na pasta apontada e cria o link novo LÁ DENTRO</text>
+</svg>

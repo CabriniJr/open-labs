@@ -1,0 +1,153 @@
+id: lep1-04-backup
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 4
+certificacao: lep-1
+pedido:
+  de: Financeiro
+  texto: 'O backup dos relatórios não roda desde que o estagiário saiu. O runbook diz: `DESTINO=/srv/backup` e depois `./backup.sh`, na pasta /root/backup. A gente fez isso e ele reclama. E a auditoria exige que a cópia mantenha a data original de cada relatório.'
+titulo: 'O backup que ninguém consegue rodar'
+briefing: >
+  O backup.sh copia os relatórios de /srv/relatorios para a pasta do
+  DESTINO. Seguindo o runbook, ele não roda; e quando roda, um relatório
+  some e as datas mudam. Faça o backup chegar inteiro em /srv/backup, com as
+  datas originais, e deixe o script consertado para a próxima vez.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    backup/backup.sh: |
+      #!/bin/bash
+      # Copia os relatórios do dia para o destino.
+      # Uso (runbook): DESTINO=/srv/backup e depois ./backup.sh
+      if [ -z "$DESTINO" ]; then
+        echo "backup: DESTINO não definido" >&2
+        exit 2
+      fi
+      mkdir -p $DESTINO
+      for arq in $(ls /srv/relatorios); do
+        cp /srv/relatorios/$arq $DESTINO/
+      done
+      echo "backup: $(ls $DESTINO | wc -l) arquivo(s) em $DESTINO"
+    backup/LEIAME.txt: |
+      RUNBOOK DO BACKUP (escrito pelo estagiário)
+      1. cd /root/backup
+      2. DESTINO=/srv/backup
+      3. ./backup.sh
+      Se der erro, chamar o estagiário.
+preparo:
+  node-1:
+    - 'chmod +x /root/backup/backup.sh'
+    - 'mkdir -p /srv/relatorios && cd /srv/relatorios && printf "dia;total\n05/12;18400\n" > vendas.csv && printf "item;qtd\ncafe;40\n" > estoque.csv && printf "resumo do mes\nfechado\n" > "relatório final.csv"'
+    - 'touch -d "2026-12-05 18:00" /srv/relatorios/*'
+objetivos:
+  - id: destino
+    texto: O backup roda e cria a pasta /srv/backup
+    check: { tipo: arquivo, no: node-1, caminho: /srv/backup, dir: true }
+  - id: todos
+    texto: Os três relatórios chegam em /srv/backup, inclusive o que tem espaço no nome
+    check: { tipo: comando, no: node-1, comando: 'cd /srv/relatorios && for f in *; do test -f "/srv/backup/$f" || exit 1; done', depois: destino }
+  - id: datas
+    texto: Cada cópia mantém a data original do relatório
+    check: { tipo: comando, no: node-1, comando: 'cd /srv/relatorios && for f in *; do test -f "/srv/backup/$f" && [ "$(stat -c %Y "$f")" = "$(stat -c %Y "/srv/backup/$f")" ] || exit 1; done', depois: todos }
+  - id: script
+    texto: 'O backup.sh ficou consertado: com espaço no nome e mantendo a data'
+    check: { tipo: comando, no: node-1, comando: 'rm -rf /tmp/sj-prova; DESTINO=/tmp/sj-prova timeout 4 bash /root/backup/backup.sh >/dev/null 2>&1 < /dev/null; cd /srv/relatorios || exit 1; ok=0; for f in *; do [ -f "/tmp/sj-prova/$f" ] && [ "$(stat -c %Y "$f")" = "$(stat -c %Y "/tmp/sj-prova/$f")" ] || ok=1; done; rm -rf /tmp/sj-prova; exit $ok' }
+dicas:
+  - 'O script é um processo filho do seu shell. Uma variável criada sem export não chega a ele.'
+  - 'Leia o erro do cp: o nome "relatório final.csv" chegou partido em dois. É o $(ls) num for, e o $arq sem aspas.'
+  - 'Troque o for por: for arq in /srv/relatorios/*; do cp ... "$arq" "$DESTINO"/; done (o curinga não quebra no espaço).'
+  - 'A opção que preserva a data está no cp --help (procure preserve): cp -p.'
+tempo_max: 540
+conclusao: >
+  Três defeitos em fila, e todos eram o shell fazendo o que estava escrito:
+  a variável sem export não chegou ao script, o $(ls) sem aspas partiu o
+  nome no espaço, e o cp sem -p trocou a data. Script consertado vale mais
+  que backup feito à mão.
+desbloqueia: 'Aula: Arquivos, caminhos e curingas'
+mentor:
+  intro:
+    - 'Caso da banca: o runbook do estagiário. Segue ele uma vez e lê com calma cada erro.'
+    - 'Spoiler: o runbook está errado em uma linha, e o script em duas.'
+  objetivos:
+    destino: 'Rodou. Se foi com export ou com a variável na frente do comando, os dois chegam ao filho.'
+    todos: 'Os três, até o do espaço no nome. O `ls` do script contou dois e jurou que deu certo: o script mentiu.'
+    datas: 'Data original. Para a auditoria, uma cópia com a data de hoje é outra prova, não a mesma.'
+    script: 'E o script aguenta a próxima sexta-feira. Sem estagiário.'
+  perguntas:
+    - pergunta: 'Por que o script disse que copiou e não copiou?'
+      resposta:
+        - 'Ele só conta o que tem no destino e sai com 0. Não confere se cada cp deu certo.'
+        - 'No módulo de scripts você aprende o `$?` e o `exit`: script de backup que falha tem que sair com erro, senão o monitoramento acha que está tudo bem.'
+    - pergunta: 'Eu podia só copiar na mão?'
+      resposta:
+        - 'Resolve hoje. Amanhã o backup roda de novo pelo script, e perde o relatório de novo.'
+        - 'Por isso o último passo é o script: é ele que vai rodar sozinho às 2h.'
+  armadilhas:
+    - saida: 'DESTINO não definido'
+      boa: true
+      fala: ['Você criou a DESTINO, mas o script é outro processo: filho do seu shell. Variável sem export não vai junto.', '`export DESTINO` (ou `DESTINO=/srv/backup ./backup.sh`).']
+    - saida: 'cannot stat .*/srv/relatorios/relat'
+      boa: true
+      fala: ['O nome chegou partido: `relatório` e `final.csv`. É o `$(ls)` no for e o `$arq` sem aspas.', 'Com curinga e aspas: `for arq in /srv/relatorios/*; do cp -p "$arq" "$DESTINO"/; done`.']
+    - cmd: '^\s*DESTINO\s+=|^\s*DESTINO=\s+'
+      fala: ['Sem espaço em volta do `=`: `DESTINO=/srv/backup`.']
+manual:
+  - titulo: 'Revisão: o que o shell faz antes do comando'
+    anotar:
+      - 'script é filho: só vê variável **exportada**'
+      - '`for arq in /pasta/*` (curinga) e `"$arq"` (aspas): nunca `$(ls)`'
+      - '`cp -p` preserva modo, dono e data'
+    texto: |
+      Os três defeitos deste caso são clássicos e aparecem juntos:
+
+      - **Variável sem export.** `DESTINO=/srv/backup` numa linha e `./backup.sh` na outra: o script nasce sem a variável. `export DESTINO` resolve, ou a variável na frente do comando, só para ele.
+      - **Nome partido.** `for arq in $(ls ...)` pega a saída do ls e o shell quebra nos espaços. Com o curinga (`/srv/relatorios/*`) cada arquivo vira um item inteiro, e com `"$arq"` ele continua inteiro dentro do loop.
+      - **Data trocada.** O `cp` cria um arquivo novo, com a data de agora. O `-p` (ou `-a`) preserva modo, dono e data.
+    destaques:
+      - linha: 'for arq in /srv/relatorios/*; do cp -p "$arq" "$DESTINO"/; done'
+        partes:
+          - { trecho: '/srv/relatorios/*', nota: 'o curinga: um item por arquivo, com espaço e tudo' }
+          - { trecho: '-p', nota: 'preserva a data (e modo e dono)' }
+          - { trecho: '"$arq"', nota: 'entre aspas: o nome não quebra' }
+          - { trecho: '"$DESTINO"/', nota: 'o destino também entre aspas' }
+    snippets:
+      - cmd: 'for arq in $(ls /srv/relatorios); do echo "[$arq]"; done'
+        no: node-1
+        saida: |
+          [estoque.csv]
+          [relatório]
+          [final.csv]
+          [vendas.csv]
+        nota: 'quatro itens para três arquivos: o nome partiu'
+      - cmd: 'for arq in /srv/relatorios/*; do echo "[$arq]"; done'
+        no: node-1
+        saida: |
+          [/srv/relatorios/estoque.csv]
+          [/srv/relatorios/relatório final.csv]
+          [/srv/relatorios/vendas.csv]
+        nota: 'com curinga: três itens, inteiros'
+  - titulo: Em produção
+    anotar:
+      - 'backup que falha calado é pior que backup que falha alto'
+      - '`ls -l --time-style=full-iso`: a data completa para comparar'
+    texto: |
+      Em produção esse script rodaria às 2h pelo agendador (cron ou um timer do systemd), sem ninguém olhando. Dois cuidados que separam o backup de verdade do de mentira:
+
+      - **Falhar alto.** Se uma cópia falha, o script tem que sair com erro (`exit 1`), para o monitoramento avisar. O deste caso dizia "2 arquivo(s)" e saía com 0.
+      - **Conferir a cópia.** Data e tamanho batendo é o mínimo; checksum (`sha256sum`) é o certo. Backup que nunca foi restaurado é só esperança.
+    demo:
+      - cmd: 'ls -l --time-style=full-iso /srv/relatorios /srv/backup | grep final'
+        no: node-1
+        saida: |
+          -rw-r--r--. 1 root root 22 2026-12-05 18:00:00.000000000 +0000 relatório final.csv
+          -rw-r--r--. 1 root root 22 2026-12-05 18:00:00.000000000 +0000 relatório final.csv
+        nota: 'origem e cópia com a mesma data, até o nanossegundo: é o -p trabalhando'
+cola:
+  - { cmd: 'export NOME=valor', faz: 'a variável chega aos scripts' }
+  - { cmd: 'NOME=valor ./script.sh', faz: 'só para aquele comando' }
+  - { cmd: 'for arq in /pasta/*; do …"$arq"…; done', faz: 'um item por arquivo, sem quebrar no espaço' }
+  - { cmd: 'cp -p origem destino', faz: 'cópia com a data original' }
+  - { cmd: 'cp -a pasta/ destino/', faz: 'pasta inteira, preservando tudo' }
+  - { cmd: 'ls -l --time-style=full-iso', faz: 'a data completa' }
+  - { cmd: 'cp --help | grep preserve', faz: 'achar a opção sem decorar' }

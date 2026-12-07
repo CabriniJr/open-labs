@@ -74,7 +74,7 @@ objetivos:
   - id: confere
     texto: Confira o download pelo sha256 publicado
     fala: 'O tar do Collector já está no cache, em `/var/cache/sj`. Antes de instalar binário baixado da internet, confere: o GitHub publica o sha256 do lado. Repara que o arquivo `.sha256` que está no seu /root só tem o hash, sem o nome: monta a linha que o `sha256sum -c` espera.'
-    dica: 'echo "$(cat otelcol-contrib_0.166.0_linux_amd64.tar.gz.sha256)  /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz" | sha256sum -c'
+    dica: '`echo "$(cat otelcol-contrib_0.166.0_linux_amd64.tar.gz.sha256)  /var/cache/sj/otelcol-contrib_0.166.0_linux_amd64.tar.gz" | sha256sum -c`'
     check: { tipo: historico, no: coletor, regex: 'sha256sum\s+(.*\s)?(-c|--check)' }
   - id: instala
     texto: Instale o otelcol-contrib em /usr/local/bin
@@ -84,7 +84,7 @@ objetivos:
   - id: valida
     texto: Valide a config antes de subir
     fala: 'Antes de subir, valida. O próprio Collector lê a config e diz se ela faz sentido, sem abrir porta nenhuma. Ela passa, mas passar não quer dizer que funciona: lê os dois TODO do arquivo.'
-    dica: 'otelcol-contrib validate --config /etc/otelcol/config.yaml'
+    dica: '`otelcol-contrib validate --config /etc/otelcol/config.yaml`'
     check: { tipo: historico, no: coletor, regex: 'otelcol-contrib\s+validate' }
   - id: escuta
     texto: Faça o receiver escutar em todas as interfaces (TODO 1)

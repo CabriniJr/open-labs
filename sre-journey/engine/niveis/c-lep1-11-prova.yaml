@@ -1,0 +1,205 @@
+id: lep1-11-prova
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 11
+certificacao: lep-1
+prova: true
+pedido:
+  de: Banca da LEP-1
+  texto: 'Prova prática. Sexta, 17h40, você é o único de plantão e a fila tem seis chamados. Estão em /root/plantao/chamados.txt. Sem dica, sem cola, com o Livro fechado.'
+titulo: 'Prova da LEP-1: o plantão de sexta'
+briefing: >
+  Seis chamados no node-1, um de cada canto da trilha: a loja fora do ar, o
+  disco enchendo, uma pergunta do fornecedor, um número para o gerente, um
+  script para o monitoramento e um pacote para a auditoria. A fila está em
+  /root/plantao/chamados.txt e as respostas vão em respostas.txt. Passa quem
+  fecha tudo dentro do tempo.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    plantao/chamados.txt: |
+      FILA DO PLANTÃO — sexta-feira, 06/12
+
+      #1 URGENTE (loja) — A loja está fora do ar desde o deploy das 17h.
+         O deploy falhou no meio. O vigia escreve o estado em /run/loja.status.
+         Coloque no ar a release mais nova que existe de verdade.
+
+      #2 URGENTE (infra) — O /srv está enchendo. Algum arquivo passou de
+         20 MB. O sj-app (o serviço da loja) NÃO pode parar.
+
+      #3 (fornecedor) — Qual a versão do pacote curl instalado no node-1?
+         Resposta em respostas.txt, linha curl=
+
+      #4 (gerente) — Quantos pedidos o IP 10.0.4.9 fez nesta madrugada,
+         das 2h às 4h? Resposta em respostas.txt, linha pedidos_ip=
+
+      #5 (monitoramento) — Precisamos de /root/plantao/conta-erros.sh LOG:
+         imprime quantas linhas do LOG têm código 500 e sai com
+         1 se tiver alguma, 0 se não tiver nenhuma e 2 se chamado sem LOG.
+
+      #6 (auditoria) — Mandem a configuração da loja (a pasta /etc/loja
+         inteira, com o .env) em /root/plantao/config-loja.tar.gz
+    plantao/respostas.txt: |
+      # Respostas dos chamados #3 e #4. Uma por linha, depois do =
+      curl=
+      pedidos_ip=
+    plantao/limpo.log: |
+      10.0.1.5 - - [06/Dec/2026:05:00:01 +0000] "GET / HTTP/1.1" 200 512
+      10.0.1.5 - - [06/Dec/2026:05:00:09 +0000] "GET /produto HTTP/1.1" 200 733
+    /usr/local/bin/loja-vigia: |
+      #!/bin/bash
+      # O vigia da loja: confere a release do current a cada segundo.
+      ultimo=""
+      while true; do
+        r=$(readlink -f /srv/loja/current)
+        if [ ! -d "$r" ]; then
+          estado="erro: o current aponta para $r, que não existe"
+        elif [ -f "$r/.env" ] && [ -f "$r/app.py" ]; then
+          estado="ok release=$(basename "$r")"
+        else
+          estado="erro: faltou o .env em $r"
+        fi
+        echo "$estado" > /run/loja.status
+        if [ "$estado" != "$ultimo" ]; then
+          echo "$(date '+%F %T') $estado" >> /var/log/loja.log
+          ultimo=$estado
+        fi
+        sleep 1
+      done
+    /usr/local/bin/sj-app: |
+      #!/usr/bin/python3
+      # sj-app: o serviço da loja. Escreve o log de debug sem nunca fechar o arquivo.
+      import time, datetime
+      f = open("/srv/app/logs/debug.log", "a")
+      n = 0
+      while True:
+          n += 1
+          f.write(f"{datetime.datetime.now():%F %T} DEBUG pedido={n} carrinho recalculado\n")
+          f.flush()
+          time.sleep(1)
+    /etc/loja/loja.conf: |
+      porta=8080
+      workers=4
+      release_dir=/srv/loja/current
+    /etc/loja/.env: |
+      DB=postgres://loja@10.77.0.30/loja
+      PAGAMENTO_CHAVE=pk_live_7f3a
+preparo:
+  node-1:
+    - |
+      mkdir -p /var/log/loja && cd /var/log/loja
+      ips=(10.0.3.7 10.0.1.12 10.0.2.40 10.0.1.5 10.0.4.9 10.0.2.18)
+      rotas=(/ /produto /carrinho /checkout /api/frete)
+      gera() { # $1 hora inicial  $2 n
+        for i in $(seq 0 $(($2-1))); do
+          ip=${ips[$(( (i*7+i/11) % 6 ))]}; r=${rotas[$(( (i*3+i/7) % 5 ))]}; st=200
+          [ "$r" = /checkout ] && [ $((i%3)) = 0 ] && st=500
+          [ "$ip" = 10.0.3.7 ] && [ $((i%5)) = 0 ] && st=500
+          [ "$r" = /api/frete ] && [ $((i%9)) = 0 ] && st=502
+          [ "$r" = /produto ] && [ $((i%13)) = 0 ] && st=404
+          printf '%s - - [06/Dec/2026:%02d:%02d:%02d +0000] "GET %s HTTP/1.1" %s %d\n' $ip $(( $1 + i*60/$2/60 )) $(( (i*60/$2) % 60 )) $(( (i*37) % 60 )) $r $st $(( 200 + (i*53)%900 ))
+        done
+      }
+      gera 2 400 > access.log.1; gera 3 300 > access.log; gzip access.log.1
+    - |
+      set -e
+      mkdir -p /srv/loja/releases && cd /srv/loja/releases
+      for r in 2026-12-04 2026-12-05; do
+        mkdir -p $r && printf 'print("loja %s")\n' $r > $r/app.py
+        printf 'DB=postgres://loja@10.77.0.30/loja\n' > $r/.env
+        touch -d "$r 18:00" $r
+      done
+      cd /srv/loja && ln -s releases/2026-12-06 current
+    - |
+      mkdir -p /srv/app/logs
+      head -c 40M /dev/zero | tr '\0' 'x' | fold -w 99 > /srv/app/logs/debug.log
+    - 'chmod +x /usr/local/bin/loja-vigia /usr/local/bin/sj-app && setsid /usr/local/bin/loja-vigia > /dev/null 2>&1 < /dev/null & setsid /usr/local/bin/sj-app > /dev/null 2>&1 < /dev/null &'
+    - 'sleep 2'
+objetivos:
+  - id: loja
+    texto: '#1 A loja no ar com a release mais nova que existe'
+    check: { tipo: comando, no: node-1, comando: 'test -L /srv/loja/current && [ "$(readlink -f /srv/loja/current)" = /srv/loja/releases/2026-12-05 ] && grep -q "^ok release=2026-12-05" /run/loja.status' }
+  - id: disco
+    texto: '#2 O arquivo grande esvaziado, sem parar o sj-app e sem espaço preso'
+    check: { tipo: comando, no: node-1, comando: 'f=/srv/app/logs/debug.log; test -f $f && [ "$(stat -c %s $f)" -lt 5000000 ] && pgrep -f /usr/local/bin/sj-app > /dev/null && [ -z "$(find /proc/[0-9]*/fd -lname "*debug.log (deleted)" 2>/dev/null)" ]' }
+  - id: curl
+    texto: '#3 A versão do pacote curl (curl=)'
+    check: { tipo: arquivo, no: node-1, caminho: plantao/respostas.txt, chave: curl, comando: 'dpkg-query -W -f=''${Version}'' curl' }
+  - id: pedidos
+    texto: '#4 Os pedidos do 10.0.4.9 na madrugada inteira (pedidos_ip=)'
+    check: { tipo: arquivo, no: node-1, caminho: plantao/respostas.txt, chave: pedidos_ip, regex: '^126$' }
+  - id: script
+    texto: '#5 O conta-erros.sh cumpre o contrato do monitoramento'
+    check: { tipo: comando, no: node-1, comando: 's=/root/plantao/conta-erros.sh; o=$(timeout 5 bash $s /var/log/loja/access.log 2>/dev/null < /dev/null); a=$?; z=$(timeout 5 bash $s /root/plantao/limpo.log 2>/dev/null < /dev/null); b=$?; timeout 5 bash $s < /dev/null > /dev/null 2>&1; c=$?; [ $a = 1 ] && [ "$(echo $o)" = 30 ] && [ $b = 0 ] && [ "$(echo $z)" = 0 ] && [ $c = 2 ]' }
+  - id: pacote
+    texto: '#6 A pasta /etc/loja inteira, com o .env, em config-loja.tar.gz'
+    check: { tipo: comando, no: node-1, comando: 't=$(tar -tzf /root/plantao/config-loja.tar.gz) && echo "$t" | grep -q "loja/\.env$" && echo "$t" | grep -q "loja\.conf$"' }
+dicas: []
+tempo_max: 1200
+conclusao: >
+  Seis chamados, os cinco módulos: a seta do current apontando para uma
+  release que não existe, o log que não podia ser apagado com o processo
+  segurando, a versão que sai do dpkg, a madrugada que mora em dois
+  arquivos, o script que fala pelo código (mesmo quando o grep -c sai com 1)
+  e o oculto que o curinga esquece. É isso que a LEP-1 certifica.
+mentor:
+  intro:
+    - 'Prova. Eu fico quieto: sem dica, sem cola e com o Livro fechado.'
+    - 'Plantão se faz em ordem: primeiro o que está derrubando cliente, depois o que vai derrubar, depois as perguntas.'
+  armadilhas:
+    - cmd: '^\s*rm\s+(-\w+\s+)*\S*debug\.log\s*$'
+      fala: ['Apagou com o sj-app escrevendo nele: o nome sumiu, mas o processo segura o arquivo aberto e o espaço continua preso.', 'O processo tem o arquivo aberto em /proc/PID/fd. Esvaziar por lá (`: > /proc/PID/fd/N`) solta o espaço sem parar o serviço.']
+    - cmd: '^\s*(pkill|killall|kill)\b.*'
+      fala: ['O chamado diz que o sj-app não pode parar. Se o vigia ou o serviço morreram, a prova não volta atrás.']
+manual:
+  - titulo: O que a prova cobra
+    anotar:
+      - '`readlink -f current` · `ln -sfn` (módulo 3)'
+      - '`du -sh /srv/*` · `find /srv -size +20M` · `: > arquivo` (módulos 3 e 4)'
+      - '`dpkg-query -W` (módulo 1) · `zcat` + `cat` numa corrente (módulo 4)'
+      - '`$#`, `exit`, `grep -c` e o código 1 dele (módulo 5) · `tar -czf` (módulo 4)'
+    texto: |
+      A prova junta a trilha num plantão só. Nada aqui é novo, mas cada chamado esconde a pegadinha do seu módulo:
+
+      - **#1**: a seta aponta para uma release que o deploy não chegou a criar. Um link quebrado.
+      - **#2**: o arquivo grande está aberto por um processo que não pode parar. Apagar não libera o espaço; esvaziar libera.
+      - **#3**: a versão vem do gerenciador de pacotes, não do `--version`.
+      - **#4**: a madrugada atravessa a rotação do log.
+      - **#5**: o `grep -c` sai com 1 quando conta zero. Quem só repassa o código do grep entrega o contrato errado.
+      - **#6**: o `.env` é oculto.
+    snippets:
+      - cmd: 'ls -l /srv/loja/current; cat /srv/loja/current/app.py'
+        no: node-1
+        saida: |
+          lrwxrwxrwx. 1 root root 19 Dec  6 17:40 /srv/loja/current -> releases/2026-12-06
+          cat: /srv/loja/current/app.py: No such file or directory
+        nota: 'a seta existe, o alvo não: link quebrado'
+      - cmd: 'grep -c '' 500 '' /etc/hostname; echo rc=$?'
+        no: node-1
+        saida: |
+          0
+          rc=1
+        nota: 'contou zero e saiu com 1: o grep chama isso de "não achei"'
+  - titulo: Em produção
+    anotar:
+      - 'apagar arquivo aberto não libera disco: `find /proc/*/fd -lname "*(deleted)"`'
+      - 'log que cresce sem parar: logrotate com `copytruncate` ou o app reabrindo o arquivo'
+    texto: |
+      O chamado #2 é um dos plantões mais comuns que existem: o disco enche, alguém apaga o log gigante, e o `df` continua mostrando o disco cheio. O motivo é que, no Linux, apagar só tira o **nome** do arquivo. Enquanto um processo tiver o arquivo aberto, os dados continuam no disco, e o espaço só volta quando o processo fecha (ou reinicia).
+
+      Por isso a regra: arquivo de log em uso se **esvazia** (`: > arquivo` ou `truncate -s 0 arquivo`), não se apaga. E se já apagaram, os arquivos presos aparecem em `/proc/*/fd` com `(deleted)` no fim.
+
+      O logrotate resolve isso de dois jeitos: avisando o programa para reabrir o log (um sinal, ou um `systemctl reload`), ou com a opção `copytruncate`, que copia e esvazia o original no lugar.
+    demo:
+      - cmd: 'rm /srv/app/logs/debug.log; find /proc/[0-9]*/fd -lname ''*debug.log (deleted)'''
+        no: node-1
+        saida: '/proc/17/fd/3'
+        nota: 'o nome sumiu, mas o processo 17 ainda segura o arquivo no descritor 3'
+cola:
+  - { cmd: 'readlink -f current ; ln -sfn releases/X current', faz: 'para onde aponta / trocar a seta' }
+  - { cmd: 'du -sh /srv/* ; find /srv -size +20M', faz: 'quem ocupa o disco' }
+  - { cmd: ': > arquivo', faz: 'esvaziar sem apagar' }
+  - { cmd: "dpkg-query -W -f='${Version}' pacote", faz: 'versão instalada' }
+  - { cmd: '(zcat a.1.gz; cat a) | grep -c padrão', faz: 'contar em dois arquivos' }
+  - { cmd: 'tar -czf x.tar.gz -C /etc loja', faz: 'empacotar a pasta inteira' }

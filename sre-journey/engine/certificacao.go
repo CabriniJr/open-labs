@@ -23,6 +23,9 @@ type Certificacao struct {
 	Descricao string   `yaml:"descricao" json:"descricao"`
 	Aura      int      `yaml:"aura" json:"aura"`
 	Habilita  []string `yaml:"habilita" json:"habilita,omitempty"`
+	// requer: outra certificação que precisa estar obtida (a prova dela com
+	// 3 estrelas) antes da primeira fase desta abrir
+	Requer string `yaml:"requer" json:"requer,omitempty"`
 	Fases     []string `yaml:"fases" json:"fases"`
 }
 
@@ -89,7 +92,12 @@ func validarCertificacoes(levels []*Level) error {
 		por[l.ID] = l
 	}
 	vistas := map[string]bool{}
+	antes := map[string]bool{}
 	for _, c := range certificacoes {
+		if c.Requer != "" && !antes[c.Requer] {
+			return fmt.Errorf("certificação %s: requer %q, que precisa vir antes na lista", c.ID, c.Requer)
+		}
+		antes[c.ID] = true
 		if c.ID == "" || c.Sigla == "" || c.Aura <= 0 || len(c.Fases) < 2 {
 			return fmt.Errorf("certificação %q: precisa de id, sigla, aura e pelo menos aula + prova", c.ID)
 		}
@@ -186,4 +194,14 @@ func (g *Game) Certificacoes() CertsResp {
 
 func (s *Server) certificacoesAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.g.Certificacoes())
+}
+
+// certRequerOk: a certificação que esta requer já foi obtida (a prova dela
+// com 3 estrelas). Sem requer, sempre.
+func certRequerOk(c *Certificacao, progress map[string]int) bool {
+	if c == nil || c.Requer == "" {
+		return true
+	}
+	r := certificacaoPorID(c.Requer)
+	return r != nil && progress[r.Fases[len(r.Fases)-1]] >= 3
 }

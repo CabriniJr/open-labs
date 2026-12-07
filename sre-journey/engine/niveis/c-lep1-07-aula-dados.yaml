@@ -1,0 +1,316 @@
+id: lep1-07-aula-dados
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 7
+modo: par
+certificacao: lep-1
+pedido:
+  de: Marcão
+  texto: 'Módulo 4. Servidor fala por texto: log, saída de comando, relatório. Quem sabe ligar um grep num sort num uniq responde em dez segundos o que outro responde em uma hora de planilha. Hoje é redirecionar, filtrar e empacotar, em cima do log de acesso da loja.'
+titulo: 'Dados: redirecionar, filtrar e empacotar (aula)'
+briefing: >
+  Aula em par da LEP-1, módulo 4. Mandar a saída e os erros de um comando
+  para arquivos, contar e ranquear linhas de um log com um pipeline, usar
+  expressões regulares no grep, ler um log comprimido e empacotar a pasta de
+  logs num .tar.gz, e desempacotar de volta.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /var/log/loja && cd /var/log/loja
+      ips=(10.0.3.7 10.0.1.12 10.0.2.40 10.0.1.5 10.0.4.9 10.0.2.18)
+      rotas=(/ /produto /carrinho /checkout /api/frete)
+      gera() { # $1 hora inicial  $2 n
+        for i in $(seq 0 $(($2-1))); do
+          ip=${ips[$(( (i*7+i/11) % 6 ))]}; r=${rotas[$(( (i*3+i/7) % 5 ))]}; st=200
+          [ "$r" = /checkout ] && [ $((i%3)) = 0 ] && st=500
+          [ "$ip" = 10.0.3.7 ] && [ $((i%5)) = 0 ] && st=500
+          [ "$r" = /api/frete ] && [ $((i%9)) = 0 ] && st=502
+          [ "$r" = /produto ] && [ $((i%13)) = 0 ] && st=404
+          printf '%s - - [06/Dec/2026:%02d:%02d:%02d +0000] "GET %s HTTP/1.1" %s %d\n' $ip $(( $1 + i*60/$2/60 )) $(( (i*60/$2) % 60 )) $(( (i*37) % 60 )) $r $st $(( 200 + (i*53)%900 ))
+        done
+      }
+      gera 2 400 > access.log.1; gera 3 300 > access.log; gzip access.log.1
+objetivos:
+  - id: saida
+    texto: Guarde a lista de /etc no arquivo lista.txt
+    fala: 'Todo comando escreve o resultado num canal, o stdout, que normalmente é a tela. O `>` desvia esse canal para um arquivo. Guarda a lista do /etc em `lista.txt`.'
+    dica: '`ls /etc > lista.txt`'
+    check: { tipo: arquivo, no: node-1, caminho: lista.txt, regex: 'passwd' }
+  - id: erros
+    texto: Separe o erro num arquivo erros.txt
+    fala: 'Erro vai por outro canal, o stderr (o 2). Por isso o `>` não pega erro. Lista um arquivo que existe e um que não existe, e manda só o erro para `erros.txt`.'
+    dica: '`ls /etc/hostname /naoexiste 2> erros.txt`'
+    check: { tipo: arquivo, no: node-1, caminho: erros.txt, regex: 'No such file|cannot access' }
+  - id: conta
+    texto: Conte quantos pedidos deram erro 500 no access.log
+    fala: 'Agora o log da loja, em /var/log/loja/access.log. Cada linha é um pedido, e o código de resposta vem depois do HTTP/1.1. Quantos deram 500?'
+    dica: '`grep -c '' 500 '' /var/log/loja/access.log`'
+    check: { tipo: historico, no: node-1, regex: 'grep\s+(.*\s)?-\w*c|\|\s*wc\s+-l' }
+  - id: codigos
+    texto: Conte quantos pedidos houve de cada código de resposta
+    fala: 'O código é a 9ª coluna. Corta só ela, ordena e conta as repetidas. Olha a figura: o `uniq -c` só conta vizinhas, por isso o `sort` vem antes.'
+    dica: '`cut -d'' '' -f9 /var/log/loja/access.log | sort | uniq -c`'
+    check: { tipo: historico, no: node-1, regex: 'uniq\s+(.*\s)?-\w*c' }
+  - id: ranking
+    texto: Grave em top-rotas.txt as rotas com mais erro 500, da maior para a menor
+    fala: 'O pipeline completo da figura: as linhas com 500, a coluna da rota (a 7ª), ordena, conta, ordena de novo pelo número, do maior para o menor. E grava em `top-rotas.txt`.'
+    dica: '`grep '' 500 '' /var/log/loja/access.log | awk ''{print $7}'' | sort | uniq -c | sort -rn > top-rotas.txt`'
+    check: { tipo: arquivo, no: node-1, caminho: top-rotas.txt, regex: '^\s*21\s+/checkout' }
+  - id: regex
+    texto: Conte com grep -E todos os erros 5xx de uma vez
+    fala: 'Expressão regular é um padrão. Com `grep -E`, `50[0-9]` casa 500, 502, 503… Conta todos os 5xx de uma vez.'
+    dica: '`grep -E '' 50[0-9] '' /var/log/loja/access.log | wc -l`'
+    check: { tipo: historico, no: node-1, regex: 'grep\s+(.*\s)?-\w*E|egrep' }
+  - id: fim
+    texto: Veja as últimas linhas do log
+    fala: 'O mais recente fica no fim do log. O `tail` mostra as últimas linhas; com `-f`, fica acompanhando o que chega (Ctrl+C sai).'
+    dica: '`tail -n 5 /var/log/loja/access.log`'
+    check: { tipo: historico, no: node-1, regex: '^\s*tail\b' }
+  - id: gz
+    texto: Leia o log girado access.log.1.gz sem descomprimir
+    fala: 'O log da hora anterior foi girado e comprimido: access.log.1.gz. O `cat` mostraria lixo binário. O `zcat` (e o `zgrep`) leem o .gz direto.'
+    dica: '`zcat /var/log/loja/access.log.1.gz | head`'
+    check: { tipo: historico, no: node-1, regex: 'zcat|zgrep|zless|gunzip|gzip\s+(.*\s)?-\w*[dc]' }
+  - id: pacote
+    texto: Empacote a pasta /var/log/loja em logs.tar.gz
+    fala: 'Para mandar os logs para alguém: um pacote só, comprimido. O `tar` junta a pasta num arquivo (`-c` criar, `-z` gzip, `-f` o nome). O `-C /var/log` evita o caminho inteiro dentro do pacote.'
+    dica: '`tar -czf logs.tar.gz -C /var/log loja`'
+    check: { tipo: comando, no: node-1, comando: 'tar -tzf /root/logs.tar.gz | grep -q "access\.log$"' }
+  - id: restaura
+    texto: Desempacote o logs.tar.gz dentro da pasta restaurado
+    fala: 'E o caminho de volta. Primeiro lista o que tem dentro (`-t`), depois extrai (`-x`) numa pasta à parte, para não sobrescrever nada.'
+    dica: '`mkdir -p restaurado && tar -xzf logs.tar.gz -C restaurado`'
+    check: { tipo: comando, no: node-1, comando: 'find /root/restaurado -name access.log -type f | grep -q .' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  Três canais (entrada, saída, erro) e os desvios entre eles; um pipeline
+  que filtra, corta, ordena e conta; regex no grep; zcat para o log girado;
+  tar para empacotar e desempacotar. No desafio, o relatório de um incidente
+  da madrugada, com a pegadinha do log que girou no meio da noite.
+desbloqueia: 'Desafio: O relatório do incidente das 3h'
+mentor:
+  intro:
+    - 'Módulo 4 da LEP-1. Aula, sem relógio.'
+    - 'O log da loja tem a madrugada inteira: o das 3h no access.log e o das 2h girado, comprimido em access.log.1.gz.'
+  objetivos:
+    saida: 'O `>` apaga o arquivo antes de escrever. Para acrescentar no fim, `>>`.'
+    erros: 'Viu? A linha boa foi para a tela e o erro para o arquivo. Dois canais. Com `2>&1` os dois vão juntos.'
+    conta: 'Esse é o número das 3h. Lembra dele: a madrugada não é só esse arquivo.'
+    codigos: 'Um resumo do log inteiro em quatro linhas. Isso é o pão com manteiga do plantão.'
+    ranking: 'O /checkout lidera. Esse pipeline você vai escrever a vida inteira, trocando só a coluna.'
+    regex: 'Regex: `.` qualquer caractere, `[0-9]` um dígito, `^` começo, `$` fim, `|` ou (no -E). Com isso dá para casar quase tudo.'
+    fim: 'Em incidente ao vivo, o `tail -f` com um grep na frente é a janela para o servidor.'
+    gz: 'Log girado: o logrotate renomeia, comprime e começa um novo. Quem procura só no access.log perde metade da noite.'
+    pacote: 'Um arquivo só, comprimido. É isso que vai anexado no chamado.'
+    restaura: 'Listar antes de extrair evita surpresa: pacote que espalha arquivo na pasta atual é clássico.'
+  perguntas:
+    - pergunta: 'Qual a diferença entre gzip, bzip2 e xz?'
+      resposta:
+        - 'Os três comprimem um arquivo. O gzip é o mais rápido e o mais comum; o xz comprime mais e demora mais; o bzip2 fica no meio.'
+        - 'No tar: `-z` gzip, `-j` bzip2, `-J` xz. O zip é outro formato, de Windows, que junta e comprime de uma vez.'
+    - pergunta: 'Por que cut com -d'' ''?'
+      resposta:
+        - 'O `-d` diz qual é o separador das colunas, e o `-f` qual coluna. Em CSV seria `-d'';''`.'
+        - 'Com vários espaços seguidos o cut se perde; aí o `awk ''{print $7}''`, que trata qualquer quantidade de espaço como um separador, é mais seguro.'
+  armadilhas:
+    - cmd: '^\s*cat\s+\S*\.gz\b'
+      fala: ['O `.gz` é comprimido: o cat mostra lixo binário. `zcat` lê direto.']
+    - saida: '^\s+1 \S'
+      boa: true
+      fala: ['Muita contagem 1? O `uniq` só junta repetidas vizinhas: põe um `sort` antes dele.']
+    - saida: '^tar: .*(Cannot open|No such file)'
+      fala: ['O tar não achou o pacote: confere o nome com `ls`. E o `-f` vem logo antes do nome do arquivo.']
+manual:
+  - titulo: 'Os três canais e os desvios'
+    figura: fluxos
+    legenda: 'Entrada (0), saída (1) e erro (2). O > desvia a saída, o 2> o erro, e o | liga a saída de um na entrada do próximo.'
+    links:
+      - titulo: 'Manual do bash: Redirections'
+        url: https://www.gnu.org/software/bash/manual/html_node/Redirections.html
+    anotar:
+      - '`cmd > arq` saída para o arquivo (apaga antes) · `>>` acrescenta'
+      - '`cmd 2> erros` só os erros · `2>/dev/null` joga fora'
+      - '`cmd > tudo 2>&1` saída e erro juntos (nessa ordem!)'
+      - '`cmd < arq` o arquivo como entrada · `a | b` a saída de a entra em b'
+    texto: |
+      Todo processo nasce com três canais abertos, numerados:
+
+      - **0, stdin**: a entrada. Normalmente o teclado.
+      - **1, stdout**: o resultado. Normalmente a tela.
+      - **2, stderr**: os erros e avisos. Também a tela, mas por outro caminho.
+
+      É por serem caminhos diferentes que dá para separar: `> arq` desvia só o 1, `2> arq` só o 2. O `2>&1` quer dizer "manda o 2 para onde o 1 está indo agora", por isso a ordem importa: `cmd > tudo.txt 2>&1` junta os dois no arquivo; `cmd 2>&1 > tudo.txt` não.
+
+      O `>` **apaga** o arquivo antes de escrever. Para acrescentar no fim, `>>`. E o `/dev/null` é o ralo: o que vai para lá some.
+    destaques:
+      - linha: 'backup.sh > /var/log/backup.log 2>&1'
+        partes:
+          - { trecho: '> /var/log/backup.log', nota: 'a saída (o 1) vai para o log' }
+          - { trecho: '2>&1', nota: 'e o erro (o 2) vai para onde o 1 foi: o mesmo log' }
+    snippets:
+      - cmd: 'ls /etc/hostname /naoexiste > saida.txt 2> erros.txt; cat saida.txt; cat erros.txt'
+        no: node-1
+        saida: |
+          /etc/hostname
+          ls: cannot access '/naoexiste': No such file or directory
+        nota: 'cada canal no seu arquivo'
+      - cmd: 'ls /etc/hostname /naoexiste > tudo.txt 2>&1; cat tudo.txt'
+        no: node-1
+        saida: |
+          ls: cannot access '/naoexiste': No such file or directory
+          /etc/hostname
+        nota: 'os dois juntos no mesmo arquivo'
+  - titulo: 'Filtrar: o pipeline'
+    figura: pipeline
+    legenda: 'Cada programa faz uma coisa só, e bem. O | liga a saída de um na entrada do próximo.'
+    links:
+      - titulo: 'GNU coreutils: sort, uniq, cut, wc, head, tail'
+        url: https://www.gnu.org/software/coreutils/manual/coreutils.html
+    anotar:
+      - '`grep` escolhe linhas · `cut -d'' '' -f9` / `awk ''{print $9}''` uma coluna'
+      - '`sort | uniq -c | sort -rn`: o ranking (sort antes do uniq!)'
+      - '`head` / `tail -n 5` / `tail -f` · `wc -l` conta linhas'
+      - '`tee arq` grava e continua passando adiante'
+    texto: |
+      A filosofia do Unix: programas pequenos que fazem uma coisa bem, ligados por `|`. Um log de acesso tem uma linha por pedido e colunas separadas por espaço; com meia dúzia de programas você responde quase qualquer pergunta sobre ele:
+
+      - **escolher linhas**: `grep padrão` (`-v` as que não casam, `-c` só conta, `-i` sem ligar para maiúscula);
+      - **escolher colunas**: `cut -d' ' -f9` ou `awk '{print $9}'`;
+      - **ordenar**: `sort` (`-n` como número, `-r` ao contrário, `-k` por coluna);
+      - **contar**: `uniq -c` (repetidas **vizinhas**, por isso o sort antes) e `wc -l` (linhas);
+      - **pedaços**: `head` e `tail` (`-n 5`), e `tail -f` para acompanhar ao vivo.
+
+      O `less` serve para ler devagar (`/` procura, `q` sai). E o `tee` grava num arquivo sem interromper o pipeline.
+    destaques:
+      - linha: "grep ' 500 ' access.log | awk '{print $7}' | sort | uniq -c | sort -rn | head -3"
+        partes:
+          - { trecho: "grep ' 500 ' access.log", nota: 'só as linhas com 500 (os espaços evitam casar 1500)' }
+          - { trecho: "awk '{print $7}'", nota: 'só a 7ª coluna: a rota' }
+          - { trecho: 'sort', nota: 'iguais ficam juntas' }
+          - { trecho: 'uniq -c', nota: 'conta as vizinhas iguais' }
+          - { trecho: 'sort -rn', nota: 'pelo número, do maior para o menor' }
+          - { trecho: 'head -3', nota: 'só o pódio' }
+    snippets:
+      - cmd: 'cut -d'' '' -f9 /var/log/loja/access.log | sort | uniq -c | sort -rn'
+        no: node-1
+        saida: |2
+              258 200
+               30 500
+                7 502
+                5 404
+        nota: 'o log inteiro resumido por código'
+      - cmd: "grep ' 500 ' /var/log/loja/access.log | awk '{print $7}' | sort | uniq -c | sort -rn | head -3"
+        no: node-1
+        saida: |2
+               21 /checkout
+                4 /
+                3 /carrinho
+        nota: 'as rotas que mais quebram'
+      - cmd: "grep ' 502 ' /var/log/loja/access.log | tee so502.txt | wc -l"
+        no: node-1
+        saida: '7'
+        nota: 'o tee gravou as 7 linhas e passou adiante para o wc'
+  - titulo: 'Expressões regulares'
+    links:
+      - titulo: 'man7.org: regex(7)'
+        url: https://man7.org/linux/man-pages/man7/regex.7.html
+    anotar:
+      - '`.` qualquer · `[0-9]` um dígito · `^` começo · `$` fim'
+      - '`*` repete (0 ou mais) · `\.` ponto de verdade'
+      - '`grep -E`: `+` `?` `|` `()` sem barra'
+      - '`grep -v` inverte · `grep -i` ignora maiúscula'
+    texto: |
+      Expressão regular é a linguagem de padrões do grep (e do sed, do awk, de quase toda ferramenta). O básico que resolve 90% dos casos:
+
+      - `.` casa qualquer caractere; para um ponto de verdade, `\.`;
+      - `[0-9]` um dígito, `[abc]` um dos três, `[^0-9]` qualquer coisa menos dígito;
+      - `^` âncora no começo da linha, `$` no fim;
+      - `*` o anterior repetido zero ou mais vezes.
+
+      Com `grep -E` (regex **estendida**) entram `+` (uma ou mais), `?` (opcional), `|` (ou) e os parênteses para agrupar, sem precisar de barra invertida.
+
+      Não confunda com o curinga do shell: no curinga `*` é "qualquer coisa"; na regex, `*` repete o que vem antes, e "qualquer coisa" é `.*`.
+    snippets:
+      - cmd: "grep -E ' 50[0-9] ' /var/log/loja/access.log | wc -l"
+        no: node-1
+        saida: '37'
+        nota: '500 e 502 juntos: todos os 5xx'
+      - cmd: "grep -E '^10\\.0\\.3\\.7 ' /var/log/loja/access.log | wc -l"
+        no: node-1
+        saida: '55'
+        nota: 'o ^ ancora no começo: o IP, e não um 10.0.3.7 no meio da linha'
+      - cmd: "grep -E '\"GET /(checkout|carrinho) ' /var/log/loja/access.log | head -2"
+        no: node-1
+        saida: |
+          10.0.1.12 - - [06/Dec/2026:03:00:37 +0000] "GET /checkout HTTP/1.1" 200 253
+          10.0.4.9 - - [06/Dec/2026:03:00:28 +0000] "GET /carrinho HTTP/1.1" 200 412
+        nota: 'o | dentro dos parênteses: uma rota ou a outra'
+  - titulo: Empacotar e comprimir
+    links:
+      - titulo: 'GNU tar: manual'
+        url: https://www.gnu.org/software/tar/manual/tar.html
+    anotar:
+      - '`tar -czf pacote.tar.gz pasta` criar · `-tzf` listar · `-xzf` extrair'
+      - '`-z` gzip · `-j` bzip2 · `-J` xz · `-C pasta` muda de pasta antes'
+      - '`gzip arq` / `gunzip arq.gz` · `zcat` / `zgrep` leem sem descomprimir'
+      - '`zip -r x.zip pasta` / `unzip -l x.zip`: o formato do Windows'
+    texto: |
+      Duas coisas diferentes que andam juntas:
+
+      - **Empacotar** é juntar vários arquivos num só, com pastas e permissões: o `tar`.
+      - **Comprimir** é deixar um arquivo menor: `gzip` (rápido, o mais comum), `bzip2` e `xz` (comprimem mais, demoram mais).
+
+      Por isso o `.tar.gz`: um tar comprimido com gzip. As letras do tar: `c` cria, `t` lista, `x` extrai, `z` passa pelo gzip, `f` diz o nome do arquivo (e vem por último, colado no nome). O `-C pasta` faz o tar entrar na pasta antes, para o pacote não levar o caminho inteiro.
+
+      Regra de quem já se queimou: **liste antes de extrair** (`tar -tzf`). E extraia numa pasta à parte.
+    snippets:
+      - cmd: 'tar -czf logs.tar.gz -C /var/log loja; tar -tzf logs.tar.gz'
+        no: node-1
+        saida: |
+          loja/
+          loja/access.log
+          loja/access.log.1.gz
+        nota: 'com -C, o pacote começa em loja/, sem /var/log na frente'
+      - cmd: 'cp /var/log/loja/access.log a.log; for c in gzip bzip2 xz; do $c -k a.log; done; ls -l a.log*'
+        no: node-1
+        saida: |
+          -rw-r--r--. 1 root root 22179 Dec  6 03:59 a.log
+          -rw-r--r--. 1 root root  1828 Dec  6 03:59 a.log.bz2
+          -rw-r--r--. 1 root root  2771 Dec  6 03:59 a.log.gz
+          -rw-r--r--. 1 root root  2180 Dec  6 03:59 a.log.xz
+        nota: 'log é texto repetitivo: comprime para um décimo'
+      - cmd: 'zgrep -c '' 500 '' /var/log/loja/access.log.1.gz'
+        no: node-1
+        saida: '39'
+        nota: 'o grep dentro do .gz, sem descomprimir'
+  - titulo: Em produção
+    anotar:
+      - 'logrotate: gira, comprime e apaga os logs velhos sozinho'
+      - 'incidente: procure em TODOS os arquivos do período (`zcat` nos .gz)'
+      - '`awk ''$9 >= 500''`: filtrar por número na coluna'
+    texto: |
+      Em servidor de verdade, o **logrotate** roda todo dia (ou toda hora) e faz com os logs o que você viu aqui: renomeia o atual para `.1`, comprime os antigos (`.2.gz`, `.3.gz`…), começa um novo e apaga os mais velhos que a política manda guardar.
+
+      A consequência para quem investiga: um incidente que atravessou a hora da rotação está espalhado por dois ou três arquivos, e um deles comprimido. `(zcat access.log.1.gz; cat access.log) | ...` junta tudo numa corrente só.
+
+      Quando a empresa cresce, ninguém mais faz grep em servidor: os logs vão para uma central (Loki, Elasticsearch, o OpenTelemetry Collector levando para algum lugar). Mas a pergunta é a mesma, e quem sabe o pipeline sabe montar a consulta.
+    demo:
+      - cmd: "(zcat /var/log/loja/access.log.1.gz; cat /var/log/loja/access.log) | awk '$9 >= 500 {print $9}' | sort | uniq -c"
+        no: node-1
+        saida: |2
+               69 500
+               17 502
+        nota: 'a madrugada inteira, os dois arquivos numa corrente só'
+cola:
+  - { cmd: 'cmd > arq   /   cmd >> arq', faz: 'saída no arquivo (apaga / acrescenta)' }
+  - { cmd: 'cmd 2> erros   /   cmd > tudo 2>&1', faz: 'só o erro / os dois juntos' }
+  - { cmd: "grep -c ' 500 ' log", faz: 'contar linhas que casam' }
+  - { cmd: "awk '{print $7}' | sort | uniq -c | sort -rn", faz: 'o ranking de uma coluna' }
+  - { cmd: "grep -E ' 50[0-9] '   /   grep -v", faz: 'regex estendida / inverter' }
+  - { cmd: 'tail -f log | grep erro', faz: 'acompanhar ao vivo' }
+  - { cmd: 'zcat log.1.gz   /   zgrep x log.1.gz', faz: 'ler o .gz sem descomprimir' }
+  - { cmd: 'tar -czf p.tar.gz -C /pai pasta', faz: 'empacotar' }
+  - { cmd: 'tar -tzf p.tar.gz   /   tar -xzf p.tar.gz -C destino', faz: 'listar / extrair' }

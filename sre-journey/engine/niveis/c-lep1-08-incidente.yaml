@@ -1,0 +1,148 @@
+id: lep1-08-incidente
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 8
+certificacao: lep-1
+pedido:
+  de: Gerente de plantão
+  texto: 'Madrugada feia: a loja jogou erro 500 das 2h às 4h e o cliente ligou. Preciso do relatório até às 9h: quantos 500 ao todo, qual rota mais quebrou e qual IP mais tomou erro. Anexa as linhas de erro e os logs da madrugada empacotados para o time de desenvolvimento.'
+titulo: 'O relatório do incidente das 3h'
+briefing: >
+  Os logs da loja estão em /var/log/loja. O relatório fica em
+  /root/incidente/relatorio.txt, uma resposta por linha. Junto dele, as
+  linhas de erro 500 em linhas-500.txt e os logs da madrugada em
+  logs-madrugada.tar.gz. A madrugada vai das 2h às 4h.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    incidente/relatorio.txt: |
+      # Relatório do incidente da madrugada de 06/12 (das 2h às 4h)
+      # Uma resposta por linha, depois do =
+      total_500=
+      rota_500=
+      ip_500=
+preparo:
+  node-1:
+    - |
+      mkdir -p /var/log/loja && cd /var/log/loja
+      ips=(10.0.3.7 10.0.1.12 10.0.2.40 10.0.1.5 10.0.4.9 10.0.2.18)
+      rotas=(/ /produto /carrinho /checkout /api/frete)
+      gera() { # $1 hora inicial  $2 n
+        for i in $(seq 0 $(($2-1))); do
+          ip=${ips[$(( (i*7+i/11) % 6 ))]}; r=${rotas[$(( (i*3+i/7) % 5 ))]}; st=200
+          [ "$r" = /checkout ] && [ $((i%3)) = 0 ] && st=500
+          [ "$ip" = 10.0.3.7 ] && [ $((i%5)) = 0 ] && st=500
+          [ "$r" = /api/frete ] && [ $((i%9)) = 0 ] && st=502
+          [ "$r" = /produto ] && [ $((i%13)) = 0 ] && st=404
+          printf '%s - - [06/Dec/2026:%02d:%02d:%02d +0000] "GET %s HTTP/1.1" %s %d\n' $ip $(( $1 + i*60/$2/60 )) $(( (i*60/$2) % 60 )) $(( (i*37) % 60 )) $r $st $(( 200 + (i*53)%900 ))
+        done
+      }
+      gera 2 400 > access.log.1; gera 3 300 > access.log; gzip access.log.1
+objetivos:
+  - id: total
+    texto: 'Relatório: o total de erros 500 da madrugada (total_500=)'
+    check: { tipo: arquivo, no: node-1, caminho: incidente/relatorio.txt, chave: total_500, regex: '^69$' }
+  - id: rota
+    texto: 'Relatório: a rota com mais erros 500 (rota_500=)'
+    check: { tipo: arquivo, no: node-1, caminho: incidente/relatorio.txt, chave: rota_500, regex: '^/checkout$' }
+  - id: ip
+    texto: 'Relatório: o IP que mais tomou erro 500 (ip_500=)'
+    check: { tipo: arquivo, no: node-1, caminho: incidente/relatorio.txt, chave: ip_500, regex: '^10\.0\.3\.7$' }
+  - id: linhas
+    texto: 'Anexo: todas as linhas de erro 500 da madrugada em incidente/linhas-500.txt'
+    check: { tipo: comando, no: node-1, comando: 'f=/root/incidente/linhas-500.txt; [ "$(wc -l < $f)" = 69 ] && ! grep -qv " 500 " $f' }
+  - id: pacote
+    texto: 'Anexo: os dois logs da madrugada em incidente/logs-madrugada.tar.gz'
+    check: { tipo: comando, no: node-1, comando: 't=$(tar -tzf /root/incidente/logs-madrugada.tar.gz) && echo "$t" | grep -q "access\.log$" && echo "$t" | grep -q "access\.log\.1\.gz$"' }
+dicas:
+  - 'A madrugada começa às 2h, e o access.log começa às 3h. O log das 2h foi girado e comprimido.'
+  - 'Junte os dois numa corrente só: (zcat access.log.1.gz; cat access.log) | ...'
+  - "O total: ... | grep -c ' 500 '. A rota: ... | grep ' 500 ' | awk '{print $7}' | sort | uniq -c | sort -rn. O IP é a 1ª coluna."
+  - "As linhas: ... | grep ' 500 ' > /root/incidente/linhas-500.txt. O pacote: tar -czf /root/incidente/logs-madrugada.tar.gz -C /var/log/loja access.log access.log.1.gz"
+tempo_max: 600
+conclusao: >
+  69, não 30: metade da madrugada estava no log girado. O pipeline foi o
+  mesmo da aula, só que alimentado pelos dois arquivos. Relatório que olha
+  só o arquivo atual subestima o incidente, e o gerente decide em cima do
+  número errado.
+desbloqueia: 'Aula: Scripts: o terminal que trabalha sozinho'
+mentor:
+  intro:
+    - 'Caso da banca: relatório de incidente. O gerente vai repassar os números, então eles têm que estar certos.'
+    - 'Antes de contar, olha quais arquivos existem e que horas cobre cada um.'
+  objetivos:
+    total: 'Os dois arquivos somados. É o número que vai para o cliente.'
+    rota: '/checkout: é onde o dinheiro entra. O desenvolvimento já sabe por onde começar.'
+    ip: '10.0.3.7. Um IP que toma muito erro pode ser um cliente grande, um robô ou um balanceador. Vale perguntar.'
+    linhas: 'As 69 linhas, cruas. O desenvolvedor vai querer o horário de cada uma.'
+    pacote: 'Os dois logs, um arquivo só. Pronto para anexar no chamado.'
+  perguntas:
+    - pergunta: 'Como eu sei que horas cada arquivo cobre?'
+      resposta:
+        - 'Primeira e última linha de cada um: `head -1` e `tail -1` (no .gz, `zcat ... | head -1`).'
+        - 'O access.log começa às 3h. O girado, às 2h. A madrugada do pedido são os dois.'
+    - pergunta: 'Por que '' 500 '' com espaços?'
+      resposta:
+        - 'Sem os espaços, `500` casaria também num tamanho de resposta de 1500 bytes ou num IP. Com espaços em volta, só o código.'
+        - 'Mais preciso ainda: `awk ''$9 == 500''`, que olha só a coluna do código.'
+  armadilhas:
+    - saida: '^\s*30\s*$'
+      boa: true
+      fala: ['30 é só o access.log, que começa às 3h. E as 2h?', 'Olha o `ls /var/log/loja`: tem um log girado, comprimido.']
+    - cmd: '^\s*cat\s+\S*\.gz\b'
+      fala: ['O .gz é comprimido: o cat mostra lixo. `zcat` lê direto.']
+    - cmd: '^\s*(gunzip|gzip\s+-d)\s+\S*access\.log\.1\.gz'
+      fala: ['Descomprimir resolve, mas mexe no log original: o logrotate e o pacote do anexo esperam o .gz. O `zcat` lê sem mexer.']
+manual:
+  - titulo: 'Revisão: o pipeline em cima de dois arquivos'
+    figura: pipeline
+    legenda: 'O mesmo pipeline da aula, alimentado pelos dois logs da madrugada.'
+    anotar:
+      - '`ls -l` antes de tudo: quais arquivos cobrem o período?'
+      - '`(zcat a.1.gz; cat a) | ...`: dois arquivos, uma corrente'
+      - "`grep ' 500 '` / `awk '{print $1}'`: a linha e a coluna certas"
+      - '`tar -czf x.tar.gz -C pasta arq1 arq2`: o anexo'
+    texto: |
+      Relatório de incidente tem três passos, sempre nessa ordem:
+
+      - **Delimitar o período** e achar todos os arquivos que o cobrem. Log girado é a armadilha clássica: `head -1` e `tail -1` de cada um dizem que horas ele cobre.
+      - **Juntar** tudo numa corrente só. Os parênteses rodam os dois comandos em sequência e mandam as duas saídas para o mesmo pipe: `(zcat access.log.1.gz; cat access.log) | ...`.
+      - **Contar** com o pipeline de sempre, trocando a coluna: a 7ª para rota, a 1ª para IP.
+    snippets:
+      - cmd: 'ls -l /var/log/loja'
+        no: node-1
+        saida: |
+          total 28
+          -rw-r--r--. 1 root root 22179 Dec  6 03:59 access.log
+          -rw-r--r--. 1 root root  3529 Dec  6 03:59 access.log.1.gz
+        nota: 'dois arquivos: o atual e o girado'
+      - cmd: 'zcat /var/log/loja/access.log.1.gz | head -1; head -1 /var/log/loja/access.log'
+        no: node-1
+        saida: |
+          10.0.3.7 - - [06/Dec/2026:02:00:00 +0000] "GET / HTTP/1.1" 500 200
+          10.0.3.7 - - [06/Dec/2026:03:00:00 +0000] "GET / HTTP/1.1" 500 200
+        nota: 'o girado começa às 2h, o atual às 3h'
+  - titulo: Em produção
+    anotar:
+      - 'relatório de incidente: o que, quando, quanto, quem, e o que foi feito'
+      - "`awk '$9 == 500'`: o código pela coluna, sem falso positivo"
+    texto: |
+      O relatório de hoje é a parte numérica de um **postmortem**, o documento que a empresa escreve depois de todo incidente sério: linha do tempo, impacto (quantos pedidos, quantos clientes), causa, o que foi feito e o que muda para não repetir. A regra de ouro é ser **sem culpados**: o objetivo é consertar o sistema, não achar quem errou.
+
+      Os números saem do log, e por isso precisam ser reproduzíveis: anote no relatório o comando que gerou cada um. Quem ler amanhã roda de novo e chega no mesmo resultado.
+    demo:
+      - cmd: "(zcat /var/log/loja/access.log.1.gz; cat /var/log/loja/access.log) | awk '$9 == 500 {print $1}' | sort | uniq -c | sort -rn | head -3"
+        no: node-1
+        saida: |2
+               33 10.0.3.7
+               10 10.0.4.9
+               10 10.0.1.5
+        nota: 'o IP com mais erro, contado pela coluna do código'
+cola:
+  - { cmd: 'head -1 log ; tail -1 log', faz: 'que horas o log cobre' }
+  - { cmd: '(zcat a.1.gz; cat a) | …', faz: 'dois arquivos numa corrente' }
+  - { cmd: "… | grep -c ' 500 '", faz: 'o total' }
+  - { cmd: "… | awk '$9 == 500 {print $7}' | sort | uniq -c | sort -rn", faz: 'a rota (ou $1: o IP)' }
+  - { cmd: "… | grep ' 500 ' > linhas-500.txt", faz: 'o anexo das linhas' }
+  - { cmd: 'tar -czf x.tar.gz -C /var/log/loja access.log access.log.1.gz', faz: 'o anexo dos logs' }

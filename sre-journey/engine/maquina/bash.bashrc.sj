@@ -9,3 +9,7 @@ sj_log() {
   SJ_N=$n
 }
 PROMPT_COMMAND="history -a; sj_log"
+# O dpkg e o systemctl abrem o less até para três linhas, e o terminal fica
+# preso esperando um q. Com -F o less sai sozinho quando a saída cabe na tela.
+export LESS=-FRX
+export SYSTEMD_LESS=FRXMK

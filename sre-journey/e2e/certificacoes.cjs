@@ -1,7 +1,7 @@
 // Joga uma trilha de certificação inteira pela UI: app 🎓 Certificações →
 // aula em par → desafios → prova (sem dica, no tempo) → confere o diploma.
 // Uso igual ao campanha.cjs (engine de teste com -tudo-liberado, porta e HOME separados):
-//   SJ_URL=http://127.0.0.1:7778/ SJ_SAIDA=/tmp/x SJ_TRILHA=LPP-1|OTP-1 node e2e/certificacoes.cjs
+//   SJ_URL=http://127.0.0.1:7778/ SJ_SAIDA=/tmp/x SJ_TRILHA=LPP-1|OTP-1|LEP-1 node e2e/certificacoes.cjs
 // Cada comando é [máquina, linha]: o e2e troca de aba no terminal antes de digitar.
 const { chromium } = require('playwright');
 const SP = process.env.SJ_SAIDA || __dirname;
@@ -84,7 +84,45 @@ const OTP = [
     ['loja', 'sleep 3; curl -s http://coletor:8889/metrics | grep pedidos_total'],
   ]],
 ];
-const PASSOS = TRILHA === 'OTP-1' ? OTP : LPP;
+// LEP-1: cada fase jogada do jeito que um aluno faria (o nano vira printf/heredoc)
+const LOG2 = '(zcat /var/log/loja/access.log.1.gz; cat /var/log/loja/access.log)';
+const top1 = (col) => `grep ' 500 ' noite.log | awk '{print $${col}}' | sort | uniq -c | sort -rn | head -1 | awk '{print $2}'`;
+const LEP = [
+  ['aula', n1(['cat /etc/os-release', 'uname -r', 'uname -r > kernel.txt', 'dpkg -l openssl', 'type -a openssl', 'dpkg -S /bin/ss',
+    'grep License: /usr/share/doc/openssl/copyright'])],
+  ['auditoria', n1(['cat /etc/issue; openssl version; type -a openssl',
+    `sed -i "s/^distro=.*/distro=Ubuntu/; s/^versao=.*/versao=24.04/; s/^kernel=.*/kernel=$(uname -r)/; s/^lts=.*/lts=sim/; s/^openssl=.*/openssl=$(dpkg-query -W -f='\${Version}' openssl)/; s/^licenca_openssl=.*/licenca_openssl=Apache-2.0/; s/^pacote_do_ss=.*/pacote_do_ss=iproute2/" auditoria/ficha.txt`])],
+  ['aula', n1(['type cd ls', 'cat relatorios/relatório final.csv', 'cat "relatorios/relatório final.csv"', "echo 'casa: $HOME'", 'CIDADE=Recife',
+    "bash -c 'echo $CIDADE'", 'export CIDADE', "bash -c 'echo $CIDADE'", 'cp --help | grep preserve', 'man cp | head -3', 'man 5 passwd | head -3', 'help cd | head -2'])],
+  ['backup', n1(['cd /root/backup && DESTINO=/srv/backup && ./backup.sh', 'export DESTINO; ./backup.sh',
+    `sed -i 's#^for arq in .*#for arq in /srv/relatorios/*; do#; s#^  cp .*#  cp -p "$arq" "$DESTINO"/#' backup.sh`, 'rm -r /srv/backup; ./backup.sh; cd'])],
+  ['aula', n1(['cd /var/log', 'cd ~', 'mkdir -p loja/{config,logs}', 'echo "DB=teste" > loja/.env', 'ls -la loja', 'mv logs-antigos/app-2026-11-* loja/logs/',
+    'cp -a loja loja-v2', 'ln -s loja-v2 current', 'ln -sf loja current; ls -l current', 'rm loja-v2/loja; ln -sfn loja current', 'find ~ -name "app-2026-12-*"'])],
+  ['releases', n1(['cat /run/loja.status; cd /srv/loja && ln -sfn releases/2026-12-04 current',
+    'cp -a releases/2026-12-04/.env releases/2026-12-05/ && ln -sfn releases/2026-12-05 current',
+    'ls -d releases/2026-11-*; rm -r releases/2026-11-* && find /srv/loja -name "core.*" -type f -delete; cd'])],
+  ['aula', n1(['ls /etc > lista.txt', 'ls /etc/hostname /naoexiste 2> erros.txt', "grep -c ' 500 ' /var/log/loja/access.log",
+    "cut -d' ' -f9 /var/log/loja/access.log | sort | uniq -c", "grep ' 500 ' /var/log/loja/access.log | awk '{print $7}' | sort | uniq -c | sort -rn > top-rotas.txt",
+    "grep -E ' 50[0-9] ' /var/log/loja/access.log | wc -l", 'tail -n 5 /var/log/loja/access.log', 'zcat /var/log/loja/access.log.1.gz | head',
+    'tar -czf logs.tar.gz -C /var/log loja', 'mkdir -p restaurado && tar -xzf logs.tar.gz -C restaurado'])],
+  ['incidente', n1(["grep -c ' 500 ' /var/log/loja/access.log", `cd /root/incidente && ${LOG2} > noite.log`,
+    `sed -i "s/^total_500=.*/total_500=$(grep -c ' 500 ' noite.log)/; s#^rota_500=.*#rota_500=$(${top1(7)})#; s/^ip_500=.*/ip_500=$(${top1(1)})/" relatorio.txt`,
+    "grep ' 500 ' noite.log > linhas-500.txt", 'tar -czf logs-madrugada.tar.gz -C /var/log/loja access.log access.log.1.gz; cd'])],
+  ['aula', n1([`printf '#!/bin/bash\\necho "olá, mundo"\\n' > scripts/ola.sh`, './scripts/ola.sh', 'chmod +x scripts/ola.sh', './scripts/ola.sh',
+    `printf '#!/bin/bash\\necho "olá, $1"\\n' > scripts/ola.sh; ./scripts/ola.sh Ana`, 'ls /naoexiste; echo $?',
+    `cat > scripts/ola.sh <<'FIM'\n#!/bin/bash\nif [ $# -eq 0 ]; then\n  echo "uso: $0 NOME..." >&2\n  exit 2\nfi\nfor nome in "$@"; do\n  echo "olá, $nome"\ndone\nFIM`,
+    './scripts/ola.sh Ana "Bia Souza"; ./scripts/ola.sh; echo $?',
+    `printf '#!/bin/bash\\nif [ -f "$1" ]; then exit 0; else exit 1; fi\\n' > scripts/existe.sh; bash scripts/existe.sh /etc/hostname; echo $?`])],
+  ['healthcheck', n1(['cd /root/monitor && ./checa-todos.sh; ./healthcheck.sh 127.0.0.1 8080', 'chmod +x healthcheck.sh',
+    `cat > healthcheck.sh <<'FIM'\n#!/bin/bash\nif [ $# -ne 2 ]; then echo "uso: $0 HOST PORTA" >&2; exit 2; fi\nif timeout 2 bash -c "echo > /dev/tcp/$1/$2" 2>/dev/null; then\n  echo "ok $1:$2"; exit 0\nfi\necho "falha $1:$2"; exit 1\nFIM`,
+    './checa-todos.sh > status.txt; cat status.txt; cd'])],
+  ['prova', n1(['cat /run/loja.status; cd /srv/loja && ln -sfn releases/2026-12-05 current; cd', 'du -sh /srv/*; find /srv -size +20M',
+    ': > /srv/app/logs/debug.log',
+    `sed -i "s/^curl=.*/curl=$(dpkg-query -W -f='\${Version}' curl)/; s/^pedidos_ip=.*/pedidos_ip=$(${LOG2} | grep -c '^10\\.0\\.4\\.9 ')/" plantao/respostas.txt`,
+    `cat > plantao/conta-erros.sh <<'FIM'\n#!/bin/bash\n[ $# -eq 1 ] && [ -f "$1" ] || { echo "uso: $0 LOG" >&2; exit 2; }\nn=$(grep -c ' 500 ' "$1")\necho "$n"\n[ "$n" -eq 0 ]\nFIM`,
+    'tar -czf plantao/config-loja.tar.gz -C /etc loja'])],
+];
+const PASSOS = TRILHA === 'OTP-1' ? OTP : TRILHA === 'LEP-1' ? LEP : LPP;
 
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 950 } });
@@ -117,8 +155,17 @@ const PASSOS = TRILHA === 'OTP-1' ? OTP : LPP;
       if (await concluiu()) break;
       await ok();
       await p.click(`.xp-tab:has-text("${no}")`).catch(() => {}); await sleep(300);
+      const passo = async () => ((await p.locator('.xp-taskpane').innerText().catch(() => '')).match(/Passos \((\d+)\//) || [])[1];
+      const antes = await passo();
       await p.click(`.xp-term[data-node="${no}"]`); await p.keyboard.type(c + '\n', { delay: 4 });
       await sleep(c.includes('tar xzf') ? 9000 : 3000);
+      // aula em par: só conta o comando do passo atual, então espera o passo andar
+      const espera = async () => { for (let k = 0; k < 15 && (await passo()) === antes && !(await concluiu()); k++) await sleep(1000); };
+      if (papel === 'aula' && antes !== undefined) {
+        await espera();
+        // caiu antes do passo começar (o Marcão ainda falava): digita de novo
+        if ((await passo()) === antes && !(await concluiu())) { await p.keyboard.type(c + '\n', { delay: 4 }); await sleep(3000); await espera(); }
+      }
       const bal = await p.locator('.bd-bubble .bd-text').innerText().catch(() => '');
       if (bal && falas.at(-1) !== bal) falas.push(`[${papel}] ${c.slice(0, 40)} → ${bal.replace(/\s+/g, ' ').slice(0, 150)}`);
     }

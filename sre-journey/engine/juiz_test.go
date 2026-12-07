@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -43,5 +45,48 @@ func TestQuaseDizOQueFalta(t *testing.T) {
 	o.Check.Executavel = true
 	if got := quaseTexto(o); !strings.Contains(got, "ls -l") {
 		t.Errorf("executável: %s", got)
+	}
+}
+
+func TestValorDaChave(t *testing.T) {
+	ficha := "# ficha\ndistro = Ubuntu\nkernel=  6.8.0-45-generic  \nlts: \"sim\"\nkernel=7.2.9\n"
+	for chave, quer := range map[string]string{"distro": "Ubuntu", "KERNEL": "7.2.9", "lts": "sim"} {
+		if v, ok := valorDaChave(ficha, chave); !ok || v != quer {
+			t.Errorf("%s: %q, %v (queria %q)", chave, v, ok, quer)
+		}
+	}
+	if _, ok := valorDaChave(ficha, "versao"); ok {
+		t.Error("versao não existe")
+	}
+}
+
+// Nas aulas em par das certificações, o comando da dica fecha o passo: quem
+// travou e seguiu a dica não pode continuar travado.
+func TestDicaDaAulaFechaOPasso(t *testing.T) {
+	ls, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	crase := regexp.MustCompile("`([^`]+)`")
+	for _, l := range ls {
+		if !l.emPar() || l.Certificacao == "" {
+			continue
+		}
+		for _, o := range l.Objetivos {
+			if o.Check.Tipo != "historico" {
+				continue
+			}
+			var cmds []string
+			for _, m := range crase.FindAllStringSubmatch(o.Dica, -1) {
+				cmds = append(cmds, m[1])
+			}
+			if len(cmds) == 0 {
+				t.Errorf("%s/%s: a dica não tem comando entre crases", l.ID, o.ID)
+				continue
+			}
+			if !historicoConfere(strings.Join(cmds, "\n"), o.Check.Regex) {
+				t.Errorf("%s/%s: a dica %q não fecha a regex %q", l.ID, o.ID, cmds, o.Check.Regex)
+			}
+		}
 	}
 }

@@ -195,7 +195,9 @@ type LevelNode struct {
 	IP    string  `yaml:"ip" json:"ip"`
 	MemMB int     `yaml:"memoria_mb" json:"memoriaMB"`
 	CPUs  float64 `yaml:"cpus" json:"cpus"`
-	// tipo: k3s faz desta máquina um nó Kubernetes de verdade (ver kube.go)
+	// tipo: k3s faz desta máquina um nó Kubernetes de verdade (ver kube.go);
+	// systemd sobe a máquina com o systemd como processo 1 (systemctl e
+	// journalctl de verdade, ver systemd.go)
 	Tipo string `yaml:"tipo" json:"tipo,omitempty"`
 }
 
@@ -274,6 +276,11 @@ type Check struct {
 	// comando: mkdir -p ou mkdir, chmod +x ou chmod 755, tanto faz)
 	Dir        bool `yaml:"dir"`
 	Executavel bool `yaml:"executavel"`
+	// arquivo: a linha "chave=valor" do arquivo tem que valer o mesmo que a
+	// saída do comando na máquina (o kernel muda de computador para
+	// computador; a resposta certa é a da máquina, não uma regex fixa)
+	Chave   string `yaml:"chave"`
+	Comando string `yaml:"comando"`
 }
 
 // conteudoConfere: tem o que precisa (regex) e não tem o que não pode (sem).
@@ -370,8 +377,8 @@ func (l *Level) validate() error {
 	for _, n := range l.Nos {
 		names[n.Nome] = true
 		temK3s = temK3s || n.k3s()
-		if n.Tipo != "" && !n.k3s() {
-			return fmt.Errorf("nó %s: tipo %q desconhecido (só k3s)", n.Nome, n.Tipo)
+		if n.Tipo != "" && !n.k3s() && !n.systemd() {
+			return fmt.Errorf("nó %s: tipo %q desconhecido (k3s ou systemd)", n.Nome, n.Tipo)
 		}
 	}
 	for _, o := range l.Objetivos {
@@ -383,6 +390,13 @@ func (l *Level) validate() error {
 			}
 			if _, err := regexp.Compile(c.Sem); err != nil {
 				return fmt.Errorf("objetivo %s: sem: %w", o.ID, err)
+			}
+		case "comando":
+			if strings.TrimSpace(c.Comando) == "" {
+				return fmt.Errorf("objetivo %s: comando precisa do campo comando", o.ID)
+			}
+			if _, err := regexp.Compile(c.Regex); err != nil {
+				return fmt.Errorf("objetivo %s: regex: %w", o.ID, err)
 			}
 		case "porta", "navegador", "pasta":
 		case "processo":
@@ -436,6 +450,11 @@ func (l *Level) validate() error {
 	for i, a := range l.Mentor.Armadilhas {
 		if (a.Cmd == "" && a.Saida == "") || len(a.Fala) == 0 {
 			return fmt.Errorf("armadilha %d: precisa de cmd ou saida, e de fala", i+1)
+		}
+		// cmd e saida são gatilhos independentes (qualquer um dispara): juntos
+		// parecem um "e" e viram um "ou", o Marcão fala na hora errada
+		if a.Cmd != "" && a.Saida != "" {
+			return fmt.Errorf("armadilha %d: use cmd OU saida (cada um dispara sozinho)", i+1)
 		}
 		for _, r := range []string{a.Cmd, a.Saida} {
 			if _, err := regexp.Compile(r); err != nil {
@@ -675,6 +694,11 @@ func destravasNa(levels []*Level, progress map[string]int, cargo int, tudo bool,
 	prevTut := true
 	prevProj := map[string]bool{}
 	prevCert := map[string]bool{}
+	for _, c := range certificacoes { // a primeira fase de quem requer outra certificação
+		if c.Requer != "" {
+			prevCert[c.ID] = certRequerOk(&c, progress)
+		}
+	}
 	for i, l := range levels {
 		feita := progress[l.ID] > 0
 		if l.Certificacao != "" { // fora do tycoon: só o tutorial e a fase anterior da trilha
@@ -865,6 +889,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 				}
 			}
 		} else {
+			spec.Systemd = ln.systemd()
 			spec.Binds = []string{cacheVolume + ":" + cacheDir}
 			if g.kube != nil {
 				spec.Binds = append(spec.Binds, kubeVolume+":"+kubeBinDir+":ro")
@@ -873,6 +898,11 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 		id, err := g.docker.CreateNode(c, spec)
 		if err != nil {
 			return fmt.Errorf("subindo %s: %w", ln.Nome, err)
+		}
+		if spec.Systemd {
+			if err := g.esperarSystemd(c, id); err != nil {
+				return fmt.Errorf("subindo %s: %w", ln.Nome, err)
+			}
 		}
 		n := &node{spec: spec, id: id, st: NodeState{Name: ln.Nome, IP: ln.IP, MemMax: ln.mem()}}
 		for p, content := range g.arquivosDo(l, ln.Nome) {
@@ -1147,6 +1177,9 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 	case "pasta":
 		n := g.node(c.No)
 		return n != nil && g.checarPasta(cctx, n, c.Caminho)
+	case "comando":
+		n := g.node(c.No)
+		return n != nil && g.checarComando(cctx, n, c)
 	case "arquivo":
 		n := g.node(c.No)
 		if n == nil {
@@ -1181,6 +1214,9 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 			if c.Regex == "" {
 				return true
 			}
+		}
+		if c.Chave != "" {
+			return g.checarChave(cctx, n, p, c)
 		}
 		ler := []string{"cat", p}
 		if c.Ultimas > 0 {

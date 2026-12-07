@@ -123,6 +123,8 @@ type NodeSpec struct {
 	Binds      []string // volumes nomeados, "nome:/caminho"
 	// arquivos gravados entre criar e iniciar (caminho absoluto → conteúdo)
 	Antes map[string]string
+	// systemd como processo 1 (ver systemd.go)
+	Systemd bool
 	// rótulos no lugar dos de sempre (a sandbox não pode ter o "sre-journey":
 	// o começo de cada fase remove tudo o que tem esse rótulo)
 	Labels map[string]string
@@ -148,6 +150,12 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	if s.Privileged {
 		host["Tmpfs"] = map[string]string{"/run": "", "/var/run": ""}
 	}
+	env := []string{"TERM=xterm-256color", "LANG=C.UTF-8"}
+	if s.Systemd {
+		systemdNoHost(host)
+		env = append(env, "container=docker")
+		s.Cmd = systemdCmd
+	}
 	labels := s.Labels
 	if labels == nil {
 		labels = map[string]string{"sre-journey": "1", "sre-journey.node": s.Name}
@@ -156,7 +164,7 @@ func (d *Docker) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 		"Image":      s.Image,
 		"Hostname":   s.Name,
 		"Labels":     labels,
-		"Env":        []string{"TERM=xterm-256color", "LANG=C.UTF-8"},
+		"Env":        env,
 		"HostConfig": host,
 	}
 	// sem IP: a rede padrão do Docker (bridge), que não aceita IP nem apelido
@@ -199,7 +207,7 @@ func (d *Docker) RunOnce(ctx context.Context, s NodeSpec) (string, int, error) {
 	if err := d.do(ctx, "POST", "/containers/create?"+url.Values{"name": {"sj-" + s.Name}}.Encode(), body, &out); err != nil {
 		return "", -1, err
 	}
-	defer d.do(context.Background(), "DELETE", "/containers/"+out.Id+"?force=1", nil, nil)
+	defer d.do(context.Background(), "DELETE", "/containers/"+out.Id+"?force=1&v=1", nil, nil)
 	if err := d.do(ctx, "POST", "/containers/"+out.Id+"/start", nil, nil); err != nil {
 		return "", -1, err
 	}
@@ -217,6 +225,9 @@ func (d *Docker) RunOnce(ctx context.Context, s NodeSpec) (string, int, error) {
 	return strings.TrimSpace(logs.String()), w.StatusCode, nil
 }
 
+// Remover com v=1 leva junto os volumes anônimos do container (o k3s declara
+// quatro, com as imagens importadas dentro). Sem isso, cada fase de cluster
+// deixava ~200 MB órfãos no disco. Volumes com nome (o cache) ficam.
 func (d *Docker) RemoveLabeled(ctx context.Context) error {
 	f, _ := json.Marshal(map[string][]string{"label": {"sre-journey"}})
 	var list []struct{ Id string }
@@ -224,7 +235,7 @@ func (d *Docker) RemoveLabeled(ctx context.Context) error {
 		return err
 	}
 	for _, c := range list {
-		if err := d.do(ctx, "DELETE", "/containers/"+c.Id+"?force=1", nil, nil); err != nil && !isStatus(err, 404) {
+		if err := d.do(ctx, "DELETE", "/containers/"+c.Id+"?force=1&v=1", nil, nil); err != nil && !isStatus(err, 404) {
 			return err
 		}
 	}
@@ -255,7 +266,7 @@ func (d *Docker) IPDe(ctx context.Context, id string) string {
 
 // RemoveNamed remove o container sj-<nome>, se existir.
 func (d *Docker) RemoveNamed(ctx context.Context, name string) error {
-	err := d.do(ctx, "DELETE", "/containers/sj-"+name+"?force=1", nil, nil)
+	err := d.do(ctx, "DELETE", "/containers/sj-"+name+"?force=1&v=1", nil, nil)
 	if isStatus(err, 404) {
 		return nil
 	}

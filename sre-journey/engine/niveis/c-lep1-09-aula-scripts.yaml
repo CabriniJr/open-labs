@@ -1,0 +1,246 @@
+id: lep1-09-aula-scripts
+ato: 90
+ato_titulo: 'Certificação LEP-1'
+ordem: 9
+modo: par
+certificacao: lep-1
+pedido:
+  de: Marcão
+  texto: 'Módulo 5, o último da LEP-1. Tudo que você digitou até aqui pode virar um arquivo que roda sozinho, às 2h, sem você. Hoje é script: a primeira linha, os argumentos, o código de saída, o if e o for. O código de saída é o que importa: é por ele que o monitoramento sabe se deu certo.'
+titulo: 'Scripts: o terminal que trabalha sozinho (aula)'
+briefing: >
+  Aula em par da LEP-1, módulo 5. Escrever um script com o nano, dar
+  permissão de execução e rodar; usar argumentos; ler o código de saída de um
+  comando; fazer o script avisar e sair com erro quando chamado errado;
+  repetir com for e decidir com if e test.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'mkdir -p /root/scripts'
+objetivos:
+  - id: shebang
+    texto: Escreva scripts/ola.sh, com o shebang e um echo
+    fala: 'Abre `nano scripts/ola.sh`. A primeira linha é o shebang, `#!/bin/bash`: diz quem vai ler o resto. Na segunda, `echo "olá, mundo"`. Salva com Ctrl+O, Enter, e sai com Ctrl+X.'
+    dica: 'No nano: linha 1 `#!/bin/bash`, linha 2 `echo "olá, mundo"`. Ou: `printf ''#!/bin/bash\necho "olá, mundo"\n'' > scripts/ola.sh`'
+    check: { tipo: arquivo, no: node-1, caminho: scripts/ola.sh, regex: '^#!\s*/\S*(sh|env\s+\S*sh)\b' }
+  - id: permissao
+    texto: Dê ao ola.sh a permissão de rodar
+    fala: 'Tenta rodar: `./scripts/ola.sh`. Vai dar Permission denied: arquivo novo não nasce executável. O `chmod +x` liga a permissão.'
+    dica: '`chmod +x scripts/ola.sh`'
+    check: { tipo: arquivo, no: node-1, caminho: scripts/ola.sh, executavel: true, depois: shebang }
+  - id: roda
+    texto: Rode o ola.sh pelo caminho
+    fala: 'Agora roda. O `./` quer dizer "o daqui": o shell só procura comandos nas pastas do PATH, e a pasta atual não está lá. Por isso é `./scripts/ola.sh`, e não só `ola.sh`.'
+    dica: '`./scripts/ola.sh`'
+    check: { tipo: historico, no: node-1, regex: '^\s*\S*/ola\.sh(\s|$)|^\s*(ba)?sh\s+\S*ola\.sh', depois: permissao }
+  - id: argumento
+    texto: Faça o ola.sh cumprimentar o nome recebido
+    fala: 'Script fixo serve pouco. O que vem depois do nome do script chega como `$1`, `$2`… Troca o `mundo` por `$1` e roda `./scripts/ola.sh Ana`.'
+    dica: 'No nano, a linha 2 vira `echo "olá, $1"`. Depois: `./scripts/ola.sh Ana`'
+    check: { tipo: comando, no: node-1, comando: 'bash /root/scripts/ola.sh Ana 2>&1 | grep -q Ana && ! bash /root/scripts/ola.sh Bia 2>&1 | grep -q Ana', depois: shebang }
+  - id: status
+    texto: Veja o código de saída de um comando que falha e de um que dá certo
+    fala: 'Todo comando termina com um número, o código de saída: 0 é "deu certo", qualquer outro é "deu errado". O `$?` guarda o do último comando. Roda um `ls` que falha e olha o `echo $?`.'
+    dica: '`ls /naoexiste; echo $?` e depois `ls /etc/hostname; echo $?`'
+    check: { tipo: historico, no: node-1, regex: 'echo\s+"?\$\?' }
+  - id: uso
+    texto: Sem nome, o ola.sh avisa como usar e sai com o código 2
+    fala: 'Script chamado errado tem que reclamar e sair com erro, não seguir em frente. Coloca no começo (depois do shebang) o bloco da figura: se `$#` (quantos argumentos) for 0, mostra o uso no stderr e `exit 2`.'
+    dica: 'Depois do shebang: `if [ $# -eq 0 ]; then echo "uso: $0 NOME" >&2; exit 2; fi`. Teste com `./scripts/ola.sh; echo $?`'
+    check: { tipo: comando, no: node-1, comando: 'bash /root/scripts/ola.sh < /dev/null > /dev/null 2>&1; [ $? = 2 ]', depois: argumento }
+  - id: todos
+    texto: O ola.sh cumprimenta todos os nomes, um por linha
+    fala: 'E se vierem vários nomes? O `"$@"` é a lista de todos os argumentos, cada um inteiro (com aspas!). Um `for` passa por eles. Troca o echo pelo laço da figura e roda com `Ana "Bia Souza"`.'
+    dica: 'O echo vira: `for nome in "$@"; do echo "olá, $nome"; done`. Teste: `./scripts/ola.sh Ana "Bia Souza"`'
+    check: { tipo: comando, no: node-1, comando: 'out=$(bash /root/scripts/ola.sh Ana "Bia Souza" 2>&1); echo "$out" | grep -q Ana && echo "$out" | grep -qx ".*Bia Souza"', depois: uso }
+  - id: existe
+    texto: 'Escreva scripts/existe.sh: sai com 0 se o arquivo existe e com 1 se não'
+    fala: 'Último. Um script que responde só com o código: `existe.sh ARQUIVO`. O `[ -f "$1" ]` testa se o arquivo existe, e com if você escolhe o `exit 0` ou o `exit 1`. Não esquece o shebang.'
+    dica: 'Conteúdo: `#!/bin/bash` e `if [ -f "$1" ]; then exit 0; else exit 1; fi`. Teste: `bash scripts/existe.sh /etc/hostname; echo $?`'
+    check: { tipo: comando, no: node-1, comando: 'bash /root/scripts/existe.sh /etc/hostname > /dev/null 2>&1 && ! bash /root/scripts/existe.sh /naoexiste > /dev/null 2>&1' }
+dicas: []
+tempo_max: 0
+conclusao: >
+  Shebang, chmod +x e ./; argumentos em $1 e "$@"; o código de saída no $?,
+  zero para certo e o resto para errado; if com test e for. Script bom
+  reclama quando é chamado errado e sai com o código certo, porque quem lê
+  é outro programa. No desafio, o healthcheck que o monitoramento confia.
+desbloqueia: 'Desafio: O healthcheck que sempre diz ok'
+mentor:
+  intro:
+    - 'Módulo 5, o último antes da prova da LEP-1. Aula, sem relógio.'
+    - 'Vai ser no nano: escrever, salvar, rodar, olhar, voltar no nano. Esse vaivém é o trabalho de verdade.'
+  objetivos:
+    shebang: 'A primeira linha manda: com `#!/bin/bash`, quem lê o arquivo é o bash, não importa de onde você chame.'
+    permissao: 'O x no `ls -l` (rwx). Sem ele, o kernel nem tenta rodar: é o Permission denied, código 126.'
+    roda: 'Rodou. `bash scripts/ola.sh` também funciona sem o x, porque aí quem roda é o bash, lendo o arquivo.'
+    argumento: 'O `$1` é o primeiro argumento. O `$0` é o próprio script e o `$#` diz quantos vieram.'
+    status: 'O 2 do ls é "não achei". Cada programa tem os seus números, mas zero é sempre sucesso.'
+    uso: 'Reclamou no stderr e saiu com 2. Quem chamou (um cron, outro script) sabe que deu errado.'
+    todos: 'Com aspas no `"$@"`, o "Bia Souza" chegou inteiro. Sem aspas, virava dois nomes: lembra do backup?'
+    existe: 'Um script que fala só pelo código. É assim que os scripts conversam entre si: `if ./existe.sh x; then ...`.'
+  perguntas:
+    - pergunta: 'Por que ./ e não só o nome?'
+      resposta:
+        - 'O shell procura comandos só nas pastas do PATH (`echo $PATH`). A pasta atual não está lá, de propósito: senão um arquivo chamado `ls` largado numa pasta seria rodado no lugar do ls de verdade.'
+        - 'Script que você quer usar de qualquer lugar vai para uma pasta do PATH, como `/usr/local/bin`.'
+    - pergunta: 'O que é o >&2?'
+      resposta:
+        - 'Manda o echo para o canal 2, o stderr. Mensagem de erro vai para o stderr, para não se misturar com o resultado que alguém pode estar redirecionando para um arquivo.'
+    - pergunta: 'Qual a diferença entre [ ] e test?'
+      resposta:
+        - 'Nenhuma: `[ -f x ]` é o comando `test -f x` com outra cara (e o `]` no fim). Por isso os espaços dentro dos colchetes são obrigatórios.'
+        - 'Os testes mais usados: `-f` arquivo, `-d` pasta, `-z` texto vazio, `=` texto igual, `-eq -ne -gt -lt` números.'
+  armadilhas:
+    - saida: "cannot access '/naoexiste'"
+      boa: true
+      fala: ['Esse erro era de propósito: agora olha o número que o `echo $?` mostrou. Diferente de zero é "deu errado".']
+    - saida: 'Permission denied'
+      boa: true
+      fala: ['Arquivo novo não nasce executável. `chmod +x scripts/ola.sh` e tenta de novo.']
+    - saida: 'ola\.sh: command not found'
+      fala: ['O shell não procura na pasta atual. Com o caminho: `./scripts/ola.sh`.']
+    - saida: '\[: missing .\]|\[.*: command not found'
+      fala: ['Os colchetes precisam de espaço por dentro: `[ $# -eq 0 ]`, não `[$# -eq 0]`. O `[` é um comando.']
+    - saida: 'syntax error near unexpected token|unexpected end of file'
+      fala: ['Erro de sintaxe: confere se todo `if` fecha com `fi`, todo `for` tem `do` e `done`, e o `;` antes do `then`.']
+manual:
+  - titulo: 'Um script é uma lista de comandos'
+    figura: script-anatomia
+    legenda: 'Shebang na primeira linha, argumentos em $1 e "$@", erro no stderr e o código de saída que diz se deu certo.'
+    links:
+      - titulo: 'Manual do bash: Shell Scripts'
+        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Scripts.html
+    anotar:
+      - '`#!/bin/bash` na 1ª linha: quem lê o resto'
+      - '`chmod +x arq` e `./arq` (o ./ porque a pasta atual não está no PATH)'
+      - '`bash arq` roda mesmo sem o x'
+      - '`#` comentário: o shell ignora até o fim da linha'
+    texto: |
+      Script é um arquivo de texto com os mesmos comandos que você digitaria, um por linha. Três detalhes fazem ele rodar como programa:
+
+      - **O shebang.** A primeira linha, `#!/bin/bash`, diz ao kernel qual programa deve ler o resto. Sem ela, quem decide é o shell que chamou.
+      - **A permissão de execução.** Arquivo novo não nasce executável: `chmod +x script.sh`. Sem o x, `./script.sh` dá Permission denied (mas `bash script.sh` funciona, porque aí quem roda é o bash, lendo o arquivo).
+      - **O caminho.** O shell procura comandos só nas pastas do `PATH`, e a pasta atual não está lá. Por isso `./script.sh`. Para usar de qualquer lugar, o script vai para uma pasta do PATH, como `/usr/local/bin`.
+
+      Linha que começa com `#` (fora o shebang) é comentário. Use: daqui a seis meses, o "você" que vai ler o script é outra pessoa.
+    snippets:
+      - cmd: './scripts/ola.sh; echo "rc=$?"'
+        no: node-1
+        saida: |
+          bash: ./scripts/ola.sh: Permission denied
+          rc=126
+        nota: 'sem o x, o kernel recusa (código 126)'
+      - cmd: 'chmod +x scripts/ola.sh; ls -l scripts/ola.sh; ./scripts/ola.sh'
+        no: node-1
+        saida: |
+          -rwxr-xr-x. 1 root root 31 Dec  6 12:54 scripts/ola.sh
+          olá, mundo
+        nota: 'o x apareceu (rwx) e o script rodou'
+  - titulo: 'Argumentos e código de saída'
+    anotar:
+      - '`$1 $2` os argumentos · `$#` quantos · `"$@"` todos · `$0` o script'
+      - '`echo $?`: o código do último comando (0 = certo)'
+      - '`exit N`: o script termina com o código N'
+      - '`cmd1 && cmd2` só se deu certo · `cmd1 || cmd2` só se deu errado'
+    texto: |
+      O que vem depois do nome do script chega em variáveis especiais: `$1`, `$2`… um por argumento; `$#` quantos vieram; `"$@"` todos, cada um inteiro; `$0` o próprio script.
+
+      Todo comando termina com um **código de saída**: `0` é sucesso, qualquer outro número é falha (cada programa escolhe os seus: o ls usa 2 para "não achei", o grep usa 1 para "não casou"). O `$?` guarda o código do último comando, e o `exit N` faz o script terminar com o código N. Sem exit, o script sai com o código do último comando que rodou.
+
+      Esse número é como os programas conversam. `cmd1 && cmd2` só roda o segundo se o primeiro deu certo; `cmd1 || cmd2`, só se deu errado. O cron, o systemd, o Kubernetes e o monitoramento olham o código, não o texto.
+    destaques:
+      - linha: 'mkdir /srv/backup && cp -a /srv/dados /srv/backup || echo "backup falhou" >&2'
+        partes:
+          - { trecho: '&&', nota: 'só copia se o mkdir deu certo (código 0)' }
+          - { trecho: '||', nota: 'se algo falhou, avisa' }
+          - { trecho: '>&2', nota: 'o aviso vai para o stderr' }
+    snippets:
+      - cmd: 'bash /tmp/v.sh loja 8080'
+        no: node-1
+        saida: |
+          nome do script: /tmp/v.sh
+          primeiro: loja  segundo: 8080
+          quantos: 2
+          todos: loja 8080
+        nota: 'um script que só mostra o que recebeu'
+      - cmd: 'ls /naoexiste; echo $?; ls /etc/hostname; echo $?'
+        no: node-1
+        saida: |
+          ls: cannot access '/naoexiste': No such file or directory
+          2
+          /etc/hostname
+          0
+        nota: '2 é a falha do ls, 0 é sucesso'
+      - cmd: 'grep -q root /etc/passwd; echo $?; grep -q naotem /etc/passwd; echo $?'
+        no: node-1
+        saida: |
+          0
+          1
+        nota: 'o grep -q não mostra nada: responde só pelo código'
+  - titulo: 'Decidir e repetir: if, test e for'
+    links:
+      - titulo: 'Manual do bash: Conditional Constructs'
+        url: https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html
+    anotar:
+      - '`if cmd; then …; else …; fi`: decide pelo código do cmd'
+      - '`[ -f arq ]` `[ -d pasta ]` `[ -z "$x" ]` `[ "$a" = "$b" ]` `[ $n -gt 5 ]`'
+      - '`for x in "$@"; do …; done` · `for f in /pasta/*; do …; done`'
+      - 'espaço dentro dos colchetes é obrigatório: o `[` é um comando'
+    texto: |
+      O `if` do shell não testa "verdadeiro ou falso": ele roda um comando e olha o **código de saída**. Zero, entra no `then`; outro, no `else`. Qualquer comando serve: `if grep -q erro log; then ...`.
+
+      Para comparar, o comando `test`, quase sempre escrito como `[ ... ]` (o `[` é um comando de verdade, por isso os espaços em volta são obrigatórios):
+
+      - arquivos: `-f` existe e é arquivo, `-d` é pasta, `-x` é executável;
+      - texto: `-z` vazio, `=` igual, `!=` diferente (sempre com aspas: `[ "$x" = "sim" ]`);
+      - números: `-eq` igual, `-ne` diferente, `-gt` maior, `-lt` menor.
+
+      O `for` repete para cada item de uma lista: os argumentos (`"$@"`), os arquivos de um curinga (`/srv/relatorios/*`) ou a saída de um comando (com o cuidado com espaços do módulo 2).
+    snippets:
+      - cmd: '[ -f /etc/hostname ]; echo $?; [ -d /etc/hostname ]; echo $?; [ 3 -gt 5 ]; echo $?'
+        no: node-1
+        saida: |
+          0
+          1
+          1
+        nota: 'o test também só responde pelo código'
+      - cmd: './scripts/ola.sh Ana "Bia Souza"; ./scripts/ola.sh; echo "rc=$?"'
+        no: node-1
+        saida: |
+          olá, Ana
+          olá, Bia Souza
+          uso: ./scripts/ola.sh NOME...
+          rc=2
+        nota: 'o ola.sh da figura: um giro por nome, e reclama quando vem vazio'
+  - titulo: Em produção
+    anotar:
+      - '`set -euo pipefail`: o script para no primeiro erro'
+      - '`bash -n script.sh` confere a sintaxe sem rodar'
+      - 'script que monitoramento usa: código certo e timeout sempre'
+    texto: |
+      Script que roda sozinho (no cron, num timer do systemd, num pipeline de deploy) precisa de mais cuidado do que o que você roda olhando:
+
+      - **Parar no primeiro erro.** Por padrão, o bash segue em frente quando um comando falha. Muita empresa começa todo script com `set -euo pipefail`: para no erro (`-e`), em variável não definida (`-u`) e em falha no meio de um pipe (`pipefail`).
+      - **Falar pelo código.** O backup do módulo 2 dizia "2 arquivo(s)" e saía com 0: o monitoramento achou que estava tudo bem. Falhou, `exit 1`.
+      - **Nunca esperar para sempre.** Todo comando que fala com a rede leva um limite de tempo (`timeout 2 ...`, `curl --max-time 2`, `nc -w 2`). Um host que não responde pode segurar o script por minutos.
+
+      E antes de colocar no ar: `bash -n script.sh` confere a sintaxe sem rodar nada, e o `shellcheck` (um programa à parte) aponta as armadilhas clássicas, como variável sem aspas.
+    demo:
+      - cmd: 'printf ''if [ 1 ]; then\n  echo oi\n'' > /tmp/quebrado.sh; bash -n /tmp/quebrado.sh; echo "rc=$?"'
+        no: node-1
+        saida: |
+          /tmp/quebrado.sh: line 3: syntax error: unexpected end of file
+          rc=2
+        nota: 'o if sem fi pego antes de rodar'
+cola:
+  - { cmd: '#!/bin/bash', faz: '1ª linha: quem lê o script' }
+  - { cmd: 'chmod +x s.sh ; ./s.sh', faz: 'dar permissão e rodar' }
+  - { cmd: '$1 $2 · $# · "$@" · $0', faz: 'argumentos, quantos, todos, o script' }
+  - { cmd: 'echo $? ; exit 1', faz: 'ler e definir o código de saída' }
+  - { cmd: 'if [ -f "$1" ]; then …; else …; fi', faz: 'decidir' }
+  - { cmd: 'for x in "$@"; do …; done', faz: 'repetir' }
+  - { cmd: 'echo "erro" >&2', faz: 'mensagem no stderr' }
+  - { cmd: 'a && b ; a || b', faz: 'só se deu certo / só se deu errado' }
+  - { cmd: 'bash -n s.sh', faz: 'conferir a sintaxe sem rodar' }
