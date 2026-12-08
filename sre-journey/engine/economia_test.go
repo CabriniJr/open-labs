@@ -159,9 +159,9 @@ func TestEntrevista(t *testing.T) {
 	e := NovaEco()
 	rng := rand.New(rand.NewSource(3))
 	if _, err := e.ComecaEntrevista("externa", 0, banco, rng); err == nil {
-		t.Fatal("sem estrelas não devia ter entrevista")
+		t.Fatal("sem XP não devia ter entrevista")
 	}
-	en, err := e.ComecaEntrevista("externa", 2, banco, rng)
+	en, err := e.ComecaEntrevista("externa", 1200, banco, rng)
 	if err != nil || len(en.Perguntas) != perguntasPorEntrevista || en.Para != 1 {
 		t.Fatalf("%v %+v", err, en)
 	}
@@ -169,7 +169,7 @@ func TestEntrevista(t *testing.T) {
 	pos := map[int]bool{}
 	for k := 0; k < 20; k++ {
 		x := NovaEco()
-		y, _ := x.ComecaEntrevista("externa", 2, banco, rng)
+		y, _ := x.ComecaEntrevista("externa", 1200, banco, rng)
 		for i, q := range y.Perguntas {
 			pos[y.certas[i]] = true
 			if q.Opcoes[y.certas[i]] == "" {
@@ -193,11 +193,11 @@ func TestEntrevista(t *testing.T) {
 	if r.Passou || e.Cargo != 0 || e.EsperaAte <= e.Dia {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := e.ComecaEntrevista("externa", 2, banco, rng); err == nil {
+	if _, err := e.ComecaEntrevista("externa", 1200, banco, rng); err == nil {
 		t.Fatal("devia esperar o RH ligar")
 	}
 	e.Dia = e.EsperaAte
-	en, _ = e.ComecaEntrevista("externa", 2, banco, rng)
+	en, _ = e.ComecaEntrevista("externa", 1200, banco, rng)
 	r, _ = e.Responder(append([]int{}, en.certas...), rng)
 	if !r.Passou || e.Cargo != 1 || r.Salario != Cargos[1].Salario {
 		t.Fatalf("%+v", r)

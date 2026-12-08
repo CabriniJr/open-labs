@@ -155,3 +155,54 @@ func (s *Server) progresso(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, s.g.Progresso())
 }
+
+// cargoIdx: a posição do cargo pelo nome (-1 se não existe).
+func cargoIdx(nome string) int {
+	for i, c := range Cargos {
+		if c.Nome == nome {
+			return i
+		}
+	}
+	return -1
+}
+
+// capituloDoCargo: o capítulo em que o cargo está (o último que começa num
+// cargo igual ou abaixo dele).
+func capituloDoCargo(cargo int) Capitulo {
+	c := Capitulos[0]
+	for _, cp := range Capitulos {
+		if i := cargoIdx(cp.Cargo); i >= 0 && i <= cargo {
+			c = cp
+		}
+	}
+	return c
+}
+
+// chefaoPendente: com g.mu travado. O capítulo atual (pelo cargo) cujo chefão
+// falta, se o próximo cargo abre um capítulo novo; "" se não trava. Capítulo
+// sem chefão escrito ainda não trava.
+func (g *Game) chefaoPendente() string {
+	if g.eco == nil || g.dominio == nil {
+		return ""
+	}
+	alvo := proximoDe(g.eco.Cargo, g.eco.Trilha)
+	if alvo <= 0 {
+		return ""
+	}
+	novo := false
+	for _, cp := range Capitulos {
+		if cp.Cargo == Cargos[alvo].Nome {
+			novo = true
+		}
+	}
+	if !novo {
+		return ""
+	}
+	atual := capituloDoCargo(g.eco.Cargo)
+	for _, l := range g.levels {
+		if l.Chefao && l.Capitulo == atual.ID && !g.dominio.Chefoes[atual.ID] {
+			return atual.Titulo
+		}
+	}
+	return ""
+}

@@ -18,7 +18,7 @@ func TestTrilhaSoNoSenior(t *testing.T) {
 		t.Fatal("trilha só se escolhe no Sênior")
 	}
 	e.Cargo = Senior
-	if alvo, _ := e.ProximoCargo(99); alvo != -1 && alvo != 0 {
+	if alvo, _ := e.ProximoCargo(99999); alvo != -1 && alvo != 0 {
 		t.Fatalf("sem trilha não há próximo degrau: %d", alvo)
 	}
 	if !e.PrecisaTrilha() || e.EscolherTrilha("astronauta") == nil {
@@ -27,7 +27,7 @@ func TestTrilhaSoNoSenior(t *testing.T) {
 	if err := e.EscolherTrilha(TrilhaEspecialista); err != nil {
 		t.Fatal(err)
 	}
-	if alvo, ok := e.ProximoCargo(99); !ok || Cargos[alvo].Trilha != TrilhaEspecialista {
+	if alvo, ok := e.ProximoCargo(99999); !ok || Cargos[alvo].Trilha != TrilhaEspecialista {
 		t.Fatalf("próximo devia ser Staff: %d", alvo)
 	}
 }
@@ -35,23 +35,23 @@ func TestTrilhaSoNoSenior(t *testing.T) {
 func TestPDIPedeCicloEAvaliacaoBoa(t *testing.T) {
 	banco := carregarBanco()
 	rng := rand.New(rand.NewSource(1))
-	e := empregada(2) // Júnior I; Júnior II pede 6★
-	if ok, _ := e.PodePDI(6); ok {
+	e := empregada(2) // Júnior I; Júnior II pede 3400 XP
+	if ok, _ := e.PodePDI(3400); ok {
 		t.Fatal("PDI no primeiro dia de casa")
 	}
 	e.Dia = 31
-	if ok, porque := e.PodePDI(6); ok || !strings.Contains(porque, "avaliação") {
+	if ok, porque := e.PodePDI(3400); ok || !strings.Contains(porque, "avaliação") {
 		t.Fatalf("sem avaliação: %v %q", ok, porque)
 	}
 	e.Avaliacao = &Avaliacao{Dia: 30, Nota: 60}
-	if ok, porque := e.PodePDI(6); ok || !strings.Contains(porque, "70") {
+	if ok, porque := e.PodePDI(3400); ok || !strings.Contains(porque, "70") {
 		t.Fatalf("nota baixa: %v %q", ok, porque)
 	}
 	e.Avaliacao.Nota = 85
-	if ok, _ := e.PodePDI(5); ok {
-		t.Fatal("estrelas a menos")
+	if ok, _ := e.PodePDI(3399); ok {
+		t.Fatal("XP a menos")
 	}
-	en, err := e.ComecaEntrevista("pdi", 6, banco, rng)
+	en, err := e.ComecaEntrevista("pdi", 3400, banco, rng)
 	if err != nil || len(en.Perguntas) != 3 || en.Precisa != 2 || e.Dia != 31 {
 		t.Fatalf("PDI: 3 perguntas, passa com 2, não custa dia: %v %+v dia %v", err, en, e.Dia)
 	}
@@ -59,7 +59,7 @@ func TestPDIPedeCicloEAvaliacaoBoa(t *testing.T) {
 	if !r.Passou || e.Cargo != 3 || e.Salario != Cargos[3].Salario || e.Empresa != "Cooperativa Digital" {
 		t.Fatalf("%+v cargo %d", r, e.Cargo)
 	}
-	if ok, _ := e.PodePDI(99); ok {
+	if ok, _ := e.PodePDI(99999); ok {
 		t.Fatal("dois PDIs seguidos")
 	}
 }
@@ -70,7 +70,7 @@ func TestEntrevistaForaPodeCustarOEmprego(t *testing.T) {
 	for s := int64(0); s < 200; s++ {
 		rng := rand.New(rand.NewSource(s))
 		e := empregada(2)
-		en, err := e.ComecaEntrevista("externa", 6, banco, rng)
+		en, err := e.ComecaEntrevista("externa", 3400, banco, rng)
 		if err != nil || !en.Risco || en.Empresa == "Cooperativa Digital" {
 			t.Fatalf("%v %+v", err, en)
 		}
@@ -91,7 +91,7 @@ func TestEntrevistaForaPodeCustarOEmprego(t *testing.T) {
 	// passou: troca de empresa com 10% a mais
 	rng := rand.New(rand.NewSource(9))
 	e := empregada(2)
-	en, _ := e.ComecaEntrevista("externa", 6, banco, rng)
+	en, _ := e.ComecaEntrevista("externa", 3400, banco, rng)
 	if r, _ := e.Responder(append([]int{}, en.certas...), rng); !r.Passou || e.Empresa != en.Empresa || e.Salario != Cargos[3].Salario*BonusExterna {
 		t.Fatalf("%+v %v", r, e.Salario)
 	}
@@ -253,5 +253,32 @@ func TestEspecialistaNaoPagaAFatura(t *testing.T) {
 	gastoS, gastoJ := cs-s.Caixa, cj-j.Caixa
 	if gastoJ-gastoS < 250 { // 3 fornadas = 300/dia
 		t.Fatalf("especialista gastou %v, júnior %v", gastoS, gastoJ)
+	}
+}
+
+// A carreira anda por XP; a promoção para um capítulo novo pede o chefão do
+// capítulo atual (quando ele existe).
+func TestCarreiraPorXPEChefao(t *testing.T) {
+	e := NovaEco()
+	e.Cargo = 1 // Estagiário, capítulo ifomi
+	if alvo, ok := e.ProximoCargo(2399); Cargos[alvo].Nome != "Júnior I" || ok {
+		t.Errorf("2399 XP: alvo %s ok %v", Cargos[alvo].Nome, ok)
+	}
+	if _, ok := e.ProximoCargo(2400); !ok {
+		t.Error("2400 XP devia deixar tentar Júnior I")
+	}
+	e.Empresa, e.Dia = "iFomi", 31
+	e.Avaliacao = &Avaliacao{Dia: 30, Nota: 90}
+	e.ChefaoPendente = "iFomi"
+	if pode, porque := e.PodePDI(2400); pode || !strings.Contains(porque, "chefão") {
+		t.Errorf("sem chefão: %v %q", pode, porque)
+	}
+	g := &Game{eco: e, dominio: NovoDominio(), levels: []*Level{{ID: "c", Capitulo: "ifomi", Chefao: true}}}
+	if g.chefaoPendente() != "iFomi" {
+		t.Errorf("pendente: %q", g.chefaoPendente())
+	}
+	g.dominio.Chefoes["ifomi"] = true
+	if g.chefaoPendente() != "" {
+		t.Error("chefão vencido não trava")
 	}
 }

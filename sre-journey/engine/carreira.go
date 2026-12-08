@@ -23,10 +23,10 @@ import (
 )
 
 type Cargo struct {
-	Nome     string  `json:"nome"`
-	Estrelas int     `json:"estrelas"` // para poder tentar
-	Salario  float64 `json:"salario"`  // por mês, de tabela
-	Trilha   string  `json:"trilha,omitempty"`
+	Nome    string  `json:"nome"`
+	XP      int     `json:"xp"`      // para poder tentar (spec 2026-12-08: era estrela)
+	Salario float64 `json:"salario"` // por mês, de tabela
+	Trilha  string  `json:"trilha,omitempty"`
 }
 
 const (
@@ -37,17 +37,17 @@ const (
 
 var Cargos = []Cargo{
 	{"Desempregado", 0, 0, ""},
-	{"Estagiário", 2, 1600, ""},
-	{"Júnior I", 3, 3200, ""},
-	{"Júnior II", 6, 4500, ""},
-	{"Júnior III", 10, 6000, ""},
-	{"Pleno I", 16, 8500, ""},
-	{"Pleno II", 24, 11000, ""},
-	{"Sênior", 34, 15000, ""},
-	{"Staff", 48, 22000, TrilhaEspecialista},
-	{"Principal", 60, 30000, TrilhaEspecialista},
-	{"Coordenador(a)", 48, 20000, TrilhaGestao},
-	{"Gerente de Engenharia", 60, 28000, TrilhaGestao},
+	{"Estagiário", 1200, 1600, ""},
+	{"Júnior I", 2400, 3200, ""},
+	{"Júnior II", 3400, 4500, ""},
+	{"Júnior III", 4400, 6000, ""},
+	{"Pleno I", 5600, 8500, ""},
+	{"Pleno II", 7000, 11000, ""},
+	{"Sênior", 8800, 15000, ""},
+	{"Staff", 11000, 22000, TrilhaEspecialista},
+	{"Principal", 14000, 30000, TrilhaEspecialista},
+	{"Coordenador(a)", 11000, 20000, TrilhaGestao},
+	{"Gerente de Engenharia", 14000, 28000, TrilhaGestao},
 }
 
 // proximoDe: o cargo seguinte. Em Sênior depende da trilha (-1: escolha antes).
@@ -69,13 +69,13 @@ func proximoDe(cargo int, trilha string) int {
 	return 0
 }
 
-// ProximoCargo: o cargo em jogo e se as estrelas deixam tentar.
-func (e *Eco) ProximoCargo(estrelas int) (int, bool) {
+// ProximoCargo: o cargo em jogo e se o XP deixa tentar.
+func (e *Eco) ProximoCargo(xp int) (int, bool) {
 	alvo := proximoDe(e.Cargo, e.Trilha)
 	if alvo <= 0 {
 		return 0, false
 	}
-	return alvo, estrelas >= Cargos[alvo].Estrelas
+	return alvo, xp >= Cargos[alvo].XP
 }
 
 func (e *Eco) PrecisaTrilha() bool { return e.Cargo == Senior && e.Trilha == "" }
@@ -291,8 +291,8 @@ const (
 )
 
 // PodePDI diz se o PDI com o gerente está liberado agora, e se não, por quê.
-func (e *Eco) PodePDI(estrelas int) (bool, string) {
-	alvo, ok := e.ProximoCargo(estrelas)
+func (e *Eco) PodePDI(xp int) (bool, string) {
+	alvo, ok := e.ProximoCargo(xp)
 	switch {
 	case !e.empregado():
 		return false, "PDI é com o seu gerente: precisa estar empregado."
@@ -301,7 +301,9 @@ func (e *Eco) PodePDI(estrelas int) (bool, string) {
 	case alvo == 0:
 		return false, "Topo da carreira. Por enquanto."
 	case !ok:
-		return false, fmt.Sprintf("Para %s precisa de %d★ (você tem %d).", Cargos[alvo].Nome, Cargos[alvo].Estrelas, estrelas)
+		return false, fmt.Sprintf("Para %s precisa de %d XP (você tem %d).", Cargos[alvo].Nome, Cargos[alvo].XP, xp)
+	case e.ChefaoPendente != "":
+		return false, fmt.Sprintf("Falta vencer o chefão do capítulo %s: ele está no app Níveis.", e.ChefaoPendente)
 	case e.Dia-e.UltimaPromocao < DiasPorMes:
 		return false, fmt.Sprintf("PDI é uma vez por ciclo: o próximo é no dia %d.", int(e.UltimaPromocao)+DiasPorMes+1)
 	case e.Avaliacao == nil || float64(e.Avaliacao.Dia) <= e.UltimaPromocao+1:
@@ -315,7 +317,7 @@ func (e *Eco) PodePDI(estrelas int) (bool, string) {
 const perguntasPorEntrevista = 5
 const acertosParaPassar = 4
 
-func (e *Eco) ComecaEntrevista(tipo string, estrelas int, banco []Questao, rng *rand.Rand) (*Entrevista, error) {
+func (e *Eco) ComecaEntrevista(tipo string, xp int, banco []Questao, rng *rand.Rand) (*Entrevista, error) {
 	if e.Fim != nil {
 		return nil, fmt.Errorf("game over: recomece primeiro")
 	}
@@ -325,12 +327,12 @@ func (e *Eco) ComecaEntrevista(tipo string, estrelas int, banco []Questao, rng *
 	if tipo == "" {
 		tipo = "externa"
 	}
-	alvo, ok := e.ProximoCargo(estrelas)
+	alvo, ok := e.ProximoCargo(xp)
 	n, precisa := perguntasPorEntrevista, acertosParaPassar
 	en := &Entrevista{Tipo: tipo}
 	switch tipo {
 	case "pdi":
-		if pode, porque := e.PodePDI(estrelas); !pode {
+		if pode, porque := e.PodePDI(xp); !pode {
 			return nil, fmt.Errorf("%s", porque)
 		}
 		n, precisa = 3, 2
@@ -342,7 +344,9 @@ func (e *Eco) ComecaEntrevista(tipo string, estrelas int, banco []Questao, rng *
 		case alvo == 0:
 			return nil, fmt.Errorf("você já está no topo")
 		case !ok:
-			return nil, fmt.Errorf("para %s precisa de %d★ (você tem %d)", Cargos[alvo].Nome, Cargos[alvo].Estrelas, estrelas)
+			return nil, fmt.Errorf("para %s precisa de %d XP (você tem %d)", Cargos[alvo].Nome, Cargos[alvo].XP, xp)
+		case e.ChefaoPendente != "":
+			return nil, fmt.Errorf("falta vencer o chefão do capítulo %s (app Níveis)", e.ChefaoPendente)
 		case e.EsperaAte > e.Dia:
 			return nil, fmt.Errorf("o RH disse \"a gente te liga\": espere até o dia %d", int(e.EsperaAte)+1)
 		}

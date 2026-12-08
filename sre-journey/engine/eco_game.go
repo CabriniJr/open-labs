@@ -188,6 +188,7 @@ func (g *Game) pagarEntrega(l *Level, estrelas int) Entrega {
 type EcoSnap struct {
 	*Eco
 	Estrelas      int           `json:"estrelas"`
+	XP            int           `json:"xp"`
 	CargoAt       Cargo         `json:"cargoAtual"`
 	Proximo       *Cargo        `json:"proximo,omitempty"`
 	Elegivel      bool          `json:"elegivel"`
@@ -211,13 +212,14 @@ type EcoSnap struct {
 // ecoJSON: chamar com g.mu travado. Serializa já, para o snapshot não
 // correr junto com o relógio.
 func (g *Game) ecoJSON() json.RawMessage {
-	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: g.eco.custoDeVida(), Contas: g.eco.TotalContas(), HorasDia: HorasPorDia, SegHora: SegundosPorHora, Restam: g.eco.HorasRestantes()}
-	if alvo, ok := g.eco.ProximoCargo(s.Estrelas); alvo > 0 {
+	g.eco.ChefaoPendente = g.chefaoPendente()
+	s := EcoSnap{Eco: g.eco, Estrelas: g.estrelas(), XP: g.xp(), CargoAt: Cargos[g.eco.Cargo], Catalogo: Catalogo, Limite: LimiteCheque, Vida: g.eco.custoDeVida(), Contas: g.eco.TotalContas(), HorasDia: HorasPorDia, SegHora: SegundosPorHora, Restam: g.eco.HorasRestantes()}
+	if alvo, ok := g.eco.ProximoCargo(s.XP); alvo > 0 {
 		c := Cargos[alvo]
 		s.Proximo, s.Elegivel = &c, ok && g.eco.EsperaAte <= g.eco.Dia
 	}
 	s.CargoAt.Salario = g.eco.salarioAtual() // o negociado, não o da tabela
-	s.PDI, s.PorquePDI = g.eco.PodePDI(s.Estrelas)
+	s.PDI, s.PorquePDI = g.eco.PodePDI(s.XP)
 	s.PrecisaTrilha, s.Bots, s.Cargos = g.eco.PrecisaTrilha(), g.eco.Bots(), Cargos
 	s.ObsLiberada, s.ObsPreco = g.eco.Capacidades["observabilidade"], ObsPrecoDia
 	if g.eco.empregado() {
@@ -276,7 +278,8 @@ func (s *Server) economia(w http.ResponseWriter, r *http.Request) {
 			err = fmt.Errorf("a vaga de Estagiário pede o tutorial inteiro: termine as fases do tutorial primeiro")
 			break
 		}
-		res, err = g.eco.ComecaEntrevista(body.Tipo, g.estrelas(), g.banco, rng())
+		g.eco.ChefaoPendente = g.chefaoPendente()
+		res, err = g.eco.ComecaEntrevista(body.Tipo, g.xp(), g.banco, rng())
 	case "entrevista/responder":
 		var r ResultadoEntrevista
 		r, err = g.eco.Responder(body.Respostas, rng())
