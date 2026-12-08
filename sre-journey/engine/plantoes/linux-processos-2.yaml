@@ -1,0 +1,19 @@
+id: linux-processos-2
+habilidades: [linux-processos]
+capitulo: garagem
+alerta: '🟠 quem iniciou o {{.nome}}? o auditor quer o processo pai'
+params:
+  nome: [backup, relatorio, indexador]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'cp /bin/sleep /usr/local/bin/{{.nome}}; nohup {{.nome}} 3600 >/dev/null 2>&1 &'
+objetivos:
+  - id: ppid
+    texto: 'Grave em /root/ppid.txt o PID do processo pai do {{.nome}}'
+    check: { tipo: comando, no: node-1, comando: 'test "$(tr -d " \n" < /root/ppid.txt)" = "$(ps -o ppid= -C {{.nome}} | tr -d " ")"' }
+dica: '`ps -o pid,ppid,cmd -C {{.nome}}` mostra o pai na coluna PPID.'
+solucao:
+  node-1:
+    - 'ps -o ppid= -C {{.nome}} | tr -d " " > /root/ppid.txt'

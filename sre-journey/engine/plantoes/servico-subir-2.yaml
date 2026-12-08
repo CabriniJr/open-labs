@@ -1,0 +1,35 @@
+id: servico-subir-2
+habilidades: [servico-subir, linux-ambiente]
+capitulo: garagem
+alerta: '🔴 o serviço oi lê a porta da variável PORTA e precisa ouvir na :{{.porta}}'
+params:
+  porta: { de: 7000, ate: 7999 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 384 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /srv/oi && cd /srv/oi
+      cat > main.go <<'EOF'
+      package main
+
+      import (
+      	"fmt"
+      	"net/http"
+      	"os"
+      )
+
+      func main() {
+      	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "oi") })
+      	http.ListenAndServe(":"+os.Getenv("PORTA"), nil)
+      }
+      EOF
+      go mod init oi >/dev/null 2>&1
+objetivos:
+  - id: sobe
+    texto: 'Suba o serviço de /srv/oi ouvindo na {{.porta}} (ele lê a variável PORTA)'
+    check: { tipo: porta, no: node-1, porta: {{.porta}} }
+dica: '`PORTA=1234 ./oi` passa a variável só para aquele comando.'
+solucao:
+  node-1:
+    - 'cd /srv/oi && go build -o oi . && (PORTA={{.porta}} nohup ./oi >/dev/null 2>&1 &)'

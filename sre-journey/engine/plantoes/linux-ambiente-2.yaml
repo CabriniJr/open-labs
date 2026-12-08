@@ -1,0 +1,23 @@
+id: linux-ambiente-2
+habilidades: [linux-ambiente]
+capitulo: garagem
+alerta: '🟠 sjtool: command not found'
+params:
+  dir: [/opt/ferramenta/bin, /srv/tools/bin]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p {{.dir}}
+      printf '#!/bin/sh\necho ferramenta ok\n' > {{.dir}}/sjtool
+      chmod +x {{.dir}}/sjtool
+objetivos:
+  - id: path
+    texto: 'O sjtool está em {{.dir}}, mas o shell não acha. Ponha a pasta no PATH do /root/.bashrc'
+    check: { tipo: comando, no: node-1, comando: 'bash -ic sjtool 2>/dev/null', regex: 'ferramenta ok' }
+dica: '`export PATH=$PATH:/a/pasta` no ~/.bashrc.'
+solucao:
+  node-1:
+    - |
+      echo 'export PATH=$PATH:{{.dir}}' >> /root/.bashrc

@@ -1,0 +1,20 @@
+id: linux-processos-1
+habilidades: [linux-processos]
+capitulo: garagem
+alerta: '🔴 o processo {{.nome}} travou e está segurando a máquina'
+params:
+  nome: [lento, preso, travado]
+  seg: { de: 600, ate: 900 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'cp /bin/sleep /usr/local/bin/{{.nome}}; nohup {{.nome}} {{.seg}} >/dev/null 2>&1 &'
+objetivos:
+  - id: mata
+    texto: 'Mate o processo {{.nome}}'
+    check: { tipo: processo, no: node-1, regex: '^{{.nome}} ', ausente: true }
+dica: '`ps aux | grep {{.nome}}` acha o PID; `kill PID` termina.'
+solucao:
+  node-1:
+    - 'pkill -x {{.nome}}'

@@ -1,0 +1,23 @@
+id: linux-texto-1
+habilidades: [linux-texto]
+capitulo: garagem
+alerta: '🔴 clientes reclamam de erro {{.codigo}} nos pedidos'
+params:
+  codigo: ['500', '502', '503']
+  n: { de: 3, ate: 9 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /var/log/app
+      for i in $(seq 1 40); do echo "GET /ok 200" >> /var/log/app/acesso.log; done
+      for i in $(seq 1 {{.n}}); do echo "GET /pedido {{.codigo}}" >> /var/log/app/acesso.log; done
+objetivos:
+  - id: conta
+    texto: 'Quantas linhas com {{.codigo}} tem em /var/log/app/acesso.log? Grave o número em /root/erros.txt'
+    check: { tipo: arquivo, no: node-1, caminho: /root/erros.txt, regex: '^\s*{{.n}}\s*$' }
+dica: '`grep -c` conta as linhas que batem.'
+solucao:
+  node-1:
+    - 'grep -c " {{.codigo}}$" /var/log/app/acesso.log > /root/erros.txt'

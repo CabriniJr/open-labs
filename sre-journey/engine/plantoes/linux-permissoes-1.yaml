@@ -1,0 +1,19 @@
+id: linux-permissoes-1
+habilidades: [linux-permissoes]
+capitulo: garagem
+alerta: '🔴 auditoria: /srv/app/{{.arq}} está legível por qualquer usuário'
+params:
+  arq: [segredo.env, chave.pem, token.txt]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'mkdir -p /srv/app; echo SENHA=123 > /srv/app/{{.arq}}; chmod 666 /srv/app/{{.arq}}'
+objetivos:
+  - id: modo
+    texto: 'Deixe /srv/app/{{.arq}} só para o dono ler e escrever'
+    check: { tipo: arquivo, no: node-1, caminho: /srv/app/{{.arq}}, modo: '600' }
+dica: 'Em octal: 6 é ler+escrever; 0 é nada.'
+solucao:
+  node-1:
+    - 'chmod 600 /srv/app/{{.arq}}'

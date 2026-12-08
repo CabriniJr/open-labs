@@ -1,0 +1,20 @@
+id: linux-recursos-1
+habilidades: [linux-recursos]
+capitulo: garagem
+alerta: '🔴 disco a 97%: os deploys vão parar'
+params:
+  dir: [/var/cache/app, /srv/tmp, /var/log/velho]
+  mb: { de: 40, ate: 80 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'mkdir -p {{.dir}}; dd if=/dev/zero of={{.dir}}/lixo.bin bs=1M count={{.mb}} status=none'
+objetivos:
+  - id: some
+    texto: 'Ache o arquivo de mais de 30 MB que encheu o disco e apague'
+    check: { tipo: arquivo, no: node-1, caminho: '{{.dir}}/lixo.bin', ausente: true }
+dica: '`du -ah / 2>/dev/null | sort -rh | head` ou `find / -size +30M`.'
+solucao:
+  node-1:
+    - 'rm {{.dir}}/lixo.bin'

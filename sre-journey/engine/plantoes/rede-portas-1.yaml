@@ -18,4 +18,4 @@ objetivos:
 dica: '`ss -ltnp` mostra quem está ouvindo em cada porta, com o PID.'
 solucao:
   node-1:
-    - 'pkill -f "http.server {{.porta}}"'
+    - 'pkill -f "http[.]server {{.porta}}"'

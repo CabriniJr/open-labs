@@ -1,0 +1,17 @@
+id: rede-enderecos-2
+habilidades: [rede-enderecos]
+capitulo: garagem
+so_no_pc: true
+alerta: '🟠 o firewall do cliente pede o IP desta máquina'
+params:
+  arq: [ip.txt, meu-ip.txt]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: ip
+    texto: 'Grave em /root/{{.arq}} o IP desta máquina na rede 10.77'
+    check: { tipo: arquivo, no: node-1, caminho: '/root/{{.arq}}', regex: '^\s*10\.77\.0\.11\s*$' }
+dica: '`ip -4 addr` ou `hostname -I`.'
+solucao:
+  node-1:
+    - 'hostname -I | tr " " "\n" | grep ^10.77 > /root/{{.arq}}'

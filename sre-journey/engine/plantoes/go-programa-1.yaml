@@ -1,0 +1,36 @@
+id: go-programa-1
+habilidades: [go-programa]
+capitulo: garagem
+alerta: '🟠 o /srv/conta soma de 1 até n, mas a conta não fecha'
+params:
+  caso: ['4:10', '5:15', '6:21', '7:28', '8:36', '9:45']
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 384 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /srv/conta && cd /srv/conta
+      cat > main.go <<'EOF'
+      package main
+
+      import "fmt"
+
+      func main() { fmt.Println(soma({{campo .caso 0}})) }
+
+      func soma(n int) int {
+      	t := 0
+      	for i := 1; i < n; i++ {
+      		t += i
+      	}
+      	return t
+      }
+      EOF
+      go mod init conta >/dev/null 2>&1
+objetivos:
+  - id: conserta
+    texto: 'Conserte o laço de /srv/conta/main.go e compile com `go build -o conta`: ./conta tem que imprimir {{campo .caso 1}}'
+    check: { tipo: comando, no: node-1, comando: '/srv/conta/conta', regex: '(?m)^{{campo .caso 1}}$' }
+dica: 'Somar de 1 até n inclui o n: olhe a condição do for.'
+solucao:
+  node-1:
+    - 'cd /srv/conta && sed -i "s/i < n/i <= n/" main.go && go build -o conta .'

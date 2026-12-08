@@ -1,0 +1,22 @@
+id: linux-recursos-2
+habilidades: [linux-recursos, linux-processos]
+capitulo: garagem
+alerta: '🔴 CPU a 100% faz 20 minutos'
+params:
+  nome: [comilao, minerador, giragira]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      printf '#!/bin/sh\nwhile :; do :; done\n' > /usr/local/bin/{{.nome}}
+      chmod +x /usr/local/bin/{{.nome}}
+      nohup /usr/local/bin/{{.nome}} >/dev/null 2>&1 &
+objetivos:
+  - id: mata
+    texto: 'Ache o processo que come a CPU e mate'
+    check: { tipo: processo, no: node-1, regex: '{{.nome}}', ausente: true }
+dica: '`top` (ou `ps aux --sort=-%cpu | head`) mostra quem come CPU.'
+solucao:
+  node-1:
+    - 'pkill -x {{.nome}}'

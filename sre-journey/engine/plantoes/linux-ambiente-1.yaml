@@ -1,0 +1,23 @@
+id: linux-ambiente-1
+habilidades: [linux-ambiente]
+capitulo: garagem
+alerta: '🟠 o /root/app.sh sobe sem saber onde está o {{.var}}'
+params:
+  var: [API_URL, DB_HOST, FILA_URL]
+  valor: ['http://10.77.0.20:8080', '10.77.0.30', 'amqp://10.77.0.40']
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      printf '%s\n' 'echo "conectando em ${{.var}}"' > /root/app.sh
+      chmod +x /root/app.sh
+objetivos:
+  - id: var
+    texto: 'Deixe {{.var}}={{.valor}} em toda sessão nova (no /root/.bashrc)'
+    check: { tipo: comando, no: node-1, comando: 'bash -ic ''echo ${{.var}}'' 2>/dev/null', regex: '(?m)^{{.valor}}$' }
+dica: 'Linha `export NOME=valor` no fim do ~/.bashrc.'
+solucao:
+  node-1:
+    - |
+      echo 'export {{.var}}={{.valor}}' >> /root/.bashrc
