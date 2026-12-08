@@ -23,7 +23,7 @@ func proximoPasso(l *Level, feito map[string]bool) string {
 // validarPar: modo conhecido e, no par, toda etapa com a fala do Marcão.
 func validarPar(l *Level) error {
 	switch l.Modo {
-	case "":
+	case "", ModoPlantao: // o plantão é gerado (plantao.go), não escrito
 		return nil
 	case ModoPar:
 	default:
