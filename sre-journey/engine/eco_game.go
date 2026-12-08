@@ -152,6 +152,9 @@ func (g *Game) relogio() {
 				g.salvarEco()
 			}
 		}
+		if g.avisarRevisao(time.Now()) {
+			mudou = true
+		}
 		g.mu.Unlock()
 		for _, a := range avisos {
 			g.emit(Event{Kind: "grana", OK: !avisoRuim(a), Text: a})

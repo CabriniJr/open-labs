@@ -40,6 +40,7 @@ type EstadoHab struct {
 }
 
 type Dominio struct {
+	Avisou string `json:"avisou,omitempty"` // dia real (AAAA-MM-DD) do último aviso de revisão no Tims
 	XP  int                   `json:"xp"`
 	Hab map[string]*EstadoHab `json:"hab"`
 	// estrelas já pagas por fase (refazer paga só a diferença)

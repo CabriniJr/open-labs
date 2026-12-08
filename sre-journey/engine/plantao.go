@@ -322,3 +322,39 @@ func (s *Server) plantao(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "rota de plantão desconhecida", http.StatusNotFound)
 	}
 }
+
+// avisoDeRevisao: a fala do Marcão quando alguma revisão está atrasada há
+// mais de 2 dias ("" se não).
+func avisoDeRevisao(d *Dominio, agora time.Time) string {
+	n := 0
+	for _, h := range d.Hab {
+		if !h.Proxima.IsZero() && agora.Sub(h.Proxima) > 48*time.Hour {
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Tem %d coisa(s) que você aprendeu e não revisa faz dias. Esquecer é o normal: abre o 🚨 Plantão, são 3 minutos.", n)
+}
+
+// avisarRevisao: com g.mu travado. No máximo uma DM do Marcão por dia real,
+// e só quando há empresa (o Tims é da empresa). true se mandou.
+func (g *Game) avisarRevisao(agora time.Time) bool {
+	if g.dominio == nil || g.eco == nil || g.eco.Plataforma == nil {
+		return false
+	}
+	hoje := agora.Format("2006-01-02")
+	if g.dominio.Avisou == hoje {
+		return false
+	}
+	txt := avisoDeRevisao(g.dominio, agora)
+	if txt == "" {
+		return false
+	}
+	g.eco.Plataforma.msg(MsgTims{DM: "Marcão", De: "Marcão", Texto: txt, Dia: g.eco.Dia})
+	g.dominio.Avisou = hoje
+	g.salvarDominio()
+	g.salvarEco()
+	return true
+}
