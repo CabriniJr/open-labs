@@ -1,6 +1,8 @@
 // Pinta a cena em pixel art (arte original, só retângulos). Nada de lógica
 // aqui: o que está em cada lugar vem do cena.ts.
-import { MW, type Caixa, type Cena, type Estagio, type Minion, type Rack, type Sala, type Telao } from './cena';
+import { escrever } from '../../game/pixelfonte';
+import { desenharDecor, desenharItem, type Posto } from './decor';
+import { MESA_CANTO, MW, type Caixa, type Cena, type Estagio, type Minion, type Rack, type Sala, type Telao } from './cena';
 
 const PELE = ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac', '#a8693f'];
 const CABELO = ['#2a1c10', '#5a3a1a', '#d9a441', '#111', '#a83232', '#6b6b6b'];
@@ -17,7 +19,7 @@ function etiqueta(c: Ctx, txt: string, x: number, y: number, w: number, cor: str
   const cabe = Math.max(1, Math.floor((w - 2) / 4));
   const t = txt.length > cabe ? txt.slice(0, Math.max(1, cabe - 1)) + '.' : txt;
   r(c, x, y, Math.min(w, t.length * 4 + 3), 7, cor);
-  c.fillStyle = '#fff'; c.font = '6px monospace'; c.fillText(t, x + 1.5, y + 5.5);
+  escrever(c, t, x + 2, y + 1, '#fff'); // a fonte pixel 3×5: nítida em qualquer escala
 }
 
 function piso(c: Ctx, b: Caixa, a: string, z: string, passo = 6) {
@@ -159,8 +161,20 @@ function garagem(c: Ctx, b: Caixa, t: number) {
   etiqueta(c, 'GARAGEM', b.x, b.y - 10, 60, '#6c6862');
 }
 
+function cantoSala(c: Ctx, b: Caixa, t: number) {
+  parede(c, b); piso(c, b, '#c8b48f', '#bea985', 4);
+  r(c, b.x, b.y, b.w, 7, '#e9dcc1');                         // a parede do fundo, onde vão os quadros
+  const mx = b.x + MESA_CANTO.x, my = b.y + MESA_CANTO.y;
+  r(c, mx - 3, my + 9, 17, 3, '#6b4a2f'); r(c, mx - 2, my + 12, 1, 3, '#4a321f'); r(c, mx + 12, my + 12, 1, 3, '#4a321f');
+  r(c, mx + 7, my + 5, 4, 4, '#1d2433'); r(c, mx + 6, my + 6, 1, 2, Math.floor(t * 2) % 2 ? '#5fd3ff' : '#4cc3ef');
+  etiqueta(c, 'SEU CANTO', b.x, b.y - 10, 40, '#b5562e');
+}
+
+/** extra: o arranjo do canto e, no modo decorar, o item fantasma sob o mouse */
+export type Extra = { decor?: Posto[]; chao?: (id: string) => boolean; fantasma?: Posto & { w: number; h: number; ok: boolean }; decorando?: boolean };
+
 /** pinta tudo; hover: o minion sob o mouse e há quanto tempo (para o pulo) */
-export function pintar(c: Ctx, cena: Cena, t: number, hover?: { id: string; desde: number }) {
+export function pintar(c: Ctx, cena: Cena, t: number, hover?: { id: string; desde: number }, extra: Extra = {}) {
   c.imageSmoothingEnabled = false;
   r(c, 0, 0, cena.W, cena.H, '#2f2a45');
   if (cena.garagem) garagem(c, cena.garagem, t);
@@ -189,6 +203,8 @@ export function pintar(c: Ctx, cena: Cena, t: number, hover?: { id: string; desd
   }
   if (cena.copa) copa(c, cena.copa, t);
   if (cena.command) command(c, cena.command, t);
+  if (cena.canto && !cena.garagem) cantoSala(c, cena.canto, t);
+  if (cena.canto && extra.decor?.length) desenharDecor(c, cena.canto, extra.decor, t, extra.chao ?? (() => false));
   const ordem = [...cena.minions].sort((a, b) => a.y - b.y);
   for (const m of ordem) {
     const dt = hover && hover.id === m.id ? t - hover.desde : -1;
@@ -196,6 +212,16 @@ export function pintar(c: Ctx, cena: Cena, t: number, hover?: { id: string; desd
     minion(c, m, t, pulo);
     if ((m.fazendo === 'mesa' || m.fazendo === 'olhando' || m.fazendo === 'flow') && m.time) { const s = cena.salas.find((x) => x.time === m.time); const mm = s?.mesas.find((q) => q.x + 2 === m.x && q.y === m.y); if (s && mm) mesa(c, s, mm.x, mm.y, t, 0); }
     if (m.papel === 'voce' && cena.garagem) { const g = cena.garagem; r(c, g.x + 24, g.y + 40, 34, 4, '#6b4a2f'); }
+    if (m.papel === 'voce' && cena.canto && !cena.garagem) { const k = cena.canto; r(c, k.x + MESA_CANTO.x - 3, k.y + MESA_CANTO.y + 9, 17, 3, '#6b4a2f'); }
     if (hover && hover.id === m.id) { c.strokeStyle = '#fff'; c.strokeRect(m.x - 1.5, m.y - pulo - 1.5, MW + 3, 15); }
+  }
+  if (cena.canto && extra.decorando) {
+    const k = cena.canto;
+    c.strokeStyle = 'rgba(255,212,121,.8)'; c.setLineDash([2, 2]); c.strokeRect(k.x + 0.5, k.y + 0.5, k.w - 1, k.h - 1); c.setLineDash([]);
+    const f = extra.fantasma;
+    if (f) {
+      c.globalAlpha = 0.75; desenharItem(c, f.id, k.x + f.x, k.y + f.y, t); c.globalAlpha = 1;
+      c.strokeStyle = f.ok ? '#7dff9a' : '#ff5a5a'; c.strokeRect(k.x + f.x - 0.5, k.y + f.y - 0.5, f.w + 1, f.h + 1);
+    }
   }
 }

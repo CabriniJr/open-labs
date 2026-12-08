@@ -111,3 +111,12 @@ func TestDoDeployment(t *testing.T) {
 		}
 	}
 }
+
+func TestImagensApelido(t *testing.T) {
+	if a := imagensApelido("sre-journey/node:0.3"); len(a) != 1 || a[0] != "docker.io/sre-journey/node:0.1" {
+		t.Fatalf("a imagem atual tem que responder pelo nome que as fases usam: %v", a)
+	}
+	if a := imagensApelido("sre-journey/node:0.1"); len(a) != 0 {
+		t.Fatalf("sem apelido para ela mesma: %v", a)
+	}
+}

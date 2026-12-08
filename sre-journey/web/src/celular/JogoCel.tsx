@@ -162,10 +162,6 @@ export function JogoCel({ lv, onSair }: { lv: LevelInfo; onSair: () => void }) {
           <button onClick={() => combo('d')}>^D<small>fim</small></button>
           <button onClick={() => combo('r')}>^R<small>busca</small></button>
           <button onClick={() => combo('l')}>^L<small>limpa</small></button>
-          <button onClick={() => combo('o')}>^O<small>salva</small></button>
-          <button onClick={() => combo('x')}>^X<small>sai</small></button>
-          <button onClick={() => combo('w')}>^W<small>acha</small></button>
-          <button onClick={() => combo('k')}>^K<small>corta</small></button>
         </div>
       </div>
 

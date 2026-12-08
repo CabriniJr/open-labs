@@ -56,7 +56,9 @@ const FASES = [
   ['Processos', 'node-1', async (t) => { await t('ps aux'); await t('sleep 300 &'); await t('jobs'); await t('kill %1', 4000); }],
   ['Variáveis de ambiente', 'node-1', async (t) => { await t('env | head -5'); await t('echo $PATH'); await t('python3 vitrine.py'); await t('export LOJA_NOME=Cooperativa'); await t('export LOJA_COR=verde'); await t('python3 vitrine.py', 2500); await t('LOJA_COR=vermelho python3 vitrine.py', 4000); }],
   ['Memória, CPU e disco', 'node-1', async (t) => { await t('free -m'); await t('ps aux --sort=-%cpu | head -3'); await t('kill $(pgrep -f ^minerador)', 2500); await t('df -h /'); await t('du -sh dados/*'); await t('rm dados/tmp/core.dump', 4000); }],
-  ['Endereço e nome', 'node-1', async (t, aba) => { await t('ip a'); await t('ping -c 2 node-2'); await t('getent hosts node-2'); await aba('node-2'); await t('ping -c 2 10.77.0.11', 4000); }],
+  ['Endereço e nome', 'node-1', async (t, aba) => { await t('ip a'); await t('ping -c 2 node-2'); await t('getent hosts node-2');
+    // o node-2 começa sem aba: entra por ssh (na 1ª vez pergunta da chave), e a aba abre
+    await t('ssh node-2', 3000); await t('yes', 3500); await t('ping -c 2 10.77.0.11', 4000); await t('exit'); }],
   ['tour por Go (1)', 'node-1', async (t) => {
     await t('cd ~/tour && go run ola.go', 6000);
     const ola = (corpo, imp = '"fmt"') => grava('node-1', '/root/tour/ola.go', `package main\n\nimport (\n\t${imp}\n)\n\n${corpo}\n`);
@@ -88,7 +90,7 @@ const FASES = [
     await t('kill %%', 3000); await t('go build -o rotas rotas.go && ./rotas &', 12000); await t("curl 'localhost:8080/ola?nome=Ana'", 4000);
   }],
   ['primeiro servidor', 'node-1', async (t) => { await t('go doc ListenAndServe', 8000); await t('go doc net/http.ListenAndServe', 8000); await t('cd ~/site && go run main.go', 25000); await t('\x03'); execSync(`docker exec -i sj-node-1 sh -c 'cat > /root/site/main.go'`, { input: GO }); await sleep(2500); await t('go run main.go &', 25000); await t('ss -ltnp'); await t('curl localhost:8080', 3000); }],
-  ['Cliente e servidor', 'node-1', async (t, aba, p) => { await t('cd ~/site && go run main.go &', 25000); await aba('node-2'); await t('curl localhost:8080'); await t('curl http://node-1:8080/'); await t('curl -i http://node-1:8080/'); await t('curl http://node-1:9090/', 3000); execSync(`curl -s -o /dev/null -H 'Host: node-1-8080.localhost' ${URL}`); }],
+  ['Cliente e servidor', 'node-1', async (t, aba, p) => { await t('cd ~/site && go run main.go &', 25000); await t('ssh node-2', 3000); await t('yes', 3500); await t('curl localhost:8080'); await t('curl http://node-1:8080/'); await t('curl -i http://node-1:8080/'); await t('curl http://node-1:9090/', 3000); execSync(`curl -s -o /dev/null -H 'Host: node-1-8080.localhost' ${URL}`); }],
   ['O container por dentro', 'node-1', async (t) => { await t("cat /proc/1/cmdline | tr '\\0' ' '"); await t('lsns'); await t('free -m'); await t('cat /sys/fs/cgroup/memory.max'); await t('echo $((268435456/1024/1024)) > limite.txt'); await t('python3 comilao.py', 6000); await t('echo $? > codigo.txt', 4000); }],
   ['Quando o serviço não sobe', 'node-1', async (t) => { await t('cd loja'); await t('./iniciar.sh'); await t('chmod +x iniciar.sh'); await t('./iniciar.sh', 2500); await t('tail -4 loja.log'); await t('export LOJA_MODO=prod'); await t('./iniciar.sh', 2500); await t('ss -ltnp'); await t('kill $(pgrep -f ^loja-velha)', 2000); await t('./iniciar.sh', 2500); await t('curl localhost:8080', 5000); }],
   ['Entrando no cluster', 'estacao', async (t) => { await t('kubectl get nodes', 4000); await t('kubectl config use-context sj', 3000); await t('kubectl get nodes'); await t('kubectl get ns'); await t('kubectl create namespace loja'); await t('kubectl config set-context --namespace=loja'); await t('kubectl config set-context --current --namespace=loja', 4000); }],

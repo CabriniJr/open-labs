@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { Foguinho } from './Foguinho';
 import '@xterm/xterm/css/xterm.css';
 import { useWorld } from '../world';
 import { tecla } from '../som/som';
@@ -9,7 +10,9 @@ import { ICheck, IError, IInfo, IList, ILock, ITerminal } from './xp/icons';
 
 // Uma aba por máquina (cada uma, um bash de verdade dentro do container) e a
 // aba Eventos: o que a engine viu acontecer, em lista detalhada.
-export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
+export function Terminals({ nodes, trancadas = [], tab, onTab, events }: { nodes: string[];
+  /** máquinas sem aba ainda: a primeira entrada é por `ssh` de dentro de outra */ trancadas?: string[];
+  tab: string | null; onTab: (t: string) => void; events: LoggedEv[] }) {
   const snap = useWorld();
   // aba de uma máquina que não existe mais (fase anterior): volta para a primeira
   const cur = tab && (tab === 'eventos' || nodes.includes(tab)) ? tab : nodes[0];
@@ -31,6 +34,11 @@ export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab:
             </button>
           );
         })}
+        {trancadas.map((n) => (
+          <span key={n} className="xp-tab lock ssh" title={`Ainda sem aba: entre de dentro de outra máquina com  ssh ${n}  (a aba abre na primeira vez)`}>
+            <ILock s={14} />{n}<code>ssh {n}</code>
+          </span>
+        ))}
         <button role="tab" aria-selected={cur === 'eventos'} className={`xp-tab${cur === 'eventos' ? ' on' : ''}`} onClick={() => onTab('eventos')}>
           <IList s={14} />Eventos{events.length > 0 && <span className="xp-count">{events.length}</span>}
         </button>
@@ -38,6 +46,7 @@ export function Terminals({ nodes, tab, onTab, events }: { nodes: string[]; tab:
       </div>
       <div className="xp-tabpage">
         {nodes.map((n) => <Term key={n} node={n} visible={n === cur} />)}
+        {cur !== 'eventos' && <Foguinho />}
         {cur === 'eventos' && <Events events={events} />}
       </div>
     </div>
@@ -68,7 +77,7 @@ function Events({ events }: { events: LoggedEv[] }) {
   );
 }
 
-const KIND: Record<string, string> = { conn: 'conexão', listen: 'porta', unlisten: 'porta', proc: 'processo', exit: 'processo', objective: 'objetivo', level: 'fase', info: 'editor' };
+const KIND: Record<string, string> = { ssh: 'ssh', conn: 'conexão', listen: 'porta', unlisten: 'porta', proc: 'processo', exit: 'processo', objective: 'objetivo', level: 'fase', info: 'editor' };
 
 // Fósforo verde: tudo é tom de verde, como num monitor monocromático (as cores
 // do bash viram brilho, não matiz).
@@ -133,7 +142,9 @@ export function Term({ node, visible, retro = false, fonte, filtro }: { node: st
     // o Livro cola o comando (sem Enter: quem roda é você)
     const colar = (e: Event) => {
       const { cmd, no } = (e as CustomEvent<{ cmd: string; no?: string }>).detail;
-      const meu = no ? no === node : host.current?.style.display !== 'none';
+      // máquina sem aba (ainda não entrou por ssh): cola onde você está
+      const temAba = no && document.querySelector(`.xp-term[data-node="${CSS.escape(no)}"]`);
+      const meu = temAba ? no === node : host.current?.style.display !== 'none';
       if (!meu) return;
       setTimeout(() => { term.paste(cmd); term.focus(); }, 60);
     };

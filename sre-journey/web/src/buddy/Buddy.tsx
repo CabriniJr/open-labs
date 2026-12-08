@@ -22,21 +22,28 @@ const EXPLICA_3D: Record<Lente, (string | Line)[]> = {
     'Os servidores ficam empilhados no **rack**, seis por rack. Os **LEDs** na frente são processos: eu leio o `ps` a cada segundo.',
     'O **RJ45** na frente é uma porta em LISTEN, tirada do `ss`. Sem conector, ninguém atende.',
     'No topo do rack fica o **switch** (top-of-rack): é a bridge da rede. Os cabos descem pela lateral; de outro rack, passam pela **bandeja**. As **bolinhas** são conexões que o `tcpdump` viu: verde atendeu, vermelha voltou recusada.',
-    'Aperta **2** pra lente Rede. A **3**, Kubernetes, abre quando a fase tem um cluster: sem cluster não tem o que o kubectl ver.',
+    'Aperta **2** pra lente Rede, **3** pra ver o que cada servidor é de verdade aqui (um container Docker). A **4**, Kubernetes, abre quando a fase tem um cluster.',
   ],
   rede: [
     { text: 'Lente **Rede**: aqui a altura é a camada. Embaixo, **L2**, a bridge: o barramento onde todo mundo se enxerga.', mood: 'point' },
     'No meio, **L3**: um card por máquina, com o IP da `eth0`. É o endereço que você usa no `curl`.',
     'Em cima, **L4**: as portas TCP. Cada soquete mostra **quem** está ouvindo, tirado do `ss -p`. Porta sem dono não existe.',
     'Uma conexão desce do card, anda pelo barramento e sobe até a porta. Se não tem soquete lá em cima, volta vermelha: é o **connection refused**.',
-    'Aperta **1** pra voltar pro datacenter. Com cluster, a **3** mostra como o Kubernetes enxerga: o servidor vira card e o card vira Node.',
+    'Aperta **1** pra voltar pro datacenter, **3** pra ver os containers. Com cluster, a **4** mostra como o Kubernetes enxerga: o card vira Node.',
+  ],
+  docker: [
+    { text: 'Lente **Docker**: a verdade por trás do rack. Cada "servidor" do jogo é um **container** rodando no Docker da sua máquina. A caixa de vidro é ele.', mood: 'point' },
+    'Embaixo de todos, a laje é o **Docker Engine** (`dockerd`): um computador só, vários containers. É por isso que dá pra ter um datacenter no notebook.',
+    'Dentro do vidro, os **processos**: o que o `ps` mostra lá dentro, com o pid. O container é só um processo isolado com cara de máquina (namespaces e cgroups).',
+    'No teto, as **portas** em LISTEN. Na frente passa a `sj-net`, a **bridge do Docker**: cada container ganha uma `veth` e um IP nela. Na etiqueta tem a imagem, o IP, a CPU e a RAM que o `docker run` deu.',
+    'Repara que é a **mesma planta** do Node do Kubernetes (aperta **4** quando tiver cluster): processo vira Pod, container vira Node. Um degrau de abstração por lente.',
   ],
   k8s: [
     { text: 'Lente **Kubernetes**: é o jeito que o `kubectl` vai te mostrar o mundo. Cada máquina vira um **Node**, a base onde as coisas rodam.', mood: 'point' },
     'Em cima do Node ficam os **Pods**: cada programa que você sobe (menos o seu shell) vira um. O shell é você entrando, tipo `kubectl exec`.',
     'A argolinha em cima do Pod é a **containerPort**: a mesma porta do `ss`, agora dita do jeito do manifesto.',
     'Embaixo corre a **rede dos Pods** (CNI). E à esquerda, tracejado, o **control plane**: apiserver, etcd, scheduler. Hoje tá vazio porque quem monta é você, no Ato 2.',
-    'Aperta **1** pra voltar pro rack. O servidor é o Node, o processo é o Pod: nada mágico, é Linux por baixo.',
+    'Aperta **1** pra voltar pro rack, **3** pro Docker. O container é o Node, o processo é o Pod: nada mágico, é Linux por baixo.',
   ],
 };
 

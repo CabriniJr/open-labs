@@ -162,16 +162,18 @@
 .pl-pods { --c: var(--k-healthy); }
 .pl-nos { --c: var(--k-progressing); }
 .pl-chao { fill: color-mix(in oklab, var(--c) 7%, #0a1322cc); }
-.pl-borda { fill: none; stroke: color-mix(in oklab, var(--c) 55%, transparent); stroke-width: 1.4; filter: drop-shadow(0 0 6px color-mix(in oklab, var(--c) 45%, transparent)); animation: pl-respira 5s ease-in-out infinite; }
+.pl-borda { fill: none; stroke: color-mix(in oklab, var(--c) 55%, transparent); stroke-width: 1.4; }
+/* o brilho da borda é um traço largo e translúcido por baixo: filtro de sombra
+   em SVG custa repintar a cena inteira, e animado custava todo quadro */
+.pl-brilho { fill: none; stroke: color-mix(in oklab, var(--c) 16%, transparent); stroke-width: 7; stroke-linejoin: round; }
 .pl-grade { stroke: color-mix(in oklab, var(--c) 14%, transparent); stroke-width: 1; }
 .pl-rotulo { color: var(--c); }
 .pl-nome { fill: color-mix(in oklab, var(--c) 80%, white); font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .pl-sub { fill: var(--k-apagado); font-size: 10.5px; }
 @keyframes pl-sobe { from { opacity: 0; transform: translateY(60px); } }
-@keyframes pl-respira { 50% { stroke-opacity: .55; } }
 
 .pl-vert-no { stroke: color-mix(in oklab, var(--k-progressing) 30%, transparent); stroke-width: 1; stroke-dasharray: 2 4; }
-.pl-vert-svc { fill: none; stroke: color-mix(in oklab, #b28cff 55%, transparent); stroke-width: 1.3; stroke-dasharray: 4 5; animation: k8s-flui 1.2s linear infinite; }
+.pl-vert-svc { fill: none; stroke: color-mix(in oklab, #b28cff 55%, transparent); stroke-width: 1.3; stroke-dasharray: 4 5; }
 @keyframes k8s-flui { to { stroke-dashoffset: -18; } }
 .pl-trilho { fill: none; stroke-width: 2.2; opacity: .28; stroke: var(--k-healthy); stroke-linecap: round; transition: stroke .6s; }
 .pl-trilho.t-lento { stroke: var(--k-missing); }
@@ -190,33 +192,22 @@
 .pl-halo { fill: none; stroke: var(--c); stroke-width: 2; opacity: 0; }
 .pl-titulo { fill: var(--k-tinta); font-size: 12.5px; font-weight: 650; }
 .pl-linha { fill: var(--k-apagado); font-size: 10px; font-family: 'JetBrains Mono', Consolas, monospace; }
-.pl-chip.chega .pl-halo { animation: pl-pisca .5s ease-out; }
-.pl-chip.chega-erro .pl-halo { stroke: var(--k-degraded); animation: pl-pisca .7s ease-out; }
-.pl-chip.chega-erro .pl-corpo { animation: pl-tinge .9s ease-out; }
-.pl-chip.chega-lento .pl-halo { stroke: var(--k-missing); animation: pl-pisca .7s ease-out; }
+/* o pisca de chegada é Web Animations (PlanosView: piscar) */
 .pl-chip.s-terminating { opacity: .5; }
 @keyframes pl-chip { from { opacity: 0; transform-box: fill-box; scale: .6; } }
-@keyframes pl-pisca { from { opacity: .9; } to { opacity: 0; } }
-@keyframes pl-tinge { from { fill: color-mix(in oklab, var(--k-degraded) 45%, #0d1726); } }
 
 .pl-red { fill: color-mix(in oklab, #b28cff 70%, var(--k-tinta)); font-size: 10.5px; font-family: 'JetBrains Mono', Consolas, monospace; transition: fill .4s; }
 .pl-red.ruim { fill: var(--k-degraded); font-weight: 700; }
 .pl-vazio { fill: var(--k-apagado); font-size: 15px; }
 
-.pl-ficha { pointer-events: none; --c: #cfe3ff; }
-.pl-ficha.t-ok { --c: var(--k-healthy); }
-.pl-ficha.t-lento { --c: var(--k-missing); }
-.pl-ficha.t-erro { --c: var(--k-degraded); }
-.pl-ficha.t-cliente { --c: #ff9d5c; }
-.pl-ficha .aura { fill: var(--c); opacity: .22; }
-.pl-ficha .miolo { fill: var(--c); stroke: #fff8; stroke-width: 1; }
-.pl-ficha.t-erro .aura { opacity: .35; }
+.pl-tela { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .pl-legenda { position: absolute; left: 12px; bottom: 34px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; z-index: 1;
   font: 11px 'Segoe UI', Tahoma, sans-serif; color: #9fb3d1; background: #060c16c0; padding: 5px 10px; border-radius: 6px; border: 1px solid #1d2b44; }
 .pl-legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: #cfe3ff; box-shadow: 0 0 6px currentColor; }
 .pl-legenda i.t-ok { background: var(--k-healthy); } .pl-legenda i.t-lento { background: var(--k-missing); } .pl-legenda i.t-erro { background: var(--k-degraded); }
 .pl-legenda .pl-fonte { color: #5f7392; }
+.pl-legenda .pl-amostra { color: var(--k-missing); cursor: help; }
 
 /* troca de lente dentro do namespace: árvore ⇄ planos */
 .dim-planos { position: absolute; inset: 0; opacity: 0; pointer-events: none; transform: perspective(900px) rotateX(18deg) scale(.94); transition: opacity .5s, transform .7s cubic-bezier(.2, .8, .2, 1); }
@@ -229,7 +220,7 @@
 .dim-lentes button:disabled { color: #4c5d78; cursor: not-allowed; }
 .dim-lentes .novo { position: absolute; top: -7px; right: -6px; padding: 0 5px; border-radius: 6px; background: var(--k-healthy, #3ef0c0); color: #04110d; font-size: 9px; font-weight: 800; letter-spacing: .06em; animation: pl-novo 1s ease-in-out infinite alternate; }
 @keyframes pl-novo { to { transform: translateY(-2px); box-shadow: 0 0 10px #3ef0c0; } }
-@media (prefers-reduced-motion: reduce) { .pl-andar, .pl-chip, .pl-borda, .pl-vert-svc { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-andar, .pl-chip { animation: none; } }
 
 /* ---------- o cluster visto de cima: uma maquete inclinada sobre a mesa,
    que se endireita enquanto a câmera mergulha no namespace ---------- */
@@ -387,3 +378,39 @@
 }
 .k8s-vista :is(.cs-cab, .cs-faixa, .cr-dica) code { background: none; border: 0; padding: 0; font-family: var(--mono, monospace); font-size: 12.5px; color: #e6eef8; }
 .k8s-vista .cr-dica code { font-size: 10.5px; color: #8fb4e8; }
+
+/* ---------- o pedido do kubectl: sua máquina → apiserver → etcd ---------- */
+.chip.recebe rect { animation: k8s-chip-recebe 1.4s ease-out 1; }
+.chip.grava rect { animation: k8s-chip-grava 1.4s ease-out .9s 1 both; }
+@keyframes k8s-chip-recebe { 0%, 30% { stroke: var(--k-progressing); stroke-width: 3; filter: drop-shadow(0 0 10px var(--k-progressing)); } 100% {} }
+@keyframes k8s-chip-grava { 0%, 30% { stroke: var(--k-healthy); stroke-width: 3; filter: drop-shadow(0 0 10px var(--k-healthy)); } 100% {} }
+.k8s-pedido { position: absolute; left: 10px; bottom: 10px; z-index: 3; pointer-events: none; max-width: min(620px, calc(100% - 20px));
+  padding: 8px 12px 9px; border: 1px solid #1d3150; border-radius: 10px; background: color-mix(in oklab, #07101f 88%, transparent);
+  color: #cfe0ff; font: 12px/1.35 "DejaVu Sans Mono", ui-monospace, monospace; box-shadow: 0 6px 22px #0009;
+  animation: k8s-pedido-entra .25s ease-out both, k8s-pedido-sai .5s ease-in 3.7s forwards; }
+.k8s-pedido.observa { animation: k8s-pedido-entra .25s ease-out both, k8s-pedido-sai .5s ease-in 5.5s forwards; }
+@keyframes k8s-pedido-entra { from { opacity: 0; translate: 0 8px; } }
+@keyframes k8s-pedido-sai { to { opacity: 0; translate: 0 6px; } }
+.kp-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kp-linha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6efff; background: none; border: 0; padding: 0; font: inherit; }
+.kp-metodo { flex: none; padding: 1px 7px; border-radius: 4px; font-weight: 700; letter-spacing: .04em; color: #061019; background: var(--k-progressing); }
+.kp-metodo.m-post, .kp-metodo.m-put, .kp-metodo.m-patch { background: var(--k-healthy); }
+.kp-metodo.m-delete { background: var(--k-degraded); }
+.kp-trilha { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.kp-no { display: inline-flex; flex-direction: column; flex: none; padding: 3px 8px; border: 1px solid #2a4266; border-radius: 6px; background: #0b1a30; color: #e6efff; }
+.kp-no small { color: #8ea6c8; font-size: 10px; }
+.kp-no.api { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 5px; border-color: var(--k-progressing); }
+.kp-no.api small { grid-column: 1 / -1; }
+.kp-no.etcd { border-color: var(--k-healthy); opacity: 0; animation: k8s-etcd-entra .3s ease-out 1s forwards; }
+@keyframes k8s-etcd-entra { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+.kp-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.kp-fio { position: relative; flex: 1; min-width: 46px; height: 2px; background: #22385a; border-radius: 2px; }
+.kp-fio i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--k-progressing); box-shadow: 0 0 8px var(--k-progressing);
+  animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards; }
+.k8s-pedido.le .kp-fio i { animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards, k8s-fio-volta .8s cubic-bezier(.4, 0, .2, 1) .9s forwards; }
+.k8s-pedido.observa .kp-fio i { animation: k8s-fio-vai .8s cubic-bezier(.4, 0, .2, 1) forwards, k8s-fio-volta .8s cubic-bezier(.4, 0, .2, 1) .9s infinite alternate; }
+.kp-fio.f2 i { background: var(--k-healthy); box-shadow: 0 0 8px var(--k-healthy); opacity: 0; animation: k8s-fio-vai .7s cubic-bezier(.4, 0, .2, 1) .9s forwards; }
+@keyframes k8s-fio-vai { from { left: 0; opacity: 1; } to { left: calc(100% - 8px); opacity: 1; } }
+@keyframes k8s-fio-volta { from { left: calc(100% - 8px); background: var(--k-healthy); } to { left: 0; background: var(--k-healthy); } }
+.kp-nota { margin-top: 6px; color: #8ea6c8; font: 11px system-ui, sans-serif; }
+@media (prefers-reduced-motion: reduce) { .k8s-pedido, .kp-fio i, .kp-no.etcd, .chip.recebe rect, .chip.grava rect { animation: none !important; opacity: 1; } }

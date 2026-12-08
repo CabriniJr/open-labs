@@ -172,3 +172,48 @@ export function lenteLivre(nome: string, lentes: Record<string, string> | undefi
   const obj = lentes?.[nome];
   return obj !== undefined && (obj === '' || feitos.has(obj));
 }
+
+// ---------- desempenho ----------
+
+/** O que muda o desenho dos planos. A engine manda um snapshot novo por
+ *  segundo, com objetos novos mesmo sem mudança nenhuma: comparar por esta
+ *  chave evita refazer o layout (e jogar fora as rotas medidas) à toa. */
+export function chaveDosPlanos(objs: KubeObj[], ns: string): string {
+  const k: string[] = [ns];
+  for (const o of objs) {
+    if (o.kind === 'Node') k.push(`N|${o.uid}|${o.name}|${o.status}|${o.ip ?? ''}`);
+    else if (o.ns !== ns) continue;
+    else if (o.kind === 'Pod') k.push(`P|${o.uid}|${o.name}|${o.status}|${o.ready}/${o.desired}|${o.node ?? ''}|${o.owner ?? ''}|${JSON.stringify(o.labels ?? {})}`);
+    else if (o.kind === 'Service') k.push(`S|${o.uid}|${o.name}|${o.ip ?? ''}|${(o.ports ?? []).join(',')}|${JSON.stringify(o.selector ?? {})}`);
+    else if (o.kind === 'ReplicaSet' || o.kind === 'Deployment') k.push(`D|${o.uid}|${o.name}|${o.owner ?? ''}`);
+  }
+  return k.join('\n');
+}
+
+/** Uma rota medida uma vez: N pontos igualmente espaçados (x, y, x, y...). */
+export const PONTOS_ROTA = 48;
+/** o ponto em u ∈ [0, 1] ao longo da rota amostrada (interpolação linear) */
+export function pontoNa(a: Float32Array, u: number): P {
+  const n = a.length / 2 - 1;
+  const s = Math.min(n, Math.max(0, u * n)), i = Math.min(n - 1, Math.floor(s)), f = s - i;
+  return [a[i * 2] + (a[i * 2 + 2] - a[i * 2]) * f, a[i * 2 + 1] + (a[i * 2 + 3] - a[i * 2 + 1]) * f];
+}
+
+/** Orçamento de fichas: quantas cabem na tela sem virar pasta. Com tráfego
+ *  demais, desenha uma amostra (1 em cada `passo` pedidos). Os erros têm
+ *  prioridade: ficam com até metade da cota antes dos outros. O RED e os
+ *  trilhos continuam contando tudo. */
+export const MAX_FICHAS = 140;
+export function amostraDe(vivas: number, pedidos: { saltos: number; erro: boolean }[], max = MAX_FICHAS): { mostrar: boolean[]; passo: number } {
+  const custo = (erro: boolean) => pedidos.reduce((a, p) => a + (p.erro === erro ? p.saltos * 2 : 0), 0);
+  const livre = Math.max(0, max - vivas);
+  if (custo(true) + custo(false) <= livre) return { passo: 1, mostrar: pedidos.map(() => true) };
+  // tela cheia não zera a cota: as fichas velhas acabam logo, e a amostra
+  // não pode virar "1 em 300" por um instante de aperto
+  const cota = Math.max(livre, max / 4);
+  const cErro = custo(true), cotaErro = Math.min(cErro, cota / 2);
+  const pErro = cErro ? Math.ceil(cErro / Math.max(1, cotaErro)) : 1;
+  const pOk = Math.ceil(custo(false) / Math.max(1, cota - cotaErro)) || 1;
+  let ke = 0, ko = 0;
+  return { passo: Math.max(pErro, pOk), mostrar: pedidos.map((p) => (p.erro ? ke++ % pErro === 0 : ko++ % pOk === 0)) };
+}

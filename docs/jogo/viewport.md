@@ -101,11 +101,11 @@ aposentada se as dimensões cobrirem o que ela ensina.
 ## Estado
 
 **Feito (passo 1 e parte do 2):** modelo de cena puro (`web/src/cena/modelo.ts`),
-layout por lente (`layout.ts`, com testes em `modelo.test.ts`), três lentes com
+layout por lente (`layout.ts`, com testes em `modelo.test.ts`), quatro lentes com
 a passagem animada (cada peça tem uma forma por lente e troca de forma no
 meio do caminho), peças vetoriais com contorno grosso, catálogo `ICONES_SRE`,
 porta ligada ao processo dono (`ss -ltnp` na engine) e `viewport:` no YAML.
-Teclas 1, 2 e 3 trocam a lente; V liga a vista 2D; P liga o pixelado; o
+Teclas 1 a 4 trocam a lente; V liga a vista 2D; P liga o pixelado; o
 Marcão explica a lente atual.
 
 - **Físico**, no padrão de datacenter: servidor 2U empilhado no rack (seis por
@@ -113,6 +113,31 @@ Marcão explica a lente atual.
   por cabo, cabos saindo por trás, descendo pelo canal lateral e, de outro
   rack, passando pela bandeja acima dos racks.
 - **Rede**: a altura é a camada (L2 bridge, L3 card por IP, L4 soquetes).
+- **Docker** (tecla 3): o que cada "servidor" é de verdade no jogo. Cada
+  máquina é um container (caixa de vidro) em cima da laje do Docker Engine (a
+  sua máquina), com os processos dentro (chip com pid), as portas em LISTEN no
+  teto e a `sj-net` (bridge do Docker) passando na frente, ligada pela `veth`.
+  A etiqueta traz container, imagem, IP, CPU e RAM, que a engine agora manda
+  no snapshot (`NodeState.container/imagem/rede/cpus`, `estadoInicial` em
+  `engine/world.go`). É a mesma planta do Node do Kubernetes, um degrau abaixo:
+  processo vira Pod, container vira Node.
+- **HUD** (tecla H, `web/src/cena/Hud.tsx`): a camada de "filme" por cima do
+  3D, que só diz o que o 3D não diz. Moldura de mira nos cantos; status ao
+  vivo (lente, máquinas, processos, portas, conexões por minuto, relógio);
+  telemetria (RAM por máquina, sparkline das conexões do último minuto); feed
+  dos eventos da engine (CMD, LISTEN, CONN/RECUSADA, PROC, OBJETIVO) com hora;
+  cartão da máquina sob o mouse (container, imagem, IP, CPU, RAM, processos com
+  pid, portas com dono) e, sem mouse, uma linha com a máquina ativa. A troca de
+  lente passa como um scan com o nome grande. Encolhe com container queries
+  em viewport pequeno. Fora do gerador do tema escuro: o viewport é sempre
+  escuro.
+- **Interação**: duplo clique chega perto da máquina (`focar`), Tab/Shift+Tab
+  anda pelas máquinas na ordem do nome, Esc volta a câmera para a lente, `?`
+  abre os atalhos. Com uma máquina escolhida, as etiquetas das outras apagam
+  um pouco; o contorno de destaque vale em todas as lentes.
+- **Desempenho**: um `IntersectionObserver` para o laço de desenho quando o
+  viewport sai da tela (janela minimizada, painel fechado) e volta com um
+  quadro novo; o HUD re-renderiza uma vez por segundo (relógio) e a cada evento.
 - **Kubernetes**: Node (base com kubelet), Pod por programa (o shell não é
   Pod: é você entrando, o `kubectl exec`), `containerPort` em cima do Pod dono,
   rede dos Pods (CNI) embaixo, control plane tracejado à esquerda.

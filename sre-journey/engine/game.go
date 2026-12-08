@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -489,9 +490,9 @@ func (l *Level) validate() error {
 		return fmt.Errorf("produto: precisa de nome, demanda > 0, receita_mil > 0 e mercado ≥ demanda")
 	}
 	switch l.Viewport {
-	case "", "fisico", "rede", "k8s":
+	case "", "fisico", "rede", "docker", "k8s":
 	default:
-		return fmt.Errorf("viewport %q: use fisico, rede ou k8s", l.Viewport)
+		return fmt.Errorf("viewport %q: use fisico, rede, docker ou k8s", l.Viewport)
 	}
 	for i := range l.Coletaveis {
 		c := &l.Coletaveis[i]
@@ -572,6 +573,7 @@ type Game struct {
 	progress  map[string]int
 	medals    map[string]int64 // conquistas: id → quando (unix)
 	colas     map[string]int64 // colas compradas: fase → quando (unix)
+	sshFeito  map[string]int64 // máquinas já alcançadas por ssh: nome → quando (ssh.go)
 	kube      *kube            // só nas fases com um nó k3s
 	eco       *Eco             // a grana, o cargo e prod (economia.json)
 	banco     []Questao        // perguntas das entrevistas
@@ -590,6 +592,7 @@ func NewGame(d Maquinas, image string, levels []*Level, progPath string, unlockA
 	}
 	g.carregarEco()
 	g.carregarColas()
+	g.carregarSSH()
 	g.aprendeu()
 	g.banco = carregarBanco()
 	go g.relogio()
@@ -909,6 +912,7 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 	}
 	var cluster *node
 	var outras []*node
+	_, trancadas := sshTrancadas(l)
 	hosts := map[string]string{}
 	for _, ln := range l.Nos {
 		if ln.IP != "" {
@@ -960,7 +964,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 				return fmt.Errorf("subindo %s: %w", ln.Nome, err)
 			}
 		}
-		n := &node{spec: spec, id: id, st: NodeState{Name: ln.Nome, IP: ln.IP, MemMax: ln.mem()}}
+		n := &node{spec: spec, id: id, st: estadoInicial(ln, spec)}
+		_, isDocker := g.docker.(*Docker)
+		n.ssh = isDocker && slices.Contains(trancadas, ln.Nome)
 		for p, content := range g.arquivosDo(l, ln.Nome) {
 			full := p
 			if !path.IsAbs(full) {
@@ -990,11 +996,16 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			continue // o nó do cluster você opera pelo kubectl, não por shell
 		}
 		outras = append(outras, n)
+		// o código de saída de cada comando (a sequência de acertos); sem ele, o jogo segue
+		_, _, _ = g.docker.Run(c, id, "bash", "-c", ganchoSaidas)
 		go g.packetLoop(ctx, n)
 		go g.historyLoop(ctx, n)
 	}
 	if cluster != nil {
 		go g.clusterLoop(ctx, cluster, outras)
+	}
+	if err := g.prepararSSH(c, outras); err != nil {
+		return err
 	}
 	g.mu.Lock()
 	g.status = "running"
@@ -1413,9 +1424,12 @@ func (g *Game) Snapshot() Snapshot {
 					st.Listen = []int{}
 				}
 				n.mu.Unlock()
+				st.Trancada = g.trancada(n)
 				s.Nodes = append(s.Nodes, st)
 			} else {
-				s.Nodes = append(s.Nodes, NodeState{Name: ln.Nome, IP: ln.IP, Procs: []Proc{}, Listen: []int{}, MemMax: ln.mem()})
+				st := estadoInicial(ln, NodeSpec{Name: ln.Nome, Image: g.image, Network: netName, CPUs: ln.cpus()})
+				st.Procs, st.Listen = []Proc{}, []int{}
+				s.Nodes = append(s.Nodes, st)
 			}
 		}
 	}

@@ -2,6 +2,7 @@
 // Sem editor, sem mapa, sem painéis: o Workspace vem quando a parte 1 termina.
 // O monitor liga com o tubo esquentando, as teclas estalam e os botões de
 // plástico fazem clique (o som desliga no botão do alto-falante).
+import { Foguinho } from './Foguinho';
 import { useEffect, useState } from 'react';
 import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
@@ -46,6 +47,7 @@ export function Retro() {
                     : `SRE-JOURNEY BIOS v0.2\nMEMÓRIA ............ OK\nREDE sj-net ........ OK\n\nSUBINDO ${node ?? 'node-1'}`}<span className="rt-cursor">█</span></pre>
                 )}
             </div>
+            <div className="rt-fogo"><Foguinho /></div>
             <div className="rt-scan" /><div className="rt-brilho" />
           </div>
           <div className="rt-queixo">

@@ -368,6 +368,13 @@ func (g *Game) importarImagens(ctx context.Context, n *node) {
 		log.Printf("cluster: importando imagens: %v %s", err, out)
 		return
 	}
+	// as fases escrevem a imagem das máquinas pelo nome antigo (node:0.1):
+	// o nó ganha esse nome como apelido da imagem atual
+	for _, apelido := range imagensApelido(g.image) {
+		if out, code, err := g.docker.Run(c, n.id, "ctr", "-n", "k8s.io", "images", "tag", "--force", "docker.io/"+g.image, apelido); err != nil || code != 0 {
+			log.Printf("cluster: apelido %s: %v %s", apelido, err, out)
+		}
+	}
 	g.emit(Event{Kind: "kube", Node: n.spec.Name, OK: true, Text: fmt.Sprintf("cluster: %d imagens prontas no nó (sem internet)", len(refs))})
 }
 
@@ -981,4 +988,15 @@ func (g *Game) kubeSnapshot() *KubeState {
 		s.Trafego = []KubeHop{}
 	}
 	return &s
+}
+
+// imagensApelido: os nomes antigos da imagem das máquinas que as fases ainda
+// usam nos manifestos (image: docker.io/sre-journey/node:0.1). A node:0.9 das
+// fases é de propósito uma imagem que não existe: essa nunca vira apelido.
+func imagensApelido(atual string) []string {
+	const antigo = "docker.io/sre-journey/node:0.1"
+	if "docker.io/"+atual == antigo {
+		return nil
+	}
+	return []string{antigo}
 }

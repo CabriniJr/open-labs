@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KubeHop, KubeObj } from '../world';
-import { appDoPod, lenteLivre, medidas, nomeCurto, ordemDasApps, pedidosDe, planosDe, rotaDe, tomDa } from './planos';
+import { amostraDe, appDoPod, chaveDosPlanos, lenteLivre, pontoNa, medidas, nomeCurto, ordemDasApps, pedidosDe, planosDe, rotaDe, tomDa } from './planos';
 
 const o = (x: Partial<KubeObj> & { kind: string; name: string }): KubeObj => ({ uid: x.kind + x.name, status: 'Running', ready: 1, desired: 1, created: 0, ns: 'loja', ...x });
 const stack: KubeObj[] = [
@@ -56,5 +56,37 @@ describe('planos', () => {
     expect(lenteLivre('planos', { planos: 'estoque' }, new Set())).toBe(false);
     expect(lenteLivre('planos', { planos: 'estoque' }, new Set(['estoque']))).toBe(true);
     expect(lenteLivre('planos', { planos: '' }, new Set())).toBe(true);
+  });
+
+  it('a chave dos planos ignora snapshot repetido e muda com o que muda o desenho', () => {
+    const k = chaveDosPlanos(stack, 'loja');
+    expect(chaveDosPlanos(stack.map((x) => ({ ...x, created: 99 })), 'loja')).toBe(k);
+    expect(chaveDosPlanos(stack.map((x) => (x.name === 'api-abc-x1' ? { ...x, status: 'CrashLoopBackOff' } : x)), 'loja')).not.toBe(k);
+    expect(chaveDosPlanos([...stack, o({ kind: 'Pod', name: 'outro', ns: 'kube-system' })], 'loja')).toBe(k);
+  });
+
+  it('anda pela rota amostrada', () => {
+    const a = new Float32Array([0, 0, 10, 0, 10, 10]);
+    expect(pontoNa(a, 0)).toEqual([0, 0]);
+    expect(pontoNa(a, 0.25)).toEqual([5, 0]);
+    expect(pontoNa(a, 1)).toEqual([10, 10]);
+  });
+
+  it('com tráfego demais mostra uma amostra, com prioridade para os erros', () => {
+    const muitos = Array.from({ length: 100 }, (_, i) => ({ saltos: 3, erro: i === 57 }));
+    const { mostrar, passo } = amostraDe(0, muitos, 140);
+    expect(passo).toBeGreaterThan(1);
+    expect(mostrar[57]).toBe(true);
+    expect(mostrar.filter(Boolean).length * 6).toBeLessThanOrEqual(140 + 12);
+    expect(amostraDe(0, muitos.slice(0, 5), 140).passo).toBe(1);
+  });
+
+  it('nem uma enxurrada de erros estoura a cota', () => {
+    const erros = Array.from({ length: 500 }, () => ({ saltos: 4, erro: true }));
+    const { mostrar } = amostraDe(0, erros, 140);
+    expect(mostrar.filter(Boolean).length * 8).toBeLessThanOrEqual(140);
+    // com a tela cheia, ainda passa um pouco (a cota mínima), não zero nem tudo
+    const cheia = amostraDe(140, erros, 140).mostrar.filter(Boolean).length;
+    expect(cheia).toBeGreaterThan(0); expect(cheia * 8).toBeLessThanOrEqual(140 / 4 + 8);
   });
 });

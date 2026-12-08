@@ -1,0 +1,194 @@
+/* Temas escuro e OLED (o claro é o desenho original, nos outros arquivos).
+   As regras ficam sob html.dk e valem para os dois escuros; cada tema só
+   troca a paleta abaixo. O prefixo html.dk também ganha, por especificidade,
+   das folhas que carregam depois (xp.css, dimensoes.css vêm sob demanda). */
+html[data-tema="escuro"] {
+  --t-face: #23262d; --t-face2: #2b2f37; --t-campo: #181a1f; --t-hover: #323844; --t-sel: #3d6fd1;
+  --t-borda: #3b414d; --t-borda2: #4a515f; --t-txt: #dde1e8; --t-dim: #9097a3; --t-link: #8ab4ff; --t-forte: #b9cdf5;
+  --t-titulo: linear-gradient(#36405a, #2a3247 55%, #252c3f); --t-titulo-in: linear-gradient(#2c313b, #262a33);
+  --t-moldura: #2a3247; --t-moldura-in: #2c313b;
+  --t-task: linear-gradient(#2b303b, #1f232b 20%, #1b1e25); --t-tray: #161920; --t-tbtn: linear-gradient(#343a47, #2b303b); --t-tbtn-on: #1d2129;
+  --t-painel: #1b1e24; --t-grupo: #252930; --t-grupo-head: linear-gradient(90deg, #353b48 30%, #2a2f3a);
+  --t-dica: #39331f; --t-dica-txt: #f1e4b3; --t-dica-borda: #6b5f35;
+  --t-papel: #26282c; --t-papel-txt: #e3dccb; --t-sombra: #0008;
+  --t-parede: linear-gradient(#0b0e16bb, #0b0e16dd), url(./desktop/colina.svg) center / cover no-repeat, #141821;
+}
+html[data-tema="oled"] {
+  --t-face: #000; --t-face2: #0a0a0a; --t-campo: #000; --t-hover: #161a22; --t-sel: #2d5fd0;
+  --t-borda: #262626; --t-borda2: #363636; --t-txt: #e8e8e8; --t-dim: #8c8c8c; --t-link: #7aa7ff; --t-forte: #a9c2f2;
+  --t-titulo: #000; --t-titulo-in: #000;
+  --t-moldura: #2a2a2a; --t-moldura-in: #1a1a1a;
+  --t-task: #000; --t-tray: #000; --t-tbtn: #0d0d0d; --t-tbtn-on: #1a1a1a;
+  --t-painel: #000; --t-grupo: #0a0a0a; --t-grupo-head: #111;
+  --t-dica: #1c1708; --t-dica-txt: #f1e4b3; --t-dica-borda: #4d4220;
+  --t-papel: #0a0a0a; --t-papel-txt: #e6e0d0; --t-sombra: #000;
+  --t-parede: #000;
+}
+
+/* ---------- desktop ---------- */
+html.dk body, html.dk body.wall-user, html.dk body.wall-emp-ifomi:not(.wall-user) { background: var(--t-parede); }
+html.dk body.wall-emp-ifomi:not(.wall-user)::after { color: #ffffff22; }
+html.dk .icon:focus .il { background: var(--t-sel); }
+
+/* janela: a moldura e a barra de título perdem o azul vivo */
+html.dk .win { background: var(--t-moldura); box-shadow: 2px 4px 18px var(--t-sombra); }
+html.dk .win.inactive { background: var(--t-moldura-in); }
+html.dk .wbar { background: var(--t-titulo); color: #e8ecf4; text-shadow: none; }
+html.dk .win.inactive .wbar { background: var(--t-titulo-in); color: var(--t-dim); }
+html.dk .wbtns button { border-color: var(--t-borda2); background: #ffffff10; }
+html.dk .wbtns button.x { background: #b23a24; border-color: #d0553c; }
+html.dk .wbody { background: var(--t-face); color: var(--t-txt); }
+html[data-tema="oled"] .win { padding: 0 1px 1px; }
+html[data-tema="oled"] .wbar { border-bottom: 1px solid var(--t-borda); }
+
+/* barra de tarefas e menu iniciar */
+html.dk .task { background: var(--t-task); border-top-color: var(--t-borda); }
+html.dk .start { background: linear-gradient(#2f7a3a, #256030); box-shadow: inset -2px 0 3px #0006; }
+html[data-tema="oled"] .start { background: #0d0d0d; color: #7fe08f; box-shadow: inset -1px 0 0 var(--t-borda); }
+html.dk .tbtn { background: var(--t-tbtn); border-color: var(--t-borda); }
+html.dk .tbtn.on { background: var(--t-tbtn-on); box-shadow: inset 1px 1px 3px #000a; }
+html.dk .tray { background: var(--t-tray); border-left-color: var(--t-borda); }
+html.dk .menu { border-color: var(--t-borda); box-shadow: 3px -2px 18px var(--t-sombra); }
+html.dk .mhead, html.dk .mfoot { background: var(--t-titulo); }
+html[data-tema="oled"] .mhead { border-bottom: 1px solid var(--t-borda); }
+html.dk .ava { background: var(--t-face2); border-color: var(--t-borda2); }
+html.dk .mcols { border-top-color: #b8691f; }
+html.dk .mc1 { background: var(--t-face); }
+html.dk .mc2 { background: var(--t-face2); border-left-color: var(--t-borda); }
+html.dk .mi { color: var(--t-txt); }
+html.dk .mi .ms { color: var(--t-dim); }
+html.dk .mi:hover { background: var(--t-sel); color: #fff; }
+html.dk .mi.dis:hover { background: none; color: var(--t-txt); }
+html.dk .mi.dis:hover .ms { color: var(--t-dim); }
+html.dk .mrank { color: var(--t-dim); }
+
+/* balão da bandeja */
+html.dk .balloon { background: var(--t-dica); color: var(--t-dica-txt); border-color: var(--t-dica-borda); box-shadow: 2px 3px 10px var(--t-sombra); }
+html.dk .balloon::after { border-top-color: var(--t-dica-borda); }
+html.dk .balloon::before { border-top-color: var(--t-dica); }
+html.dk .balloon .bx { background: var(--t-face2); border-color: var(--t-borda2); color: var(--t-txt); }
+html.dk .balloon code { background: #0004; border-color: #fff2; }
+html.dk .balloon.alerta { background: #3a1517; border-color: #c43a3a; }
+html.dk .balloon.alerta::before { border-top-color: #3a1517; }
+html.dk .balloon.alerta::after { border-top-color: #c43a3a; }
+html.dk .balloon.alerta .btitle { color: #ff8a80; }
+
+/* o seletor de tema (menu iniciar) */
+.mtema { display: flex; align-items: center; gap: 6px; margin-right: auto; color: #fff; font-size: 11px; }
+.mtema-ops { display: flex; border: 1px solid #ffffff55; border-radius: 4px; overflow: hidden; }
+.mtema-ops button { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border: 0; background: #ffffff14; color: #fff; font: 11px var(--ui); cursor: pointer; }
+.mtema-ops button + button { border-left: 1px solid #ffffff40; }
+.mtema-ops button:hover { background: #ffffff2a; }
+.mtema-ops button.on { background: #fff; color: #0b3a9e; font-weight: bold; }
+html.dk .mtema-ops button.on { background: var(--t-sel); color: #fff; }
+.tray .tema-btn { background: none; border: 0; padding: 0 2px; font-size: 13px; line-height: 1; cursor: pointer; color: #fff; filter: drop-shadow(0 1px 1px #0006); }
+
+/* ---------- a janela clássica por dentro (Workspace, Sandbox) ---------- */
+html.dk .xpapp { --face: var(--t-face); --hi: var(--t-borda2); --sh: var(--t-borda); --dk: #000; --text: var(--t-txt); --blue: var(--t-sel); }
+html.dk .xpapp code { background: var(--t-campo); border-color: var(--t-borda); color: var(--t-txt); }
+html.dk .xp-dim, html.dk .xp-addr-l { color: var(--t-dim); }
+html.dk .xp-menubar { border-bottom-color: var(--t-borda); box-shadow: none; }
+html.dk .xp-dropdown { background: var(--t-face2); border-color: var(--t-borda2); box-shadow: 2px 3px 8px var(--t-sombra); }
+html.dk .xp-item:disabled { color: #5c626e; }
+html.dk .xp-sep { background: var(--t-borda); }
+html.dk .xp-toolbar { background: var(--t-face2); border-bottom-color: var(--t-borda); }
+html.dk .xp-tool:hover:not(:disabled) { border-color: var(--t-borda2); background: var(--t-hover); }
+html.dk .xp-tool:active:not(:disabled), html.dk .xp-tool.pressed { border-color: var(--t-borda2); background: var(--t-campo); }
+html.dk .xp-tool-sep { box-shadow: none; }
+html.dk .xpapp .split-h > .gutter, html.dk .xpapp .split-v > .gutter { box-shadow: none; }
+html.dk .xpapp .gutter:hover, html.dk .xpapp .gutter:active { background: var(--t-sel); }
+html.dk .xp-viewport, html.dk .xp-viewport > * { border-color: var(--t-borda); }
+
+/* painel de tarefas */
+html.dk .xp-taskpane { background: var(--t-painel); }
+html[data-tema="oled"] .xp-taskpane { border-right: 1px solid var(--t-borda); }
+html.dk .xp-tg-head { background: var(--t-grupo-head); color: var(--t-forte); }
+html.dk .xp-tg-head:hover { color: #fff; }
+html.dk .xp-tg-chev { background: var(--t-face2); border-color: var(--t-borda2); }
+html.dk .xp-tg-chev::before, html.dk .xp-tg-chev::after { border-color: var(--t-forte); }
+html.dk .xp-tg.special .xp-tg-head { background: linear-gradient(90deg, #1f4fae, #2c63c9); color: #fff; }
+html.dk .xp-tg-body, html.dk .xp-tg.special .xp-tg-body { background: var(--t-grupo); border-color: var(--t-borda); }
+html.dk .xp-mission, html.dk .xp-rank { color: var(--t-forte); }
+html.dk .xp-brief, html.dk .xp-objs li, html.dk .xp-stars li, html.dk .xp-node { color: var(--t-txt); }
+html.dk .xp-objs li.done > span:last-child, html.dk .xp-note, html.dk .xp-node-h span, html.dk .xp-node-m,
+html.dk .xp-stars li small, html.dk .xp-rank span { color: var(--t-dim); }
+html.dk .xp-check { border-color: var(--t-borda2); background: var(--t-campo); }
+html.dk .xp-objs li.done .xp-check::after { border-color: #4fd36a; }
+@keyframes xp-flash-dk { 0% { background: #5a4d12; } 100% { background: transparent; } }
+html.dk .xp-objs li.done { animation-name: xp-flash-dk; }
+html.dk .xp-hint, html.dk .xp-passo { background: var(--t-dica); border-color: var(--t-dica-borda); color: var(--t-dica-txt); }
+html.dk .xp-passo b { color: #ffd77a; }
+html.dk .xp-tlink { color: var(--t-link); }
+html.dk .xp-tlink:hover:not(:disabled) span { color: #b3ceff; }
+html.dk .xp-tlink:disabled { color: #5c6475; }
+html.dk .xp-node:hover { border-color: var(--t-borda2); background: var(--t-hover); }
+html.dk .xp-node.sel { border-color: var(--t-sel); background: var(--t-campo); }
+html.dk .xp-stars { border-top-color: var(--t-borda); }
+html.dk .xp-star { color: #4a505c; text-shadow: none; }
+html.dk .xp-stars li.lost { color: #6b7180; }
+html.dk .xp-progress { background: var(--t-campo); border-color: var(--t-borda2); }
+
+/* editor */
+html.dk .xp-addr { border-bottom-color: var(--t-borda); box-shadow: none; }
+html.dk .xp-addr select, html.dk .xp-addr input { background: var(--t-campo); border-color: var(--t-borda2); color: var(--t-txt); }
+html.dk .xp-tree, html.dk .xp-code { background: var(--t-campo); border-color: var(--t-borda); }
+html.dk .xp-tree-h { background: var(--t-face2); border-color: var(--t-borda); color: var(--t-txt); }
+html.dk .xp-tree-opt { color: var(--t-dim); }
+html.dk .xp-te { color: var(--t-txt); }
+html.dk .xp-te:hover { background: var(--t-hover); }
+html.dk .xp-te.on { background: var(--t-sel); color: #fff; }
+html.dk .xp-te.dim, html.dk .xp-code-empty, html.dk .xp-doctabs-path, html.dk .xp-lsp { color: var(--t-dim); }
+html.dk .xp-lsp.ok { color: #7fcf8a; }
+html.dk .xp-lsp.fora { color: #ff8a80; }
+html.dk .xp-doctab { background: var(--t-face2); border-color: var(--t-borda); color: var(--t-dim); }
+html.dk .xp-doctab.on { background: var(--t-campo); color: var(--t-txt); border-top-color: #e68b2c; }
+html.dk .xp-tema { background: var(--t-face2); border-color: var(--t-borda2); color: #e5c07b; }
+
+/* abas, terminais e listas */
+html.dk .xp-tab { background: var(--t-face2); border-color: var(--t-borda); color: var(--t-txt); }
+html.dk .xp-tab.on { background: var(--t-campo); }
+html.dk .xp-tab.lock.ssh code { background: #fff1; border: 0; }
+html.dk .xp-tabpage { background: var(--t-campo); border-color: var(--t-borda); }
+html.dk .xp-term { border-color: var(--t-borda); }
+html.dk .xp-list { background: var(--t-campo); border-color: var(--t-borda); }
+html.dk .xp-list th { background: var(--t-face2); border-color: var(--t-borda); box-shadow: none; color: var(--t-txt); }
+html.dk .xp-list td { border-bottom-color: var(--t-face2); color: var(--t-txt); }
+html.dk .xp-list tr:hover td { background: var(--t-hover); }
+
+/* barra de status, caixas e diálogos */
+html.dk .xp-statusbar { border-top-color: var(--t-borda); box-shadow: none; }
+html.dk .xp-statusbar::after { background: repeating-linear-gradient(135deg, transparent 0 2px, var(--t-borda2) 2px 3px, transparent 3px 4px); }
+html.dk .xp-spane { border-color: var(--t-borda); }
+html.dk .xp-groupbox { border-color: var(--t-borda2); }
+html.dk .xp-groupbox-t { color: var(--t-link); }
+html.dk .xp-modal { background: #000a; }
+html.dk .xp-dialog { background: var(--t-moldura); box-shadow: 3px 4px 18px var(--t-sombra); }
+html.dk .xp-dialog-bar { background: var(--t-titulo); text-shadow: none; }
+html.dk .xp-err { color: #ff8a80; }
+html.dk .sbx-barra, html.dk .sbx-status { border-color: var(--t-borda); color: var(--t-dim); }
+html.dk .sbx-aviso { color: #ff8a80; }
+
+/* botões clássicos em qualquer janela (xpbtn) */
+html.dk .xpbtn { background: var(--t-face2); border-color: var(--t-borda2); color: var(--t-txt); box-shadow: none; }
+html.dk .xpbtn:hover:not(:disabled) { background: var(--t-hover); box-shadow: inset 0 0 0 1px #e68b2c88; }
+html.dk .xpbtn:disabled { color: #5c626e; }
+
+/* o código: as cores do One Dark sobre o fundo do tema */
+html.dk .xp-editor .cm-editor, html.dk .xp-editor .cm-gutters { background: var(--t-campo) !important; }
+html.dk .xp-editor .cm-gutters { border-right: 1px solid var(--t-borda) !important; }
+
+/* ---------- o OLED: o que já era escuro vira preto ---------- */
+html[data-tema="oled"] .xp-term, html[data-tema="oled"] .sbx-term { background: #000; }
+html[data-tema="oled"] .xp-editor .cm-editor, html[data-tema="oled"] .xp-editor .cm-gutters { background: #000 !important; }
+html[data-tema="oled"] .xp-editor .cm-activeLine, html[data-tema="oled"] .xp-editor .cm-activeLineGutter { background: #0e1117 !important; }
+html.dk .xpbtn.primary { background: linear-gradient(#3f9a35, #2c7a24); color: #fff; border-color: #2a6e1f; }
+
+/* o viewport e as dimensões do cluster já são escuros; no OLED, preto puro */
+html[data-tema="oled"] .scene3d, html[data-tema="oled"] .ws-loading { background: #000; }
+html[data-tema="oled"] .k8s-vista, html[data-tema="oled"] .planos { background: #000; }
+html[data-tema="oled"] .gutter { background: #000; border-color: var(--t-borda); }
+
+/* os diagramas do Livro e da Faculdade são SVG desenhados em fundo branco:
+   no escuro, inverte a luz e devolve o tom (o amarelo continua amarelo) */
+html.dk .lb-figura img { filter: invert(.9) hue-rotate(180deg) saturate(1.2); }
+html[data-tema="oled"] .lb-figura img { filter: invert(1) hue-rotate(180deg) saturate(1.2); }

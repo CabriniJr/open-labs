@@ -176,12 +176,15 @@ serviço sobe ([vídeo](../docs/jogo/demo/viewport-planos.mp4)).
 ![Planos com tráfego](../docs/jogo/demo/planos-trafego.png)
 ![Planos com o estoque fora](../docs/jogo/demo/planos-erro.png)
 
-**Lentes do datacenter**: a mesma fase no Físico, na Rede e no Kubernetes,
-e a vista chapada (2D)
+**Lentes do datacenter**: a mesma fase no Físico, na Rede, no Docker e no
+Kubernetes, e a vista chapada (2D). Por cima, o HUD: status ao vivo,
+telemetria, feed de eventos e o cartão da máquina sob o mouse
 ([vídeo da troca](../docs/jogo/demo/viewport-lentes.mp4))
 
 ![Lente Físico](../docs/jogo/demo/viewport-fisico.png)
 ![Lente Rede](../docs/jogo/demo/viewport-rede.png)
+![Lente Docker com o HUD](../docs/jogo/demo/viewport-docker.png)
+![Atalhos do viewport](../docs/jogo/demo/viewport-atalhos.png)
 ![Lente Kubernetes](../docs/jogo/demo/viewport-k8s.png)
 ![Vista 2D](../docs/jogo/demo/viewport-2d.png)
 
@@ -231,20 +234,28 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   editor à esquerda; à direita, o viewport 3D em cima (a única parte moderna,
   com brilho e partículas) e os terminais embaixo, em abas, junto da aba
   **Eventos** com tudo o que a engine observou. As divisórias e as janelas são
-  redimensionáveis.
-- **Viewport com lentes** (barra no canto, teclas 1, 2 e 3): o mesmo mundo em
-  três níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
+  redimensionáveis. Nas fases com mais de uma máquina, só a primeira começa
+  com aba: as outras você alcança como no trabalho, com `ssh node-2` de dentro
+  dela, e na primeira entrada a aba abre (o jogo lembra, por usuário).
+- **Viewport com lentes** (barra no canto, teclas 1 a 4): o mesmo mundo em
+  quatro níveis de abstração, e trocar de lente leva a mesma peça de uma forma à
   outra. **Físico**, no padrão de datacenter: servidores empilhados no rack
   (seis por rack), LED por processo e RJ45 por porta em LISTEN na frente,
   switch top-of-rack (a bridge) no topo, cabos pela lateral e, entre racks,
   pela bandeja. **Rede**: a altura é a camada (L2 a bridge, L3 um card por
-  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Kubernetes**: a
+  IP, L4 as portas com o processo dono, tirado do `ss -p`). **Docker**: o que
+  cada servidor é de verdade aqui — um container (caixa de vidro) na laje do
+  Docker Engine da sua máquina, com os processos dentro, as portas no teto e a
+  `sj-net` na frente; a etiqueta traz container, imagem, IP, CPU e RAM.
+  **Kubernetes**: a
   vista do `kubectl` — cada máquina é um Node, cada programa (menos o shell)
   um Pod em cima dele, a porta vira `containerPort`, embaixo a rede dos Pods
   e, tracejado, o lugar do control plane que você monta no Ato 3. No canto
   direito: **2D** (tecla V, câmera ortográfica de frente) e **Pixel** (tecla
   P, desenha em 1/3 da resolução e amplia sem suavizar: mais leve, não mais
-  pesado). Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
+  pesado). **HUD** (tecla H): moldura, status ao vivo, telemetria, feed de
+  eventos e o cartão da máquina sob o mouse; duplo clique chega perto, Tab
+  anda pelas máquinas, Esc volta, `?` mostra os atalhos. Cada fase escolhe a lente com que abre (`viewport:` no YAML). Plano completo em
   [`docs/jogo/viewport.md`](../docs/jogo/viewport.md).
 - **Navegador**: abre as páginas e UIs que rodam nas máquinas.
 - **O Marcão**, o colega sênior do canto da tela: um barbudo em pixel art
@@ -300,6 +311,31 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 - **Camada de jogo**: as três estrelas da fase acendem ao vivo no painel de
   tarefas (com o cronômetro da estrela de tempo), e as estrelas somadas viram
   um cargo na **carreira**: Estagiário, Júnior I, II, III, Pleno, Sênior, Staff.
+- **Foguinho**: comandos certos em sequência fazem o pé do terminal pegar
+  fogo, em pixel art (faísca com 3, foguinho com 5, fogo com 10 e fogo azul com
+  20; os dois últimos viram conquista). O certo é o **código de saída de
+  verdade**: a engine instala na máquina um gancho que grava o `$?` de cada
+  comando ao lado do histórico (`/var/lib/sj/saidas`). Um erro apaga o fogo com
+  fumaça. Comando trivial (`ls`, `cd`, `clear`) não conta, e Ctrl+C não pune.
+  Objetivo cumprido vale 3. O recorde fica guardado.
+- **Certificados em pixel art**: cada certificação tem o seu diploma desenhado
+  em canvas, com moldura na cor do emissor, selo com a sigla e a assinatura do
+  Marcão. Dá para baixar o PNG ampliado. Trancado, aparece a silhueta cinza.
+- **Loja do seu canto** (na 🏢 Empresa): a grana do tycoon compra itens
+  (pato de borracha, cacto, lâmpada de lava, gato, servidor 1U de leilão…), e
+  o botão **Decorar** põe cada um onde você quiser no seu canto: a bancada da
+  garagem no começo, a salinha "SEU CANTO" no escritório depois. Os
+  certificados obtidos viram quadrinho para pendurar. O catálogo e os preços
+  ficam em `engine/loja.yaml`; os desenhos, em `web/src/apps/empresa/decor.ts`.
+- **A empresa reage**: moedas sobem quando entra dinheiro, fumaça quando sai,
+  confete na promoção e no certificado, brilho no item novo e na peça que entra
+  em prod. A luz muda com a hora do expediente (manhã fria, sol laranja no fim
+  da tarde). As etiquetas usam uma fonte pixel 3×5 própria, nítida em qualquer
+  escala.
+- **Progresso** (ícone 📈): a jornada num número só, como a média de campanha,
+  certificações, conquistas e coleção. Mostra o cargo e quanto falta para o
+  próximo, a campanha ato por ato e o recorde do foguinho. O **próximo passo**
+  aponta a frente mais atrasada.
 
 ## O que é real
 
@@ -307,6 +343,7 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 |---|---|
 | cada máquina (node-1, node-2…) | um container `sre-journey/node` (Ubuntu 24.04) com limite de RAM/CPU, numa rede bridge `sj-net` (10.77.0.0/24) |
 | aba de terminal | `docker exec` de um `bash` com TTY, ligado por WebSocket ao xterm.js |
+| `ssh node-2` | um `sshd` de verdade na máquina de destino, com a chave do root distribuída pela engine; a sessão `sshd: root@pts/N` vista por `ps` abre a aba (`engine/ssh.go`) |
 | editor | lê e grava arquivos **dentro** do container (API de arquivos do Docker); nada do seu disco é montado |
 | LED no rack | um processo visto por `ps` dentro da máquina |
 | anel na lateral do rack | uma porta em `LISTEN` vista por `ss -ltn` |
@@ -314,7 +351,8 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
 | navegador | um iframe que passa pelo proxy da engine: `http://node-1:8080` → `http://node-1-8080.localhost:7777` → `10.77.0.11:8080` |
 | documentação no navegador | só os sites https que os Livros citam, buscados pela engine em `docs.localhost:7777` (outra origem, CSP `sandbox` e sem scripts), para fixar a doc ao lado do terminal |
 | 🧪 sandbox | um container `sj-sandbox` fora da rede das fases, com internet, e o `/root` num volume por usuário (`sj-sandbox-<usuário>`); "zerar" apaga o volume |
-| editor | CodeMirror com Go colorido e o `gopls` (dentro da imagem 0.2) ligado por WebSocket: erro sublinhado, completar e documentação ao passar o mouse; modo escuro |
+| editor | CodeMirror com Go colorido e o `gopls` (dentro da imagem 0.2) ligado por WebSocket: erro sublinhado, completar e documentação ao passar o mouse; segue o tema do jogo |
+| tema claro, escuro e OLED | escolhido no menu iniciar, no botão da bandeja ou em Exibir; guardado no navegador (`web/src/tema.ts`). A moldura é ajustada à mão (`web/src/tema.css`); o resto dos apps tem a versão escura gerada no build a partir das próprias cores, com a luminosidade invertida e o tom mantido (`web/tools/tema-escuro.ts`). No OLED o fundo é preto puro, inclusive o viewport 3D |
 | objetivo concluído | o juiz confere o estado real: histórico do bash, arquivo, porta, uma requisição HTTP repetida pelo próprio juiz, página aberta no navegador |
 
 ## Arquitetura
@@ -364,7 +402,7 @@ objetivos:
     check: { tipo: porta, no: node-1, porta: 8080 }
 dicas: ['...']
 tempo_max: 600            # ⭐ por terminar dentro do tempo
-viewport: rede            # lente com que a fase abre: fisico (padrão), rede ou k8s
+viewport: rede            # lente com que a fase abre: fisico (padrão), rede, docker ou k8s
 conclusao: '...'
 desbloqueia: '...'
 mentor:                   # o que o Marcão diz (tudo opcional)

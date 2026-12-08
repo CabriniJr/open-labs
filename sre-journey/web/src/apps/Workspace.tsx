@@ -9,6 +9,7 @@ import { TaskPane } from './TaskPane';
 import { MenuBar, Progress, StatusBar, StatusPane, ToolButton, ToolSep, Toolbar } from './xp/widgets';
 import { IBook, IBulb, IClock, IComputer, IGlobe, IHelp, IList, IMap, INew, IRefresh, ISave, IFlag } from './xp/icons';
 import './xp/xp.css';
+import { TEMAS, setTema, useTema } from '../tema';
 
 export type LoggedEv = Ev & { id: number };
 
@@ -22,6 +23,7 @@ export function Workspace() {
   const [node, setNode] = useState<string | null>(null);
   const [tab, setTab] = useState<string | null>(null);
   const [pane, setPane] = useState(true);
+  const tema = useTema();
   const [msg, setMsg] = useState('Pronto');
   const [events, setEvents] = useState<LoggedEv[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -51,6 +53,8 @@ export function Workspace() {
     { label: 'Exibir', key: 'x', entries: [
       { label: 'Painel de tarefas', checked: pane, onClick: () => setPane((p) => !p) },
       { label: 'Eventos', icon: <IList />, onClick: () => setTab('eventos') },
+      'sep' as const,
+      ...TEMAS.map((t) => ({ label: `Tema ${t.nome}`, checked: tema === t.id, onClick: () => setTema(t.id) })),
     ] },
     { label: 'Fase', key: 'F', entries: [
       { label: 'Pedir uma dica', icon: <IBulb />, onClick: hint, disabled: !l || l.completed || l.dicas.length >= l.dicasTotal },
@@ -85,6 +89,9 @@ export function Workspace() {
   const secs = l.startedAt ? Math.max(0, Math.floor((now - l.startedAt) / 1000)) : 0;
   const mmss = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   const sel = snap.nodes.find((n) => n.name === active);
+  // as máquinas que ainda não têm aba: você chega nelas por `ssh` (a aba abre na primeira vez)
+  const abertas = snap.nodes.filter((n) => !n.trancada).map((n) => n.name);
+  const trancadas = snap.nodes.filter((n) => n.trancada).map((n) => n.name);
   const used = snap.nodes.reduce((a, n) => a + n.memMB, 0);
   const done = l.objetivos.filter((o) => o.done).length;
 
@@ -110,11 +117,11 @@ export function Workspace() {
         {pane && <TaskPane level={l} nodes={snap.nodes} selected={active} onSelect={selectNode} onHint={hint} onRestart={restart} secs={secs} />}
         <div className="xp-work">
           <Split dir="h" initial={0.36}>
-            <Editor key={key} nodes={snap.nodes.map((n) => n.name)} cmd={cmd} onMsg={setMsg} />
+            <Editor key={key} nodes={abertas} cmd={cmd} onMsg={setMsg} />
             <Split dir="v" initial={0.6}>
               <div className="xp-viewport"><SceneView onSelect={selectNode} selected={active} /></div>
               {running
-                ? <Terminals key={key} nodes={snap.nodes.map((n) => n.name)} tab={tab ?? active} onTab={(t) => { setTab(t); if (t !== 'eventos') setNode(t); }} events={events} />
+                ? <Terminals key={key} nodes={abertas} trancadas={trancadas} tab={tab ?? active} onTab={(t) => { setTab(t); if (t !== 'eventos') setNode(t); }} events={events} />
                 : <div className="xp-panel-blank" />}
             </Split>
           </Split>

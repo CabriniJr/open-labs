@@ -1,0 +1,20 @@
+# A loja do seu canto: o que dá para comprar com a grana do tycoon e pôr na
+# sua mesa (a garagem no começo, o seu canto na empresa depois). Os desenhos
+# saem de web/src/apps/empresa/decor.ts pelo id; aqui fica o preço, que manda.
+# w/h: tamanho do desenho em pixels da cena (para caber no canto).
+- { id: pato, nome: Pato de borracha, desc: "Explica o bug para ele em voz alta. Funciona mais que o Stack Overflow.", preco: 15, w: 4, h: 4 }
+- { id: cacto, nome: Cacto, desc: "A única planta que sobrevive ao ar-condicionado do datacenter.", preco: 25, w: 4, h: 7 }
+- { id: planta, nome: Costela-de-adão, desc: "Verde na mesa: o SLO do seu humor sobe 0,1%.", preco: 40, w: 7, h: 10 }
+- { id: poster-pinguim, nome: Pôster do pinguim, desc: "Quem vive no terminal tem um desses na parede.", preco: 35, w: 7, h: 9, parede: true }
+- { id: poster-roda, nome: Pôster do leme, desc: "Sete raios. Todo mundo sabe de onde é.", preco: 35, w: 8, h: 8, parede: true }
+- { id: lampada-lava, nome: Lâmpada de lava, desc: "Hipnotiza durante o build que demora.", preco: 90, w: 3, h: 7 }
+- { id: tapete, nome: Tapete, desc: "Esconde o cabo que você ia organizar semana que vem.", preco: 80, w: 16, h: 5, chao: true }
+- { id: quadro-branco, nome: Quadro branco, desc: "Para desenhar a arquitetura que ninguém vai seguir.", preco: 120, w: 12, h: 8, parede: true }
+- { id: caixa-som, nome: Caixa de som, desc: "Lo-fi para estudar e deployar.", preco: 150, w: 4, h: 6 }
+- { id: cafeteira, nome: Cafeteira, desc: "Café é infraestrutura crítica (Marcão, 2019).", preco: 180, w: 6, h: 7 }
+- { id: teclado-rgb, nome: Teclado mecânico RGB, desc: "Cada tecla é um deploy. Os vizinhos odeiam.", preco: 250, w: 8, h: 2 }
+- { id: gato, nome: Gato, desc: "Adotado. Dorme em cima do teclado na hora do incidente.", preco: 300, w: 7, h: 5 }
+- { id: monitor-extra, nome: Segundo monitor, desc: "Um para o código, outro para o dashboard.", preco: 400, w: 9, h: 8 }
+- { id: frigobar, nome: Frigobar, desc: "Energético de plantão.", preco: 700, w: 7, h: 9 }
+- { id: cadeira, nome: Cadeira gamer, desc: "Postura de SRE sênior. A coluna agradece em 2035.", preco: 900, w: 7, h: 11 }
+- { id: rack-1u, nome: Servidor de verdade, desc: "Um 1U usado do leilão. Faz barulho de avião.", preco: 1500, w: 10, h: 12 }

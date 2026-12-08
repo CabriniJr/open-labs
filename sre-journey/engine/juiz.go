@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -25,6 +26,59 @@ import (
 // grava cada comando aqui, pelo /etc/bash.bashrc). Quem faz `su - ana` continua
 // sendo visto pelo juiz. Imagens antigas só têm o do root.
 const histArquivo = "/var/lib/sj/historico"
+
+// saidasArquivo: o código de saída de cada comando, uma linha por linha do
+// histórico (gravadas juntas pelo mesmo gancho). É o que separa acerto de erro
+// para a sequência de acertos (o foguinho). Fica num arquivo à parte para o
+// juiz continuar lendo o histórico como sempre.
+const saidasArquivo = "/var/lib/sj/saidas"
+
+// ganchoSaidas: instalado na máquina quando a fase sobe (a imagem já grava o
+// histórico; este redefine o gancho para gravar também o $? de cada comando).
+// O ~/.bashrc da imagem refaz o PROMPT_COMMAND depois do /etc/bash.bashrc, então
+// ele é ajustado também; se mesmo assim o $? não vier, grava -1 (não se sabe),
+// nunca 0: erro contado como acerto seria pior que não contar.
+const ganchoSaidas = `touch ` + saidasArquivo + ` && chmod 666 ` + saidasArquivo + ` 2>/dev/null
+for f in /root/.bashrc /home/*/.bashrc /etc/skel/.bashrc; do
+  [ -f "$f" ] && sed -i "s/^PROMPT_COMMAND='history -a; sj_log'/PROMPT_COMMAND='sj_s=\$?; history -a; sj_log'/" "$f"
+done
+grep -q 'sj_s=' /etc/bash.bashrc 2>/dev/null || cat >> /etc/bash.bashrc <<'SJ'
+# SRE Journey: o código de saída de cada comando, ao lado do histórico
+PROMPT_COMMAND='sj_s=$?; history -a; sj_log'
+sj_log() {
+  local n=$HISTCMD
+  if [ -n "${SJ_N:-}" ] && [ "$n" != "$SJ_N" ]; then
+    HISTTIMEFORMAT= builtin history 1 | sed -E 's/^ *[0-9]+\*? *//' >> /var/lib/sj/historico 2>/dev/null
+    echo "${sj_s:--1}" >> /var/lib/sj/saidas 2>/dev/null
+  fi
+  SJ_N=$n
+  unset sj_s
+}
+SJ`
+
+// codigosDe: o código de cada um dos últimos n comandos (alinhados pelo fim:
+// histórico e saídas crescem juntos). -1 quando não se sabe.
+func codigosDe(saidas string, n int) []int {
+	var cs []int
+	for _, l := range strings.Split(saidas, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			c, err := strconv.Atoi(l)
+			if err != nil {
+				c = -1
+			}
+			cs = append(cs, c)
+		}
+	}
+	out := make([]int, n)
+	for i := range out {
+		k := len(cs) - n + i
+		out[i] = -1
+		if k >= 0 && k < len(cs) {
+			out[i] = cs[k]
+		}
+	}
+	return out
+}
 
 func (g *Game) lerHistorico(ctx context.Context, n *node) (string, error) {
 	out, code, err := g.docker.Run(ctx, n.id, "bash", "-c", "cat "+histArquivo+" 2>/dev/null || cat /root/.bash_history 2>/dev/null")
