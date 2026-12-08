@@ -83,3 +83,35 @@ Três scripts Playwright (não versionados; reescrevê-los é rápido):
 
 Para isolar o custo dos filtros, a mesma sonda com
 `addStyleTag(".dui-stage, .dui-stage * { filter: none !important }")`.
+
+## SRE Journey — lente Planos (2026-12-07)
+
+**Método:** `sre-journey/web/bench/planos.html` (a `PlanosView` real, sozinha,
+com stack sintética e um snapshot novo por segundo, como a engine manda) medida
+por `node tools/bench-planos.cjs` com `npx vite` rodando: 8 s com tráfego e 8 s
+parado, `Performance.getMetrics`, quadros por rAF, long tasks. Chromium headless
+(rasterização por software: os absolutos são altos, o que vale é a razão).
+
+| 6 apps × 3 Pods, 40 pedidos/s | antes | depois |
+|---|---|---|
+| tarefa da thread principal, com tráfego | 971 ms/s (saturada) | 135–163 ms/s |
+| layouts forçados | 3025/s | 4/s |
+| p95 do quadro | 66,8 ms | 16,7 ms |
+| long tasks em 8 s | 42 | 0 |
+| nós no DOM | 6585 | 666 |
+| tarefa parado | 174 ms/s | 53–66 ms/s |
+
+Com 8 apps × 4 Pods e 150 pedidos/s: p95 16,8 ms, 0 long tasks, ~194 ms/s.
+
+**Onde ia o tempo:** cada ficha era um `<g>` no SVG (milhares vivos), posição por
+`getPointAtLength` em todo quadro, o pisca de chegada fazia `getBBox` (layout
+forçado) por ficha, o laço rodava sempre (`getBoundingClientRect` + `viewBox` por
+quadro), duas animações infinitas repintavam o SVG (borda com `drop-shadow`
+respirando, tracejado correndo) e o layout inteiro era refeito a cada snapshot.
+
+**O que mudou:** fichas num `<canvas>` por cima do SVG; rota medida uma vez
+(48 pontos, `pontoNa` interpola); orçamento de 140 fichas com amostra visível na
+legenda e prioridade para erros (`amostraDe`); laço dorme sem ficha e com a
+câmera parada, tamanho por `ResizeObserver`; pisca por Web Animations com o chip
+achado num mapa; brilho da borda como traço largo estático; `chaveDosPlanos`
+evita refazer layout e saúde quando o snapshot só repete; `Chip` memorizado.
