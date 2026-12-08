@@ -50,7 +50,7 @@ export function Progresso() {
       <header className="pg-topo">
         <div className="pg-total"><b>{Math.round(tot * 100)}%</b><small>da jornada</small></div>
         <div className="pg-cargo">
-          <div><b>{career?.rank ?? '—'}</b>{career?.next ? <small> → {career.next} com {career.nextAt}★</small> : <small> · topo da carreira</small>}</div>
+          <div><b>{career?.rank ?? '—'}</b>{career?.next ? <small> → {career.next} com {career.nextAt} XP</small> : <small> · topo da carreira</small>}</div>
           <Barra f={career?.frac ?? 0} blocos={24} />
           <small>{career?.stars ?? 0}★ de {career?.max ?? 0} · caixa {eco ? brl(eco.caixa) : '—'}</small>
         </div>

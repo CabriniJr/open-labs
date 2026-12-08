@@ -52,14 +52,14 @@ function Carreira({ e }: { e: Eco }) {
   const empregado = e.cargo > 0;
   const tenta = (f: () => Promise<unknown>) => { setErro(''); f().catch((x) => setErro(String(x.message ?? x))); };
   const motivoFora = !p ? 'Topo da carreira. Por enquanto.'
-    : e.estrelas < p.estrelas ? `Precisa de ${p.estrelas}★ para tentar (você tem ${e.estrelas}). Faça fases.`
+    : e.xp < p.xp ? `Precisa de ${p.xp} XP para tentar (você tem ${e.xp}). Faça fases e plantões.`
       : e.esperaAte && e.esperaAte > e.dia ? `O RH disse "a gente te liga". Pode tentar de novo no dia ${Math.floor(e.esperaAte) + 1}.` : '';
   return (
     <section className="eco-carreira">
       <div className="eco-cargo">
         <div><small>cargo</small><b>{e.cargoAtual.nome}</b>{e.empresa && <small className="eco-empresa">na {e.empresa}</small>}</div>
         <div><small>salário</small><b>{e.cargoAtual.salario ? `${brl(e.cargoAtual.salario)}/mês` : 'nenhum'}</b></div>
-        <div><small>estrelas</small><b>{e.estrelas}★</b></div>
+        <div><small>XP</small><b>{e.xp}</b></div>
         {empregado && <div title="Duas advertências e é rua"><small>advertências</small><b className={e.advertencias ? 'neg' : ''}>{e.advertencias ? '⚠'.repeat(e.advertencias) + ` ${e.advertencias}/2` : 'nenhuma'}</b></div>}
       </div>
       {empregado && <CicloBox e={e} />}
@@ -125,7 +125,7 @@ function Trilhas({ e, onErro }: { e: Eco; onErro: (s: string) => void }) {
   const card = (t: 'especialista' | 'gestao', titulo: string, texto: string) => (
     <button className={`eco-trilha ${t}`} onClick={() => ecoApi.trilha(t).catch((x) => onErro(String(x.message ?? x)))}>
       <b>{titulo}</b>
-      <small>{de(t).map((c) => `${c.nome} (${c.estrelas}★, ${brl(c.salario)})`).join(' → ')}</small>
+      <small>{de(t).map((c) => `${c.nome} (${c.xp} XP, ${brl(c.salario)})`).join(' → ')}</small>
       <p>{texto}</p>
     </button>
   );

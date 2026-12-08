@@ -351,7 +351,7 @@ export function Desktop() {
 
       {menu && (
         <div className="menu">
-          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{eco?.cargoAtual.nome ?? career.rank} · {career.stars}★</div>}</div></div>
+          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{eco?.cargoAtual.nome ?? career.rank} · {career.xp} XP</div>}</div></div>
           <div className="mcols">
             <div className="mc1">
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
