@@ -27,3 +27,19 @@ div.pg-frente { cursor: default; }
 .pg-ato-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-ato small { color: #aaa; }
 .pg-ato.cheio .pg-ato-nome::after { content: ' ★'; color: #ffd479; }
+
+/* painel da carreira (spec 2026-12-08) */
+.pg-cap { font-size: 14px; margin-bottom: 4px; }
+.pg-caps { display: flex; gap: 8px; flex-wrap: wrap; }
+.pg-capi { padding: 3px 8px; border: 1px solid var(--t-borda); border-radius: 3px; background: var(--t-face2); opacity: .45; font-size: 12px; }
+.pg-capi.aberto { opacity: 1; }
+.pg-capi.atual { border-color: var(--t-sel); box-shadow: 0 0 0 1px var(--t-sel) inset; }
+.pg-dominio h3 { margin: 0 0 6px; font-size: 13px; }
+.pg-dominio h3 small { color: var(--t-dim); font-weight: normal; margin-left: 8px; }
+.pg-area { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; margin: 2px 0; }
+.pg-area b { width: 110px; font-size: 12px; color: var(--t-dim); font-weight: normal; }
+.pg-bol { background: none; border: 0; padding: 0 2px; font-size: 18px; line-height: 1; cursor: pointer; }
+.pg-bol.e0 { color: #7d828c; } .pg-bol.e1 { color: #e8c547; } .pg-bol.e2 { color: #5d9cec; } .pg-bol.e3 { color: #5cc46b; }
+.pg-bol.sel { outline: 1px dotted var(--t-txt); }
+.pg-hab { margin-top: 6px; padding: 6px 8px; background: var(--t-campo); border: 1px solid var(--t-borda); font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pg-chefao { padding: 6px 8px; border: 1px solid var(--t-dica-borda); background: var(--t-dica); color: var(--t-dica-txt); font-size: 12px; }
