@@ -1,6 +1,9 @@
 id: linux-cliente
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [http-cliente, rede-portas]
+pratica: [servico-subir]
 ordem: 14
 projeto: plantao-coop
 pedido:

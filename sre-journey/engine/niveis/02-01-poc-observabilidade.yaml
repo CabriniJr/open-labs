@@ -1,6 +1,8 @@
 id: obs-01-poc
 ato: 2
 ato_titulo: iFomi
+capitulo: ifomi
+ensina: [obs-metricas]
 ordem: 1
 modo: par
 projeto: obs-ifomi

@@ -1,6 +1,9 @@
 id: linux-02-primeiro-servico
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [servico-subir]
+pratica: [go-rotas]
 ordem: 13
 tutorial: 8
 titulo: O primeiro servidor (em Go)

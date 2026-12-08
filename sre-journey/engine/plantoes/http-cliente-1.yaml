@@ -1,0 +1,30 @@
+id: http-cliente-1
+habilidades: [http-cliente]
+capitulo: garagem
+alerta: '🟠 o health check da :{{.porta}} está estranho: que status ela devolve?'
+params:
+  porta: { de: 5000, ate: 5999 }
+  status: ['204', '418', '503']
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /srv/web
+      cat > /srv/web/s.py <<'EOF'
+      import http.server
+      class H(http.server.BaseHTTPRequestHandler):
+          def do_GET(s):
+              s.send_response({{.status}}); s.end_headers()
+          do_HEAD = do_GET
+      http.server.HTTPServer(("", {{.porta}}), H).serve_forever()
+      EOF
+      nohup python3 /srv/web/s.py >/dev/null 2>&1 &
+objetivos:
+  - id: status
+    texto: 'Que status http://localhost:{{.porta}}/ devolve? Grave o número em /root/status.txt'
+    check: { tipo: arquivo, no: node-1, caminho: /root/status.txt, regex: '^\s*{{.status}}\s*$' }
+dica: '`curl -i` mostra a linha de status; `-w "%{http_code}"` só o número.'
+solucao:
+  node-1:
+    - 'sleep 1; curl -s -o /dev/null -w "%{http_code}" localhost:{{.porta}}/ > /root/status.txt'

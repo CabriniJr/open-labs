@@ -1,6 +1,8 @@
 id: linux-nano
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [linux-editor]
 ordem: 3
 interface: terminal
 tutorial: 3

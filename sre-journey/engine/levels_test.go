@@ -363,7 +363,8 @@ func TestTutorialDepoisEntrevistaDepoisDesafios(t *testing.T) {
 	}
 }
 
-// As fases do tutorial são dez, numeradas 1..10 sem buraco. A parte 1
+// As fases do tutorial são oito (a garagem: desde 2026-12-08 o Kubernetes é
+// do Júnior), numeradas 1..8 sem buraco. A parte 1
 // (terminal: olá, arquivos, nano, processos) é jogada só no terminal; os dois
 // três tours por Go entram antes do primeiro servidor, para a curva não dar salto.
 func TestTutorialTemDezFases(t *testing.T) {
@@ -387,13 +388,13 @@ func TestTutorialTemDezFases(t *testing.T) {
 			}
 		}
 	}
-	for i := 1; i <= 10; i++ {
+	for i := 1; i <= 8; i++ {
 		if vistos[i] == "" {
 			t.Errorf("falta a fase %d do tutorial", i)
 		}
 	}
-	if vistos[11] != "" {
-		t.Errorf("tutorial com mais de dez fases: %s", vistos[11])
+	if vistos[9] != "" {
+		t.Errorf("tutorial com mais de oito fases: %s", vistos[9])
 	}
 }
 
@@ -428,7 +429,8 @@ func TestParteUmSoTerminal(t *testing.T) {
 func TestProjetosPorCargo(t *testing.T) {
 	lv := []*Level{{ID: "a1", Projeto: "plantao-coop"}, {ID: "r1", Projeto: "deploy-de-sexta"}, {ID: "a2", Projeto: "plantao-coop"}, {ID: "k1", Projeto: "loja-no-cluster"}}
 	tr := destravas(lv, map[string]int{}, 1, false)
-	if tr[0] != "" || tr[1] != TravaCargo || tr[2] != TravaAnterior || tr[3] != "" {
+	// loja-no-cluster (Kubernetes) é do Júnior desde a escada de 2026-12-08
+	if tr[0] != "" || tr[1] != TravaCargo || tr[2] != TravaAnterior || tr[3] != TravaCargo {
 		t.Fatalf("estagiário: %v", tr)
 	}
 	tr = destravas(lv, map[string]int{"a1": 2}, cargoDoNome("Júnior I"), false)
@@ -645,5 +647,50 @@ func TestSaveAntigoContinuaComTutorialFeito(t *testing.T) {
 	delete(prog, "k8s-04-service")
 	if tutorialCompleto(ls, prog) {
 		t.Fatal("tutorial pela metade não conta")
+	}
+}
+
+func TestEtiquetaInexistenteNaoCarrega(t *testing.T) {
+	y := `id: x
+capitulo: garagem
+ensina: [nao-existe]
+nos: [{ nome: n1 }]
+objetivos: [{ id: a, texto: t, check: { tipo: porta, no: n1, porta: 1 } }]
+mentor: { intro: [oi] }
+`
+	_, err := LoadLevels(fstest.MapFS{"x.yaml": {Data: []byte(y)}})
+	if err == nil || !strings.Contains(err.Error(), "nao-existe") {
+		t.Fatalf("esperava erro da habilidade, veio %v", err)
+	}
+}
+
+// A escada (2026-12-08): o tutorial termina na garagem; Kubernetes é do
+// Júnior (Roxinho) e a observabilidade da iFomi abre para o Estagiário.
+func TestEscadaDosCapitulos(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if l.Tutorial > 0 && l.Capitulo != "garagem" {
+			t.Errorf("%s: tutorial fora da garagem (%s)", l.ID, l.Capitulo)
+		}
+	}
+	if n := nivelDoProjeto("obs-ifomi"); Cargos[n].Nome != "Estagiário" {
+		t.Errorf("obs-ifomi abre em %s", Cargos[n].Nome)
+	}
+	if n := nivelDoProjeto("loja-no-cluster"); Cargos[n].Nome != "Júnior I" {
+		t.Errorf("loja-no-cluster abre em %s", Cargos[n].Nome)
+	}
+	// dentro do projeto loja-no-cluster, a primeira fase é a de entrar no cluster
+	var primeira string
+	for _, l := range ls {
+		if l.Projeto == "loja-no-cluster" {
+			primeira = l.ID
+			break
+		}
+	}
+	if primeira != "k8s-01-entrando-no-cluster" {
+		t.Errorf("loja-no-cluster começa em %s", primeira)
 	}
 }

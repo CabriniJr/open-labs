@@ -1,6 +1,7 @@
 id: lep1-10-healthcheck
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 10
 certificacao: lep-1
 pedido:

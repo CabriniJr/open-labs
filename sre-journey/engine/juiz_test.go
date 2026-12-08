@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"regexp"
 	"strings"
@@ -103,5 +104,18 @@ func TestCodigosDeAlinhaPeloFim(t *testing.T) {
 	}
 	if g := codigosDe("0\n", 3); g[0] != -1 || g[2] != 0 {
 		t.Fatalf("saídas a menos: %v", g)
+	}
+}
+
+func TestPortaAusente(t *testing.T) {
+	g := &Game{nodes: map[string]*node{"n": {st: NodeState{Up: true, Listen: []int{8080}}}}}
+	if g.check(context.Background(), Check{Tipo: "porta", No: "n", Porta: 8080, Ausente: true}, nil) {
+		t.Error("8080 está ouvindo: ausente não devia passar")
+	}
+	if !g.check(context.Background(), Check{Tipo: "porta", No: "n", Porta: 9090, Ausente: true}, nil) {
+		t.Error("9090 não está ouvindo: ausente devia passar")
+	}
+	if !g.check(context.Background(), Check{Tipo: "porta", No: "n", Porta: 8080}, nil) {
+		t.Error("8080 ouvindo devia passar")
 	}
 }

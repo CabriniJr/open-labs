@@ -1,0 +1,17 @@
+id: container-dentro-1
+habilidades: [container-dentro]
+capitulo: ifomi
+so_no_pc: true
+alerta: '🟠 quem é o PID 1 desta máquina? o time de segurança quer saber'
+params:
+  arq: [pid1.txt, init.txt]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: pid1
+    texto: 'Grave em /root/{{.arq}} o nome do processo que é o PID 1'
+    check: { tipo: comando, no: node-1, comando: 'test "$(tr -d " \n" < /root/{{.arq}})" = "$(ps -o comm= -p 1 | tr -d " ")"' }
+dica: '`ps -o comm= -p 1`, ou `cat /proc/1/comm`.'
+solucao:
+  node-1:
+    - 'ps -o comm= -p 1 > /root/{{.arq}}'

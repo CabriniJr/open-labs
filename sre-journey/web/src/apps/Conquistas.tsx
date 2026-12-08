@@ -17,7 +17,7 @@ export function Conquistas() {
       <div className="cq-head">
         <div>
           <div className="cq-title">Conquistas e coletáveis</div>
-          <div className="cq-sub">{got} de {MEDALS.length} conquistas · {itemsGot} de {items.length} itens{career ? ` · ${career.rank} · ${career.stars}★` : ''}</div>
+          <div className="cq-sub">{got} de {MEDALS.length} conquistas · {itemsGot} de {items.length} itens{career ? ` · ${career.rank} · ${career.xp} XP` : ''}</div>
         </div>
         <div className="cq-bar"><i style={{ width: `${(got / MEDALS.length) * 100}%` }} /></div>
       </div>

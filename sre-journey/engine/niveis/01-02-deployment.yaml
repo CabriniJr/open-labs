@@ -1,6 +1,9 @@
 id: k8s-03-deployment
 ato: 1
 ato_titulo: Kubernetes
+capitulo: roxinho
+ensina: [k8s-deployment]
+pratica: [k8s-cluster]
 ordem: 2
 projeto: loja-no-cluster
 pedido:

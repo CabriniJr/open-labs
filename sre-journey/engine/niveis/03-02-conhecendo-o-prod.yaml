@@ -1,6 +1,9 @@
 id: prod-02-gitops
 ato: 3
 ato_titulo: Prod da Nuvenzinha
+capitulo: roxinho
+ensina: [gitops-drift]
+pratica: [prod-logs]
 ordem: 2
 modo: par
 projeto: plantao-prod

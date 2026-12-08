@@ -1,6 +1,7 @@
 id: lep1-04-backup
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 4
 certificacao: lep-1
 pedido:

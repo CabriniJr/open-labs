@@ -1,6 +1,7 @@
 id: lpp1-01-aula
 ato: 90
 ato_titulo: 'Certificação LPP-1'
+pratica: [linux-processos, linux-recursos]
 ordem: 1
 modo: par
 certificacao: lpp-1

@@ -2,7 +2,7 @@
 // Nuvenzinha, entrevistas e o bad ending. Aqui só tipos, chamadas e as
 // leituras que a UI faz (dicas de FinOps, formato de dinheiro).
 
-export type Cargo = { nome: string; estrelas: number; salario: number; trilha?: 'especialista' | 'gestao' };
+export type Cargo = { nome: string; xp: number; salario: number; trilha?: 'especialista' | 'gestao' };
 export type Incidente = {
   tipo: string; nome: string; sintoma: string; acao: string; acaoNome: string; desde: number;
   grande?: boolean; detectado: boolean; detectadoEm?: number; como?: 'alerta' | 'reclamação';
@@ -34,7 +34,7 @@ export type Resultado = { passou: boolean; acertos: number; total: number; cargo
 export type Eco = {
   caixa: number; dia: number; cargo: number; produtos: Produto[] | null; extrato: Lanc[] | null; pago: Record<string, number>;
   ultima?: Entrega; fim?: Fim; esperaAte?: number; entrevista?: Entrevista; partidas: number; correndo: boolean;
-  estrelas: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
+  estrelas: number; xp: number; cargoAtual: Cargo; proximo?: Cargo; elegivel: boolean; catalogo: TipoMaquina[];
   limite: number; custoDeVida: number; contasMes: number; contas?: boolean; horasDia: number; segundosPorHora: number; horasRestantes: number;
   empresa?: string; advertencias: number; trilha?: string; ultimaPromocao: number; ciclo: Ciclo; avaliacao?: Avaliacao;
   capacidades?: Record<string, boolean>;

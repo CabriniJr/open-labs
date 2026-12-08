@@ -1,6 +1,9 @@
 id: prod-01-logs
 ato: 3
 ato_titulo: Prod da Nuvenzinha
+capitulo: roxinho
+ensina: [prod-logs]
+pratica: [linux-texto]
 ordem: 1
 modo: par
 projeto: plantao-prod

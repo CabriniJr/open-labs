@@ -1,0 +1,161 @@
+id: chefao-garagem
+ato: 0
+ato_titulo: Linux
+capitulo: garagem
+chefao: true
+ensina: []
+pratica: [servico-subir, rede-portas, linux-processos, linux-recursos, linux-permissoes]
+ordem: 17
+projeto: plantao-coop
+pedido:
+  de: Cooperativa
+  texto: 'O servidor caiu na hora do almoço, bem quando o pessoal faz os pedidos. Ninguém sabe por quê. Volta com ele, por favor.'
+titulo: '👑 Chefão: o almoço da cooperativa'
+briefing: >
+  O servidor da cooperativa caiu no horário de pico. O jeito oficial de subir
+  é o ./subir.sh, na pasta loja. Hoje não tem aula nem passo a passo: são
+  quatro problemas escondidos um atrás do outro, e cada um só aparece quando
+  o anterior sai do caminho. A loja tem que voltar a responder na 8080.
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+arquivos:
+  node-1:
+    loja/subir.sh: |
+      #!/bin/bash
+      # sobe a loja em segundo plano; recusa se o disco de log estiver cheio
+      cd /root/loja
+      usado=$(du -sm /var/log/loja | cut -f1)
+      if [ "$usado" -ge 50 ]; then
+        echo "erro: /var/log/loja ocupa ${usado} MB (limite 50). Disco cheio: libere espaço." | tee -a loja.log
+        exit 1
+      fi
+      ./loja >> loja.log 2>&1 &
+      sleep 1
+      echo "--- fim do loja.log:"
+      tail -3 loja.log
+    loja/loja: |
+      #!/usr/bin/env python3
+      # a loja da cooperativa, na 8080
+      from http.server import BaseHTTPRequestHandler, HTTPServer
+
+      class Loja(BaseHTTPRequestHandler):
+          def do_GET(self):
+              self.send_response(200)
+              self.send_header("Content-Type", "text/plain; charset=utf-8")
+              self.end_headers()
+              self.wfile.write("cardápio da cooperativa no ar\n".encode())
+
+      print("loja subindo na :8080", flush=True)
+      HTTPServer(("", 8080), Loja).serve_forever()
+    loja/loja.log: |
+      [11:58] pico de pedidos
+      [12:03] loja parou de responder
+preparo:
+  node-1:
+    - 'mkdir -p /var/log/loja && dd if=/dev/zero of=/var/log/loja/debug-2025.log bs=1M count=70 status=none && echo ok > /var/log/loja/hoje.log'
+    - 'chmod 644 /root/loja/loja && chmod +x /root/loja/subir.sh'
+    - 'cd /tmp && setsid bash -c "exec -a cardapio-antigo python3 -m http.server 8080" > /dev/null 2>&1 < /dev/null &'
+objetivos:
+  - id: disco
+    texto: Libere espaço em /var/log/loja (abaixo de 50 MB) sem apagar o log de hoje
+    check: { tipo: comando, no: node-1, comando: 'test -f /var/log/loja/hoje.log && test "$(du -sm /var/log/loja | cut -f1)" -lt 50' }
+  - id: velho
+    texto: Tire da 8080 o processo que não é a loja
+    check: { tipo: processo, no: node-1, regex: '^cardapio-antigo', ausente: true, depois: disco }
+  - id: executa
+    texto: Faça a loja poder ser executada
+    check: { tipo: arquivo, no: node-1, caminho: loja/loja, executavel: true, depois: velho }
+  - id: noar
+    texto: Suba a loja pelo subir.sh, ouvindo na 8080
+    check: { tipo: porta, no: node-1, porta: 8080, depois: executa }
+  - id: responde
+    texto: A loja responde 200 na 8080
+    check: { tipo: comando, no: node-1, comando: 'curl -sf localhost:8080/', regex: 'cardápio', depois: noar }
+dicas:
+  - 'Rode o `./subir.sh` e leia a mensagem inteira. Ela diz o primeiro problema.'
+  - 'Disco: `du -sh /var/log/loja/*` mostra quem pesa. O de 2025 é lixo; o de hoje fica.'
+  - 'Porta: `ss -ltnp` mostra o PID do intruso. Permissão: `ls -l loja/` e o `x` que falta.'
+tempo_max: 900
+conclusao: >
+  Quatro problemas, um atrás do outro: disco, porta, permissão, serviço. Você
+  não chutou: rodou, leu, consertou uma coisa e rodou de novo. É o mesmo laço
+  que resolve um Pod em CrashLoopBackOff, e é ele que te leva para a iFomi.
+desbloqueia: 'Capítulo iFomi: a primeira empresa'
+mentor:
+  intro:
+    - 'Hoje não tem aula: é você e a máquina. Eu fico só olhando.'
+    - 'Você já viu cada um desses problemas sozinho. O chefão é eles juntos, escondidos um atrás do outro. Roda, lê, conserta **uma** coisa, roda de novo.'
+  objetivos:
+    disco: 'Espaço de volta, e o log de hoje inteiro. Log velho de debug é o clássico que enche disco em produção.'
+    velho: 'Intruso fora. Um cardápio antigo segurando a porta: alguém subiu na mão e esqueceu.'
+    executa: 'O `x` que faltava. Arquivo copiado de outro lugar costuma perder a permissão.'
+    noar: 'Ouvindo na 8080. Agora prova que responde.'
+    responde: 'Cooperativa almoçando de novo. Quatro problemas, nenhum chute. Isso é plantão, e é com isso que se arruma emprego.'
+  armadilhas:
+    - saida: 'Disco cheio: libere espaço'
+      boa: true
+      fala: ['O script já disse o primeiro problema: disco. `du -sh /var/log/loja/*` mostra quem está pesando.']
+    - saida: 'Address already in use'
+      boa: true
+      fala: ['A loja tentou a 8080 e tinha alguém lá. Quem? `ss -ltnp`.']
+    - saida: 'loja: Permission denied'
+      boa: true
+      fala: ['Permissão: a loja não pode ser executada. Você conhece esse.']
+    - cmd: '\brm\b.*hoje\.log|\brm\s+-r\w*\s+/var/log/loja/?\s*$|\brm\b.*/var/log/loja/\*'
+      fala: ['Calma: o log de hoje é o que o time precisa para entender a queda. Apaga só o que é lixo.']
+    - cmd: '^\s*(python3\s+)?(\./)?loja\s*$|python3\s+loja/loja'
+      fala: ['Assim sobe preso no seu terminal e sem log. O jeito oficial é o `./subir.sh`.']
+  perguntas:
+    - pergunta: 'Por onde eu começo?'
+      resposta:
+        - 'Pelo jeito oficial: `cd loja` e `./subir.sh`. A mensagem que ele devolver é o primeiro problema.'
+    - pergunta: 'Posso apagar a pasta de log toda?'
+      resposta:
+        - 'Não. O log de hoje é a prova do que aconteceu. Apague só o que é lixo velho.'
+manual:
+  - titulo: O chefão
+    marcao: 'Não tem conceito novo aqui: é a revisão do capítulo inteiro, na pressão. Se travar, volte no Livro das fases da garagem.'
+    anotar:
+      - 'roda → lê → conserta UMA coisa → roda de novo'
+      - '`du -sh pasta/*` = quem pesa no disco'
+      - '`ss -ltnp` = quem ouve na porta'
+      - '`ls -l` = cadê o x'
+    texto: |
+      O chefão da garagem junta o que você aprendeu nas fases do Linux: disco, processos, portas, permissões e subir um serviço.
+
+      Os problemas se escondem um atrás do outro. O primeiro erro só some para revelar o próximo. Não tem atalho: o laço de sempre resolve.
+    snippets:
+      - cmd: du -sh /var/log/loja/*
+        no: node-1
+        saida: |
+          70M	/var/log/loja/debug-2025.log
+          4.0K	/var/log/loja/hoje.log
+        nota: 'quem pesa na pasta de log: o debug do ano passado'
+      - cmd: ss -ltnp
+        no: node-1
+        saida: |
+          State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+          LISTEN 0      5            0.0.0.0:8080      0.0.0.0:*     users:(("python3",pid=12,fd=3))
+        nota: 'alguém já está na 8080, e o PID dele'
+  - titulo: Na nuvem
+    anotar:
+      - 'nó com disco cheio = Pods despejados (Evicted)'
+      - 'mesmo laço no k8s: `kubectl describe` → conserta uma → de novo'
+    texto: |
+      No Kubernetes, os mesmos quatro aparecem com outros nomes: disco cheio no nó despeja Pods (**Evicted**), dois serviços na mesma porta do nó falham ao agendar, imagem sem permissão de execução dá **CrashLoopBackOff**.
+
+      O laço é o mesmo. Na iFomi você vai usar ele com mais máquinas.
+    demo:
+      - cmd: kubectl get pods
+        no: notebook
+        saida: |
+          NAME                 READY   STATUS    RESTARTS   AGE
+          loja-7d9c5b6f-2xk8p  0/1     Evicted   0          3m
+        nota: 'o nó encheu o disco e o kubelet despejou o Pod: o **disco** de hoje, em escala'
+cola:
+  - { cmd: 'du -sh pasta/*', faz: 'quem pesa no disco' }
+  - { cmd: 'df -h', faz: 'o disco inteiro' }
+  - { cmd: 'ss -ltnp', faz: 'quem ouve em cada porta (com PID)' }
+  - { cmd: 'kill PID', faz: 'tira o processo da porta' }
+  - { cmd: 'chmod +x arq', faz: 'pode executar' }
+  - { cmd: 'curl -i localhost:PORTA', faz: 'prova que voltou' }

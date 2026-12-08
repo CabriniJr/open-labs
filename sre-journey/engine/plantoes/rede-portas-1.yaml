@@ -1,0 +1,21 @@
+id: rede-portas-1
+habilidades: [rede-portas, linux-processos]
+capitulo: garagem
+tempo_alvo: 180
+alerta: '🔴 api-{{.processo}} não sobe: address already in use (:{{.porta}})'
+params:
+  porta: { de: 3000, ate: 9000 }
+  processo: [pedidos, fila, worker]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'nohup python3 -m http.server {{.porta}} >/dev/null 2>&1 &'
+objetivos:
+  - id: livre
+    texto: 'Libere a porta {{.porta}} para a api-{{.processo}} subir'
+    check: { tipo: porta, no: node-1, porta: {{.porta}}, ausente: true }
+dica: '`ss -ltnp` mostra quem está ouvindo em cada porta, com o PID.'
+solucao:
+  node-1:
+    - 'pkill -f "http[.]server {{.porta}}"'

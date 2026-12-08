@@ -1,0 +1,20 @@
+id: linux-navegacao-1
+habilidades: [linux-navegacao]
+capitulo: garagem
+alerta: '🟠 o financeiro precisa do {{.arq}}, que está perdido em /srv/dados'
+params:
+  arq: [relatorio-q3.csv, fatura-0042.pdf, contrato.txt]
+  mes: [jan, fev, mar]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'mkdir -p /srv/dados/2026/{jan,fev,mar}/{a,b}; echo achou > /srv/dados/2026/{{.mes}}/b/{{.arq}}'
+objetivos:
+  - id: copia
+    texto: 'Ache o {{.arq}} em /srv/dados e copie para /root/'
+    check: { tipo: arquivo, no: node-1, caminho: '/root/{{.arq}}', regex: 'achou' }
+dica: '`find /srv/dados -name ARQUIVO`.'
+solucao:
+  node-1:
+    - 'cp "$(find /srv/dados -name {{.arq}})" /root/'

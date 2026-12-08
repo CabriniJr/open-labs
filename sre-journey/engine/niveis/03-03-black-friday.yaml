@@ -1,6 +1,9 @@
 id: prod-03-black-friday
 ato: 3
 ato_titulo: Prod da Nuvenzinha
+capitulo: livrinho
+ensina: [capacity-pico]
+pratica: [prod-logs, gitops-drift]
 ordem: 3
 projeto: plantao-prod
 pedido:

@@ -14,6 +14,9 @@ import { Faculdade } from '../apps/Faculdade';
 import { Kit } from '../apps/Kit';
 import { Certificacoes } from '../apps/Certificacoes';
 import { Progresso } from '../apps/Progresso';
+import { Plantao } from '../apps/Plantao';
+import { XpFlutuante } from '../apps/XpFlutuante';
+import { useProgresso } from '../game/useProgresso';
 import { Tims } from '../apps/Tims';
 import { Empresa } from '../apps/empresa/Empresa';
 import { Chamada } from './Chamada';
@@ -38,7 +41,7 @@ import { brl, fmtHoras, horasRestantes } from '../game/eco';
 import '../apps/eco.css';
 import { TEMAS, proximoTema, setTema, useTema } from '../tema';
 
-export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'progresso' | 'concluida';
+export type AppId = 'workspace' | 'sandbox' | 'niveis' | 'livro' | 'faculdade' | 'colas' | 'navegador' | 'conquistas' | 'grana' | 'nuvem' | 'kit' | 'certificacoes' | 'tims' | 'empresa' | 'progresso' | 'plantao' | 'concluida';
 
 const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?: boolean }> = {
   workspace: { title: 'SRE Journey — Workspace', icon: '🧊', short: 'Workspace' },
@@ -56,6 +59,7 @@ const APPS: Record<AppId, { title: string; icon: string; short: string; dialog?:
   tims: { title: 'Tims — chat da firma', icon: '💬', short: 'Tims' },
   empresa: { title: 'Empresa — a sua plataforma em prod', icon: '🏢', short: 'Empresa' },
   progresso: { title: 'Progresso — a sua jornada', icon: '📈', short: 'Progresso' },
+  plantao: { title: 'Plantão relâmpago', icon: '🚨', short: 'Plantão' },
   concluida: { title: 'Fase concluída', icon: '🏆', short: 'Fase concluída', dialog: true },
 };
 
@@ -76,6 +80,7 @@ function defaultGeom(app: AppId, tela = { w: innerWidth, h: innerHeight }): Geom
     case 'navegador': { const w = Math.min(M(960), W - 140), h = Math.min(M(640), H - 60); return { x: Math.max(110, W - w - 40), y: 30, w, h }; }
     case 'conquistas': { const w = Math.min(M(820), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
     case 'grana': { const w = Math.min(M(560), W - 40), h = Math.min(M(680), H - 20); return { x: Math.max(110, W - w - 30), y: 10, w, h }; }
+    case 'plantao': { const w = Math.min(M(460), W - 40), h = Math.min(M(300), H - 40); return { x: Math.max(110, (W - w) / 2), y: Math.max(10, (H - h) / 3), w, h }; }
     case 'progresso': { const w = Math.min(M(760), W - 140), h = Math.min(M(620), H - 30); return { x: Math.max(110, (W - w) / 2), y: 14, w, h }; }
     case 'certificacoes': { const w = Math.min(M(760), W - 140), h = Math.min(M(640), H - 30); return { x: Math.max(110, (W - w) / 2), y: 14, w, h }; }
     case 'kit': { const w = Math.min(M(720), W - 140), h = Math.min(M(620), H - 40); return { x: Math.max(110, (W - w) / 2), y: 20, w, h }; }
@@ -260,6 +265,13 @@ export function Desktop() {
   }, [snap.level, open]);
 
   const [clock, setClock] = useState(() => new Date());
+  const prog = useProgresso();
+  const [vencidas, setVencidas] = useState(0);
+  useEffect(() => {
+    const ver = () => api.plantao().then((i) => setVencidas(i.vencidas)).catch(() => {});
+    ver();
+    return world.onEvent((e) => { if (e.kind === 'level' || e.kind === 'xp') ver(); });
+  }, []);
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 15000); return () => clearInterval(t); }, []);
 
   // a parte 1 do tutorial é só terminal: o Workspace vira o monitor retrô e o
@@ -277,6 +289,7 @@ export function Desktop() {
   return (
     <ShellCtx.Provider value={shell}>
       <div className={`desk${montando ? ' montando' : ''}`} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.menu, .start')) setMenu(false); }}>
+        <XpFlutuante />
         <div className="icons">
           <DeskIcon ico="🧊" label="SRE Journey" onOpen={() => open('workspace')} />
           <DeskIcon ico="🗺️" label="Níveis" onOpen={() => open('niveis')} />
@@ -292,6 +305,7 @@ export function Desktop() {
           <DeskIcon ico="💬" label="Tims" onOpen={() => open('tims')} />
           <DeskIcon ico="🏢" label="Empresa" onOpen={() => open('empresa')} />
           <DeskIcon ico="📈" label="Progresso" onOpen={() => open('progresso')} />
+          <DeskIcon ico="🚨" label="Plantão" selo={vencidas} onOpen={() => open('plantao')} />
           <DeskIcon ico="🗑️" label="Lixeira" onOpen={() => balloon('🗑️ Lixeira', <>Vazia. Por enquanto. Aqui vão parar os <code>kubectl edit</code> que você vai se arrepender de ter feito.</>)} />
         </div>
 
@@ -328,6 +342,7 @@ export function Desktop() {
               {app === 'kit' && <Kit />}
               {app === 'certificacoes' && <Certificacoes />}
               {app === 'progresso' && <Progresso />}
+              {app === 'plantao' && <Plantao />}
               {app === 'tims' && <Tims />}
               {app === 'empresa' && <Empresa />}
               {app === 'concluida' && <LevelDone />}
@@ -351,7 +366,7 @@ export function Desktop() {
 
       {menu && (
         <div className="menu">
-          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{eco?.cargoAtual.nome ?? career.rank} · {career.stars}★</div>}</div></div>
+          <div className="mhead"><div className="ava">🧑‍💻</div><div>aluno{career && <div className="mrank">{eco?.cargoAtual.nome ?? career.rank} · {career.xp} XP</div>}</div></div>
           <div className="mcols">
             <div className="mc1">
               <MenuItem ico="🧊" label="Workspace" sub="editor · mapa 3D · terminais" onClick={() => open('workspace')} />
@@ -366,6 +381,7 @@ export function Desktop() {
               <MenuItem ico="💬" label="Tims" sub="o chat da firma: times, alertas, Marcão" onClick={() => open('tims')} />
               <MenuItem ico="🏢" label="Empresa" sub="a plataforma que você montou" onClick={() => open('empresa')} />
               <MenuItem ico="📈" label="Progresso" sub="tudo o que você já fez" onClick={() => open('progresso')} />
+              <MenuItem ico="🚨" label="Plantão relâmpago" sub={vencidas ? `${vencidas} revisões vencendo` : 'treine o que já viu'} onClick={() => open('plantao')} />
             </div>
             <div className="mc2">
               <MenuItem ico="🧠" label="Meu Cluster" sub="Ato 2" disabled />
@@ -413,6 +429,7 @@ export function Desktop() {
             return <span className="ram" title={`RAM em uso pelas máquinas: ${used} MB · reservado pela fase: ${res} MB · teto do jogo: ${snap.memMaxMB} MB`}>🧠 {used} MB / {(snap.memMaxMB / 1024).toFixed(0)} GB</span>;
           })()}
           {snap.level && <span title="estrelas da fase">{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>}
+          {prog && <span className="tb-xp" title={`${prog.capitulo.cargo} · ${prog.xp} XP`}><i style={{ width: `${Math.round(Math.min(1, prog.frac) * 100)}%` }} /></span>}
           <span className="clock">{clock.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
       </div>
@@ -420,10 +437,10 @@ export function Desktop() {
   );
 }
 
-function DeskIcon({ ico, label, onOpen }: { ico: string; label: string; onOpen: () => void }) {
+function DeskIcon({ ico, label, onOpen, selo }: { ico: string; label: string; onOpen: () => void; selo?: number }) {
   return (
     <button className="icon" onDoubleClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
-      <span className="ico">{ico}</span><span className="il">{label}</span>
+      <span className="ico">{ico}</span><span className="il">{label}</span>{selo ? <span className="selo">{selo}</span> : null}
     </button>
   );
 }

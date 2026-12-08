@@ -139,6 +139,7 @@ Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
 | 0.10 |  | Cliente e servidor | HTTP, status, recusado × timeout | `curl` do node-2, `curl -i`, porta sem ninguém, Navegador; vira produto |
 | 0.11 |  | O container por dentro | namespaces, cgroups, OOM killer, 137 | `/proc/1/cmdline`, `lsns`, `memory.max`, o comilão morre, `echo $?` |
 | 0.12 |  | Quando o serviço não sobe | o método: ler, consertar uma coisa, repetir | `./iniciar.sh` sem `x`, `LOJA_MODO`, porta ocupada (`ss -ltnp`, `kill`), `curl` |
+| 0.13 |  | 👑 Chefão: o almoço da cooperativa | revisão do capítulo garagem na pressão (sem aula), trava a promoção | disco (`du -sh`), porta (`ss -ltnp`, `kill`), `chmod +x`, `./subir.sh`, `curl` |
 | 1.1 | 5 | Entrando no cluster | API, kubeconfig, namespace | `use-context`, `get nodes`, `create ns`, fixar o namespace |
 | 1.2 |  | Deployment e réplicas | estado desejado e reconciliação | `create deployment`, `scale`, apagar um Pod e ver voltar |
 | 1.3 | 6 | Deployment e Service | Deployment em um minuto, rótulos, seletores, endpoints | `apply -f`, `--show-labels`, `expose`, `port-forward`, `kubectl explain` (método) |
@@ -149,6 +150,7 @@ Projeto sem fase aparece nos Níveis com o roteiro (`em_breve`).
 | 1.8 |  | Quando uma peça cai | STATUS, eventos, logs | ImagePullBackOff pelo `describe`, CrashLoopBackOff pelos `logs`, corrigir o YAML |
 | 2.1 |  | Enxergar pela primeira vez (POC em par) | métrica, scrape, PromQL, datasource; o método de achar e fixar a imagem | tags pela API do Docker Hub, completar o `prometheus.yaml`, `port-forward`, `/api/v1/targets`, Grafana por `GF_*` e datasource pela API |
 | 2.2 |  | O alerta da fila | regra de alerta, `for`, `evaluation_interval`; deixar a ferramenta conferir | `rule_files`, `promtool check config`, `rollout restart`, `firing` em `/api/v1/alerts` |
+| 2.3 |  | 👑 Chefão: a iFomi caiu no almoço | alerta que nunca toca (métrica errada), consumidor desligado; trava a promoção | `apply -f obs/`, `expr` × `/metrics`, `rollout restart`, `firing`, `scale deploy/consumidor`, fila no número |
 | 3.1 |  | Ler o prod (logs com grep), aula em par no prod vivo | o log do nginx, ler pelo rótulo e pela janela, o pipeline em cima do log | `kubectl logs --tail`, `-l app=`, `--since`, `--tail=-1`, `grep -c ' 404 '`, `awk \| sort \| uniq -c \| sort -rn`, `-f` |
 | 3.2 |  | Conhecendo o prod (git manda no cluster), aula em par | GitOps: a Application, o repositório como verdade, o drift e o selfHeal | `get applications`, `port-forward` no Gitea, `git clone`/`config`/`diff`/`commit`/`push`, `kubectl scale` desfeito, `get events` |
 | 3.3 |  | Black Friday na Nuvenzinha (caso) | incidente de verdade: o commit ruim do Léo (uma mudança certa e duas erradas), alerta real, conserto pelo git | Alertmanager `/api/v2/alerts`, `grep ' 504 '` e o `upstream=`, `git show`, saúde do datasource do Grafana, anotação no template, Argo `Synced` |

@@ -1,0 +1,30 @@
+id: incidente-servico-1
+habilidades: [incidente-servico, rede-portas]
+capitulo: garagem
+alerta: '🔴 a api não sobe depois do deploy: veja /var/log/api.log'
+params:
+  porta: { de: 8000, ate: 8999 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      cp /usr/bin/python3 /usr/local/bin/velho-api
+      nohup velho-api -m http.server {{.porta}} >/dev/null 2>&1 &
+      mkdir -p /srv/api
+      printf '#!/bin/sh\nexec python3 -m http.server {{.porta}} 2>>/var/log/api.log\n' > /srv/api/subir.sh
+      chmod +x /srv/api/subir.sh
+      sleep 1
+      /srv/api/subir.sh >/dev/null 2>&1 &
+      sleep 1
+objetivos:
+  - id: velho
+    texto: 'Tire do caminho o processo antigo que segura a {{.porta}}'
+    check: { tipo: processo, no: node-1, regex: 'velho-api', ausente: true }
+  - id: sobe
+    texto: 'Suba a api nova com /srv/api/subir.sh, ouvindo na {{.porta}}'
+    check: { tipo: porta, no: node-1, porta: {{.porta}}, depois: velho }
+dica: 'O log diz "Address already in use": `ss -ltnp` mostra quem está na porta.'
+solucao:
+  node-1:
+    - 'pkill -x velho-api; sleep 1; (nohup /srv/api/subir.sh >/dev/null 2>&1 &)'

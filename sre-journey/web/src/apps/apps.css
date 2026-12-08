@@ -550,3 +550,19 @@
 @keyframes fogo-sobe { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
 @keyframes fogo-fumaca { 0% { opacity: 0; filter: blur(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); filter: blur(3px); } }
 @media (prefers-reduced-motion: reduce) { .fogo-base { display: none; } .fogo-placar, .fogo-aviso { animation: none; } }
+
+/* plantão relâmpago e "+XP" (spec 2026-12-08) */
+.xp-voa { position: fixed; left: 0; right: 0; top: 110px; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 10000; }
+.xp-voa span { font: 700 26px var(--fonte-pixel, monospace); color: #ffd84a; text-shadow: 0 2px 0 #0008; animation: xpsobe 2.2s ease-out forwards; }
+@keyframes xpsobe { from { opacity: 0; transform: translateY(12px); } 15% { opacity: 1; } to { opacity: 0; transform: translateY(-40px); } }
+.plt { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.plt h2 { margin: 0; font-size: 18px; }
+.plt-dia { color: var(--t-dim); font-size: 12px; margin: 0; }
+.plt-bt { align-self: flex-start; padding: 10px 22px; font-size: 15px; font-weight: 700; color: #fff; cursor: pointer;
+  background: linear-gradient(#e0533f, #b8301f); border: 1px solid #7c1c10; border-radius: 3px; box-shadow: inset 0 1px 0 #fff4; }
+.plt-bt:hover { filter: brightness(1.08); }
+.plt-erro { color: #ff8a7a; font-size: 12px; }
+.tb-xp { display: inline-block; width: 60px; height: 8px; border: 1px solid var(--t-borda2); background: var(--t-campo); margin: 0 6px; vertical-align: middle; }
+.tb-xp i { display: block; height: 100%; background: #5cc46b; }
+.icon .selo { position: absolute; top: 0; right: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d93a26; color: #fff; font-size: 11px; line-height: 16px; font-weight: 700; }
+.icon { position: relative; }

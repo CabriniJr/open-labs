@@ -1,0 +1,16 @@
+id: linux-navegacao-2
+habilidades: [linux-navegacao]
+capitulo: garagem
+alerta: '🟠 o script de entrega espera /srv/{{.pasta}}/hoje/LEIAME'
+params:
+  pasta: [entregas, deploys, backups]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: cria
+    texto: 'Crie /srv/{{.pasta}}/hoje e, dentro, um arquivo LEIAME vazio'
+    check: { tipo: comando, no: node-1, comando: 'test -f /srv/{{.pasta}}/hoje/LEIAME' }
+dica: '`mkdir -p` cria as pastas do caminho; `touch` cria o arquivo vazio.'
+solucao:
+  node-1:
+    - 'mkdir -p /srv/{{.pasta}}/hoje && touch /srv/{{.pasta}}/hoje/LEIAME'

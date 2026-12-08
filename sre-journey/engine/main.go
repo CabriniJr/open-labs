@@ -37,6 +37,7 @@ func main() {
 	window := flag.Bool("janela", hasWindow, "abre o jogo numa janela própria (só no binário make desktop)")
 	devtools := flag.Bool("devtools", false, "com -janela: liga o inspetor do WebKit")
 	diagFlag := flag.String("diag", "", "mede o desempenho da UI e escreve no log (auto:<usuario> pula a intro)")
+	flag.Int64Var(&sementePlantao, "plantao-semente", 0, "uso de teste (e2e): semente fixa do plantão e a solução no /api/plantao")
 	clean := flag.Bool("limpar", false, "remove as máquinas e a rede do jogo e sai")
 	agenteAddr := flag.String("agente", "", "uso interno: roda como o agente de dentro da máquina proot")
 	prootDados := flag.String("proot", "", "modo celular: máquinas em proot, com os dados nesta pasta (sem Docker)")

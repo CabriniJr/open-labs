@@ -1,0 +1,27 @@
+id: incidente-servico-2
+habilidades: [incidente-servico]
+capitulo: garagem
+alerta: '🔴 a api morre assim que sobe (deveria ouvir na :{{.porta}})'
+params:
+  porta: { de: 8000, ate: 8999 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /srv/api
+      cat > /srv/api/subir.sh <<'EOF'
+      #!/bin/sh
+      [ -f /etc/api/api.conf ] || { echo "erro: falta /etc/api/api.conf (uma linha PORTA=numero)" >&2; exit 1; }
+      . /etc/api/api.conf
+      exec python3 -m http.server "$PORTA"
+      EOF
+      chmod +x /srv/api/subir.sh
+objetivos:
+  - id: sobe
+    texto: 'Rode /srv/api/subir.sh, entenda por que ele morre e deixe a api ouvindo na {{.porta}}'
+    check: { tipo: porta, no: node-1, porta: {{.porta}} }
+dica: 'Rode o script na mão e leia a mensagem de erro inteira.'
+solucao:
+  node-1:
+    - 'mkdir -p /etc/api && echo PORTA={{.porta}} > /etc/api/api.conf && (nohup /srv/api/subir.sh >/dev/null 2>&1 &)'

@@ -1,0 +1,38 @@
+id: go-rotas-1
+habilidades: [go-rotas, http-cliente]
+capitulo: garagem
+alerta: '🟠 o balanceador quer a rota {{.rota}} no serviço da :{{.porta}}'
+params:
+  porta: { de: 6000, ate: 6999 }
+  rota: [/saude, /status, /ping]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 384 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /srv/r && cd /srv/r
+      cat > main.go <<'EOF'
+      package main
+
+      import (
+      	"fmt"
+      	"net/http"
+      )
+
+      func main() {
+      	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "raiz") })
+      	http.ListenAndServe(":{{.porta}}", nil)
+      }
+      EOF
+      go mod init r >/dev/null 2>&1
+      go build -o r . && (nohup /srv/r/r >/dev/null 2>&1 &)
+objetivos:
+  - id: rota
+    texto: 'Acrescente a rota {{.rota}} (responde ok) em /srv/r, recompile e suba de novo na {{.porta}}'
+    check: { tipo: comando, no: node-1, comando: 'curl -sf localhost:{{.porta}}{{.rota}}', regex: '^ok$' }
+dica: 'Mais um http.HandleFunc antes do ListenAndServe; derrube o antigo antes de subir.'
+solucao:
+  node-1:
+    - |
+      cd /srv/r && sed -i 's#\thttp.ListenAndServe#\thttp.HandleFunc("{{.rota}}", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })\n\thttp.ListenAndServe#' main.go
+      pkill -x r; sleep 1; go build -o r . && (nohup /srv/r/r >/dev/null 2>&1 &)

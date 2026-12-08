@@ -21,9 +21,9 @@ describe('eco', () => {
     expect(dicaDe(prod({ maquinas: { pao: 4 }, capacidade: 80, base: 30, utilizacao: 0.5 }), cat).texto).toMatch(/maior/);
   });
   it('conta os dias até o cheque especial', () => {
-    const e = { caixa: 0, limite: -2000, custoDeVida: 25, cargoAtual: { nome: '', estrelas: 0, salario: 0 }, produtos: [] } as unknown as Eco;
+    const e = { caixa: 0, limite: -2000, custoDeVida: 25, cargoAtual: { nome: '', xp: 0, salario: 0 }, produtos: [] } as unknown as Eco;
     expect(diasAteQuebrar(e)).toBe(80);
-    expect(diasAteQuebrar({ ...e, cargoAtual: { nome: '', estrelas: 0, salario: 1600 } })).toBeNull();
+    expect(diasAteQuebrar({ ...e, cargoAtual: { nome: '', xp: 0, salario: 1600 } })).toBeNull();
   });
   it('mede o SLO do ciclo', () => {
     expect(disponibilidade(prod({}))).toBeNull();

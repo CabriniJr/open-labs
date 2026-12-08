@@ -92,6 +92,13 @@ type Level struct {
 	Manual []Pagina `yaml:"manual" json:"manual,omitempty"`
 	// a cola da fase: comprada com estrelas depois de concluir (colas.go)
 	Cola []ItemCola `yaml:"cola" json:"-"`
+	// O gameloop (spec 2026-12-08): o capítulo (= cargo) da fase, as
+	// habilidades que ela ensina (viram "vista") e pratica (contam como
+	// prática), e se é o chefão do capítulo (libera a promoção).
+	Capitulo string   `yaml:"capitulo" json:"capitulo,omitempty"`
+	Ensina   []string `yaml:"ensina" json:"ensina,omitempty"`
+	Pratica  []string `yaml:"pratica" json:"pratica,omitempty"`
+	Chefao   bool     `yaml:"chefao" json:"chefao,omitempty"`
 }
 
 // Pagina é uma página do Livro: o conceito, o porquê e os comandos de exemplo.
@@ -537,6 +544,14 @@ func (l *Level) validate() error {
 			return fmt.Errorf("mentor: evento %q desconhecido (listen, aceita, recusada, processo)", k)
 		}
 	}
+	if l.Capitulo != "" && capituloIdx(l.Capitulo) < 0 {
+		return fmt.Errorf("capítulo %q não existe (habilidades.yaml)", l.Capitulo)
+	}
+	for _, h := range append(append([]string{}, l.Ensina...), l.Pratica...) {
+		if _, ok := habilidade(h); !ok {
+			return fmt.Errorf("habilidade %q não existe (habilidades.yaml)", h)
+		}
+	}
 	return nil
 }
 
@@ -544,6 +559,8 @@ func (l *Level) validate() error {
 
 type Game struct {
 	rng       *rand.Rand // da economia; usar com mu travado
+	dominio   *Dominio   // XP e domínio por habilidade (dominio_game.go)
+	plantao   *Plantao   // o plantão relâmpago em andamento (plantao.go)
 	docker    Maquinas
 	image     string
 	levels    []*Level
@@ -591,6 +608,7 @@ func NewGame(d Maquinas, image string, levels []*Level, progPath string, unlockA
 		_ = json.Unmarshal(b, &g.medals)
 	}
 	g.carregarEco()
+	g.carregarDominio()
 	g.carregarColas()
 	g.carregarSSH()
 	g.aprendeu()
@@ -650,6 +668,9 @@ func (g *Game) collect(node, cmd string) {
 }
 
 func (g *Game) findLevel(id string) *Level {
+	if g.plantao != nil && g.plantao.Level.ID == id {
+		return g.plantao.Level
+	}
 	for _, l := range g.levels {
 		if l.ID == id {
 			return l
@@ -695,6 +716,8 @@ type LevelInfo struct {
 	Certificacao string `json:"certificacao,omitempty"`
 	Prova        bool   `json:"prova,omitempty"`
 	TempoMax     int    `json:"tempoMax,omitempty"`
+	Capitulo     string `json:"capitulo,omitempty"`
+	Chefao       bool   `json:"chefao,omitempty"`
 }
 
 // TRAVA_*: por que uma fase ainda não abriu.
@@ -821,7 +844,7 @@ func (g *Game) Levels() []LevelInfo {
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
 			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
-			Viewport: l.Viewport, Cluster: l.temCluster(), Prod: l.temProd(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
+			Viewport: l.Viewport, Cluster: l.temCluster(), Prod: l.temProd(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax, Capitulo: l.Capitulo, Chefao: l.Chefao}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing
@@ -837,7 +860,9 @@ func (g *Game) Levels() []LevelInfo {
 
 // StartLevel derruba o que existia e sobe as máquinas reais da fase.
 func (g *Game) StartLevel(id string) error {
+	g.mu.Lock()
 	l := g.findLevel(id)
+	g.mu.Unlock()
 	if l == nil {
 		return fmt.Errorf("fase %q não existe", id)
 	}
@@ -845,7 +870,7 @@ func (g *Game) StartLevel(id string) error {
 		return fmt.Errorf("a fase %q reserva %d MB de RAM, acima do teto de %d MB (flag -memoria-max-mb)", id, need, g.memMaxMB)
 	}
 	for _, li := range g.Levels() {
-		if li.ID == id && !li.Unlocked {
+		if l.Modo != ModoPlantao && li.ID == id && !li.Unlocked {
 			return fmt.Errorf("fase %q ainda está trancada", id)
 		}
 	}
@@ -856,6 +881,9 @@ func (g *Game) StartLevel(id string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	g.cancel = cancel
 	g.status, g.errMsg = "starting", ""
+	if g.level != nil && g.level.Modo == ModoPlantao && !g.completed && g.level.ID != id {
+		g.pagarPlantao(false) // trocou de fase no meio: é desistência
+	}
 	g.level = l
 	g.nodes = map[string]*node{}
 	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -1019,6 +1047,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 
 func (g *Game) Stop() {
 	g.mu.Lock()
+	if g.level != nil && g.level.Modo == ModoPlantao && !g.completed {
+		g.pagarPlantao(false)
+	}
 	if g.cancel != nil {
 		g.cancel()
 	}
@@ -1162,16 +1193,28 @@ func (g *Game) judge(ctx context.Context) {
 		} else if l.Prova {
 			defer g.emit(Event{Kind: "info", Text: "Prova concluída fora do tempo: a certificação pede o tempo da prova. Pode refazer."})
 		}
-		if g.eco != nil && !l.emPar() && l.Certificacao == "" { // certificação não é trabalho: não paga
+		if g.eco != nil && !l.emPar() && l.Certificacao == "" && l.Modo != ModoPlantao { // certificação não é trabalho: não paga
 			en := g.pagarEntrega(l, g.stars)
 			defer g.emit(Event{Kind: "grana", OK: true, Text: fmt.Sprintf("Entrega paga: %s (qualidade %.0f%%, prazo %.0f%%)", brl(en.Valor), en.Qualidade*100, en.Prazo*100)})
 		}
-		if g.stars > g.progress[l.ID] {
+		if l.Modo != ModoPlantao && g.stars > g.progress[l.ID] {
 			g.progress[l.ID] = g.stars
 			if b, err := json.MarshalIndent(g.progress, "", "  "); err == nil {
 				_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
 				_ = os.WriteFile(g.progPath, b, 0o644)
 			}
+		}
+		var ganhoXP int
+		if l.Modo == ModoPlantao {
+			ganhoXP = g.pagarPlantao(true)
+		} else {
+			ganhoXP = g.pagarXPFase(l, g.stars)
+		}
+		if certificou != nil {
+			ganhoXP += g.pagarXPCertificacao(l.Certificacao)
+		}
+		if ganhoXP > 0 {
+			defer g.emit(Event{Kind: "xp", OK: true, Text: fmt.Sprintf("+%d XP", ganhoXP)})
 		}
 	}
 	stars := g.stars
@@ -1183,6 +1226,8 @@ func (g *Game) judge(ctx context.Context) {
 	if all {
 		if l.emPar() {
 			g.emit(Event{Kind: "level", OK: true, Text: "POC pronta"})
+		} else if l.Modo == ModoPlantao {
+			g.emit(Event{Kind: "level", OK: true, Text: "plantão resolvido"})
 		} else {
 			g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
 		}
@@ -1213,11 +1258,16 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		}
 		n.mu.Lock()
 		defer n.mu.Unlock()
+		ouvindo := false
 		for _, p := range n.st.Listen {
 			if p == c.Porta {
-				return true
+				ouvindo = true
 			}
 		}
+		if c.Ausente { // liberou a porta: a máquina de pé e ninguém nela
+			return n.st.Up && !ouvindo
+		}
+		return ouvindo
 	case "navegador":
 		g.mu.Lock()
 		defer g.mu.Unlock()

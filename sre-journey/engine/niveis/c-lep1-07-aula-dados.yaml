@@ -1,6 +1,7 @@
 id: lep1-07-aula-dados
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 7
 modo: par
 certificacao: lep-1

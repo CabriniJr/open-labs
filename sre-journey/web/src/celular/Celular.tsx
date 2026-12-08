@@ -14,7 +14,7 @@ import '@fontsource/patrick-hand/latin-400.css';
 import './celular.css';
 
 type Usuario = { id: string; nome: string; avatar?: string };
-type Tela = { t: 'entrar' } | { t: 'niveis' } | { t: 'sumario' } | { t: 'livro'; id: string; antes: boolean } | { t: 'jogo'; id: string };
+type Tela = { t: 'entrar' } | { t: 'niveis' } | { t: 'sumario' } | { t: 'livro'; id: string; antes: boolean } | { t: 'jogo'; id: string; plantao?: string };
 
 export function Celular() {
   const [tela, setTela] = useState<Tela>({ t: 'entrar' });
@@ -23,12 +23,23 @@ export function Celular() {
   const [indo, setIndo] = useState(false);
   const [erro, setErro] = useState('');
   const online = useOnline();
+  const [vencidas, setVencidas] = useState<number | null>(null);
   const recarregar = useCallback(() => {
     api.levels().then(setLevels).catch(() => {});
+    api.plantao().then((i) => setVencidas(i.sugerido ? i.vencidas : null)).catch(() => {});
     api.projetos().then(setProjetos).catch(() => {});
   }, []);
   useEffect(() => { if (tela.t !== 'entrar' && tela.t !== 'jogo') recarregar(); }, [tela.t, recarregar]);
-  const lv = 'id' in tela ? levels.find((l) => l.id === tela.id) : undefined;
+  // o plantão é gerado na hora: não está na lista de níveis
+  const lv = tela.t === 'jogo' && tela.plantao !== undefined
+    ? ({ id: tela.id, ato: 99, atoTitulo: 'Plantão', ordem: 0, titulo: '🚨 Plantão relâmpago', stars: 0, unlocked: true, current: true, briefing: tela.plantao, modo: 'plantao' } as LevelInfo)
+    : 'id' in tela ? levels.find((l) => l.id === tela.id) : undefined;
+  const plantao = async () => {
+    cliqueRetro(); setIndo(true); setErro('');
+    try { await api.faculdade(''); const p = await api.comecarPlantao(); setTela({ t: 'jogo', id: p.id, plantao: p.alerta }); }
+    catch (e) { setErro(String((e as Error).message || e)); }
+    finally { setIndo(false); }
+  };
 
   // abrir um nível = o Livro dele (a aula antes, sem relógio); a última página começa a fase
   const abrir = (id: string) => { setErro(''); setTela({ t: 'livro', id, antes: true }); };
@@ -46,6 +57,10 @@ export function Celular() {
     <div className="cel">
       {!online && <div className="cel-off">ligando o motor…</div>}
       {tela.t === 'entrar' && <Entrar onOk={() => setTela({ t: 'niveis' })} />}
+      {tela.t === 'niveis' && vencidas !== null && (
+        <button className="cel-plantao" onClick={plantao} disabled={indo}>🚨 Plantão{vencidas ? ` (${vencidas})` : ''}</button>
+      )}
+      {tela.t === 'niveis' && erro && <p className="cel-erro">{erro}</p>}
       {tela.t === 'niveis' && <Niveis levels={levels} projetos={projetos} onAbrir={abrir} onLivro={() => setTela({ t: 'sumario' })} />}
       {tela.t === 'sumario' && <SumarioCel levels={levels} onAbrir={(id) => setTela({ t: 'livro', id, antes: false })} onFechar={() => setTela({ t: 'niveis' })} />}
       {tela.t === 'livro' && lv && (

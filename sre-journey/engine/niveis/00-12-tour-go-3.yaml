@@ -1,6 +1,9 @@
 id: tour-go-3-rotas
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [go-rotas]
+pratica: [go-servidor]
 ordem: 12
 tutorial: 7
 modo: par

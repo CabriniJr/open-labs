@@ -1,8 +1,13 @@
 id: k8s-01-entrando-no-cluster
 ato: 1
 ato_titulo: Kubernetes
+capitulo: roxinho
+ensina: [k8s-cluster]
 ordem: 1
-tutorial: 9
+projeto: loja-no-cluster
+pedido:
+  de: Marcão
+  texto: 'Bem-vindo ao Roxinho Bank. Aqui nada roda solto numa máquina: tudo mora no cluster. Antes de mexer em qualquer coisa, entra nele e me diz o que você vê.'
 titulo: Entrando no cluster
 briefing: >
   A cooperativa ganhou um cluster Kubernetes de verdade (k3s) no cluster-1. Da

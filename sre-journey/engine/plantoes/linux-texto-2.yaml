@@ -1,0 +1,23 @@
+id: linux-texto-2
+habilidades: [linux-texto]
+capitulo: garagem
+alerta: '🔴 muitos 401 no /login: alguém está tentando senhas'
+params:
+  ip: [10.0.0.7, 10.0.0.42, 10.0.0.99]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - |
+      mkdir -p /var/log/app
+      for i in $(seq 1 30); do echo "{{.ip}} GET /login 401" >> /var/log/app/acesso.log; echo "10.0.0.1 GET / 200" >> /var/log/app/acesso.log; done
+      for i in 1 2 3; do echo "10.0.0.5 GET /login 401" >> /var/log/app/acesso.log; done
+objetivos:
+  - id: ip
+    texto: 'Ache o IP que mais tomou 401 em /var/log/app/acesso.log e grave em /root/atacante.txt'
+    check: { tipo: arquivo, no: node-1, caminho: /root/atacante.txt, regex: '^\s*{{.ip}}\s*$' }
+dica: 'grep, cut, sort, uniq -c e sort -rn, nessa ordem, num pipe.'
+solucao:
+  node-1:
+    - |
+      grep " 401$" /var/log/app/acesso.log | cut -d" " -f1 | sort | uniq -c | sort -rn | head -1 | awk '{print $2}' > /root/atacante.txt

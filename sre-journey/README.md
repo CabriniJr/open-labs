@@ -332,10 +332,41 @@ sacudindo, dedo na cara batendo o pé, e os itens (headset, gorro, coroa, boné)
   em prod. A luz muda com a hora do expediente (manhã fria, sol laranja no fim
   da tarde). As etiquetas usam uma fonte pixel 3×5 própria, nítida em qualquer
   escala.
-- **Progresso** (ícone 📈): a jornada num número só, como a média de campanha,
-  certificações, conquistas e coleção. Mostra o cargo e quanto falta para o
-  próximo, a campanha ato por ato e o recorde do foguinho. O **próximo passo**
-  aponta a frente mais atrasada.
+- **Progresso** (ícone 📈): o painel da carreira. Mostra o capítulo e o
+  cargo, a barra de XP do capítulo, os capítulos já abertos e os trancados, o
+  domínio de cada habilidade em bolinhas (nova, vista, praticada, dominada) e
+  um botão com o **próximo passo**: revisão vencendo, chefão, promoção ou a
+  próxima fase. Embaixo ficam certificações, conquistas, coleção e o foguinho.
+- **Plantão relâmpago** (ícone 🚨, com o número de revisões vencidas no selo).
+  Uma mini barra de XP fica ao lado do relógio, e cada ganho sobe na tela como
+  "+N XP".
+
+## Carreira e plantão relâmpago
+
+A carreira anda por **XP**, que nunca desce. Cada capítulo é um cargo e uma
+escala de problema: Garagem (desempregado, uma máquina) → iFomi (estagiário)
+→ Roxinho Bank → Mercado Livrinho → IBN → Você é o Marcão. Fase nova paga
+100 XP, mais 25 por estrela; refazer paga só a diferença. Primeira vez numa
+habilidade dá +20, certificação +300. As estrelas medem só a qualidade da
+fase. A promoção para um capítulo novo pede o XP do cargo e o **chefão** do
+capítulo atual: uma fase escrita à mão, sem aula, com vários problemas
+escondidos um atrás do outro. Hoje existem os chefões da garagem e da iFomi.
+
+Cada fase é etiquetada com as **habilidades** que ensina e que pratica (30 ao
+todo, em `engine/habilidades.yaml`). O domínio de cada uma segue a revisão
+espaçada de Leitner: ela volta para revisão em 1, 3, 7 e 21 dias reais. Na
+quarta revisão certa fica dominada; errar volta uma caixa. Quando uma revisão
+atrasa mais de 2 dias, o Marcão chama no Tims.
+
+O **🚨 Plantão** é a revisão em forma de incidente de 3 minutos. Ele sorteia
+um dos modelos de `engine/plantoes/`, escolhendo primeiro a habilidade mais
+atrasada, e sorteia também os parâmetros (porta, nome do processo, IP), então
+cada plantão é diferente. Paga 30 XP, +10 sem dica, +10 no tempo, e só os 5
+primeiros do dia pagam (o domínio conta sempre). Funciona no PC e no celular;
+no celular ficam de fora os modelos que dependem de algo que o proot não tem.
+Os modelos são testados com 20 sementes cada, e no Docker cada um sobe
+quebrado e é consertado pela solução
+(`SJ_DOCKER=1 go test -run TestPlantoesComDocker`).
 
 ## O que é real
 

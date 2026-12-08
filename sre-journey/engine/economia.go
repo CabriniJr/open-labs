@@ -162,6 +162,9 @@ type Eco struct {
 	Contas         bool            `json:"contas,omitempty"`      // acabou o tutorial: contas fixas todo mês
 	// certificações (certificacao.go): id → dia em que passou na prova
 	Certificados map[string]float64 `json:"certificados,omitempty"`
+	// o capítulo cujo chefão falta vencer para promover (o Game preenche antes
+	// de PodePDI/ComecaEntrevista; não vai para o save)
+	ChefaoPendente string `json:"-"`
 	// a loja do seu canto (loja.go): o que você comprou e onde pôs
 	Itens map[string]int `json:"itens,omitempty"`
 	Decor []Posto        `json:"decor,omitempty"`

@@ -1,0 +1,19 @@
+id: rede-portas-2
+habilidades: [rede-portas]
+capitulo: garagem
+alerta: '🟠 alguém está ouvindo na :{{.porta}} e ninguém sabe quem'
+params:
+  porta: { de: 4000, ate: 8999 }
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+preparo:
+  node-1:
+    - 'nohup python3 -m http.server {{.porta}} >/dev/null 2>&1 &'
+objetivos:
+  - id: pid
+    texto: 'Descubra o PID de quem ouve na {{.porta}} e grave só o número em /root/pid.txt'
+    check: { tipo: comando, no: node-1, comando: 'test "$(tr -d " \n" < /root/pid.txt)" = "$(pgrep -f "http[.]server {{.porta}}")"' }
+dica: '`ss -ltnp` mostra o PID de quem ouve em cada porta.'
+solucao:
+  node-1:
+    - 'pgrep -f "http[.]server {{.porta}}" > /root/pid.txt'

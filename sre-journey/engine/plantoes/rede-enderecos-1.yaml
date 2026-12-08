@@ -1,0 +1,17 @@
+id: rede-enderecos-1
+habilidades: [rede-enderecos]
+capitulo: garagem
+alerta: '🔴 a app não acha o host {{.nome}}.interno (Name or service not known)'
+params:
+  nome: [banco, fila, cache]
+  ip: [10.77.0.21, 10.77.0.22, 10.77.0.23]
+nos:
+  - { nome: node-1, ip: 10.77.0.11, memoria_mb: 256 }
+objetivos:
+  - id: nome
+    texto: 'Faça {{.nome}}.interno resolver para {{.ip}} nesta máquina'
+    check: { tipo: comando, no: node-1, comando: 'getent hosts {{.nome}}.interno', regex: '^{{.ip}}\s' }
+dica: 'Sem DNS, o /etc/hosts resolve: uma linha "IP nome".'
+solucao:
+  node-1:
+    - 'echo "{{.ip}} {{.nome}}.interno" >> /etc/hosts'

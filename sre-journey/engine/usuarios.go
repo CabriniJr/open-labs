@@ -66,7 +66,7 @@ func (g *Game) migrarSaveAntigo() {
 	}
 	dst := filepath.Join(g.pastaUsuarios(), "jogador")
 	_ = os.MkdirAll(dst, 0o755)
-	for _, f := range []string{"progresso.json", "conquistas.json", "economia.json", "colas.json"} {
+	for _, f := range []string{"progresso.json", "conquistas.json", "economia.json", "colas.json", "habilidades.json"} {
 		if b, err := os.ReadFile(filepath.Join(g.raiz, f)); err == nil {
 			_ = os.WriteFile(filepath.Join(dst, f), b, 0o644)
 		}
@@ -166,6 +166,7 @@ func (g *Game) Entrar(id string) error {
 		_ = json.Unmarshal(b, &g.medals)
 	}
 	g.carregarEco()
+	g.carregarDominio()
 	g.carregarColas()
 	g.carregarSSH()
 	g.aprendeu()

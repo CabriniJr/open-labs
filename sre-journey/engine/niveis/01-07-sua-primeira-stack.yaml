@@ -1,6 +1,9 @@
 id: k8s-02-sua-primeira-stack
 ato: 1
 ato_titulo: Kubernetes
+capitulo: roxinho
+ensina: [k8s-stack]
+pratica: [k8s-service, k8s-config]
 ordem: 7
 projeto: loja-no-cluster
 pedido:
