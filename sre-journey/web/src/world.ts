@@ -59,8 +59,14 @@ export function abrirLink(url: string) {
     .then((r) => { if (!r.ok) window.open(url, '_blank', 'noopener'); })
     .catch(() => window.open(url, '_blank', 'noopener'));
 }
-export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; prod?: boolean; modo?: 'par'; certificacao?: string; prova?: boolean; tempoMax?: number; interface?: 'terminal' };
+export type LevelInfo = { id: string; ato: number; atoTitulo: string; ordem: number; titulo: string; stars: number; unlocked: boolean; current: boolean; manual?: Pagina[]; temCola?: boolean; briefing?: string; objetivos?: string[]; tutorial?: number; pedido?: { de: string; texto: string }; projeto?: string; produz?: Componente; usa?: string[]; trava?: 'tutorial' | 'entrevista' | 'cargo' | 'anterior' | 'empresa'; viewport?: string; cluster?: boolean; prod?: boolean; modo?: 'par' | 'plantao'; capitulo?: string; chefao?: boolean; certificacao?: string; prova?: boolean; tempoMax?: number; interface?: 'terminal' };
 /** Certificações: trilhas fora do tycoon (aula · desafio · prova). */
+/** Gameloop (spec 2026-12-08): capítulo = cargo; domínio por habilidade. */
+export type Capitulo = { id: string; titulo: string; ico: string; cargo: string; xpDe: number; xpAte: number; ensina: string };
+export type Estagio = 0 | 1 | 2 | 3;
+export type HabInfo = { id: string; nome: string; area: string; capitulo: string; estagio: Estagio; caixa: number; proxima?: number; ensinaEm?: string };
+export type Progresso = { xp: number; capitulo: Capitulo; frac: number; capitulos: Capitulo[]; abertos: number; chefoes: Record<string, boolean>; chefao?: string; hab: HabInfo[]; vencidas: number; pagosHoje: number };
+export type PlantaoInfo = { vencidas: number; pagosHoje: number; porDia: number; sugerido?: string; habilidades?: string[] };
 export type PassoCert = { id: string; titulo: string; papel: 'aula' | 'desafio' | 'prova'; estrelas: number; aberta: boolean; tempoMax?: number };
 export type CertInfo = { id: string; sigla: string; titulo: string; emissor: string; descricao: string; aura: number; habilita?: string[]; fases: string[]; passos: PassoCert[]; obtida: boolean; dia?: number };
 export type Certificacoes = { certificacoes: CertInfo[]; aura: number };
@@ -106,6 +112,10 @@ export function useOnline(): boolean {
 }
 
 export const api = {
+  progresso: (): Promise<Progresso> => fetch('/api/progresso').then((r) => r.json()),
+  plantao: (): Promise<PlantaoInfo> => fetch('/api/plantao').then((r) => r.json()),
+  comecarPlantao: (): Promise<{ id: string; alerta: string }> => fetch('/api/plantao/comecar', { method: 'POST' })
+    .then(async (r) => { if (!r.ok) throw new Error((await r.text()).trim()); return r.json(); }),
   sandbox: (como: 'ligar' | 'zerar' | 'desligar') => fetch(como === 'zerar' ? '/api/sandbox/zerar' : '/api/sandbox', { method: como === 'desligar' ? 'DELETE' : 'POST' })
     .then(async (r) => { if (!r.ok) throw new Error((await r.text()).trim() || r.statusText); }),
   levels: (): Promise<LevelInfo[]> => fetch('/api/levels').then((r) => r.json()),
