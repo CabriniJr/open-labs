@@ -8,7 +8,7 @@ export function Plantao() {
   const [erro, setErro] = useState('');
   const shell = useShell();
   useEffect(() => { api.plantao().then(setI).catch(() => {}); }, []);
-  const comecar = () => api.comecarPlantao().then(() => shell.open('workspace')).catch((e: Error) => setErro(e.message));
+  const comecar = () => api.comecarPlantao().then(() => { shell.open('workspace'); shell.close('plantao'); shell.close('niveis'); }).catch((e: Error) => setErro(e.message));
   if (!i) return <div className="plt">carregando…</div>;
   return (
     <div className="plt">

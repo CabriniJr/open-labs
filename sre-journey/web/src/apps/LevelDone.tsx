@@ -97,7 +97,9 @@ export function LevelDone() {
               {en.prod && <p className="done-prod">🚀 <b>{en.prod}</b> entrou em prod. <button className="linkbtn" onClick={() => { shell.close('concluida'); shell.open('nuvem'); }}>Abrir a Nuvenzinha</button> e ligue máquinas para ele rodar (e dar dinheiro).</p>}
             </div>
           )}
-          <p className="done-cola">📋 A cola desta fase está à venda: <button className="linkbtn" onClick={() => shell.open('colas')}>abrir as Colas</button> (cada estrela vale um ponto de estudo).</p>
+          {l.id.startsWith('plantao:')
+            ? <p className="done-cola">🚨 Plantão conta para o domínio: a habilidade volta para revisão mais tarde, cada vez mais espaçada.</p>
+            : <p className="done-cola">📋 A cola desta fase está à venda: <button className="linkbtn" onClick={() => shell.open('colas')}>abrir as Colas</button> (cada estrela vale um ponto de estudo).</p>}
           {l.desbloqueia && <p>🔓 Próxima: <i>{l.desbloqueia}</i></p>}
           {presente}
         </div>

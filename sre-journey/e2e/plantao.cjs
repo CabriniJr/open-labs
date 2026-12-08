@@ -74,8 +74,9 @@ const falha = (m) => { console.log('FALHOU', m); process.exit(1); };
   if (!h || h.caixa < 2) falha('a caixa de linux-processos não subiu');
 
   // 6. o Progresso
-  await ok();
-  await p.dblclick('.icons button.icon:has-text("Progresso")'); await sleep(2000);
+  await ok(); await sleep(500);
+  await p.click('.start'); await sleep(500);
+  await p.click('.menu :text("Progresso")'); await sleep(2000);
   await p.screenshot({ path: `${SP}/plantao-4-progresso.png` });
   console.log('progresso:', (await p.locator('.pg-topo').innerText().catch(() => '')).replace(/\s+/g, ' '));
   console.log('errors', errs);

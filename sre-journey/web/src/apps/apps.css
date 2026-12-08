@@ -552,8 +552,8 @@
 @media (prefers-reduced-motion: reduce) { .fogo-base { display: none; } .fogo-placar, .fogo-aviso { animation: none; } }
 
 /* plantão relâmpago e "+XP" (spec 2026-12-08) */
-.xp-voa { position: fixed; right: 24px; bottom: 64px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; z-index: 9999; }
-.xp-voa span { font: 700 18px var(--fonte-pixel, monospace); color: #ffd84a; text-shadow: 0 2px 0 #0008; animation: xpsobe 2.2s ease-out forwards; }
+.xp-voa { position: fixed; left: 0; right: 0; top: 110px; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 10000; }
+.xp-voa span { font: 700 26px var(--fonte-pixel, monospace); color: #ffd84a; text-shadow: 0 2px 0 #0008; animation: xpsobe 2.2s ease-out forwards; }
 @keyframes xpsobe { from { opacity: 0; transform: translateY(12px); } 15% { opacity: 1; } to { opacity: 0; transform: translateY(-40px); } }
 .plt { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .plt h2 { margin: 0; font-size: 18px; }
