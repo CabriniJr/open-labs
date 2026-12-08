@@ -1239,11 +1239,16 @@ func (g *Game) check(ctx context.Context, c Check, history map[string]string) bo
 		}
 		n.mu.Lock()
 		defer n.mu.Unlock()
+		ouvindo := false
 		for _, p := range n.st.Listen {
 			if p == c.Porta {
-				return true
+				ouvindo = true
 			}
 		}
+		if c.Ausente { // liberou a porta: a máquina de pé e ninguém nela
+			return n.st.Up && !ouvindo
+		}
+		return ouvindo
 	case "navegador":
 		g.mu.Lock()
 		defer g.mu.Unlock()
