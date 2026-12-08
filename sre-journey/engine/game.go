@@ -559,6 +559,7 @@ func (l *Level) validate() error {
 
 type Game struct {
 	rng       *rand.Rand // da economia; usar com mu travado
+	dominio   *Dominio   // XP e domínio por habilidade (dominio_game.go)
 	docker    Maquinas
 	image     string
 	levels    []*Level
@@ -606,6 +607,7 @@ func NewGame(d Maquinas, image string, levels []*Level, progPath string, unlockA
 		_ = json.Unmarshal(b, &g.medals)
 	}
 	g.carregarEco()
+	g.carregarDominio()
 	g.carregarColas()
 	g.carregarSSH()
 	g.aprendeu()
@@ -1189,6 +1191,13 @@ func (g *Game) judge(ctx context.Context) {
 				_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
 				_ = os.WriteFile(g.progPath, b, 0o644)
 			}
+		}
+		ganhoXP := g.pagarXPFase(l, g.stars)
+		if certificou != nil {
+			ganhoXP += g.pagarXPCertificacao(l.Certificacao)
+		}
+		if ganhoXP > 0 {
+			defer g.emit(Event{Kind: "xp", OK: true, Text: fmt.Sprintf("+%d XP", ganhoXP)})
 		}
 	}
 	stars := g.stars

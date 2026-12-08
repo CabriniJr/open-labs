@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -91,5 +94,27 @@ func TestCapituloDoXP(t *testing.T) {
 	}
 	if c, f := CapituloDoXP(99999); c.ID != "marcao" || f != 1 {
 		t.Errorf("topo → %s %.2f", c.ID, f)
+	}
+}
+
+// O Game sem save migra das estrelas, grava habilidades.json e paga XP na
+// conclusão de uma fase.
+func TestGameGuardaODominio(t *testing.T) {
+	dir := t.TempDir()
+	ls := []*Level{{ID: "a", Capitulo: "garagem", Ensina: []string{"linux-processos"}}}
+	_ = os.WriteFile(filepath.Join(dir, "progresso.json"), []byte(`{"a":2}`), 0o644)
+	g := NewGame(nil, "img", ls, filepath.Join(dir, "progresso.json"), false, 0)
+	if g.dominio.XP != 150 {
+		t.Fatalf("migração: %d", g.dominio.XP)
+	}
+	g.mu.Lock()
+	ganho := g.pagarXPFase(ls[0], 3)
+	g.mu.Unlock()
+	if ganho != 25 {
+		t.Errorf("melhorar para 3★ pagou %d", ganho)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "habilidades.json"))
+	if err != nil || !strings.Contains(string(b), `"xp": 175`) {
+		t.Errorf("habilidades.json: %s %v", b, err)
 	}
 }

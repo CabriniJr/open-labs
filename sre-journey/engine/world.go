@@ -57,7 +57,7 @@ func estadoInicial(ln LevelNode, spec NodeSpec) NodeState {
 // Event é algo que aconteceu de fato: uma conexão TCP vista pelo tcpdump,
 // uma porta que abriu, um processo que nasceu.
 type Event struct {
-	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo | loja
+	Kind string `json:"kind"` // conn | listen | unlisten | proc | exit | objective | level | info | cmd | coletavel | kube | grana | tempo | loja | xp
 	Node string `json:"node,omitempty"`
 	From string `json:"from,omitempty"` // nome do nó ou "navegador"
 	Port int    `json:"port,omitempty"`

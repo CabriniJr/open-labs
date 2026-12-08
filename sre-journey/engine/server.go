@@ -138,6 +138,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.term(w, r)
 	case r.URL.Path == "/ws/lsp":
 		s.lsp(w, r)
+	case r.URL.Path == "/api/progresso":
+		s.progresso(w, r)
 	case r.URL.Path == "/api/levels" && r.Method == "GET":
 		writeJSON(w, s.g.Levels())
 	case r.URL.Path == "/api/kit" && r.Method == "GET":
