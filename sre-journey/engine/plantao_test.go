@@ -57,3 +57,35 @@ func TestMesmaSementeMesmoPlantao(t *testing.T) {
 		t.Log("sementes 42 e 43 deram o mesmo texto (possível, mas raro)")
 	}
 }
+
+func TestAgendadorEscolhe(t *testing.T) {
+	ms := []*ModeloPlantao{
+		{ID: "a", Habilidades: []string{"linux-texto"}, Capitulo: "garagem"},
+		{ID: "b", Habilidades: []string{"rede-portas"}, Capitulo: "garagem"},
+		{ID: "k", Habilidades: []string{"k8s-probes"}, Capitulo: "roxinho"},
+		{ID: "pc", Habilidades: []string{"container-dentro"}, Capitulo: "ifomi", SoNoPC: true},
+	}
+	d := NovoDominio()
+	agora := dia0
+	// nada visto: nada a escolher
+	if m := escolherPlantao(ms, d, 1, false, agora); m != nil {
+		t.Fatalf("sem nada visto escolheu %s", m.ID)
+	}
+	d.Hab["linux-texto"] = &EstadoHab{Estagio: Praticada, Caixa: 2, Proxima: agora.AddDate(0, 0, 5)}
+	d.Hab["rede-portas"] = &EstadoHab{Estagio: Praticada, Caixa: 1, Proxima: agora.AddDate(0, 0, -2)}
+	d.Hab["k8s-probes"] = &EstadoHab{Estagio: Vista, Proxima: agora.AddDate(0, 0, -9)}
+	d.Hab["container-dentro"] = &EstadoHab{Estagio: Vista, Proxima: agora.AddDate(0, 0, -9)}
+	// k8s é de capítulo fechado (só 1 aberto): ignora; rede-portas está vencida
+	if m := escolherPlantao(ms, d, 1, false, agora); m == nil || m.ID != "b" {
+		t.Fatalf("esperava b, veio %v", m)
+	}
+	// com 2 capítulos abertos e no celular: container-dentro (só PC) fica fora
+	if m := escolherPlantao(ms, d, 2, true, agora); m == nil || m.ID != "b" {
+		t.Fatalf("no celular esperava b, veio %v", m)
+	}
+	// nada vencido: a praticada com a menor caixa
+	d.Hab["rede-portas"].Proxima = agora.AddDate(0, 0, 3)
+	if m := escolherPlantao(ms, d, 1, false, agora); m == nil || m.ID != "b" {
+		t.Fatalf("menor caixa: esperava b, veio %v", m)
+	}
+}

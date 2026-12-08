@@ -12,9 +12,11 @@ import (
 	"fmt"
 	"io/fs"
 	"math/rand"
+	"net/http"
 	"sort"
 	"strings"
 	"text/template"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -177,4 +179,146 @@ func (m *ModeloPlantao) Gerar(seed int64) (*Plantao, error) {
 		l.Dicas = []string{c.Dica}
 	}
 	return &Plantao{Modelo: m, Semente: seed, Texto: buf.String(), Alerta: c.Alerta, Level: l, Solucao: c.Solucao}, nil
+}
+
+// escolherPlantao: (1) revisão vencida, a mais atrasada primeiro; (2) senão a
+// habilidade praticada com a menor caixa; (3) senão uma vista ainda não
+// praticada. Só modelos de capítulos abertos (índice < abertos) e, no
+// celular, sem os so_no_pc. nil: nada para revisar.
+func escolherPlantao(ms []*ModeloPlantao, d *Dominio, abertos int, celular bool, agora time.Time) *ModeloPlantao {
+	type cand struct {
+		m      *ModeloPlantao
+		grupo  int // 1 vencida, 2 praticada, 3 vista
+		atraso time.Duration
+		caixa  int
+	}
+	var cs []cand
+	for _, m := range ms {
+		if capituloIdx(m.Capitulo) >= abertos || (celular && m.SoNoPC) {
+			continue
+		}
+		melhor := cand{m: m, grupo: 9}
+		for _, id := range m.Habilidades {
+			h := d.Hab[id]
+			if h == nil || h.Estagio == Nova {
+				continue
+			}
+			c := cand{m: m, caixa: h.Caixa}
+			switch {
+			case !h.Proxima.IsZero() && !h.Proxima.After(agora):
+				c.grupo, c.atraso = 1, agora.Sub(h.Proxima)
+			case h.Estagio >= Praticada:
+				c.grupo = 2
+			default:
+				c.grupo = 3
+			}
+			if c.grupo < melhor.grupo || (c.grupo == melhor.grupo && (c.atraso > melhor.atraso || c.caixa < melhor.caixa)) {
+				melhor = c
+			}
+		}
+		if melhor.grupo < 9 {
+			cs = append(cs, melhor)
+		}
+	}
+	if len(cs) == 0 {
+		return nil
+	}
+	sort.SliceStable(cs, func(i, j int) bool {
+		a, b := cs[i], cs[j]
+		if a.grupo != b.grupo {
+			return a.grupo < b.grupo
+		}
+		if a.atraso != b.atraso {
+			return a.atraso > b.atraso
+		}
+		if a.caixa != b.caixa {
+			return a.caixa < b.caixa
+		}
+		return a.m.ID < b.m.ID
+	})
+	return cs[0].m
+}
+
+var modelosPlantao = func() []*ModeloPlantao {
+	ms, err := carregarPlantoes()
+	if err != nil {
+		panic(err)
+	}
+	return ms
+}()
+
+// celularAtivo: o modo proot (textoDoCelular é ligado por ele em main.go).
+func celularAtivo() bool { return textoDoCelular }
+
+type PlantaoInfo struct {
+	Vencidas  int      `json:"vencidas"`
+	PagosHoje int      `json:"pagosHoje"`
+	PorDia    int      `json:"porDia"`
+	Sugerido  string   `json:"sugerido,omitempty"` // id do modelo
+	Habs      []string `json:"habilidades,omitempty"`
+}
+
+func (g *Game) InfoPlantao() PlantaoInfo {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	agora := time.Now()
+	pi := PlantaoInfo{Vencidas: len(g.dominio.Vencidas(agora)), PorDia: PlantoesPorDia}
+	if g.dominio.Dia == agora.Format("2006-01-02") {
+		pi.PagosHoje = g.dominio.PagosDia
+	}
+	if m := escolherPlantao(modelosPlantao, g.dominio, g.capitulosAbertos(), celularAtivo(), agora); m != nil {
+		pi.Sugerido, pi.Habs = m.ID, m.Habilidades
+	}
+	return pi
+}
+
+// StartPlantao: escolhe, gera com uma semente nova e sobe como fase.
+func (g *Game) StartPlantao() (*Plantao, error) {
+	g.mu.Lock()
+	m := escolherPlantao(modelosPlantao, g.dominio, g.capitulosAbertos(), celularAtivo(), time.Now())
+	g.mu.Unlock()
+	if m == nil {
+		return nil, fmt.Errorf("nada para revisar agora: faça a próxima fase do capítulo")
+	}
+	p, err := m.Gerar(time.Now().UnixNano())
+	if err != nil {
+		return nil, err
+	}
+	g.mu.Lock()
+	g.plantao = p
+	g.mu.Unlock()
+	if err := g.StartLevel(p.Level.ID); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// pagarPlantao: com g.mu travado. passou=false é desistência ou troca de fase.
+func (g *Game) pagarPlantao(passou bool) int {
+	p := g.plantao
+	if p == nil {
+		return 0
+	}
+	g.plantao = nil
+	semDica := g.hints == 0
+	noTempo := time.Since(g.started) <= time.Duration(p.Modelo.TempoAlvo)*time.Second
+	ganho := g.dominio.Plantao(p.Modelo.Habilidades, passou, semDica, noTempo, time.Now())
+	g.salvarDominio()
+	return ganho
+}
+
+func (s *Server) plantao(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.Method == http.MethodGet:
+		writeJSON(w, s.g.InfoPlantao())
+	case r.Method == http.MethodPost && r.URL.Path == "/api/plantao/comecar":
+		p, err := s.g.StartPlantao()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		writeJSON(w, map[string]any{"id": p.Level.ID, "alerta": p.Alerta})
+	default:
+		http.Error(w, "rota de plantão desconhecida", http.StatusNotFound)
+	}
 }

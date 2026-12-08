@@ -560,6 +560,7 @@ func (l *Level) validate() error {
 type Game struct {
 	rng       *rand.Rand // da economia; usar com mu travado
 	dominio   *Dominio   // XP e domínio por habilidade (dominio_game.go)
+	plantao   *Plantao   // o plantão relâmpago em andamento (plantao.go)
 	docker    Maquinas
 	image     string
 	levels    []*Level
@@ -667,6 +668,9 @@ func (g *Game) collect(node, cmd string) {
 }
 
 func (g *Game) findLevel(id string) *Level {
+	if g.plantao != nil && g.plantao.Level.ID == id {
+		return g.plantao.Level
+	}
 	for _, l := range g.levels {
 		if l.ID == id {
 			return l
@@ -856,7 +860,9 @@ func (g *Game) Levels() []LevelInfo {
 
 // StartLevel derruba o que existia e sobe as máquinas reais da fase.
 func (g *Game) StartLevel(id string) error {
+	g.mu.Lock()
 	l := g.findLevel(id)
+	g.mu.Unlock()
 	if l == nil {
 		return fmt.Errorf("fase %q não existe", id)
 	}
@@ -864,7 +870,7 @@ func (g *Game) StartLevel(id string) error {
 		return fmt.Errorf("a fase %q reserva %d MB de RAM, acima do teto de %d MB (flag -memoria-max-mb)", id, need, g.memMaxMB)
 	}
 	for _, li := range g.Levels() {
-		if li.ID == id && !li.Unlocked {
+		if l.Modo != ModoPlantao && li.ID == id && !li.Unlocked {
 			return fmt.Errorf("fase %q ainda está trancada", id)
 		}
 	}
@@ -875,6 +881,9 @@ func (g *Game) StartLevel(id string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	g.cancel = cancel
 	g.status, g.errMsg = "starting", ""
+	if g.level != nil && g.level.Modo == ModoPlantao && !g.completed && g.level.ID != id {
+		g.pagarPlantao(false) // trocou de fase no meio: é desistência
+	}
 	g.level = l
 	g.nodes = map[string]*node{}
 	g.done, g.visited, g.httpWant = map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -1038,6 +1047,9 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 
 func (g *Game) Stop() {
 	g.mu.Lock()
+	if g.level != nil && g.level.Modo == ModoPlantao && !g.completed {
+		g.pagarPlantao(false)
+	}
 	if g.cancel != nil {
 		g.cancel()
 	}
@@ -1181,18 +1193,23 @@ func (g *Game) judge(ctx context.Context) {
 		} else if l.Prova {
 			defer g.emit(Event{Kind: "info", Text: "Prova concluída fora do tempo: a certificação pede o tempo da prova. Pode refazer."})
 		}
-		if g.eco != nil && !l.emPar() && l.Certificacao == "" { // certificação não é trabalho: não paga
+		if g.eco != nil && !l.emPar() && l.Certificacao == "" && l.Modo != ModoPlantao { // certificação não é trabalho: não paga
 			en := g.pagarEntrega(l, g.stars)
 			defer g.emit(Event{Kind: "grana", OK: true, Text: fmt.Sprintf("Entrega paga: %s (qualidade %.0f%%, prazo %.0f%%)", brl(en.Valor), en.Qualidade*100, en.Prazo*100)})
 		}
-		if g.stars > g.progress[l.ID] {
+		if l.Modo != ModoPlantao && g.stars > g.progress[l.ID] {
 			g.progress[l.ID] = g.stars
 			if b, err := json.MarshalIndent(g.progress, "", "  "); err == nil {
 				_ = os.MkdirAll(filepath.Dir(g.progPath), 0o755)
 				_ = os.WriteFile(g.progPath, b, 0o644)
 			}
 		}
-		ganhoXP := g.pagarXPFase(l, g.stars)
+		var ganhoXP int
+		if l.Modo == ModoPlantao {
+			ganhoXP = g.pagarPlantao(true)
+		} else {
+			ganhoXP = g.pagarXPFase(l, g.stars)
+		}
 		if certificou != nil {
 			ganhoXP += g.pagarXPCertificacao(l.Certificacao)
 		}
@@ -1209,6 +1226,8 @@ func (g *Game) judge(ctx context.Context) {
 	if all {
 		if l.emPar() {
 			g.emit(Event{Kind: "level", OK: true, Text: "POC pronta"})
+		} else if l.Modo == ModoPlantao {
+			g.emit(Event{Kind: "level", OK: true, Text: "plantão resolvido"})
 		} else {
 			g.emit(Event{Kind: "level", OK: true, Text: fmt.Sprintf("fase concluída: %d estrela(s)", stars)})
 		}
