@@ -1,6 +1,9 @@
 id: tour-go-1-programa
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [go-programa]
+pratica: [linux-editor]
 ordem: 10
 tutorial: 5
 modo: par

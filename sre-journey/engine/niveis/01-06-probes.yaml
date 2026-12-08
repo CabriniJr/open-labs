@@ -1,6 +1,8 @@
 id: k8s-08-probes
 ato: 1
 ato_titulo: Kubernetes
+capitulo: roxinho
+ensina: [k8s-probes]
 ordem: 6
 projeto: loja-no-cluster
 pedido:

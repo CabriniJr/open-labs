@@ -1,6 +1,9 @@
 id: obs-02-alerta
 ato: 2
 ato_titulo: iFomi
+capitulo: ifomi
+ensina: [obs-alertas]
+pratica: [obs-metricas]
 ordem: 2
 projeto: obs-ifomi
 usa: [poc-observabilidade]

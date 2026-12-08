@@ -1,6 +1,7 @@
 id: otp1-04-prova
 ato: 90
 ato_titulo: 'Certificação OTP-1'
+pratica: [obs-collector]
 ordem: 4
 certificacao: otp-1
 prova: true

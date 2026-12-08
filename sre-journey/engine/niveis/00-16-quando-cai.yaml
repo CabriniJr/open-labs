@@ -1,6 +1,9 @@
 id: linux-quando-cai
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [incidente-servico]
+pratica: [rede-portas, linux-processos]
 ordem: 16
 projeto: plantao-coop
 pedido:

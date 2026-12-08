@@ -31,3 +31,44 @@ func TestCatalogoDeHabilidades(t *testing.T) {
 		t.Error("rede-portas devia existir")
 	}
 }
+
+// Toda fase da campanha tem capítulo e ensina pelo menos uma habilidade;
+// toda habilidade citada existe e é do capítulo da fase ou de um anterior;
+// toda habilidade do catálogo é ensinada por alguma fase.
+func TestFasesEtiquetadas(t *testing.T) {
+	ls, err := LoadLevels(mustSub(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ensinada := map[string]bool{}
+	for _, l := range ls {
+		for _, h := range l.Ensina {
+			ensinada[h] = true
+		}
+		if l.Certificacao != "" {
+			continue
+		}
+		if capituloIdx(l.Capitulo) < 0 {
+			t.Errorf("%s: capítulo %q", l.ID, l.Capitulo)
+			continue
+		}
+		if l.Tutorial == 0 && len(l.Ensina) == 0 && !l.Chefao {
+			t.Errorf("%s: não ensina nenhuma habilidade", l.ID)
+		}
+		for _, h := range append(append([]string{}, l.Ensina...), l.Pratica...) {
+			hb, ok := habilidade(h)
+			if !ok {
+				t.Errorf("%s: habilidade %q não existe", l.ID, h)
+				continue
+			}
+			if capituloIdx(hb.Capitulo) > capituloIdx(l.Capitulo) {
+				t.Errorf("%s (%s): %s é do capítulo %s, que vem depois", l.ID, l.Capitulo, h, hb.Capitulo)
+			}
+		}
+	}
+	for _, h := range Habilidades {
+		if !ensinada[h.ID] {
+			t.Errorf("ninguém ensina %s", h.ID)
+		}
+	}
+}

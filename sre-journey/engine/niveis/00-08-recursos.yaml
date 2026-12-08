@@ -1,6 +1,9 @@
 id: linux-recursos
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [linux-recursos]
+pratica: [linux-processos]
 ordem: 8
 projeto: plantao-coop
 pedido:

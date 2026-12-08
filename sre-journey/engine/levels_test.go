@@ -647,3 +647,17 @@ func TestSaveAntigoContinuaComTutorialFeito(t *testing.T) {
 		t.Fatal("tutorial pela metade não conta")
 	}
 }
+
+func TestEtiquetaInexistenteNaoCarrega(t *testing.T) {
+	y := `id: x
+capitulo: garagem
+ensina: [nao-existe]
+nos: [{ nome: n1 }]
+objetivos: [{ id: a, texto: t, check: { tipo: porta, no: n1, porta: 1 } }]
+mentor: { intro: [oi] }
+`
+	_, err := LoadLevels(fstest.MapFS{"x.yaml": {Data: []byte(y)}})
+	if err == nil || !strings.Contains(err.Error(), "nao-existe") {
+		t.Fatalf("esperava erro da habilidade, veio %v", err)
+	}
+}

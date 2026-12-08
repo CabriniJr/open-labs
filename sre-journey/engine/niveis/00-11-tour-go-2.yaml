@@ -1,6 +1,9 @@
 id: tour-go-2-servidor
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [go-servidor]
+pratica: [linux-processos]
 ordem: 11
 tutorial: 6
 modo: par

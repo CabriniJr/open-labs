@@ -1,6 +1,7 @@
 id: otp1-01-aula
 ato: 90
 ato_titulo: 'Certificação OTP-1'
+ensina: [obs-collector]
 ordem: 1
 modo: par
 certificacao: otp-1

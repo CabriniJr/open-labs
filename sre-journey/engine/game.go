@@ -92,6 +92,13 @@ type Level struct {
 	Manual []Pagina `yaml:"manual" json:"manual,omitempty"`
 	// a cola da fase: comprada com estrelas depois de concluir (colas.go)
 	Cola []ItemCola `yaml:"cola" json:"-"`
+	// O gameloop (spec 2026-12-08): o capítulo (= cargo) da fase, as
+	// habilidades que ela ensina (viram "vista") e pratica (contam como
+	// prática), e se é o chefão do capítulo (libera a promoção).
+	Capitulo string   `yaml:"capitulo" json:"capitulo,omitempty"`
+	Ensina   []string `yaml:"ensina" json:"ensina,omitempty"`
+	Pratica  []string `yaml:"pratica" json:"pratica,omitempty"`
+	Chefao   bool     `yaml:"chefao" json:"chefao,omitempty"`
 }
 
 // Pagina é uma página do Livro: o conceito, o porquê e os comandos de exemplo.
@@ -537,6 +544,14 @@ func (l *Level) validate() error {
 			return fmt.Errorf("mentor: evento %q desconhecido (listen, aceita, recusada, processo)", k)
 		}
 	}
+	if l.Capitulo != "" && capituloIdx(l.Capitulo) < 0 {
+		return fmt.Errorf("capítulo %q não existe (habilidades.yaml)", l.Capitulo)
+	}
+	for _, h := range append(append([]string{}, l.Ensina...), l.Pratica...) {
+		if _, ok := habilidade(h); !ok {
+			return fmt.Errorf("habilidade %q não existe (habilidades.yaml)", h)
+		}
+	}
 	return nil
 }
 
@@ -695,6 +710,8 @@ type LevelInfo struct {
 	Certificacao string `json:"certificacao,omitempty"`
 	Prova        bool   `json:"prova,omitempty"`
 	TempoMax     int    `json:"tempoMax,omitempty"`
+	Capitulo     string `json:"capitulo,omitempty"`
+	Chefao       bool   `json:"chefao,omitempty"`
 }
 
 // TRAVA_*: por que uma fase ainda não abriu.
@@ -821,7 +838,7 @@ func (g *Game) Levels() []LevelInfo {
 		li := LevelInfo{ID: l.ID, Ato: l.Ato, AtoTitulo: l.AtoTitulo, Ordem: l.Ordem, Titulo: l.Titulo,
 			Stars: s, Unlocked: travas[i] == "", Trava: travas[i], Current: g.level != nil && g.level.ID == l.ID,
 			Tutorial: l.Tutorial, Pedido: l.Pedido, Projeto: l.Projeto, Produz: l.Produz, Usa: l.Usa,
-			Viewport: l.Viewport, Cluster: l.temCluster(), Prod: l.temProd(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax}
+			Viewport: l.Viewport, Cluster: l.temCluster(), Prod: l.temProd(), Modo: l.Modo, Interface: l.Interface, Certificacao: l.Certificacao, Prova: l.Prova, TempoMax: l.TempoMax, Capitulo: l.Capitulo, Chefao: l.Chefao}
 		if li.Unlocked {
 			li.Manual = l.Manual
 			li.Briefing = l.Briefing

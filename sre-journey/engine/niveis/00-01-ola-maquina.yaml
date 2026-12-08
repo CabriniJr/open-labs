@@ -1,6 +1,8 @@
 id: linux-01-ola-maquina
 ato: 0
 ato_titulo: Linux
+capitulo: garagem
+ensina: [linux-navegacao]
 ordem: 1
 interface: terminal
 tutorial: 1

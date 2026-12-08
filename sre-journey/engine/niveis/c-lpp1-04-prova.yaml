@@ -1,6 +1,7 @@
 id: lpp1-03-prova
 ato: 90
 ato_titulo: 'Certificação LPP-1'
+pratica: [linux-processos, linux-recursos]
 ordem: 4
 certificacao: lpp-1
 prova: true

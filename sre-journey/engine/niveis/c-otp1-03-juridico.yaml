@@ -1,6 +1,7 @@
 id: otp1-03-juridico
 ato: 90
 ato_titulo: 'Certificação OTP-1'
+pratica: [obs-collector]
 ordem: 3
 certificacao: otp-1
 pedido:

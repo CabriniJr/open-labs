@@ -1,6 +1,9 @@
 id: linux-container
 ato: 0
 ato_titulo: Linux
+capitulo: ifomi
+ensina: [container-dentro]
+pratica: [linux-processos]
 ordem: 15
 projeto: plantao-coop
 pedido:

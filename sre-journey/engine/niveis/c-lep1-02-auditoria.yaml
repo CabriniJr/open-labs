@@ -1,6 +1,7 @@
 id: lep1-02-auditoria
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 2
 certificacao: lep-1
 pedido:

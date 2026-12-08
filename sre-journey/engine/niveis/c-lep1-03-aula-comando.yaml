@@ -1,6 +1,7 @@
 id: lep1-03-aula-comando
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 3
 modo: par
 certificacao: lep-1

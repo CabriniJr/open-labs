@@ -1,6 +1,7 @@
 id: lpp1-02-disco-fantasma
 ato: 90
 ato_titulo: 'Certificação LPP-1'
+pratica: [linux-processos, linux-recursos]
 ordem: 2
 certificacao: lpp-1
 pedido:

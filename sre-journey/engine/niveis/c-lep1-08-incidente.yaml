@@ -1,6 +1,7 @@
 id: lep1-08-incidente
 ato: 90
 ato_titulo: 'Certificação LEP-1'
+pratica: [linux-navegacao, linux-texto]
 ordem: 8
 certificacao: lep-1
 pedido:

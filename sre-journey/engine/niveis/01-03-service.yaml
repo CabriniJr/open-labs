@@ -1,6 +1,9 @@
 id: k8s-04-service
 ato: 1
 ato_titulo: Kubernetes
+capitulo: roxinho
+ensina: [k8s-service]
+pratica: [k8s-deployment]
 ordem: 3
 tutorial: 10
 titulo: Deployment e Service
