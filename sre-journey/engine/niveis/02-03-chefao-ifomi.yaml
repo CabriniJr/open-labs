@@ -1,0 +1,234 @@
+id: chefao-ifomi
+ato: 2
+ato_titulo: iFomi
+capitulo: ifomi
+chefao: true
+ensina: []
+pratica: [obs-metricas, obs-alertas, container-dentro, incidente-servico]
+ordem: 3
+projeto: obs-ifomi
+pedido:
+  de: 'Léo (dev do Pedidos)'
+  texto: 'Hora do almoço e a iFomi travou: pedido entra e não sai. E o alerta que vocês fizeram? Não tocou! Me ajuda, o telefone não para.'
+titulo: '👑 Chefão: a iFomi caiu no almoço'
+briefing: >
+  A stack de observabilidade e a fila de pedidos estão em obs/. Suba tudo no
+  cluster. A fila está crescendo, o alerta FilaCrescendo deveria tocar e não
+  toca, e quem tira pedido da fila não está trabalhando. Faça o alerta tocar
+  de verdade, religue o consumidor e veja a fila esvaziar.
+nos:
+  - { nome: estacao, ip: 10.77.0.11, memoria_mb: 256 }
+  - { nome: cluster-1, ip: 10.77.0.20, tipo: k3s, memoria_mb: 2048, cpus: 2 }
+arquivos:
+  estacao:
+    obs/fila.yaml: |
+      # A fila de pedidos da iFomi e o consumidor que tira pedido dela.
+      apiVersion: v1
+      kind: Namespace
+      metadata: { name: obs }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: fila, namespace: obs }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: fila } }
+        template:
+          metadata: { labels: { app: fila } }
+          spec:
+            containers:
+              - name: fila
+                image: docker.io/sre-journey/node:0.1
+                imagePullPolicy: Never
+                command: [python3, -c]
+                args:
+                  - |
+                    # entra 2 pedidos/s; cada POST /consumir tira um. /metrics no formato do Prometheus.
+                    import time, threading
+                    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+                    t0, saiu, trava = time.time(), 0, threading.Lock()
+                    def fila():
+                        return max(0, int((time.time() - t0) * 2) - saiu)
+                    class M(BaseHTTPRequestHandler):
+                        def do_POST(self):
+                            global saiu
+                            with trava:
+                                if fila() > 0: saiu += 1
+                            self.send_response(204); self.end_headers()
+                        def do_GET(self):
+                            if self.path != "/metrics":
+                                self.send_response(404); self.end_headers(); return
+                            corpo = ("# HELP fila_pedidos Pedidos esperando na fila.\n"
+                                     "# TYPE fila_pedidos gauge\n"
+                                     f"fila_pedidos {fila()}\n")
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/plain; version=0.0.4")
+                            self.end_headers(); self.wfile.write(corpo.encode())
+                        def log_message(self, *a): pass
+                    ThreadingHTTPServer(("", 8000), M).serve_forever()
+                ports: [{ containerPort: 8000 }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: fila, namespace: obs }
+      spec: { selector: { app: fila }, ports: [{ port: 8000 }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: consumidor, namespace: obs }
+      spec:
+        replicas: 0          # "desliguei pra investigar um bug" (sexta, 18h)
+        selector: { matchLabels: { app: consumidor } }
+        template:
+          metadata: { labels: { app: consumidor } }
+          spec:
+            containers:
+              - name: consumidor
+                image: docker.io/sre-journey/node:0.1
+                imagePullPolicy: Never
+                command: [python3, -c]
+                args:
+                  - |
+                    # tira 10 pedidos/s da fila
+                    import time, urllib.request
+                    while True:
+                        try: urllib.request.urlopen(urllib.request.Request("http://fila:8000/consumir", method="POST"), timeout=2)
+                        except Exception as e: print("fila fora:", e, flush=True); time.sleep(1)
+                        time.sleep(0.1)
+    obs/prometheus.yaml: |
+      # O Prometheus da iFomi: a config e as regras (ConfigMap) e o servidor.
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: prometheus, namespace: obs }
+      data:
+        prometheus.yml: |
+          global:
+            scrape_interval: 5s
+            evaluation_interval: 5s
+          rule_files: [/etc/prometheus/alertas.yml]
+          scrape_configs:
+            - job_name: fila
+              static_configs:
+                - targets: ['fila:8000']
+        alertas.yml: |
+          groups:
+            - name: ifomi
+              rules:
+                - alert: FilaCrescendo
+                  expr: fila_pedido > 100
+                  for: 10s
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: prometheus, namespace: obs }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: prometheus } }
+        template:
+          metadata: { labels: { app: prometheus } }
+          spec:
+            containers:
+              - name: prometheus
+                image: prom/prometheus:v3.5.5
+                ports: [{ containerPort: 9090 }]
+                volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+            volumes: [{ name: config, configMap: { name: prometheus } }]
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: prometheus, namespace: obs }
+      spec: { selector: { app: prometheus }, ports: [{ port: 9090 }] }
+objetivos:
+  - id: ns
+    texto: Aponte o kubectl para o cluster, no namespace obs
+    check: { tipo: contexto, contexto: sj, namespace: obs }
+  - id: sobe
+    texto: Suba a fila e o Prometheus (os arquivos de obs/)
+    check: { tipo: kube, recurso: deployment/prometheus, namespace: obs, replicas: 1 }
+  - id: regra
+    texto: Conserte a regra FilaCrescendo para olhar a métrica que existe
+    check: { tipo: api, caminho: /api/v1/namespaces/obs/configmaps/prometheus, regex: 'alert:\s*FilaCrescendo.*expr:\s*fila_pedidos\s*(>|\\u003e)\s*100' }
+  - id: dispara
+    texto: Faça o alerta tocar de verdade
+    check: { tipo: api, caminho: '/api/v1/namespaces/obs/services/prometheus:9090/proxy/api/v1/alerts', regex: '"alertname":"FilaCrescendo".*"state":"firing"', depois: regra }
+  - id: consumidor
+    texto: Religue quem tira pedido da fila
+    check: { tipo: kube, recurso: deployment/consumidor, namespace: obs, replicas: 1, depois: dispara }
+  - id: esvazia
+    texto: Veja a fila voltar para menos de 10 pedidos
+    check: { tipo: api, caminho: '/api/v1/namespaces/obs/services/fila:8000/proxy/metrics', regex: '(?m)^fila_pedidos [0-9]$', depois: consumidor }
+dicas:
+  - 'O alerta olha uma métrica. Ela existe? Compare o `expr` com o que o `/metrics` da fila mostra.'
+  - 'Consertou o ConfigMap? O Prometheus só lê a configuração quando nasce: `kubectl rollout restart deployment prometheus`.'
+  - '`kubectl get deploy` mostra quem está com 0 réplicas. `kubectl scale deploy/consumidor --replicas=1`.'
+tempo_max: 1200
+conclusao: >
+  Um alerta que nunca toca é pior que nenhum: dá a falsa sensação de que está
+  tudo bem. Você achou a métrica errada, fez o Prometheus reler, religou o
+  consumidor e viu a fila esvaziar no número. É isso que um Júnior resolve
+  sozinho, e é isso que abre a sua promoção.
+desbloqueia: 'Promoção: o PDI com o Marcão (ou uma entrevista lá fora)'
+viewport: k8s
+mentor:
+  intro:
+    - 'Hoje não tem aula: é você, o cluster e o telefone do Léo tocando.'
+    - 'Três coisas erradas, e uma esconde a outra. Sobe a stack, olha os números e não acredita em alerta que nunca tocou.'
+  objetivos:
+    ns: 'Namespace de observabilidade. Reflexo.'
+    sobe: 'Stack de pé. Agora: a fila cresce e o alerta está quieto. Por quê?'
+    regra: 'A regra olhava `fila_pedido`, sem o s. Uma letra e o alerta nunca ia tocar: série que não existe nunca passa de 100.'
+    dispara: 'Tocando. O Léo teria sabido meia hora antes. Agora vamos resolver de verdade: quem tira pedido da fila?'
+    consumidor: 'Consumidor de volta. Alguém desligou na sexta para investigar um bug e foi para casa.'
+    esvazia: 'Fila no chão, no número, não no achismo. Chefão da iFomi vencido: pode pedir a promoção.'
+  armadilhas:
+    - cmd: 'kubectl\s.*delete\s.*(configmap|cm)\b'
+      fala: ['Apagar o ConfigMap leva junto a configuração inteira. Edita o arquivo e aplica de novo.']
+    - cmd: 'kubectl\s.*scale\s.*fila\b.*replicas'
+      fala: ['Mais filas não tiram pedido de lugar nenhum. Quem consome é outro Deployment: `kubectl get deploy`.']
+    - saida: 'consumidor\s+0/0'
+      boa: true
+      fala: ['Olha o consumidor: 0 de 0. Ninguém está tirando pedido da fila.']
+  perguntas:
+    - pergunta: 'Como sei se a métrica do alerta existe?'
+      resposta:
+        - 'Pergunta para quem expõe: o `/metrics` da fila mostra o nome exato. Ou consulta no Prometheus: se a consulta volta vazia, a série não existe.'
+    - pergunta: 'Mudei o ConfigMap e nada mudou.'
+      resposta:
+        - 'O Prometheus lê a configuração quando nasce. `kubectl rollout restart deployment prometheus` faz ele nascer de novo.'
+manual:
+  - titulo: O chefão
+    marcao: 'Nada novo aqui: métricas, alertas, Deployment e incidente, juntos e na pressão.'
+    anotar:
+      - 'alerta que nunca toca: a métrica do expr existe?'
+      - 'mudou ConfigMap → `rollout restart` (Prometheus lê no nascimento)'
+      - '`kubectl get deploy` = quem está com 0 réplicas'
+    texto: |
+      O chefão da iFomi junta o capítulo: ler métrica, escrever alerta, subir e escalar no cluster, e o laço do incidente.
+
+      Alerta silencioso é o pior defeito de observabilidade: ele mente que está tudo bem. Desconfie de alerta que nunca tocou.
+    snippets:
+      - cmd: kubectl get deploy
+        no: estacao
+        saida: |
+          NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+          consumidor   0/0     0            0           2m
+          fila         1/1     1            1           2m
+          prometheus   1/1     1            1           2m
+        nota: 'quem está com 0 réplicas não está trabalhando'
+  - titulo: Em produção
+    anotar:
+      - 'teste o alerta: force a condição e veja tocar'
+      - 'absent(métrica) avisa quando a série some'
+    texto: |
+      Em produção, time maduro testa alerta como testa código: força a condição num ambiente de teste e confere que toca. E escreve um segundo alerta, `absent(fila_pedidos)`, que avisa quando a métrica some (renomearam, o exporter caiu).
+    demo:
+      - cmd: 'curl -s localhost:9090/api/v1/query?query=fila_pedido'
+        no: estacao
+        saida: |
+          {"status":"success","data":{"resultType":"vector","result":[]}}
+        nota: '**result vazio**: a série com esse nome não existe, e alerta sobre ela nunca toca'
+cola:
+  - { cmd: 'kubectl get deploy', faz: 'quem tem quantas réplicas' }
+  - { cmd: 'kubectl scale deploy/X --replicas=1', faz: 'religa' }
+  - { cmd: 'kubectl rollout restart deploy prometheus', faz: 'relê a config' }
+  - { cmd: 'curl -s localhost:9090/api/v1/alerts', faz: 'o que está tocando' }

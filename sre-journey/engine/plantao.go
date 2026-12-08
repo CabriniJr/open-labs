@@ -256,7 +256,13 @@ type PlantaoInfo struct {
 	PorDia    int      `json:"porDia"`
 	Sugerido  string   `json:"sugerido,omitempty"` // id do modelo
 	Habs      []string `json:"habilidades,omitempty"`
+	// só com -plantao-semente (e2e): a solução do plantão em andamento
+	Solucao map[string][]string `json:"solucao,omitempty"`
 }
+
+// sementePlantao: com -plantao-semente N (e2e), todo plantão usa a semente N
+// e o /api/plantao mostra a solução do que está em andamento. 0 = sorteia.
+var sementePlantao int64
 
 func (g *Game) InfoPlantao() PlantaoInfo {
 	g.mu.Lock()
@@ -269,6 +275,9 @@ func (g *Game) InfoPlantao() PlantaoInfo {
 	if m := escolherPlantao(modelosPlantao, g.dominio, g.capitulosAbertos(), celularAtivo(), agora); m != nil {
 		pi.Sugerido, pi.Habs = m.ID, m.Habilidades
 	}
+	if sementePlantao != 0 && g.plantao != nil {
+		pi.Solucao = g.plantao.Solucao
+	}
 	return pi
 }
 
@@ -280,7 +289,11 @@ func (g *Game) StartPlantao() (*Plantao, error) {
 	if m == nil {
 		return nil, fmt.Errorf("nada para revisar agora: faça a próxima fase do capítulo")
 	}
-	p, err := m.Gerar(time.Now().UnixNano())
+	seed := time.Now().UnixNano()
+	if sementePlantao != 0 {
+		seed = sementePlantao
+	}
+	p, err := m.Gerar(seed)
 	if err != nil {
 		return nil, err
 	}
