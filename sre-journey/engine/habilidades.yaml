@@ -1,0 +1,45 @@
+# Capítulos = cargos (spec 2026-12-08). xp_de/xp_ate: a faixa de XP em que a
+# barra do capítulo anda; o cargo de entrada é o cargo em que o capítulo começa.
+capitulos:
+  - { id: garagem,  titulo: Garagem,          ico: '🏠', cargo: Desempregado, xp_de: 0,    xp_ate: 1200,  ensina: 'Linux, Go, o primeiro serviço' }
+  - { id: ifomi,    titulo: iFomi,            ico: '🍔', cargo: Estagiário,   xp_de: 1200, xp_ate: 2400,  ensina: 'container, compose, a primeira observabilidade' }
+  - { id: roxinho,  titulo: Roxinho Bank,     ico: '🏦', cargo: Júnior I,     xp_de: 2400, xp_ate: 5600,  ensina: 'Kubernetes, prod vivo, GitOps' }
+  - { id: livrinho, titulo: Mercado Livrinho, ico: '🛒', cargo: Pleno I,      xp_de: 5600, xp_ate: 8800,  ensina: 'escala, gateway, SLO, capacity' }
+  - { id: ibn,      titulo: IBN,              ico: '🌐', cargo: Sênior,       xp_de: 8800, xp_ate: 11000, ensina: 'arquitetura, decisões grandes, migrações' }
+  - { id: marcao,   titulo: Você é o Marcão,  ico: '🧔', cargo: Staff,        xp_de: 11000, xp_ate: 14000, ensina: 'mentorar, o plantão dos bots' }
+
+habilidades:
+  # garagem
+  - { id: linux-navegacao,  nome: Andar pelas pastas,        area: linux,  capitulo: garagem }
+  - { id: linux-editor,     nome: Editar no terminal,        area: linux,  capitulo: garagem }
+  - { id: linux-texto,      nome: Texto e pipes,             area: linux,  capitulo: garagem }
+  - { id: linux-permissoes, nome: Usuários e permissões,     area: linux,  capitulo: garagem }
+  - { id: linux-processos,  nome: Processos,                 area: linux,  capitulo: garagem }
+  - { id: linux-ambiente,   nome: Variáveis de ambiente,     area: linux,  capitulo: garagem }
+  - { id: linux-recursos,   nome: Memória, CPU e disco,      area: linux,  capitulo: garagem }
+  - { id: rede-enderecos,   nome: Endereço e nome,           area: rede,   capitulo: garagem }
+  - { id: rede-portas,      nome: Portas e sockets,          area: rede,   capitulo: garagem }
+  - { id: http-cliente,     nome: Cliente HTTP,              area: rede,   capitulo: garagem }
+  - { id: go-programa,      nome: Um programa em Go,         area: go,     capitulo: garagem }
+  - { id: go-servidor,      nome: Servidor em Go,            area: go,     capitulo: garagem }
+  - { id: go-rotas,         nome: Rotas e respostas,         area: go,     capitulo: garagem }
+  - { id: servico-subir,    nome: Subir um serviço,          area: linux,  capitulo: garagem }
+  - { id: container-dentro, nome: O container por dentro,    area: container, capitulo: garagem }
+  - { id: incidente-servico, nome: Serviço que não sobe,     area: incidente, capitulo: garagem }
+  # ifomi
+  - { id: obs-metricas,     nome: Métricas e painéis,        area: observabilidade, capitulo: ifomi }
+  - { id: obs-alertas,      nome: Alertas,                   area: observabilidade, capitulo: ifomi }
+  - { id: obs-collector,    nome: Collector do OpenTelemetry, area: observabilidade, capitulo: ifomi }
+  # roxinho
+  - { id: k8s-cluster,      nome: Entrar no cluster,         area: kubernetes, capitulo: roxinho }
+  - { id: k8s-deployment,   nome: Deployment e réplicas,     area: kubernetes, capitulo: roxinho }
+  - { id: k8s-service,      nome: Service,                   area: kubernetes, capitulo: roxinho }
+  - { id: k8s-config,       nome: Configuração e segredos,   area: kubernetes, capitulo: roxinho }
+  - { id: k8s-limites,      nome: Limites de recursos,       area: kubernetes, capitulo: roxinho }
+  - { id: k8s-probes,       nome: Probes,                    area: kubernetes, capitulo: roxinho }
+  - { id: k8s-stack,        nome: Uma stack inteira,         area: kubernetes, capitulo: roxinho }
+  - { id: k8s-incidente,    nome: Peça que cai no cluster,   area: incidente,  capitulo: roxinho }
+  - { id: prod-logs,        nome: Logs no prod,              area: incidente,  capitulo: roxinho }
+  - { id: gitops-drift,     nome: GitOps e drift,            area: gitops,     capitulo: roxinho }
+  # livrinho
+  - { id: capacity-pico,    nome: Pico de carga,             area: incidente,  capitulo: livrinho }
