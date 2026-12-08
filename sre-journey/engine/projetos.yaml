@@ -25,7 +25,7 @@
 - id: loja-no-cluster
   titulo: A loja vai pro cluster
   area: plataforma
-  nivel: Estagiário
+  nivel: Júnior I
   case: >
     A cooperativa decidiu: a loja sai das máquinas soltas e vai para o
     Kubernetes. Réplicas, configuração e segredo, memória, saúde, a stack
@@ -34,7 +34,7 @@
 - id: obs-ifomi
   titulo: Enxergar a iFomi
   area: observabilidade
-  nivel: Júnior I
+  nivel: Estagiário
   empresa: ifomi
   case: >
     Na iFomi os devs dão apply direto no cluster e ninguém vê prod. As

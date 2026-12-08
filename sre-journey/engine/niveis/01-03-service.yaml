@@ -5,7 +5,10 @@ capitulo: roxinho
 ensina: [k8s-service]
 pratica: [k8s-deployment]
 ordem: 3
-tutorial: 10
+projeto: loja-no-cluster
+pedido:
+  de: Marcão
+  texto: 'As três cópias da loja estão de pé, mas cada uma tem um IP que muda quando ela renasce. O front não pode ficar caçando IP: quero um endereço só na frente delas.'
 titulo: Deployment e Service
 briefing: >
   Os Pods do web mudam de nome e de IP toda vez que morrem. Quem quer falar
