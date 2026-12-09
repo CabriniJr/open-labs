@@ -9,10 +9,14 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; overflow: hidden; font-family: var(--ui); font-size: 12px; }
+/* a colina é pixel art (320x200, web/scripts/colina-pixel.py): ampliada
+   sem suavizar, cada pixel vira um bloco */
 body {
-  background: #3f86ee url(./colina.svg) center / cover no-repeat;
+  background: #3f86ee url(./colina-pixel.png) center / cover no-repeat;
+  image-rendering: pixelated;
 }
-body.wall-user { background: #3f86ee var(--wall) center / cover no-repeat; }
+body.wall-user { background: #3f86ee var(--wall) center / cover no-repeat; image-rendering: auto; }
+#root { image-rendering: auto; } /* é herdado: só o fundo do body fica em blocos */
 body.dragging, body.dragging * { user-select: none !important; }
 body.dragging iframe { pointer-events: none; }
 code { font-family: var(--mono); font-size: .92em; }
@@ -48,9 +52,18 @@ code { font-family: var(--mono); font-size: .92em; }
 .wbtns button:hover { filter: brightness(1.15); }
 .wbody { flex: 1; min-height: 0; background: #ece9d8; display: flex; flex-direction: column; overflow: hidden; position: relative; }
 .rz { position: absolute; }
+/* toque: sem isso o navegador toma o gesto para rolar e cancela o arraste */
+.wbar, .rz { touch-action: none; }
 .rz-e { right: -3px; top: 28px; bottom: 8px; width: 7px; cursor: ew-resize; }
 .rz-s { bottom: -3px; left: 8px; right: 8px; height: 7px; cursor: ns-resize; }
 .rz-se { right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+/* dedo é mais grosso que o mouse: bordas e canto maiores */
+@media (pointer: coarse) {
+  .rz-e { right: -10px; width: 20px; }
+  .rz-s { bottom: -10px; height: 20px; }
+  .rz-se { right: -12px; bottom: -12px; width: 32px; height: 32px; }
+  .wbtns button { min-width: 34px; min-height: 26px; }
+}
 
 /* barra de tarefas */
 .task { position: fixed; left: 0; right: 0; bottom: 0; height: var(--task-h); display: flex; z-index: 9000;

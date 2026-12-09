@@ -11,7 +11,7 @@ html[data-tema="escuro"] {
   --t-painel: #1b1e24; --t-grupo: #252930; --t-grupo-head: linear-gradient(90deg, #353b48 30%, #2a2f3a);
   --t-dica: #39331f; --t-dica-txt: #f1e4b3; --t-dica-borda: #6b5f35;
   --t-papel: #26282c; --t-papel-txt: #e3dccb; --t-sombra: #0008;
-  --t-parede: linear-gradient(#0b0e16bb, #0b0e16dd), url(./desktop/colina.svg) center / cover no-repeat, #141821;
+  --t-parede: linear-gradient(#0b0e16bb, #0b0e16dd), url(./desktop/colina-pixel.png) center / cover no-repeat, #141821;
 }
 html[data-tema="oled"] {
   --t-face: #000; --t-face2: #0a0a0a; --t-campo: #000; --t-hover: #161a22; --t-sel: #2d5fd0;
