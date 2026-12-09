@@ -109,9 +109,9 @@ export function Progresso() {
           <small>agora: {seq.n} seguidos</small>
           <span className="pg-lugar" role="radiogroup" aria-label="Onde o foguinho acende">
             acende:
-            {(['terminal', 'marcao'] as const).map((l) => (
+            {(['marcao', 'terminal'] as const).map((l) => (
               <button key={l} role="radio" aria-checked={lugar === l} className={`xpbtn${lugar === l ? ' primary' : ''}`} onClick={() => lugarFogo.set(l)}>
-                {l === 'terminal' ? 'no terminal' : 'no quarto do Marcão'}
+                {l === 'terminal' ? 'no terminal' : 'atrás do Marcão'}
               </button>
             ))}
           </span>
