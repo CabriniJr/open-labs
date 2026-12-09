@@ -50,11 +50,13 @@ export function Window(p: Props) {
     const up = () => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
       document.body.classList.remove('dragging');
       p.onGeom(g);
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
   }
 
   const style = p.max
