@@ -9,7 +9,7 @@ import { OVERRIDES } from "../apps/site/src/locales/overrides.ts";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const messages = new Map();
 const normalize = (s) => s.replace(/\s+/gu, " ").trim();
-const native = new Set(["OpenLabs", "GitHub", "Studio", "OpenTelemetry", "Kubernetes", "Pod", "Pods", "Deployment", "ReplicaSet", "Pending", "Running", "Terminating", "ImagePullBackOff", "CrashLoopBackOff", "OOMKilled", "CPU", "RAM", "UID", "OTLP", "HTTP/2", "OTel", "gRPC", "JSON", "YAML", "Mermaid", "RISC-V", "RV32I", "API", "SDK", "TypeScript", "JavaScript", "nginx", "traceparent", "traceId", "spanId", "ADDI", "LOAD", "STORE", "JMP", "JZ", "NOP", "ADD", "SUB", "AND", "OR", "XOR", "NOT"]);
+const native = new Set(["OpenLabs", "GitHub", "Studio", "SRE Journey", "OpenTelemetry", "Kubernetes", "Pod", "Pods", "Deployment", "ReplicaSet", "Pending", "Running", "Terminating", "ImagePullBackOff", "CrashLoopBackOff", "OOMKilled", "CPU", "RAM", "UID", "OTLP", "HTTP/2", "OTel", "gRPC", "JSON", "YAML", "Mermaid", "RISC-V", "RV32I", "API", "SDK", "TypeScript", "JavaScript", "nginx", "traceparent", "traceId", "spanId", "ADDI", "LOAD", "STORE", "JMP", "JZ", "NOP", "ADD", "SUB", "AND", "OR", "XOR", "NOT"]);
 function candidate(text) {
   if (!text || text.length > 18000 || !/[\p{L}]/u.test(text) || native.has(text)) return false;
   if (/^(?:!--|<!--|\/\*|\/\/)/u.test(text) || text.endsWith("-->")) return false;
