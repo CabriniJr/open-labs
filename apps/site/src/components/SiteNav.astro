@@ -1,7 +1,7 @@
 ---
 interface Props {
   /** Qual item marcar como atual. */
-  current?: "home" | "docs" | "handbooks" | "labs" | "studio" | undefined;
+  current?: "home" | "docs" | "handbooks" | "labs" | "studio" | "sre-journey" | undefined;
   /** A busca só existe onde há o que buscar: nas páginas de documentação. */
   search?: boolean | undefined;
   lang?: Lang | undefined;
@@ -32,6 +32,7 @@ import "./SettingsMenu.css";
     >
     <a href={url("labs")} aria-current={current === "labs" ? "page" : undefined}>{t.labs}</a>
     <a href={url("studio")} aria-current={current === "studio" ? "page" : undefined}>Studio</a>
+    <a href={url("sre-journey")} aria-current={current === "sre-journey" ? "page" : undefined}>SRE Journey</a>
     <a href={url("docs")} aria-current={current === "docs" ? "page" : undefined}>{t.docs}</a>
     <a href="https://github.com/CabriniJr/open-labs" rel="noopener">GitHub</a>
   </nav>
