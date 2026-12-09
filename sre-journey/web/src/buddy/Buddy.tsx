@@ -439,10 +439,11 @@ export function Buddy() {
               {vibe && <span className="bd-fx notas"><i>♪</i><i>♫</i><i>♪</i></span>}
             </div>
           <div className="bd-mesa" />
-          <div className={`bd-note${teclaFase === 'bate' ? ' bate' : ''}${teclaFase && batida?.rastro ? ' com-rastro' : ''}`} title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você">
+          <div className={`bd-note${teclaFase === 'bate' && batida ? ` bate bate-${batida.lado}` : ''}${teclaFase && batida?.rastro ? ' com-rastro' : ''}`} title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você">
             {teclaFase && batida?.rastro && <span className="bd-rastro">{batida.rastro}</span>}
           </div>
           {teclaFase && batida && <span key={batida.k} className="bd-tecla" aria-hidden="true">{batida.rotulo}</span>}
+          {teclaFase === 'bate' && batida && <span key={`p${batida.k}`} className={`bd-pancada ${batida.lado}`} aria-hidden="true"><i /><i /><i /></span>}
         </div>
         <div className="bd-call-ctl">
           <button className={st.voice || balb ? '' : 'off'}

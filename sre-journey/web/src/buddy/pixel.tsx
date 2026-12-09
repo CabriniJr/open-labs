@@ -152,6 +152,7 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
   if (tecla && TECLA_EM.has(mood)) {
     arm = tecla === 'e' ? 'arm_tecla_e' : tecla === 'd' ? 'arm_tecla_d' : 'arm_tecla';
     mug = false; front = []; dx = 0;
+    if (tecla !== 'pronta') { dy = 1; dx = tecla === 'e' ? -1 : 1; } // o corpo vai junto na pancada
     for (const x of ['watch', 'phone', 'phone_lit', 'arm_stretch_r', 'arm_shrug_r', 'arm_r_down', 'arm_r_wave', 'lens']) { const i = extra.indexOf(x); if (i >= 0) extra.splice(i, 1); }
     if (['open', 'left', 'right', 'up', 'smug'].includes(eyes)) eyes = 'down';
   }

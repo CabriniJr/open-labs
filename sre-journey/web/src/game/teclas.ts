@@ -1,7 +1,8 @@
 // O Marcão tecla junto com o jogador, como os pets de live: cada tecla vira
 // uma batida (a mão que desce alterna) e o rótulo dela aparece na chamada.
 // Ouve na captura da janela, sem parar o evento: o terminal, o editor e os
-// atalhos recebem a tecla do mesmo jeito. Liga e desliga no Progresso.
+// atalhos recebem a tecla do mesmo jeito. Quando quem digita é o Marcão (a
+// demonstração da fase), marcaoDigita() faz o mesmo. Liga e desliga no Progresso.
 import { useSyncExternalStore } from 'react';
 
 export type Batida = { k: number; lado: 'e' | 'd'; rotulo: string; rastro: string };
@@ -37,14 +38,17 @@ let atual: Batida | null = null;
 const subs = new Set<() => void>();
 const avisa = () => subs.forEach((f) => f());
 
+function bate(rotulo: string, rastro: string) {
+  const k = (atual?.k ?? 0) + 1;
+  atual = { k, lado: k % 2 ? 'e' : 'd', rotulo, rastro };
+  avisa();
+}
+
 function aoTeclar(e: KeyboardEvent) {
   if (!teclasLigadas.get()) return;
   const alvo = e.target as HTMLElement | null;
   const r = rotuloDe(e, alvo instanceof HTMLInputElement && alvo.type === 'password');
-  if (!r) return;
-  const k = (atual?.k ?? 0) + 1;
-  atual = { k, lado: k % 2 ? 'e' : 'd', rotulo: r, rastro: noRastro(atual?.rastro ?? '', r) };
-  avisa();
+  if (r) bate(r, noRastro(atual?.rastro ?? '', r));
 }
 
 let ouvindo = false;
@@ -55,6 +59,15 @@ export const batidas = {
     subs.add(f); return () => { subs.delete(f); };
   },
 };
+/** quando quem digita é o próprio Marcão (a demonstração da fase): o pedaço
+ *  de comando que entrou de uma vez vira uma batida, com a última letra na
+ *  teclinha; '\n' é o Enter */
+export function marcaoDigita(pedaco: string) {
+  if (!teclasLigadas.get() || !pedaco) return;
+  let rastro = atual?.rastro ?? '', r = '';
+  for (const c of pedaco) { r = c === '\n' ? '⏎' : c === ' ' ? '␣' : c; rastro = noRastro(rastro, r); }
+  bate(r, rastro);
+}
 export const useBatida = () => useSyncExternalStore(batidas.subscribe, batidas.get);
 
 const ligSubs = new Set<() => void>();
