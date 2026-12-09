@@ -89,6 +89,16 @@ do Termux tem `-p`, mas ele só soma 2000 às portas protegidas no `bind`
 Decisão: **PATCH**. A etapa 2 escreve a extensão de reescrita de
 `bind`/`connect` no proot (ou acha outra saída), e começa por ela.
 
+**Extensão port_map (2026-12-09):** `sre-journey/android/proot/port_map.c`,
+aplicada sobre o fonte do proot do Termux (v5.1.107.104, o mesmo do .deb)
+por `android/proot/build.sh` e compilada com o NDK pelo build do APK. O
+fonte do Termux fica intocado. Ligada por `-p` com `PROOT_PORTAS=<arquivo>`:
+`bind(P)` vira uma porta livre X e "P X" vai para o arquivo
+(`PortasDoPod` lê); `connect` para loopback:P do mesmo Pod vai para X; o
+`getsockname` devolve P (o `http.server` continua dizendo "port 80").
+Testado no PC (`TestPodsNaMesmaPorta`, dois Pods na 80); falta medir no
+tablet. Connect para o IP de outro Pod e Services ficam para a etapa 2.
+
 ### 4. O registry local
 Um cache de imagens já extraídas, com o nome da imagem como chave:
 - vem no APK: a imagem das máquinas (o próprio Ubuntu do jogo, apelido

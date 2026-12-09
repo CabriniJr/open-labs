@@ -106,7 +106,11 @@ func (p *Proot) lancadorProot(dirPods string) Lancador {
 		priv := filepath.Join(dirPods, id)
 		os.MkdirAll(filepath.Join(priv, "tmp"), 0o1777)
 		os.MkdirAll(filepath.Join(priv, "run"), 0o755)
-		args := []string{"--kill-on-exit", "--link2symlink", "-0", "-r", s.Raiz,
+		// -p com PROOT_PORTAS: a extensão port_map (android/proot) dá a cada
+		// Pod as próprias portas. bind(80) vira uma porta livre, o par
+		// "80 X" vai para o arquivo e o Pod continua achando que está na 80.
+		os.Remove(arquivoPortas(dirPods, id))
+		args := []string{"--kill-on-exit", "--link2symlink", "-0", "-p", "-r", s.Raiz,
 			"-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/dev/urandom:/dev/random",
 			"-b", filepath.Join(priv, "tmp") + ":/tmp", "-b", filepath.Join(priv, "run") + ":/run"}
 		for host, alvo := range s.Binds {
@@ -123,10 +127,32 @@ func (p *Proot) lancadorProot(dirPods string) Lancador {
 		args = append(args, s.Env...)
 		args = append(args, s.Argv...)
 		c := exec.Command(p.Bin, args...)
-		c.Env = append(os.Environ(), "LD_LIBRARY_PATH="+p.Lib, "PROOT_LOADER="+p.Loader, "PROOT_TMP_DIR="+filepath.Join(p.Dados, "tmp"))
+		c.Env = append(os.Environ(), "LD_LIBRARY_PATH="+p.Lib, "PROOT_LOADER="+p.Loader, "PROOT_TMP_DIR="+filepath.Join(p.Dados, "tmp"),
+			"PROOT_PORTAS="+arquivoPortas(dirPods, id))
 		c.Stdout, c.Stderr = saida, saida
 		return c
 	}
+}
+
+func arquivoPortas(dirPods, id string) string {
+	return filepath.Join(dirPods, id, "portas")
+}
+
+// PortasDoPod lê o mapa da port_map: porta que o Pod pediu → porta real
+// no loopback do aparelho. Vazio se o Pod ainda não ouviu em nada.
+func PortasDoPod(dirPods, id string) map[int]int {
+	m := map[int]int{}
+	b, err := os.ReadFile(arquivoPortas(dirPods, id))
+	if err != nil {
+		return m
+	}
+	for _, linha := range strings.Split(string(b), "\n") {
+		var pediu, real int
+		if n, _ := fmt.Sscanf(linha, "%d %d", &pediu, &real); n == 2 {
+			m[pediu] = real
+		}
+	}
+	return m
 }
 
 func temPath(env []string) bool {
