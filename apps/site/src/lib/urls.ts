@@ -18,6 +18,12 @@ export function url(caminho = ""): string {
   return juntar(BASE, caminho);
 }
 
+/** Um arquivo de public/ (imagem, vídeo): como url(), mas sem a barra final,
+ *  que o GitHub Pages trata como pasta e responde 404. */
+export function arquivoUrl(caminho: string): string {
+  return juntar(BASE, caminho).replace(/\/$/, "");
+}
+
 /** A página de um capítulo da documentação. */
 export function docUrl(id: string): string {
   return juntar(BASE, "docs", id);
