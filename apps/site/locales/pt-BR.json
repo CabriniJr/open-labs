@@ -10750,8 +10750,6 @@
   "· t =": "· t =",
   "— beyond the capacity: this queue is too shallow for HyStart to see it, the loss comes first.": "— além da capacidade: esta fila é rasa demais para o HyStart enxergá-la, a perda vem primeiro.",
   "C · bit a bit": "C · bit a bit",
-  "A Kubernetes phase: the namespace view with two Pods running, and the terminal with kubectl logs and apply": "Uma fase de Kubernetes: a vista do namespace com dois Pods rodando e o terminal com kubectl logs e apply",
-  "A Linux phase: objectives on the left, a 3D view of the machine, and a real terminal with a grep pipeline and the streak fire at its base": "Uma fase de Linux: objetivos à esquerda, a máquina em 3D e um terminal de verdade com um pipeline de grep e o foguinho da sequência no pé",
   "A game that teaches platform engineering with real tools: Linux, containers, Kubernetes, GitOps and observability, from your first job to running production.": "Um jogo que ensina engenharia de plataforma com ferramentas de verdade: Linux, containers, Kubernetes, GitOps e observabilidade, do primeiro emprego até cuidar da produção.",
   "A lesson laid out as an open book: grep explained with two command examples, and a notebook page for notes": "Uma aula em forma de livro aberto: o grep explicado com dois exemplos de comando e uma página de caderno para anotar",
   "A mentor, not a manual": "Um mentor, não um manual",
@@ -10774,7 +10772,6 @@
   "Play it": "Jogue",
   "Production: Argo CD, Gitea and Prometheus. The fix goes through the repository, not kubectl edit.": "Produção: Argo CD, Gitea e Prometheus. A correção passa pelo repositório, não pelo kubectl edit.",
   "Progress that measures what you know": "Progresso que mede o que você sabe",
-  "Real machines, real commands. Correct commands in a row light the fire.": "Máquinas de verdade, comandos de verdade. Acertos seguidos acendem o foguinho.",
   "Real tools, real results": "Ferramenta de verdade, resultado de verdade",
   "SRE Journey — OpenLabs": "SRE Journey — OpenLabs",
   "Screenshots": "Capturas de tela",
@@ -10788,5 +10785,8 @@
   "Your desk. Levels, the Book, the company chat, and Marcão, the senior engineer who mentors you.": "A sua mesa. Níveis, o Livro, o chat da empresa e o Marcão, o engenheiro sênior que é seu mentor.",
   "and run it. On an Android tablet, the APK runs the whole game, including a real k3s cluster, with no VM and no Docker, and it works offline.": "e rode. No tablet Android, o APK roda o jogo inteiro, inclusive um cluster k3s de verdade, sem VM e sem Docker, e funciona offline.",
   "latest release": "última release",
-  "repository": "repositório"
+  "repository": "repositório",
+  "A Linux phase: objectives on the left, a 3D view of the machine, a real terminal with a grep pipeline, and the streak fire burning behind Marcão": "Uma fase de Linux: objetivos à esquerda, a máquina em 3D, um terminal de verdade com um pipeline de grep e o foguinho da sequência queimando atrás do Marcão",
+  "Real machines, real commands. Correct commands in a row set Marcão's room on fire.": "Máquinas de verdade, comandos de verdade. Acertos seguidos põem fogo no quarto do Marcão.",
+  "A Kubernetes phase: the namespace view with two failing Pods, ErrImagePull and Error, and the terminal with the kubelet events": "Uma fase de Kubernetes: a vista do namespace com dois Pods falhando, ErrImagePull e Error, e o terminal com os eventos do kubelet"
 }
