@@ -3,12 +3,16 @@ name: SRE Journey
 # Testa o jogo em todo push que mexe nele e, na main, publica o binário pronto
 # na release "sre-journey" (sempre a última versão): baixar e jogar, sem clonar
 # nem compilar. A imagem das máquinas vai embutida; a engine monta na 1ª vez.
+# Só `push` (o check aparece no PR do mesmo commit): com `pull_request` junto
+# cada PR rodava duas vezes.
 on:
   push:
     paths: ['sre-journey/**', '.github/workflows/sre-journey.yml']
-  pull_request:
-    paths: ['sre-journey/**']
   workflow_dispatch:
+
+concurrency:
+  group: sre-journey-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write

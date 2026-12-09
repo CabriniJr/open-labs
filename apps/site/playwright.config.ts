@@ -19,7 +19,11 @@ export default defineConfig({
   webServer: {
     // `--host 127.0.0.1` casa com a origem acima: sem isso o preview escuta só
     // em IPv6 e a espera do Playwright nunca termina.
-    command: "pnpm build && pnpm preview --port 4399 --host 127.0.0.1",
+    // No CI o passo anterior já montou o site: montar de novo aqui eram 20 s
+    // a mais em cada pedaço do e2e.
+    command: process.env.CI
+      ? "pnpm preview --port 4399 --host 127.0.0.1"
+      : "pnpm build && pnpm preview --port 4399 --host 127.0.0.1",
     url: origin,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
