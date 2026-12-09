@@ -5,6 +5,7 @@
 //
 // É o mesmo roteiro que os testes jogam, só que encenado: roteiro.ts monta.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { marcaoDigita } from '../../game/teclas';
 import type { Pagina } from '../../world';
 import { buddy } from '../../buddy/store';
 import { balbucioLigado, silabaDoTexto } from '../../som/som';
@@ -96,8 +97,8 @@ export function Demonstracao({ pagina, titulo, onFim, cluster = false }: { pagin
           setNoAtual(p.no ?? maqs[0]); buddy.mood('typing');
           await espera(500, vivo); mirar('term', true); await espera(650, vivo);
           const passo = Math.max(1, Math.ceil(p.cmd.length / 40));   // no máximo ~1,6 s digitando
-          for (let i = passo; i <= p.cmd.length + passo - 1; i += passo) { setDigitando(p.cmd.slice(0, i)); await espera(40, vivo); }
-          await espera(280, vivo);
+          for (let i = passo; i <= p.cmd.length + passo - 1; i += passo) { setDigitando(p.cmd.slice(0, i)); marcaoDigita(p.cmd.slice(i - passo, i)); await espera(40, vivo); }
+          await espera(280, vivo); marcaoDigita('\n');
           setDigitando(''); buddy.mood('point');
           // kubectl: o pedido sai da máquina e vai até a API do cluster, que responde
           if (p.api) {

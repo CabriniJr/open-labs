@@ -420,8 +420,9 @@ for i, (ly, ry) in enumerate(((40, 41), (41, 40))):   # digitando no notebook: a
 
 # teclando junto com o jogador, como os pets de live: as mãos esperam em cima
 # da tampa do notebook; a cada tecla uma desce atrás da tampa e a outra sobe
-# (a tampa cobre da linha 31 para baixo; no alto a mão vai para fora do rosto)
-MAO_E = {'cima': (9.5, 22), 'pronta': (13, 29), 'baixo': (14, 39)}
+# (a tampa cobre da linha 31 para baixo; no alto a mão vai para fora do rosto;
+# a batida desce a mão com força até a borda da tampa, à vista)
+MAO_E = {'cima': (8.5, 18.5), 'pronta': (11.5, 25.5), 'baixo': (13.5, 30)}
 def maos(e, d):
     (ex, ey), (dx, dy) = MAO_E[e], MAO_E[d]
     g = hand_arm(10, 29, 6, 35, ex, ey, 1.9)

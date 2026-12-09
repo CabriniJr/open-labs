@@ -108,7 +108,17 @@
 .bd-note::after { content: '</>'; position: absolute; inset: 0; display: grid; place-items: center; font: bold 10px 'Lucida Console', monospace; color: #6a6f78; }
 /* teclando junto (o pet de live): a tampa treme a cada batida, mostra o fim do
    que o jogador digita, e a tecla da vez salta por cima do notebook */
-.bd-note.bate { transform: translateX(-50%) translateY(1px); }
+.bd-note.bate-e { transform: translateX(-50%) translateY(2px) rotate(-2deg); }
+.bd-note.bate-d { transform: translateX(-50%) translateY(2px) rotate(2deg); }
+/* o estalo no ponto da batida: três tracinhos que abrem e somem */
+.bd-pancada { position: absolute; bottom: 40px; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.bd-pancada.e { left: calc(50% - 25px); }
+.bd-pancada.d { left: calc(50% + 25px); }
+.bd-pancada i { position: absolute; left: -1px; bottom: 0; width: 2px; height: 6px; background: #fff6c2; box-shadow: 0 0 0 1px #0006;
+  transform-origin: 50% 100%; animation: bd-estalo .22s ease-out forwards; }
+.bd-pancada i:nth-child(1) { --r: -55deg; } .bd-pancada i:nth-child(2) { --r: 0deg; } .bd-pancada i:nth-child(3) { --r: 55deg; }
+@keyframes bd-estalo { from { transform: rotate(var(--r)) translateY(-2px) scaleY(.4); opacity: 1; } to { transform: rotate(var(--r)) translateY(-9px) scaleY(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bd-pancada { display: none; } .bd-note.bate-e, .bd-note.bate-d { transform: translateX(-50%); } }
 .bd-note.com-rastro::after { content: none; }
 .bd-rastro { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: pre;
   font: bold 9px 'Lucida Console', monospace; color: #2f6f58; letter-spacing: -.02em; }

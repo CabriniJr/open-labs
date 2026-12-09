@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noRastro, rotuloDe } from './teclas';
+import { batidas, marcaoDigita, noRastro, rotuloDe } from './teclas';
 
 const t = (key: string, mod: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) =>
   ({ key, ctrlKey: false, altKey: false, metaKey: false, ...mod });
@@ -28,5 +28,19 @@ describe('teclas do Marcão', () => {
     expect(noRastro(r, '⌫')).toBe('ubectl ge');
     expect(noRastro(r, '⏎')).toBe('');
     expect(noRastro('ab', 'Ctrl+C')).toBe('ab');
+  });
+  it('a demonstração bate como o jogador: pedaço vira uma batida, a mão alterna, Enter limpa a tampa', () => {
+    marcaoDigita('kub');
+    const a = batidas.get()!;
+    expect(a.rotulo).toBe('b');
+    expect(a.rastro.endsWith('kub')).toBe(true);
+    marcaoDigita('ectl get');
+    const b = batidas.get()!;
+    expect(b.lado).not.toBe(a.lado);
+    expect(b.rotulo).toBe('t');
+    expect(b.rastro).toBe('ubectl get');
+    marcaoDigita('\n');
+    expect(batidas.get()!.rotulo).toBe('⏎');
+    expect(batidas.get()!.rastro).toBe('');
   });
 });
