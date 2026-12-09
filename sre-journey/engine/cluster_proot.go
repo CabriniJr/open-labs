@@ -36,7 +36,8 @@ const dadosDoK3s = "/root/k3s"
 // ao IP de loopback): o certificado precisa dos dois.
 func argsDoK3s(ip, nome string) []string {
 	return []string{"server", "--cluster-init", "--disable-agent",
-		"--disable=traefik,servicelb,metrics-server,local-storage",
+		// coredns: o DNS do cluster só serve aos Services (etapa 2)
+		"--disable=traefik,servicelb,metrics-server,local-storage,coredns",
 		"--data-dir=" + dadosDoK3s,
 		"--node-ip=" + ip, "--advertise-address=" + ip, "--tls-san=" + ip, "--tls-san=" + nome,
 		// o apiserver fala direto com o kubelet (logs); o padrão passa
@@ -181,4 +182,25 @@ func clientsetDe(cfg kubeconfig, url string) (kubernetes.Interface, error) {
 	rc := &rest.Config{Host: url, TLSClientConfig: rest.TLSClientConfig{
 		CAData: dec(cfg.Clusters[0].Cluster.CA), CertData: dec(cfg.Users[0].User.Cert), KeyData: dec(cfg.Users[0].User.Key)}}
 	return kubernetes.NewForConfig(rc)
+}
+
+// dnsDoAndroid: o Android não tem /etc/resolv.conf e o resolvedor do Go cai
+// em [::1]:53, que não responde. Sem ele, o download de imagens não acha o
+// Docker Hub.
+func dnsDoAndroid() {
+	if _, err := os.Stat("/etc/resolv.conf"); err == nil {
+		return
+	}
+	servidores := []string{"1.1.1.1:53", "8.8.8.8:53"}
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, rede, _ string) (net.Conn, error) {
+		var d net.Dialer
+		var err error
+		for _, s := range servidores {
+			var c net.Conn
+			if c, err = d.DialContext(ctx, rede, s); err == nil {
+				return c, nil
+			}
+		}
+		return nil, err
+	}}
 }

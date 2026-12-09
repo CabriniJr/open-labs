@@ -146,6 +146,12 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	if p.K3s != "" {
 		// o k3s é multicall: chamado como kubectl, é o kubectl
 		args = append(args, "-b", p.K3s+":/usr/local/bin/k3s", "-b", p.K3s+":"+kubeBinDir+"/kubectl")
+		// o k3s se desempacota (~200 MB) na primeira vez que roda, como
+		// root em /var/lib/rancher/k3s/data (e no --data-dir do servidor):
+		// uma cópia só, dividida por todas as máquinas
+		comum := filepath.Join(p.Dados, "k3s-data")
+		_ = os.MkdirAll(comum, 0o755)
+		args = append(args, "-b", comum+":/var/lib/rancher/k3s/data", "-b", comum+":"+dadosDoK3s+"/data")
 	}
 	for _, c := range comp {
 		rel, _ := filepath.Rel(p.Raiz, c)

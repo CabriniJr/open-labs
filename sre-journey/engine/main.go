@@ -71,6 +71,7 @@ func main() {
 		pr := &Proot{Bin: *prootBin, Loader: *prootLoader, Lib: *prootLib, Dados: *prootDados,
 			Raiz: filepath.Join(*prootDados, "ubuntu"), Agente: eu, K3s: *prootK3s}
 		celularComK3s = *prootK3s != ""
+		dnsDoAndroid()
 		if err := extrairUbuntu(*prootPacote, pr.Raiz); err != nil {
 			log.Fatalf("abrindo o Ubuntu das máquinas: %v", err)
 		}

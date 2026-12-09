@@ -60,6 +60,12 @@ EOF
 (cd ../web && npm run build >/dev/null)
 (cd ../engine && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$L/libsjengine.so" .)
 
+# o control plane das fases de cluster: o k3s arm64 roda dentro do proot
+# (o Android só executa binário da pasta de bibliotecas: vira libk3s.so)
+baixa https://github.com/k3s-io/k3s/releases/download/v1.31.4%2Bk3s1/k3s-arm64 \
+  eff4cc82c8c057bd2dc432025b933616637dcf3df91e9e06720d9208743640d3 "$L/libk3s.so"
+chmod 755 "$L/libk3s.so"
+
 # 3. o Ubuntu das máquinas, sem compressão extra no APK (já é .tgz)
 cp "$UBUNTU" "$W/assets/ubuntu.tgz"
 
