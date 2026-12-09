@@ -98,6 +98,9 @@ fonte do Termux fica intocado. Ligada por `-p` com `PROOT_PORTAS=<arquivo>`:
 `getsockname` devolve P (o `http.server` continua dizendo "port 80").
 Testado no PC (`TestPodsNaMesmaPorta`, dois Pods na 80); falta medir no
 tablet. Connect para o IP de outro Pod e Services ficam para a etapa 2.
+No tablet (2026-12-09): 3 réplicas de `http.server 80` em Running juntas;
+fases 1.1, 1.2 e 1.8 concluídas com 3 estrelas pela interface do PC
+(`e2e/campanha.cjs 17 18` e `24 24` com `SJ_TELA=1317x823`).
 
 ### 4. O registry local
 Um cache de imagens já extraídas, com o nome da imagem como chave:
@@ -114,6 +117,10 @@ Orçamento num aparelho de 8 GB: k3s ~410 MB + Pods. O jogo mostra a RAM dos
 Pods na barra de tarefas como já mostra a das máquinas, e o teto
 `-memoria-max-mb` vale também para os Pods.
 
+
+**Medido no Tab S10 FE (2026-12-09, fase 1.2 com 3 réplicas):** k3s
+~440 MB RSS, engine com o kubelet ~60 MB, cada Pod ~17 MB de Python + ~3 MB
+do proot dele.
 ## Escopo por etapa
 
 1. **Cluster e Pods**: o k3s no APK, o provider com imagens do cache, logs e

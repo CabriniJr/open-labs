@@ -65,6 +65,30 @@ cluster baixam o k3s na primeira vez que aparecem.
   (`sha256sum -c SHA256SUMS --ignore-missing`).
 - A release é refeita a cada mudança no jogo que entra na `main`.
 
+### No tablet Android, pelo APK (com cluster)
+
+O APK traz o jogo inteiro, sem VM e sem Docker: as máquinas são um Ubuntu em
+proot, e o cluster é um **k3s de verdade** (API, etcd, scheduler e o
+`kubectl` inteiro). No tablet (tela de 600 dp ou mais) o app abre deitado,
+com **a mesma interface do PC**. No celular, abre a versão em pé.
+
+```bash
+UBUNTU=/caminho/ubuntu.tgz make apk    # precisa de JDK, Android SDK e NDK
+adb install -r bin/sre-journey.apk
+```
+
+O que muda é o nó: o kubelet é do jogo, e cada Pod é um processo em proot
+com a imagem como raiz. Cada Pod tem **as próprias portas** (a extensão
+`port_map` do proot, em `android/proot/`): três réplicas com
+`python3 -m http.server 80` sobem juntas, e cada uma acha que está na 80.
+
+Testado no Galaxy Tab S10 FE (2026-12-09): as fases 1.1 (Entrando no
+cluster), 1.2 (Deployment e réplicas) e 1.8 (Quando uma peça cai), com 3
+estrelas pela interface do PC. Memória: k3s ~440 MB, engine ~60 MB, cada
+Pod ~20 MB (Python + proot). Ainda não: Service, `kubectl exec`,
+`port-forward`, limites de memória e probes. A RAM das máquinas aparece como
+0 MB na barra de tarefas.
+
 ### No tablet ou celular Android, pelo Terminal Linux
 
 O Android 16 tem o app **Terminal**: uma máquina virtual Debian de verdade
