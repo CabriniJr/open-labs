@@ -2,7 +2,7 @@
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteNav from "../components/SiteNav.astro";
 import Base from "../layouts/Base.astro";
-import { url } from "../lib/urls";
+import { url, arquivoUrl } from "../lib/urls";
 import "../styles/docs.css";
 import "../styles/sre-journey.css";
 
@@ -107,7 +107,7 @@ const TEACHING = [
         controls
         preload="metadata"
         playsinline
-        poster={url("sre-journey/poster.webp")}
+        poster={arquivoUrl("sre-journey/poster.webp")}
         src={VIDEO}
       ></video>
     </section>
@@ -116,7 +116,7 @@ const TEACHING = [
       {
         SHOTS.map((s) => (
           <figure>
-            <img src={url(s.src)} alt={s.alt} loading="lazy" width="1600" height="900" />
+            <img src={arquivoUrl(s.src)} alt={s.alt} loading="lazy" width="1600" height="900" />
             <figcaption>{s.caption}</figcaption>
           </figure>
         ))
