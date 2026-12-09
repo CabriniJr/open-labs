@@ -76,6 +76,7 @@ public class Motor extends Service {
                 "-proot-bin", lib + "/libproot.so",
                 "-proot-loader", lib + "/libproot-loader.so",
                 "-proot-lib", lib,
+                "-proot-k3s", lib + "/libk3s.so",
                 "-proot-ubuntu", pacote.getAbsolutePath());
             pb.environment().put("HOME", dados.getAbsolutePath());
             pb.environment().put("TMPDIR", getCacheDir().getAbsolutePath());

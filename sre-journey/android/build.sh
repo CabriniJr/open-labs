@@ -3,7 +3,7 @@
 # aapt2 → javac → d8 → zip → zipalign → apksigner.
 #
 # Precisa de: JDK (17+), Android SDK com platforms/android-36 e build-tools
-# (ANDROID_HOME), Go, e o Ubuntu das máquinas já montado (UBUNTU=...tgz, ver
+# (ANDROID_HOME), o NDK (ANDROID_HOME/ndk/*, para o proot), Go, e o Ubuntu das máquinas já montado (UBUNTU=...tgz, ver
 # ubuntu-rootfs.sh). O proot e as bibliotecas dele vêm do repositório do
 # Termux, conferidos pelo sha256.
 #
@@ -21,7 +21,7 @@ TERMUX=https://packages.termux.dev/apt/termux-main/pool/main
 
 rm -rf "$W"; mkdir -p "$W"/{deb,lib/arm64-v8a,assets,classes,dex} "$OUT"
 
-# 1. o proot do Termux (bionic, roda no Android sem root)
+# 1. o proot do Termux (bionic, roda no Android sem root), com a port_map
 baixa() { # url sha256 destino
   local cache=$HOME/.cache/sre-journey/${3##*/}
   mkdir -p "${cache%/*}"
@@ -29,20 +29,33 @@ baixa() { # url sha256 destino
   echo "$2  $cache" | sha256sum -c --quiet
   cp "$cache" "$3"
 }
-baixa $TERMUX/p/proot/proot_5.1.107.104_aarch64.deb deecd14c8f2e05f2235d9edddc211ba288033091e10dbc06c0619a5af6f064db "$W/deb/proot.deb"
 baixa $TERMUX/libt/libtalloc/libtalloc_2.5.0_aarch64.deb 556591f43bb773ad8777e1a29522640866a55f95dab71914418b94a8c58ad5a7 "$W/deb/talloc.deb"
 baixa $TERMUX/liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb 0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6 "$W/deb/shmem.deb"
 for d in "$W"/deb/*.deb; do
   x=$W/deb/x-$(basename "$d" .deb); mkdir -p "$x"
   (cd "$x" && ar x "$d" && tar xf data.tar.*)
 done
-P=$W/deb/x-proot/data/data/com.termux/files/usr
 T=$W/deb/x-talloc/data/data/com.termux/files/usr
 S=$W/deb/x-shmem/data/data/com.termux/files/usr
 L=$W/lib/arm64-v8a
 # O Android só instala (e deixa executar) o que está em lib/<abi>/lib*.so.
-cp "$P/bin/proot" "$L/libproot.so"
-cp "$P/libexec/proot/loader" "$L/libproot-loader.so"
+# O proot sai do fonte do Termux (mesma versão do .deb) com a nossa
+# extensão port_map, que dá a cada Pod as próprias portas (android/proot).
+PROOT_SRC=${PROOT_SRC:-$HOME/.cache/sre-journey/termux-proot}
+[ -d "$PROOT_SRC" ] || git clone -q https://github.com/termux/proot "$PROOT_SRC"
+git -C "$PROOT_SRC" rev-parse -q --verify v5.1.107.104 >/dev/null || git -C "$PROOT_SRC" fetch -q --tags
+NDK=${NDK:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}
+NDKB=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+mkdir -p "$W/proot-lib"
+ln -sf "$T/lib/libtalloc.so.2.5.0" "$W/proot-lib/libtalloc.so"
+ln -sf "$S/lib/libandroid-shmem.so" "$W/proot-lib/libandroid-shmem.so"
+CC=$NDKB/aarch64-linux-android24-clang OBJCOPY=$NDKB/llvm-objcopy OBJDUMP=$NDKB/llvm-objdump \
+  CFLAGS="-I$S/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104-sj\\\"" \
+  MAKE_ARGS="PROOT_WITH_LIBANDROID_SHMEM=true PROOT_UNBUNDLE_LOADER=/data/data/com.termux/files/usr/libexec/proot" \
+  "$AQUI/proot/build.sh" "$PROOT_SRC" "$W/proot" "$T/include" "$W/proot-lib" >"$W/proot.log" 2>&1 \
+  || { tail -20 "$W/proot.log"; exit 1; }
+cp "$W/proot/proot" "$L/libproot.so"
+cp "$W/proot/loader" "$L/libproot-loader.so"
 cp "$T/lib/libtalloc.so.2.5.0" "$L/libtalloc.so"
 cp "$S/lib/libandroid-shmem.so" "$L/libandroid-shmem.so"
 # o proot pede libtalloc.so.2: troca o nome no próprio ELF (mesmo tamanho, sobram \0)
@@ -59,6 +72,12 @@ EOF
 # 2. o engine (com a UI embutida), estático, para arm64
 (cd ../web && npm run build >/dev/null)
 (cd ../engine && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$L/libsjengine.so" .)
+
+# o control plane das fases de cluster: o k3s arm64 roda dentro do proot
+# (o Android só executa binário da pasta de bibliotecas: vira libk3s.so)
+baixa https://github.com/k3s-io/k3s/releases/download/v1.31.4%2Bk3s1/k3s-arm64 \
+  eff4cc82c8c057bd2dc432025b933616637dcf3df91e9e06720d9208743640d3 "$L/libk3s.so"
+chmod 755 "$L/libk3s.so"
 
 # 3. o Ubuntu das máquinas, sem compressão extra no APK (já é .tgz)
 cp "$UBUNTU" "$W/assets/ubuntu.tgz"

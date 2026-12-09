@@ -45,6 +45,7 @@ type Proot struct {
 	Raiz   string // o Ubuntu limpo (nunca é alterado)
 	Dados  string // onde moram as máquinas e o tmp do proot
 	Agente string // este binário (vai para dentro da máquina como /sj/agente)
+	K3s    string // o binário do k3s (no APK: libk3s.so); vazio = sem fases de cluster
 
 	mu    sync.Mutex
 	nos   map[string]*noProot
@@ -78,7 +79,7 @@ func (p *Proot) url(n *noProot, caminho string) string {
 
 // CreateNode copia o Ubuntu limpo, grava os arquivos de antes e liga o proot.
 func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
-	if s.Privileged || s.Systemd {
+	if s.Systemd || (s.Privileged && s.Image != k3sImage) {
 		return "", errSoNoPC
 	}
 	_ = p.RemoveNamed(ctx, s.Name)
@@ -121,6 +122,12 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	}
 	_ = os.WriteFile(filepath.Join(dir, "etc", "hosts"), []byte(hosts), 0o644)
 	_ = os.MkdirAll(filepath.Join(dir, "sj"), 0o755)
+	if p.K3s != "" {
+		// a pasta precisa existir para o -b do proot montar o arquivo nela
+		_ = os.MkdirAll(filepath.Join(dir, strings.TrimPrefix(kubeBinDir, "/")), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, strings.TrimPrefix(kubeBinDir, "/"), "kubectl"), nil, 0o755)
+		_ = os.Symlink(kubeBinDir+"/kubectl", filepath.Join(dir, "usr", "local", "bin", "kubectl"))
+	}
 	tmp := filepath.Join(p.Dados, "tmp")
 	_ = os.MkdirAll(tmp, 0o755)
 
@@ -132,9 +139,20 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	porta := 7790 + p.porta%200
 	p.mu.Unlock()
 
-	args := append([]string{}, "--kill-on-exit", "-0", "-r", dir,
+	// --link2symlink: o Android proíbe hard link (o dpkg e o tar usam)
+	args := append([]string{}, "--kill-on-exit", "--link2symlink", "-0", "-r", dir,
 		"-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/dev/urandom:/dev/random",
 		"-b", p.Agente+":/sj/agente", "-w", "/root")
+	if p.K3s != "" {
+		// o k3s é multicall: chamado como kubectl, é o kubectl
+		args = append(args, "-b", p.K3s+":/usr/local/bin/k3s", "-b", p.K3s+":"+kubeBinDir+"/kubectl")
+		// o k3s se desempacota (~200 MB) na primeira vez que roda, como
+		// root em /var/lib/rancher/k3s/data (e no --data-dir do servidor):
+		// uma cópia só, dividida por todas as máquinas
+		comum := filepath.Join(p.Dados, "k3s-data")
+		_ = os.MkdirAll(comum, 0o755)
+		args = append(args, "-b", comum+":/var/lib/rancher/k3s/data", "-b", comum+":"+dadosDoK3s+"/data")
+	}
 	for _, c := range comp {
 		rel, _ := filepath.Rel(p.Raiz, c)
 		args = append(args, "-b", c+":/"+filepath.ToSlash(rel))
@@ -166,6 +184,9 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	for i := 0; ; i++ {
 		if r, err := http.Get(p.url(n, "/ping")); err == nil {
 			r.Body.Close()
+			if s.Image == k3sImage {
+				return s.Name, p.subirK3s(ctx, s)
+			}
 			return s.Name, nil
 		}
 		select {
@@ -541,9 +562,24 @@ var soNoPC = map[string]string{
 
 // cabeNoCelular: máquinas comuns (sem k3s, systemd ou download), da campanha
 // do Ato 0 (Linux e Go) ou da LEP-1, fora as que só ensinam no PC.
+// fasesDeClusterNoCelular: as fases de cluster que o kubelet em proot já
+// aguenta (etapa 1: sem Service, sem exec, sem limites). Cada etapa nova
+// acrescenta as dela quando o e2e no tablet passa.
+var fasesDeClusterNoCelular = map[string]bool{
+	"k8s-01-entrando-no-cluster": true,
+	"k8s-03-deployment":          true,
+	"k8s-05-quando-cai":          true,
+}
+
+// celularComK3s: o APK trouxe o binário do k3s (flag -proot-k3s).
+var celularComK3s bool
+
 func (l *Level) cabeNoCelular() bool {
 	if len(l.Nos) == 0 || len(l.Baixar) > 0 || soNoPC[l.ID] != "" {
 		return false
+	}
+	if fasesDeClusterNoCelular[l.ID] {
+		return celularComK3s
 	}
 	for _, n := range l.Nos {
 		if n.Tipo != "" {

@@ -931,6 +931,11 @@ func (g *Game) boot(ctx context.Context, l *Level) error {
 			return fmt.Errorf("não consegui montar a imagem %s: %w", g.image, err)
 		}
 		g.emit(Event{Kind: "info", Text: "imagem das máquinas pronta"})
+		// o prazo de 90 s vale para subir a fase, não para montar a imagem:
+		// num ARM (tablet) a montagem leva minutos e o prazo já teria vencido
+		cancel()
+		c, cancel = context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
 	}
 	if err := g.docker.RemoveLabeled(c); err != nil {
 		return err

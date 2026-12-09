@@ -90,7 +90,7 @@ export function Boot({ onLogin, onFim }: { onLogin: () => void; onFim: () => voi
     <div className={`boot b-${etapa}`} onClick={pular}>
       {etapa === 'desligado' && (
         <div className="boot-power">
-          <button className="boot-btn" onClick={(e) => { e.stopPropagation(); ligar(); }} autoFocus title="Ligar">⏻</button>
+          <button className="boot-btn" onClick={(e) => { e.stopPropagation(); ligar(); }} autoFocus title="Ligar">{/* desenhado: o Android não tem fonte com o ⏻ */}<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 3v8" /><path d="M6.3 6.6a8 8 0 1 0 11.4 0" /></svg></button>
           <span>ligar</span>
           <label className="boot-curta" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" defaultChecked={localStorage.getItem(INTRO_KEY) === 'curta'}

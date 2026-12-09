@@ -39,6 +39,8 @@ jobs:
         run: |
           mkdir -p dist
           (cd engine && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../dist/sre-journey-linux-amd64 .)
+          # o tablet (Terminal Linux do Android 16) e qualquer Linux ARM com Docker
+          (cd engine && CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../dist/sre-journey-linux-arm64 .)
           make desktop
           cp bin/sre-journey-desktop dist/sre-journey-desktop-linux-amd64
           chmod +x dist/*
@@ -65,5 +67,6 @@ jobs:
             Como instalar e jogar: https://github.com/${{ github.repository }}/tree/main/sre-journey#baixar-e-jogar
           files: |
             sre-journey/dist/sre-journey-linux-amd64
+            sre-journey/dist/sre-journey-linux-arm64
             sre-journey/dist/sre-journey-desktop-linux-amd64
             sre-journey/dist/SHA256SUMS

@@ -65,6 +65,76 @@ cluster baixam o k3s na primeira vez que aparecem.
   (`sha256sum -c SHA256SUMS --ignore-missing`).
 - A release é refeita a cada mudança no jogo que entra na `main`.
 
+### No tablet Android, pelo APK (com cluster)
+
+O APK traz o jogo inteiro, sem VM e sem Docker: as máquinas são um Ubuntu em
+proot, e o cluster é um **k3s de verdade** (API, etcd, scheduler e o
+`kubectl` inteiro). No tablet (tela de 600 dp ou mais) o app abre deitado,
+com **a mesma interface do PC**. No celular, abre a versão em pé.
+
+```bash
+UBUNTU=/caminho/ubuntu.tgz make apk    # precisa de JDK, Android SDK e NDK
+adb install -r bin/sre-journey.apk
+```
+
+O que muda é o nó: o kubelet é do jogo, e cada Pod é um processo em proot
+com a imagem como raiz. Cada Pod tem **as próprias portas** (a extensão
+`port_map` do proot, em `android/proot/`): três réplicas com
+`python3 -m http.server 80` sobem juntas, e cada uma acha que está na 80.
+
+Testado no Galaxy Tab S10 FE (2026-12-09): as fases 1.1 (Entrando no
+cluster), 1.2 (Deployment e réplicas) e 1.8 (Quando uma peça cai), com 3
+estrelas pela interface do PC. Memória: k3s ~440 MB, engine ~60 MB, cada
+Pod ~20 MB (Python + proot). Ainda não: Service, `kubectl exec`,
+`port-forward`, limites de memória e probes. A RAM das máquinas aparece como
+0 MB na barra de tarefas.
+
+### No tablet ou celular Android, pelo Terminal Linux
+
+O Android 16 tem o app **Terminal**: uma máquina virtual Debian de verdade
+(ARM64). O jogo roda nela com Docker de verdade, e você joga no navegador do próprio
+aparelho (veja abaixo o que cabe na memória). Testado no Galaxy Tab S10 FE, com
+teclado e mouse externos (recomendado).
+
+**1. Ligue o Terminal** (uma vez): Configurações → Opções do desenvolvedor →
+*Ambiente de desenvolvimento Linux*. Abra o app **Terminal** e espere ele
+instalar o Debian. No disco, deixe uns 20 GB para a VM.
+
+**2. Instale o Docker na VM** (uma vez):
+
+```bash
+sudo apt update && sudo apt install -y docker.io curl
+sudo usermod -aG docker $USER
+# os containers não alcançam o DNS da VM (169.254.169.254): use um público
+echo '{"dns": ["8.8.8.8", "1.1.1.1"]}' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+exit                                   # e abra o Terminal de novo
+```
+
+**3. Baixe e rode o jogo:**
+
+```bash
+curl -LO https://github.com/CabriniJr/open-labs/releases/download/sre-journey/sre-journey-linux-arm64
+chmod +x sre-journey-linux-arm64
+./sre-journey-linux-arm64 -memoria-max-mb 3000
+```
+
+**4. Abra `http://localhost:7777` no navegador do Android.** Na primeira vez,
+o Terminal mostra uma notificação pedindo para liberar a porta 7777:
+toque em *Aceitar*.
+
+O que roda lá (testado em 2026-12-08):
+
+- **Roda**: tutorial, Linux, Go, as certificações de Linux, o plantão
+  relâmpago e o chefão da garagem: as fases de máquinas comuns. A primeira
+  fase monta a imagem das máquinas, uns 4 minutos no ARM.
+- **Não use ainda**: as fases de cluster (k3s), o prod vivo e o chefão da
+  iFomi. O cluster pede 2 GB dentro de uma VM de 4 GB, o Android fica sem
+  memória e mata a VM (ela pode não voltar sem recuperação).
+- **Deixe o Terminal aberto** enquanto joga: se o Android fechar o app (ou o
+  aparelho reiniciar sozinho quando fica ocioso), o jogo cai junto. O
+  progresso fica salvo em `~/.sre-journey/`.
+
 ### No Windows, pelo WSL
 
 O jogo roda no WSL2 numa máquina Intel/AMD (x86-64), e serve qualquer um dos

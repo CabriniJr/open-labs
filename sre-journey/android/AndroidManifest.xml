@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- O SRE Journey no celular: um WebView em pé falando com o engine, que roda
+<!-- O SRE Journey no Android: um WebView (em pé no celular, deitado com a
+     interface do PC no tablet) falando com o engine, que roda
      num serviço em primeiro plano e sobe as máquinas em proot. targetSdk 28:
      a partir do 29 o Android não deixa executar os binários do Ubuntu que
      moram na pasta do app (é o mesmo motivo do Termux). -->
@@ -12,7 +13,7 @@
   <application android:label="SRE Journey" android:icon="@drawable/icone"
       android:extractNativeLibs="true" android:usesCleartextTraffic="true"
       android:theme="@android:style/Theme.Material.NoActionBar">
-    <activity android:name=".Jogo" android:exported="true" android:screenOrientation="portrait"
+    <activity android:name=".Jogo" android:exported="true"
         android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|screenSize|orientation|uiMode">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

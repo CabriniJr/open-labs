@@ -184,3 +184,31 @@ func TestSsDoCelular(t *testing.T) {
 		t.Error("8080 devia estar sempre na lista")
 	}
 }
+
+func TestFasesDeClusterNoCelular(t *testing.T) {
+	levels, err := LoadLevels(os.DirFS("niveis"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	celularComK3s = true
+	defer func() { celularComK3s = false }()
+	tem := map[string]bool{}
+	for _, l := range soNoCelular(levels) {
+		tem[l.ID] = true
+	}
+	for _, id := range []string{"k8s-01-entrando-no-cluster", "k8s-03-deployment", "k8s-05-quando-cai"} {
+		if !tem[id] {
+			t.Errorf("%s deveria rodar no celular", id)
+		}
+	}
+	if tem["k8s-04-service"] {
+		t.Error("k8s-04-service ainda não roda no celular (Service é da etapa 2)")
+	}
+	levels, _ = LoadLevels(os.DirFS("niveis"))
+	celularComK3s = false
+	for _, l := range soNoCelular(levels) {
+		if l.temCluster() {
+			t.Errorf("sem k3s no APK, %s não pode entrar", l.ID)
+		}
+	}
+}
