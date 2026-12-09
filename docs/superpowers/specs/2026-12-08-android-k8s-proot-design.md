@@ -81,6 +81,14 @@ Go) porque é no syscall, não em LD_PRELOAD.
 Primeira tarefa do plano: provar a reescrita (extensão de porta do proot do
 Termux, ou um patch nosso nele) antes de construir o resto.
 
+**Resultado da prova (2026-12-08, Tab S10 FE):** porta < 1024 abre, tanto
+para o usuário do adb quanto para o do app (uid 10459, via `run-as`), mesmo
+com `ip_unprivileged_port_start=1024`; a fase 1.8 fica na etapa 1. O proot
+do Termux tem `-p`, mas ele só soma 2000 às portas protegidas no `bind`
+(80 → 2080) e não mexe no `connect`: não serve para a rede virtual.
+Decisão: **PATCH**. A etapa 2 escreve a extensão de reescrita de
+`bind`/`connect` no proot (ou acha outra saída), e começa por ela.
+
 ### 4. O registry local
 Um cache de imagens já extraídas, com o nome da imagem como chave:
 - vem no APK: a imagem das máquinas (o próprio Ubuntu do jogo, apelido
