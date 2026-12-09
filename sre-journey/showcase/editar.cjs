@@ -31,6 +31,11 @@ for (const e of esperas) {
 }
 if (t < dur) trechos.push([t, dur, 1]);
 
+// x264 quando o ffmpeg tem (melhor por bit); o ffmpeg do Fedora só traz o
+// OpenH264, que não tem -crf: aí vai por taxa fixa
+const temX264 = execFileSync('ffmpeg', ['-hide_banner', '-encoders']).toString().includes('libx264');
+const codec = temX264 ? ['-c:v', 'libx264', '-preset', 'medium', '-crf', '22'] : ['-c:v', 'libopenh264', '-b:v', '2500k'];
+
 const fonte = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf'].find((f) => fs.existsSync(f));
 // um trecho por vez (cortar tudo num filtro só decodifica o vídeo inteiro uma
 // vez por trecho e estoura a memória), depois junta sem recodificar
@@ -40,7 +45,7 @@ const lista = trechos.map(([a, z, v, r], i) => {
   if (v > 1 && fonte) f += `,drawtext=fontfile=${fonte}:text='⏩ ${v}x  ${r.replace(/[':]/g, '')}':x=24:y=h-th-24:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10`;
   const out = path.join(tmp, `${String(i).padStart(3, '0')}.mp4`);
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-threads', '2', '-ss', a.toFixed(3), '-to', z.toFixed(3), '-i', bruto, '-an', '-vf', f,
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', out], { stdio: 'inherit' });
+    ...codec, '-pix_fmt', 'yuv420p', out], { stdio: 'inherit' });
   return `file '${out}'`;
 });
 fs.writeFileSync(path.join(tmp, 'lista.txt'), lista.join('\n') + '\n');
