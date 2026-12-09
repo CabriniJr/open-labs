@@ -70,7 +70,7 @@
 /* z 6: acima do monitor retrô (5), abaixo das janelas: o navegador com a doc abre por cima do livro */
 .livro-aberto { position: fixed; inset: 0 0 var(--task-h, 30px) 0; z-index: 6; display: grid; place-items: center;
   background: #0b0906b8; backdrop-filter: blur(2px); animation: la-fundo .25s ease-out both; }
-.la-livro { position: relative; width: min(1200px, 94vw); height: min(880px, calc(100% - 40px)); padding: 16px 16px 16px 22px; border-radius: 8px 14px 14px 8px;
+.la-livro { position: relative; width: min(1200px, 94vw); height: min(880px, calc(100dvh - var(--task-h, 30px) - 40px)); /* % não vale no grid: no tablet o livro saía da tela */ padding: 16px 16px 16px 22px; border-radius: 8px 14px 14px 8px;
   background: radial-gradient(ellipse at 30% 20%, #8a4b26, #5b2e15 70%); box-shadow: 0 34px 80px #000d, inset 0 0 0 2px #9b5a32, inset 0 0 30px #0007;
   animation: la-abre .55s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 0 50%; }
 .la-papel { height: 100%; overflow: hidden; border-radius: 3px 6px 6px 3px; background: #f4ecd6;
