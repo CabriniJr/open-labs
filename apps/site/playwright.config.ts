@@ -19,13 +19,21 @@ export default defineConfig({
   webServer: {
     // `--host 127.0.0.1` casa com a origem acima: sem isso o preview escuta só
     // em IPv6 e a espera do Playwright nunca termina.
-    command: "pnpm build && pnpm preview --port 4399 --host 127.0.0.1",
+    // No CI o passo anterior já montou o site: montar de novo aqui eram 20 s
+    // a mais em cada pedaço do e2e.
+    command: process.env.CI
+      ? "pnpm preview --port 4399 --host 127.0.0.1"
+      : "pnpm build && pnpm preview --port 4399 --host 127.0.0.1",
     url: origin,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
   },
+  // No CI, o Chrome que já vem no runner do GitHub: baixar o Chromium do
+  // Playwright com --with-deps passa pelo apt, e um espelho lento já custou 9
+  // minutos num pedaço só. Não há teste de captura de tela que dependa da
+  // versão exata do navegador.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], ...(process.env.CI ? { channel: "chrome" } : {}) } },
+    { name: "mobile", use: { ...devices["Pixel 7"], ...(process.env.CI ? { channel: "chrome" } : {}) } },
   ],
 });
