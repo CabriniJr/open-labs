@@ -43,3 +43,6 @@ div.pg-frente { cursor: default; }
 .pg-bol.sel { outline: 1px dotted var(--t-txt); }
 .pg-hab { margin-top: 6px; padding: 6px 8px; background: var(--t-campo); border: 1px solid var(--t-borda); font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .pg-chefao { padding: 6px 8px; border: 1px solid var(--t-dica-borda); background: var(--t-dica); color: var(--t-dica-txt); font-size: 12px; }
+
+.pg-lugar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 11px; color: var(--t-dim, #666); }
+.pg-lugar .xpbtn { padding: 1px 8px; font-size: 11px; }

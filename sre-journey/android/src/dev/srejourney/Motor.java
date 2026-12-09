@@ -25,17 +25,20 @@ public class Motor extends Service {
     static final String TAG = "sj-motor";
     static final int PORTA = 7778;
     static volatile Process processo;
+    static volatile boolean parando;
     PowerManager.WakeLock trava;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "desligar".equals(intent.getAction())) {
+            parando = true;
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
         avisar();
+        parando = false;
         if (processo == null) new Thread(this::ligar, "sj-motor").start();
         return START_STICKY;
     }
@@ -81,12 +84,28 @@ public class Motor extends Service {
             pb.environment().put("HOME", dados.getAbsolutePath());
             pb.environment().put("TMPDIR", getCacheDir().getAbsolutePath());
             pb.redirectErrorStream(true);
-            pb.redirectOutput(new File(dados, "engine.log"));
+            // a execução anterior fica em engine.log.anterior: se o jogo caiu,
+            // é lá que está o motivo (o novo log começa do zero)
+            File log = new File(dados, "engine.log");
+            if (log.exists()) log.renameTo(new File(dados, "engine.log.anterior"));
+            pb.redirectOutput(log);
             trava = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sj:motor");
             trava.acquire();
-            processo = pb.start();
-            int code = processo.waitFor();
-            Log.w(TAG, "o engine saiu com " + code);
+            // se o engine cair sem ninguém mandar, sobe de novo (o progresso
+            // está em disco). Três quedas em menos de um minuto: desiste,
+            // para não ficar num laço; o motivo está no engine.log.anterior.
+            long[] quedas = new long[3];
+            for (int i = 0; !parando; i++) {
+                processo = pb.start();
+                int code = processo.waitFor();
+                Log.w(TAG, "o engine saiu com " + code);
+                if (parando) break;
+                long agora = System.currentTimeMillis();
+                if (agora - quedas[i % 3] < 60_000) { Log.e(TAG, "o engine caiu 3 vezes em 1 minuto"); break; }
+                quedas[i % 3] = agora;
+                log.renameTo(new File(dados, "engine.log.anterior"));
+                Thread.sleep(1500);
+            }
         } catch (Exception e) {
             Log.e(TAG, "o motor não ligou", e);
         } finally {
@@ -96,6 +115,7 @@ public class Motor extends Service {
     }
 
     @Override public void onDestroy() {
+        parando = true;
         Process p = processo;
         if (p != null) p.destroy(); // o engine desliga as máquinas (o proot morre junto)
         if (trava != null && trava.isHeld()) trava.release();

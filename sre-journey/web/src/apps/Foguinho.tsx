@@ -1,6 +1,7 @@
 // O foguinho: com sequência de acertos (game/sequencia.ts), o pé do terminal
-// pega fogo em pixel art, mais alto a cada nível, e azul no último. Erro
-// apaga com fumaça. É um fogo de autômato celular, numa grade pequena
+// (ou o quarto do Marcão, se o jogador escolheu: game/foguinhoLugar.ts) pega
+// fogo em pixel art, mais alto a cada nível, e azul no último. Erro apaga
+// com fumaça. É um fogo de autômato celular, numa grade pequena
 // ampliada sem suavizar: barato (algumas centenas de células por quadro) e o
 // laço só roda com fogo aceso.
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { NIVEIS, nivelDe, sequencia, useSequencia, type Nivel } from '../game/se
 import { buddy } from '../buddy/store';
 import { medals } from '../game/medals';
 import { useWorld, world } from '../world';
+import { useLugarFogo } from '../game/foguinhoLugar';
 
 const CEL = 4;          // um pixel do fogo, em pixels de tela
 const ALTURA = 22;      // linhas da grade
@@ -29,9 +31,6 @@ let assinado = false;
 
 export function Foguinho() {
   const s = useSequencia();
-  const nivel = nivelDe(s.n);
-  const cv = useRef<HTMLCanvasElement>(null);
-  const nivelRef = useRef(nivel); nivelRef.current = nivel;
   const snap = useWorld();
   const fase = snap.level?.id;
 
@@ -55,6 +54,18 @@ export function Foguinho() {
   useEffect(() => {
     if (dono.current && s.apagou && s.apagou.n >= 5) buddy.say(`Apagou. ${s.apagou.n} seguidas era bonito. Lê o erro com calma e volta.`, { ifIdle: true });
   }, [s.apagou?.k]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const lugar = useLugarFogo();
+  return lugar === 'terminal' ? <FogoVisual /> : null;
+}
+
+/** O desenho do fogo, com o placar e o letreiro. Fica no terminal ou na
+ *  janelinha do Marcão (classe `no-marcao`), conforme a escolha. */
+export function FogoVisual({ className = '' }: { className?: string }) {
+  const s = useSequencia();
+  const nivel = nivelDe(s.n);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const nivelRef = useRef(nivel); nivelRef.current = nivel;
 
   // o fogo: cada célula esfria um pouco subindo e venta para o lado
   useEffect(() => {
@@ -94,13 +105,13 @@ export function Foguinho() {
 
   return (
     <>
-      {nivel > 0 && <canvas ref={cv} className={`fogo-base nv${nivel}`} aria-hidden="true" />}
+      {nivel > 0 && <canvas ref={cv} className={`fogo-base nv${nivel} ${className}`} aria-hidden="true" />}
       {s.n > 0 && (
-        <div key={s.n} className={`fogo-placar nv${nivel}`} title={`${s.n} acertos seguidos · recorde ${s.recorde}. Comando que dá certo soma, objetivo soma 3, erro apaga. ls, cd e clear não contam.`}>
+        <div key={s.n} className={`fogo-placar nv${nivel} ${className}`} title={`${s.n} acertos seguidos · recorde ${s.recorde}. Comando que dá certo soma, objetivo soma 3, erro apaga. ls, cd e clear não contam.`}>
           {nivel > 0 ? '🔥' : '✓'} <b>{s.n}</b> <small>{nivel > 0 ? NIVEIS[nivel].nome : 'seguidos'}</small>
         </div>
       )}
-      {aviso && <div key={aviso.k} className={`fogo-aviso ${aviso.cls}`} aria-live="polite">{aviso.texto}</div>}
+      {aviso && <div key={aviso.k} className={`fogo-aviso ${aviso.cls} ${className}`} aria-live="polite">{aviso.texto}</div>}
     </>
   );
 }

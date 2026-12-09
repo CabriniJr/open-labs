@@ -121,6 +121,9 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 		hosts += s.Hosts[nome] + "\t" + nome + "\n"
 	}
 	_ = os.WriteFile(filepath.Join(dir, "etc", "hosts"), []byte(hosts), 0o644)
+	if gs, err := os.Getgroups(); err == nil {
+		completarGrupos(filepath.Join(dir, "etc", "group"), gs)
+	}
 	_ = os.MkdirAll(filepath.Join(dir, "sj"), 0o755)
 	if p.K3s != "" {
 		// a pasta precisa existir para o -b do proot montar o arquivo nela
@@ -760,4 +763,36 @@ func copiarArquivo(de, para string) error {
 		return err
 	}
 	return dst.Close()
+}
+
+// completarGrupos dá nome aos grupos do Android que o processo do app carrega
+// (inet, everybody, cache...). Sem isso o bash de login mostra "groups: cannot
+// find name for group ID 3003" a cada terminal aberto.
+func completarGrupos(arquivo string, gids []int) {
+	b, err := os.ReadFile(arquivo)
+	if err != nil {
+		return
+	}
+	tem := map[int]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		if c := strings.Split(l, ":"); len(c) >= 3 {
+			if g, err := strconv.Atoi(c[2]); err == nil {
+				tem[g] = true
+			}
+		}
+	}
+	extra := ""
+	for _, g := range gids {
+		if !tem[g] {
+			extra += fmt.Sprintf("android_%d:x:%d:\n", g, g)
+			tem[g] = true
+		}
+	}
+	if extra == "" {
+		return
+	}
+	if len(b) > 0 && b[len(b)-1] != '\n' {
+		extra = "\n" + extra
+	}
+	_ = os.WriteFile(arquivo, append(b, extra...), 0o644)
 }

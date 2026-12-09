@@ -112,6 +112,8 @@ const FASES = [
   // SJ_TELA=1317x823 é a tela do Tab S10 FE (2304x1440 a 280 dpi)
   const [lw, lh] = (process.env.SJ_TELA || '1600x960').split('x').map(Number);
   const p = await (await b.newContext({ viewport: { width: lw, height: lh } })).newPage();
+  // SJ_FOGO=marcao: o foguinho acende no quarto do Marcão em vez do terminal
+  if (process.env.SJ_FOGO) await p.addInitScript((l) => localStorage.setItem('sj-foguinho-lugar', l), process.env.SJ_FOGO);
   const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
   const falas = []; 
   await p.goto(URL); await sleep(1500);
