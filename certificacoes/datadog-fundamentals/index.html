@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisão Datadog Fundamentals</title>
+<meta name="claude:search" content="Página de revisão para o exame de certificação Datadog Fundamentals, organizada pelos seis domínios do guia oficial. Tem painel de domínio por área com contagem regressiva, folhas de revisão pesquisáveis, simulado com modo treino e modo cronometrado, flashcards e um relatório de progresso para copiar. Visual de ficha técnica em azul cobalto, parecido com um app de quiz ou flashcards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnica, direta, de quem está a 4 dias da prova — sem enfeite.
+   IDEA: ficha técnica / datasheet de engenharia do Agent: faixas, grade de painéis exatos.
+   PICTURE: o próprio painel de domínio (6 barras por domínio) + o simulado funcionando.
+   COLOUR/TYPE: faixa cobalto #1240e0, branco, preto, zonas #eef2ff; noite #0a0d18. Space Grotesk 600 + Inter.
+   LAYOUT: faixa de título estreita, abas, painéis em grade com a mesma linha de base. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mut:light-dark(#4a5168,#9aa3bd);
+--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d5dcf5,#232c4d);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);
+--ok:light-dark(#0b7a43,#4fd18b);--bad:light-dark(#c4251c,#ff7a6e);--warn:light-dark(#9a6400,#f2b84b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.4vw,46px)}h2{font-size:24px;margin-bottom:12px}h3{font-size:18px}
+code,kbd,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+code{background:var(--zone);border:1px solid var(--line);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.strip{background:var(--co);color:#fff;padding:22px max(5vw,16px) 0}
+.strip p{margin:6px 0 16px;color:#d6e0ff;max-width:70ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:#e6ecff;padding-bottom:16px}
+.meta b{color:#fff;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#dbe4ff;text-decoration:none;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:500;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px) 60px}
+section[hidden]{display:none}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:18px}
+.big{font-family:"Space Grotesk";font-size:clamp(40px,7vw,64px);font-weight:700;line-height:1;color:var(--co2)}
+.mut{color:var(--mut);font-size:14px}
+.dom{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3.4em;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.dom:last-child{border:0}.dom .n{font-family:"Space Grotesk";font-weight:700;color:var(--co2);font-size:20px}
+.dom .pct{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{grid-column:2/4;height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--co2);transition:width .5s}
+.dom small{grid-column:2/4;color:var(--mut);font-size:13px}
+.plan li{margin:6px 0}.plan .today{font-weight:600;color:var(--co2)}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--co);color:#fff;border-color:var(--co);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=search],textarea{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.row>label{flex:1 1 180px;font-size:14px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips button{min-height:36px;padding:4px 12px;font-size:14px;border-radius:20px}
+.chips button[aria-pressed=true]{background:var(--co);color:#fff;border-color:var(--co)}
+.sheet{columns:2 380px;column-gap:24px}
+.sheet .panel{break-inside:avoid;margin-bottom:16px}
+.sheet dl{margin:8px 0 0}.sheet dt{font-weight:600;margin-top:10px}.sheet dd{margin:2px 0 0;color:var(--mut)}
+.qbox{max-width:820px}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:10px}
+.qtext{font-size:19px;font-weight:500;margin:0 0 16px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;padding:12px 14px;background:var(--bg)}
+.opt b{color:var(--co2);font-family:"Space Grotesk"}
+.opt.sel{border-color:var(--co2);box-shadow:inset 0 0 0 1px var(--co2)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--bg))}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--bg))}
+.exp{margin-top:14px;padding:14px;border-left:4px solid var(--co2);background:var(--zone);border-radius:0 8px 8px 0}
+.prog{height:6px;background:var(--zone);border-radius:4px;margin-bottom:16px;overflow:hidden}.prog i{display:block;height:100%;background:var(--co2)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:var(--zone);border:1px solid var(--line);color:var(--co2);font-weight:600}
+.card{min-height:220px;display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:20px;cursor:pointer;padding:28px}
+.card .back{color:var(--co2);font-size:17px;margin-top:16px;border-top:1px dashed var(--line);padding-top:16px}
+.res{font-size:15px}.res li{margin:10px 0}
+.okc{color:var(--ok)}.badc{color:var(--bad)}
+pre{background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:14px;white-space:pre-wrap;font:13px/1.5 "JetBrains Mono",monospace;max-height:420px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{font-family:"Space Grotesk";font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.exam{display:grid;gap:12px;margin-top:14px;padding:16px;border:2px solid var(--co2);border-radius:10px;background:var(--bg)}
+.navg{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin-top:18px}
+.navg button{min-height:40px;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
+.navg .ans{background:var(--zone);border-color:var(--co2)}
+.navg .flg{box-shadow:inset 0 -4px 0 var(--warn)}
+.navg .cur{background:var(--co);color:#fff;border-color:var(--co)}
+footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:13px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(max-width:600px){.qtext{font-size:17px}.sheet{columns:1}}
+</style>
+</head>
+<body>
+<header class="strip">
+  <h1>Datadog Fundamentals — revisão final</h1>
+  <p>Organizado pelos 6 domínios do guia oficial do exame (versão ago/2026). Seu progresso fica salvo neste navegador.</p>
+  <div class="meta"><span>Prova: <b id="cd">sexta</b></span><span><b>75</b> questões valendo + <b>15</b> pré-teste sem nota</span><span>Até <b>2 h</b></span><span>Só múltipla escolha, 1 correta</span><span>Em branco = errada</span></div>
+  <nav id="nav">
+    <a href="#painel">Painel</a><a href="#revisao">Revisão</a><a href="#simulado">Simulado</a><a href="#cards">Flashcards</a><a href="#relatorio">Relatório p/ Claude</a>
+  </nav>
+</header>
+<main>
+
+<section id="v-painel">
+  <div class="grid">
+    <div class="panel">
+      <h2>Domínio por área</h2>
+      <p class="mut">Barra = % das questões do domínio cuja última resposta foi certa.</p>
+      <div id="doms"></div>
+    </div>
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <div class="mut">Questões já acertadas pelo menos na última tentativa</div>
+        <div class="big" id="kpi">0%</div>
+        <div class="mut" id="kpi2"></div>
+        <div class="row" style="margin-top:14px"><button class="pri" id="goExam">Fazer prova completa</button><button id="goWeak">Treinar domínio mais fraco</button><button id="goErr">Refazer erradas</button></div>
+      </div>
+      <div class="panel" style="margin-bottom:16px">
+        <h3>Histórico de simulados</h3>
+        <div id="hist"></div>
+      </div>
+      <div class="panel">
+        <h3>Plano até sexta</h3>
+        <ol class="plan" id="plan"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-revisao" hidden>
+  <div class="row"><label style="flex:3 1 260px">Buscar na revisão<input type="search" id="q" placeholder="ex: 8125, flare, rollup, autodiscovery"></label></div>
+  <div class="chips" id="rchips"></div>
+  <div class="sheet" id="sheet"></div>
+</section>
+
+<section id="v-simulado" hidden>
+  <div id="setup" class="panel qbox">
+    <h2>Simulado</h2>
+    <div class="exam">
+      <div><h3>Prova completa</h3><p class="mut" style="margin:4px 0 0">75 questões sorteadas de todos os domínios, 2 h, sem domínio visível nem feedback até entregar. Navegador de questões e marcação para revisar, como na prova real. Se fechar a aba, a prova continua de onde parou.</p></div>
+      <div class="row"><button class="pri" id="startP">Começar prova (75 · 2 h)</button><button id="resume" hidden>Retomar prova em andamento</button></div>
+    </div>
+        <h3 style="margin:22px 0 10px">Ou uma sessão sob medida</h3>
+    <div class="row">
+      <label>Domínio<select id="sd"></select></label>
+      <label>Conjunto<select id="ss"><option value="all">Todas</option><option value="new">Não vistas</option><option value="err">Só as que errei</option></select></label>
+      <label>Quantidade<select id="sn"><option>10</option><option selected>20</option><option>40</option><option value="999">Todas</option></select></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="startT">Treino — explicação na hora</button>
+      <button id="startS">Simulado — cronômetro, nota no fim</button>
+    </div>
+    <p class="mut" id="poolinfo"></p>
+    <p class="mut">Atalhos: <kbd>1</kbd>–<kbd>4</kbd> escolhe, <kbd>Enter</kbd> avança. O simulado dá 96 s por questão (o ritmo da prova: 2 h para ~75).</p>
+  </div>
+  <div id="play" class="qbox" hidden></div>
+</section>
+
+<section id="v-cards" hidden>
+  <div class="row"><label>Domínio<select id="cd2"></select></label><label>Mostrar<select id="cf"><option value="all">Todos</option><option value="no">Só os que não sei</option></select></label></div>
+  <div class="panel card" id="card" tabindex="0" role="button" aria-label="Virar flashcard" style="margin-top:16px"></div>
+  <div class="row" style="margin-top:12px;justify-content:space-between">
+    <span class="mut" id="cpos"></span>
+    <span class="row"><button id="cno">Não sabia</button><button class="pri" id="cyes">Sabia</button></span>
+  </div>
+</section>
+
+<section id="v-relatorio" hidden>
+  <div class="grid">
+    <div class="panel">
+      <h2>Me mande isto</h2>
+      <p>Copie o relatório e cole na conversa comigo. Eu leio seus erros e domínios fracos e publico uma versão nova desta página com mais questões e revisão onde você precisa. O progresso salvo continua.</p>
+      <label class="mut">Dúvidas ou temas que caíram no simulado oficial e você não sabia<textarea id="notes" rows="5" placeholder="ex: não entendi a diferença entre histogram e distribution; caiu pergunta de porta 10516"></textarea></label>
+      <div class="row" style="margin-top:12px"><button class="pri" id="copy">Copiar relatório</button><span class="mut" id="copied"></span></div>
+    </div>
+    <div class="panel"><h3>Prévia</h3><pre id="rep"></pre></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Zona de perigo</h3>
+    <p class="mut">Apaga respostas e flashcards salvos neste navegador.</p>
+    <button id="reset">Zerar progresso</button> <span id="resetc"></span>
+  </div>
+</section>
+</main>
+<footer>As questões são autorais, no estilo da prova, escritas a partir do outline oficial e da documentação; não são questões reais do exame. Faça também o simulado oficial gratuito de 25 questões: <a href="https://learn.datadoghq.com/courses/datadog-fundamentals-practice-exam">learn.datadoghq.com</a>. Versão do conteúdo: v2 · 07/12/2026.</footer>
+
+<script>
+{
+const VERSION='v2';
+const D={1:'Conceitos essenciais',2:'Infrastructure Development',3:'Networking & config do Agent',4:'Coleta de dados',5:'Troubleshooting',6:'Visualização & uso'};
+const SUB={1:'YAML/JSON, hardware, Linux/shell, metadados, rede, observabilidade',2:'Instalação, API key, App key, rodar o Agent, hostname',3:'Portas, IPs do Datadog, Autodiscovery',4:'DogStatsD, crawlers, integrações, API, tags, métricas',5:'Comandos, logs e arquivos de config do Agent',6:'Host Map, dashboards, métricas, tags, monitors'};
+
+/* ===== REVISÃO (também vira flashcards) : [domínio, termo, explicação] ===== */
+const R=[
+[1,'YAML: indentação','Só espaços, nunca tab. Listas com <code>- </code>. Chave e valor com <code>: </code> (espaço depois dos dois-pontos). Erro de indentação é a causa nº 1 de check que não carrega.'],
+[1,'JSON válido','Chaves e strings com aspas duplas, sem vírgula final, sem comentários. Ex: <code>{"tags":["env:prod"]}</code>'],
+[1,'CPU: user / system / iowait / idle','user = código da aplicação; system = kernel; iowait = CPU parada esperando disco/rede; steal = hipervisor tomou CPU (VM).'],
+[1,'Load average','<code>system.load.1/5/15</code>: média de processos rodando ou esperando CPU em 1/5/15 min. Compare com o nº de núcleos (<code>system.load.norm.1</code> já divide).'],
+[1,'RAM vs disco','RAM é volátil e rápida; disco persiste. <code>system.mem.usable</code>, <code>system.disk.in_use</code> (fração 0–1).'],
+[1,'Shell essencial','<code>tail -f</code> segue log, <code>grep</code> filtra, <code>ps aux</code> processos, <code>df -h</code> disco, <code>free -m</code> memória, <code>chown/chmod</code> permissões, <code>systemctl</code> serviços, <code>journalctl -u</code> logs do systemd.'],
+[1,'TCP vs UDP','TCP: conexão, handshake, entrega garantida (HTTP/HTTPS, APM 8126). UDP: sem conexão, fire-and-forget (DogStatsD 8125, NTP 123).'],
+[1,'HTTP status','2xx ok · 400 requisição inválida · 401/403 autenticação/permissão (chave errada) · 404 não existe · 429 rate limit · 5xx erro do servidor.'],
+[1,'CIDR','<code>/24</code> = 256 endereços, <code>/16</code> = 65.536, <code>/32</code> = 1 host. Privados: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.'],
+[1,'Metadados de host','Tags, aliases de hostname, info de SO/cloud que o Agent e as integrações de cloud anexam ao host (ex: <code>region</code>, <code>instance-type</code>, <code>availability-zone</code> vindas da AWS).'],
+[1,'Observabilidade','Três pilares: métricas, traces, logs, correlacionados por tags (ex: <code>trace_id</code> no log, unified service tagging). Monitoramento diz <i>que</i> algo quebrou; observabilidade ajuda a descobrir <i>por quê</i>.'],
+[2,'API key','Obrigatória para o Agent e para quem <b>envia</b> dados (métricas, logs, eventos). É da organização; pode ter várias. Header <code>DD-API-KEY</code>.'],
+[2,'Application key','Junto com a API key, dá acesso programático para <b>ler e gerenciar</b> (dashboards, monitors, queries). Pertence a um usuário e herda as permissões dele. Header <code>DD-APPLICATION-KEY</code>. O Agent não precisa dela.'],
+[2,'Client token','Para browser/mobile (RUM, logs do navegador): pode ficar exposto no front, não serve para ler dados.'],
+[2,'Chave vazou','Gere uma nova, troque nos Agents/apps e revogue a antiga. Não dá para "trocar a senha" de uma chave.'],
+[2,'Instalação Linux (one-liner)','<code>DD_API_KEY=xxx DD_SITE="datadoghq.com" bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"</code>'],
+[2,'Sites (DD_SITE)','US1 <code>datadoghq.com</code> · US3 <code>us3.datadoghq.com</code> · US5 <code>us5.datadoghq.com</code> · EU1 <code>datadoghq.eu</code> · AP1 <code>ap1.datadoghq.com</code> · US1-FED <code>ddog-gov.com</code>. Chave de um site não funciona em outro.'],
+[2,'Componentes do Agent','<b>Collector</b> roda checks (padrão a cada 15 s) · <b>Forwarder</b> envia por HTTPS · <b>DogStatsD</b> recebe métricas custom · <b>Trace Agent</b> (APM) · <b>Process Agent</b> · <b>Logs Agent</b>.'],
+[2,'Rodar / parar (Linux systemd)','<code>sudo systemctl start|stop|restart|status datadog-agent</code>. O processo roda como usuário <code>dd-agent</code>.'],
+[2,'Agent no Docker','<code>docker run -d --name dd-agent -e DD_API_KEY=… -e DD_SITE=… -v /var/run/docker.sock:/var/run/docker.sock:ro -v /proc/:/host/proc/:ro -v /sys/fs/cgroup/:/host/sys/fs/cgroup:ro gcr.io/datadoghq/agent:7</code>. Config por env var: <code>DD_&lt;CHAVE&gt;</code>, ex <code>DD_LOGS_ENABLED=true</code>.'],
+[2,'Agent no Kubernetes','Node Agent como <b>DaemonSet</b> (um por nó). <b>Cluster Agent</b> (Deployment) para metadados do cluster, cluster checks e métricas externas para HPA. Instale por Helm ou Datadog Operator.'],
+[2,'Hostname do Agent','Forçar: <code>hostname:</code> no <code>datadog.yaml</code> ou <code>DD_HOSTNAME</code>. Sem isso, o Agent detecta (metadados de cloud, FQDN/SO). Conferir: <code>datadog-agent hostname</code>. Outros nomes do mesmo host viram <i>aliases</i>.'],
+[3,'Porta 443/TCP (saída)','HTTPS para tudo: métricas, eventos, APM, logs (padrão no v7), process. É a principal regra de firewall.'],
+[3,'8125/UDP','DogStatsD (local). Para receber de outros containers/hosts: <code>dogstatsd_non_local_traffic: true</code> / <code>DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true</code>.'],
+[3,'8126/TCP','Receptor de traces do APM (local).'],
+[3,'123/UDP','NTP. O Agent mede o offset do relógio; desvio grande gera métricas com hora errada ou "sumindo".'],
+[3,'10516/TCP','Logs por TCP com TLS (alternativa ao HTTPS padrão).'],
+[3,'5001 e 5002 (localhost)','5001: API IPC/CMD que a CLI do Agent usa. 5002: GUI do Agent (<code>datadog-agent launch-gui</code>).'],
+[3,'IPs do Datadog','Lista oficial em JSON por produto: <code>https://ip-ranges.datadoghq.com</code> (por site, ex <code>ip-ranges.datadoghq.eu</code>). Os IPs mudam: consuma a lista, não fixe à mão.'],
+[3,'Proxy','Seção <code>proxy: {https: http://proxy:3128, no_proxy: [...]}</code> no <code>datadog.yaml</code> ou <code>DD_PROXY_HTTPS</code>.'],
+[3,'Autodiscovery','Aplica configs de integração a containers dinamicamente, conforme sobem e descem. Configs em annotations (K8s), labels (Docker), arquivos ou key-value store.'],
+[3,'Annotations K8s','v2 (Agent 7.36+): <code>ad.datadoghq.com/&lt;nome_container&gt;.checks: {"redisdb":{"instances":[{"host":"%%host%%","port":"6379"}]}}</code>. v1: <code>.check_names</code>, <code>.init_configs</code>, <code>.instances</code>. Logs: <code>.logs</code>.'],
+[3,'Template variables do AD','<code>%%host%%</code> IP do container · <code>%%port%%</code> porta exposta · <code>%%env_VAR%%</code> variável de ambiente.'],
+[3,'Labels Docker','<code>com.datadoghq.ad.checks</code> (ou <code>check_names</code>/<code>init_configs</code>/<code>instances</code>) e <code>com.datadoghq.ad.logs</code>.'],
+[4,'Métrica custom','Cada combinação única de <b>nome + valores de tags</b> (inclusive host) conta como uma. 10 hosts × 5 endpoints = 50. Tags de alta cardinalidade (user_id, request_id) explodem o custo.'],
+[4,'Tipos de métrica','<b>COUNT</b> eventos no intervalo · <b>RATE</b> eventos por segundo · <b>GAUGE</b> valor no instante · <b>HISTOGRAM</b> · <b>DISTRIBUTION</b>.'],
+[4,'DogStatsD: histogram','Agregado no Agent, por host: <code>.avg .count .median .95percentile .max</code>. Percentis não somam entre hosts.'],
+[4,'DogStatsD: distribution','Agregado no servidor, global: percentis corretos entre todos os hosts (p50, p75, p90, p95, p99 opcionais).'],
+[4,'DogStatsD: set e timing','<b>set</b> conta valores únicos (ex usuários únicos). <b>timing</b> é tratado como histogram.'],
+[4,'Datagram DogStatsD','<code>nome:valor|tipo|@taxa|#tag1:v,tag2</code>. Tipos: <code>c</code> count, <code>g</code> gauge, <code>h</code> histogram, <code>d</code> distribution, <code>s</code> set, <code>ms</code> timing. Flush a cada 10 s.'],
+[4,'Crawlers','Integrações por autenticação (AWS, Azure, GCP…): o Datadog puxa dados da API do provedor com credencial/role, sem Agent. Tem atraso maior (CloudWatch ~10 min por padrão). Importa tags da cloud.'],
+[4,'Integração do Agent','<code>conf.d/&lt;nome&gt;.d/conf.yaml</code> com <code>init_config:</code> (comum) e <code>instances:</code> (uma por alvo). Exemplos em <code>conf.yaml.example</code>. Reinicie o Agent depois.'],
+[4,'Check custom','<code>checks.d/meu_check.py</code> + <code>conf.d/meu_check.yaml</code>: os nomes precisam bater. Classe herda <code>AgentCheck</code>, método <code>check(self, instance)</code>, envia com <code>self.gauge(...)</code>.'],
+[4,'Coleta de logs','<code>logs_enabled: true</code> no <code>datadog.yaml</code> + bloco <code>logs:</code> na integração com <code>type: file</code>, <code>path</code>, <code>service</code>, <code>source</code>.'],
+[4,'API endpoints','Base <code>https://api.&lt;site&gt;/api/v1|v2/</code>. Enviar métricas: <code>POST /api/v2/series</code>. Validar chave: <code>GET /api/v1/validate</code>. Ler/gerenciar exige API + App key.'],
+[4,'Regras de tag','<code>chave:valor</code>; convertidas para minúsculas; começam com letra; até 200 caracteres; permitidos letras, números, <code>_ - : . /</code> — o resto vira <code>_</code>.'],
+[4,'Tags reservadas','<code>host</code>, <code>device</code>, <code>source</code>, <code>service</code>, <code>env</code>, <code>version</code>.'],
+[4,'Unified service tagging','<code>env</code>, <code>service</code>, <code>version</code> (env vars <code>DD_ENV</code>, <code>DD_SERVICE</code>, <code>DD_VERSION</code>) ligam métricas, traces e logs do mesmo serviço.'],
+[4,'Onde pôr tags','<code>tags:</code> no <code>datadog.yaml</code> / <code>DD_TAGS</code> (host), <code>tags:</code> na instância da integração, herança da cloud (AWS), DogStatsD, API e UI.'],
+[4,'Nome de métrica','Começa com letra, só ASCII, números, <code>_</code> e <code>.</code>; até 200 caracteres. Convenção: <code>app.modulo.coisa</code>.'],
+[5,'datadog-agent status','Visão geral: checks rodando e erros, Forwarder, endpoints, chave API, logs agent, APM, DogStatsD, NTP offset.'],
+[5,'datadog-agent check &lt;nome&gt;','Roda um check uma vez e mostra métricas e erros. <code>--check-rate</code> para checks de taxa.'],
+[5,'datadog-agent configcheck','Mostra as configs carregadas e de onde vieram (arquivo, Autodiscovery). Ótimo para AD que "não pegou".'],
+[5,'datadog-agent flare &lt;caso&gt;','Empacota logs e configs (com segredos mascarados) e envia ao suporte.'],
+[5,'Outros comandos','<code>hostname</code>, <code>health</code>, <code>config</code> (config em execução), <code>diagnose</code>, <code>launch-gui</code>, <code>version</code>. Em container: <code>docker exec -it dd-agent agent status</code>.'],
+[5,'Logs do Agent','Linux: <code>/var/log/datadog/agent.log</code> (+ <code>trace-agent.log</code>, <code>process-agent.log</code>). Windows: <code>C:\\ProgramData\\Datadog\\logs\\</code>.'],
+[5,'Arquivos de config','Linux: <code>/etc/datadog-agent/datadog.yaml</code>, integrações em <code>/etc/datadog-agent/conf.d/</code>, checks custom em <code>checks.d/</code>. Windows: <code>C:\\ProgramData\\Datadog\\datadog.yaml</code>.'],
+[5,'Mais detalhe no log','<code>log_level: debug</code> no <code>datadog.yaml</code> e reiniciar. Volte para <code>info</code> depois.'],
+[5,'Erros clássicos','"API key invalid" = chave errada ou de outro site · "connection refused" no check = serviço não escuta no host/porta configurado · permission denied = arquivo não é do <code>dd-agent</code> · YAML com tab = config ignorada.'],
+[6,'Host Map','Hexágonos por host: cor (fill) e tamanho por métrica, agrupar e filtrar por tags. Infrastructure List = tabela de hosts com tags e apps.'],
+[6,'Anatomia da query','<code>avg:system.cpu.user{env:prod,role:db} by {host}</code> = agregação espacial : métrica {escopo} by {grupo}. Vírgula no escopo = E. <code>!tag</code> = não.'],
+[6,'Agregação espacial vs temporal','Espacial: junta séries de vários hosts/tags (avg, sum, min, max). Temporal: junta pontos no tempo quando há pontos demais (rollup).'],
+[6,'Funções úteis','<code>.rollup(sum,3600)</code> · <code>.as_count()</code>/<code>.as_rate()</code> · <code>timeshift</code>/<code>week_before()</code> · <code>top()</code> · <code>anomalies()</code> · <code>outliers()</code> · <code>forecast()</code>.'],
+[6,'Widgets','Timeseries (evolução) · Query Value (um número) · Top List (ranking) · Heatmap (distribuição ao longo do tempo) · Distribution (distribuição no período) · Change · Table · Host Map · Note · Group · SLO.'],
+[6,'Template variables','Filtram o dashboard inteiro por tag: <code>$env</code> em <code>{$env}</code>. Saved views guardam combinações.'],
+[6,'Tipos de monitor','Metric (threshold, change, anomaly, outlier, forecast), Host, Process, Network, Integration, Service Check, Event, Log, APM, Composite, Watchdog, SLO, Synthetics.'],
+[6,'Anomaly × Outlier × Forecast','Anomaly: foge do próprio histórico (sazonalidade). Outlier: um membro do grupo destoa dos pares. Forecast: prevê quando vai cruzar o limite (ex disco cheio).'],
+[6,'Simple × Multi alert','Simple: um alerta para tudo agregado. Multi alert: um alerta por grupo (<code>by {host}</code>), notificação por host.'],
+[6,'Notificações','<code>@email</code>, <code>@slack-canal</code>, <code>@pagerduty-serviço</code>. Condicionais: <code>{{#is_alert}}</code>, <code>{{#is_warning}}</code>, <code>{{#is_recovery}}</code>, <code>{{#is_no_data}}</code>, <code>{{^is_alert}}</code>. Variáveis: <code>{{value}}</code>, <code>{{threshold}}</code>, <code>{{host.name}}</code>.'],
+[6,'Estados e opções','OK, Warn, Alert, No Data. Notify on no data, renotify, recovery threshold, janela de avaliação. <b>Downtime</b> silencia durante manutenção.'],
+[6,'Service check','Status: 0 OK · 1 WARNING · 2 CRITICAL · 3 UNKNOWN.'],
+[6,'Busca de logs','<code>service:web status:error -env:dev</code>, atributos com <code>@</code>: <code>@http.status_code:[500 TO 599]</code>, curinga <code>*</code>. Facet = filtrar/agrupar; measure = número para faixas e agregações.'],
+[6,'Retenção de métricas','15 meses.']
+];
+
+/* ===== QUESTÕES : [domínio, enunciado, opções, índice correto, explicação] ===== */
+const Q=[
+[1,'Depois de editar `conf.d/nginx.d/conf.yaml`, o check sumiu do `status`. O arquivo parece certo visualmente. Causa mais provável?',['Indentação feita com tab','Comentários com #','Strings sem aspas','Lista com hífen'],0,'YAML não aceita tab para indentação; o Agent ignora a config inválida. Comentários com # e strings sem aspas são válidos.'],
+[1,'Qual JSON é válido?',['{"tags": ["env:prod", "team:obs"]}',"{'tags': ['env:prod']}",'{"tags": ["env:prod",]}','{tags: ["env:prod"]}'],0,'JSON exige aspas duplas em chaves e strings e não aceita vírgula final.'],
+[1,'`system.cpu.iowait` alto significa:',['A CPU está ociosa esperando operações de I/O','O kernel está usando muita CPU','O hipervisor está roubando ciclos','A aplicação está em loop'],0,'iowait é tempo de CPU parada esperando disco/rede. Kernel = system; hipervisor = steal.'],
+[1,'Um host com 4 núcleos mostra `system.load.1 = 4`. Interpretação:',['Em média, os núcleos estão totalmente ocupados','O host está 4× sobrecarregado','4% de CPU em uso','4 processos zumbis'],0,'Load ≈ nº de núcleos = ocupação total. Por isso existe system.load.norm.1, que divide pelos núcleos.'],
+[1,'Por que o DogStatsD usa UDP?',['Envio sem conexão: a aplicação não bloqueia nem falha se o Agent estiver fora','UDP garante entrega','UDP criptografa por padrão','HTTP não suporta métricas'],0,'UDP é fire-and-forget: baixo overhead e sem impacto na aplicação. Em troca, não garante entrega.'],
+[1,'Qual comando acompanha o log do Agent em tempo real?',['tail -f /var/log/datadog/agent.log','cat /etc/datadog-agent/agent.log','head -n 50 /var/log/datadog.log','less /proc/datadog'],0,'tail -f segue o arquivo. O log fica em /var/log/datadog/agent.log.'],
+[1,'Uma chamada à API do Datadog retorna HTTP 429. O que aconteceu?',['Limite de requisições (rate limit) excedido','Chave de API inválida','Endpoint inexistente','Erro interno do Datadog'],0,'429 = Too Many Requests. Chave errada daria 403; endpoint errado, 404; erro do servidor, 5xx.'],
+[1,'Quantos endereços tem a rede 10.0.0.0/24?',['256','24','65.536','16'],0,'/24 deixa 8 bits para hosts: 2^8 = 256.'],
+[1,'Hosts EC2 aparecem com tags `region`, `availability-zone` e `instance-type` sem você configurar. De onde vêm?',['Da integração AWS, que importa metadados e tags do provedor','Do DogStatsD','Do arquivo /etc/hosts','São criadas pelo Host Map'],0,'Integrações de cloud (crawlers) puxam metadados/tags do provedor e os anexam aos hosts.'],
+[1,'Você editou um conf.yaml como root e o log mostra "permission denied". Correção:',['chown dd-agent:dd-agent no arquivo','Rodar o Agent como root','chmod 777 no /etc','Apagar o conf.yaml.example'],0,'O Agent roda como usuário dd-agent e precisa ler o arquivo. 777 é inseguro e desnecessário.'],
+[1,'Quais são os três pilares clássicos da observabilidade?',['Métricas, traces e logs','Dashboards, monitors e SLOs','CPU, memória e disco','Agent, API e UI'],0,'Métricas, traces e logs, correlacionados por tags.'],
+[1,'Qual protocolo é orientado a conexão, com handshake e entrega garantida?',['TCP','UDP','ICMP','NTP'],0,'TCP faz handshake de 3 vias e retransmite. HTTP/HTTPS e o receptor de APM rodam sobre TCP.'],
+[2,'Qual chave o Datadog Agent precisa para enviar dados?',['Somente a API key','Somente a Application key','API key e Application key','Client token'],0,'O Agent só envia dados: precisa só da API key.'],
+[2,'Um script precisa listar e editar monitors pela API. O que ele precisa?',['API key + Application key','Só a API key','Só o client token','Só a Application key'],0,'Ler/gerenciar objetos exige as duas. A App key dá o contexto de usuário e permissões.'],
+[2,'Sobre a Application key, é verdade que:',['Pertence a um usuário e herda as permissões dele','É única por organização','Basta ela para o Agent enviar métricas','Pode ser exposta no front-end sem risco'],0,'App keys são de usuário e herdam as permissões. Front-end usa client token.'],
+[2,'A API key vazou num repositório público. O que fazer?',['Criar uma nova, atualizar os Agents e revogar a antiga','Mudar o DD_SITE','Trocar a Application key','Nada: API key só envia dados'],0,'Mesmo só enviando, uma chave vazada permite injetar dados e gerar custo. Rotacione e revogue.'],
+[2,'Sua organização está no site EU1. Qual valor de DD_SITE?',['datadoghq.eu','datadoghq.com','eu.datadoghq.com','app.datadoghq.eu'],0,'EU1 = datadoghq.eu. US1 = datadoghq.com. Chave de um site é inválida em outro.'],
+[2,'Como reiniciar o Agent num Linux com systemd?',['sudo systemctl restart datadog-agent','sudo datadog-agent reboot','sudo service dd restart-all','kill -9 datadog'],0,'O serviço se chama datadog-agent.'],
+[2,'O Agent está reportando um hostname diferente do que você quer. Como fixar?',['Definir hostname: no datadog.yaml (ou DD_HOSTNAME)','Renomear o host no Host Map','Adicionar a tag host: na UI','Mudar o DD_SITE'],0,'A configuração explícita tem prioridade sobre a detecção automática.'],
+[2,'Qual componente do Agent executa os checks das integrações?',['Collector','Forwarder','DogStatsD','Trace Agent'],0,'O Collector roda os checks (padrão a cada 15 s). O Forwarder envia os dados.'],
+[2,'Qual componente envia os dados coletados para o Datadog via HTTPS?',['Forwarder','Collector','Process Agent','Cluster Agent'],0,'O Forwarder envia por HTTPS (443).'],
+[2,'No Kubernetes, como o Node Agent costuma ser implantado?',['DaemonSet, um pod por nó','Deployment com 1 réplica','StatefulSet','CronJob'],0,'DaemonSet garante um Agent em cada nó. O Cluster Agent, sim, é um Deployment.'],
+[2,'Qual o papel do Datadog Cluster Agent?',['Coletar dados de nível de cluster, rodar cluster checks e servir métricas externas ao HPA','Substituir o Node Agent em cada nó','Armazenar métricas localmente','Fazer o deploy das aplicações'],0,'Ele centraliza o que é do cluster e alivia a API do Kubernetes.'],
+[2,'Na instalação do Agent no Docker, por que montar /var/run/docker.sock?',['Para o Agent descobrir e coletar dados dos containers','Para enviar métricas ao Datadog','Para persistir a API key','Para abrir a porta 8125'],0,'O socket do Docker permite listar containers, metadados e Autodiscovery.'],
+[3,'Qual porta e protocolo o DogStatsD usa por padrão?',['8125/UDP','8126/TCP','443/TCP','10516/TCP'],0,'8125/UDP. 8126/TCP é do APM.'],
+[3,'Uma aplicação instrumentada com APM envia traces ao Agent local em qual porta?',['8126/TCP','8125/UDP','5002/TCP','123/UDP'],0,'O Trace Agent recebe traces em 8126/TCP.'],
+[3,'O firewall só libera saída explícita. Qual regra é essencial para o Agent?',['Saída 443/TCP para os endpoints do Datadog','Entrada 8125/UDP vinda da internet','Saída 22/TCP','Entrada 443 vinda do Datadog'],0,'O Agent só faz conexões de saída, por HTTPS. O Datadog nunca abre conexão para dentro.'],
+[3,'Métricas chegam com horário errado. O status do Agent mostra NTP offset alto. Qual porta verificar?',['123/UDP','8125/UDP','443/TCP','5001/TCP'],0,'NTP usa 123/UDP. Relógio desajustado faz pontos caírem fora da janela.'],
+[3,'Como obter os IPs do Datadog para regras de firewall?',['Consumir a lista JSON em ip-ranges.datadoghq.com (por site)','Fazer ping em app.datadoghq.com uma vez','Abrir ticket a cada mudança','Os IPs são fixos e estão no datadog.yaml'],0,'A lista é publicada por produto e muda; consuma-a de forma automatizada.'],
+[3,'Por padrão, o Agent v7 envia logs por:',['HTTPS (443), comprimido','TCP 10516 sem TLS','UDP 8125','Syslog 514'],0,'HTTPS é o transporte padrão. 10516/TCP com TLS é a alternativa.'],
+[3,'Para que serve o Autodiscovery?',['Aplicar configs de integração a containers dinamicamente, conforme sobem e descem','Descobrir novos hosts na rede via scan','Criar dashboards automáticos','Detectar anomalias'],0,'Containers mudam de IP e porta; o AD resolve isso em tempo real.'],
+[3,'No Autodiscovery, o que `%%host%%` representa?',['O IP do container, resolvido em tempo de execução','O hostname do nó','O site do Datadog','O nome do serviço'],0,'%%host%% vira o IP do container; %%port%% a porta exposta.'],
+[3,'Annotation v2 correta para configurar redis no container `cache`:',['ad.datadoghq.com/cache.checks','ad.datadoghq.com/redis.checks','datadoghq.com/pod.redis','com.datadoghq.ad.cache'],0,'A chave usa o nome do container: ad.datadoghq.com/<container>.checks.'],
+[3,'Containers de aplicação não conseguem enviar ao DogStatsD do Agent conteinerizado. O que habilitar?',['DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true','DD_APM_ENABLED=true','DD_LOGS_ENABLED=true','DD_PROCESS_AGENT_ENABLED=true'],0,'Por padrão o DogStatsD só escuta localhost; tráfego de outros containers precisa dessa opção.'],
+[3,'O que roda na porta 5002 do localhost?',['A GUI do Agent','O DogStatsD','O receptor de APM','O NTP'],0,'5002 = GUI (datadog-agent launch-gui). 5001 = API IPC usada pela CLI.'],
+[3,'Em Docker puro (sem Kubernetes), onde ficam as configs do Autodiscovery no container?',['Labels com.datadoghq.ad.*','Annotations ad.datadoghq.com/*','No /etc/hosts','No Dockerfile do Agent'],0,'Docker usa labels; Kubernetes usa annotations.'],
+[3,'Como configurar o Agent para sair por um proxy HTTP corporativo?',['Seção proxy: no datadog.yaml ou DD_PROXY_HTTPS','Mudar o DD_SITE para o IP do proxy','Abrir a porta 8125 no proxy','Não é suportado'],0,'O Agent tem configuração nativa de proxy, com no_proxy para exceções.'],
+[4,'O que conta como uma métrica custom?',['Cada combinação única de nome de métrica + valores de tags','Cada nome de métrica','Cada host','Cada dashboard que usa a métrica'],0,'Nome + combinação de tags (inclusive host) = uma série = uma métrica custom.'],
+[4,'`checkout.latency` é enviada de 10 hosts com a tag `endpoint` (5 valores), todas as combinações aparecem. Quantas métricas custom?',['50','15','10','5'],0,'10 × 5 = 50 combinações únicas.'],
+[4,'Qual tag deve ser evitada em métricas custom?',['user_id','env','service','region'],0,'Alta cardinalidade: cada usuário vira uma nova série e o custo explode.'],
+[4,'Um histogram do DogStatsD gera por padrão:',['.avg, .count, .median, .95percentile, .max','.sum e .count apenas','p50, p75, p90, p95, p99 globais','Um único gauge'],0,'Histogram é agregado no Agent, por host. Percentis globais são coisa da distribution.'],
+[4,'Você precisa do p99 de latência somando 40 hosts. Qual tipo usar?',['Distribution','Histogram','Gauge','Set'],0,'Distribution agrega no servidor, então o percentil é calculado sobre todos os pontos. Percentis de histogram por host não podem ser combinados.'],
+[4,'Para contar usuários únicos por intervalo, o tipo DogStatsD indicado é:',['Set','Count','Gauge','Timing'],0,'Set conta valores distintos.'],
+[4,'Uso de memória atual de um processo é melhor representado como:',['Gauge','Count','Rate','Set'],0,'Gauge = valor num instante. Count/rate são para eventos acumulados.'],
+[4,'O que significa o datagram `page.views:1|c|#env:prod`?',['Incrementa o count page.views em 1 com a tag env:prod','Define o gauge page.views como 1','Cria um evento','Envia um log'],0,'Formato nome:valor|tipo|#tags; c = count.'],
+[4,'O que são integrações do tipo crawler?',['Integrações em que o Datadog puxa dados da API do provedor (AWS, Azure, GCP) com credenciais, sem Agent','Scripts que rodam no Agent a cada 15 s','Bibliotecas de tracing','Agents que fazem scan de rede'],0,'Crawlers são integrações por autenticação. Normalmente têm mais atraso que o Agent.'],
+[4,'Num conf.yaml de integração, o que vai em `instances`?',['Uma entrada por alvo monitorado (ex: cada servidor/porta)','Config global de todas as instâncias','A API key','A lista de dashboards'],0,'init_config é comum; instances é uma lista, um item por alvo.'],
+[4,'Para um check custom `fila_check`, quais arquivos são necessários?',['checks.d/fila_check.py e conf.d/fila_check.yaml','conf.d/fila.py e checks.d/fila.yaml','fila_check.json no datadog.yaml','Só o .py, em qualquer pasta'],0,'O nome do .py e do .yaml precisam ser iguais.'],
+[4,'Quais tags formam o unified service tagging?',['env, service, version','host, device, source','team, owner, cost','region, az, cluster'],0,'env/service/version (DD_ENV, DD_SERVICE, DD_VERSION) ligam métricas, traces e logs.'],
+[4,'Você envia a tag `Env:Prod#1`. Como ela é armazenada?',['env:prod_1','Env:Prod#1','env:prod#1','É descartada'],0,'Tags viram minúsculas e caracteres não permitidos viram _.'],
+[4,'Qual endpoint envia pontos de métrica pela API?',['POST /api/v2/series','GET /api/v1/validate','POST /api/v1/monitor','GET /api/v2/metrics/query'],0,'series recebe pontos. /validate só testa a chave.'],
+[4,'Como definir tags para todas as métricas de um host pelo Agent?',['tags: no datadog.yaml (ou DD_TAGS)','Uma tag por métrica no dashboard','No conf.yaml.example','Pelo Host Map apenas'],0,'Tags do Agent são aplicadas a tudo que ele envia daquele host.'],
+[4,'O que habilita a coleta de logs no Agent?',['logs_enabled: true no datadog.yaml e um bloco logs: na integração','Só instalar o Agent','apm_config.enabled: true','DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true'],0,'A coleta de logs vem desligada por padrão.'],
+[5,'Qual comando dá a visão geral de saúde do Agent, checks e Forwarder?',['datadog-agent status','datadog-agent flare','datadog-agent hostname','datadog-agent launch'],0,'status mostra checks, erros, endpoints, chave, logs e APM.'],
+[5,'Como testar uma integração recém-configurada e ver as métricas que ela gera?',['datadog-agent check <nome>','datadog-agent status --all','datadog-agent configcheck --run','systemctl test datadog'],0,'check roda o check uma vez e imprime métricas e erros.'],
+[5,'Uma annotation de Autodiscovery não parece ter efeito. Qual comando mostra as configs carregadas e a origem?',['datadog-agent configcheck','datadog-agent health','datadog-agent version','datadog-agent flare'],0,'configcheck lista as configs resolvidas, inclusive as vindas de AD.'],
+[5,'O suporte pediu logs e configs do Agent. O que usar?',['datadog-agent flare <case_id>','Enviar o datadog.yaml por e-mail','datadog-agent status > out.txt','tar do /etc inteiro'],0,'flare empacota e envia, mascarando segredos.'],
+[5,'Onde fica o log principal do Agent no Linux?',['/var/log/datadog/agent.log','/etc/datadog-agent/agent.log','/opt/datadog/logs.txt','/var/lib/datadog/log'],0,'Logs em /var/log/datadog/ (também trace-agent.log e process-agent.log).'],
+[5,'Onde fica o arquivo principal de config no Linux?',['/etc/datadog-agent/datadog.yaml','/etc/datadog.conf','/opt/datadog-agent/agent.json','~/.datadog/config.yaml'],0,'datadog.yaml em /etc/datadog-agent/. (datadog.conf era do Agent v5.)'],
+[5,'Onde fica a config da integração nginx?',['/etc/datadog-agent/conf.d/nginx.d/conf.yaml','/etc/nginx/datadog.yaml','/etc/datadog-agent/checks.d/nginx.py','/var/log/datadog/nginx.yaml'],0,'Integrações do Agent: conf.d/<nome>.d/conf.yaml.'],
+[5,'Como obter logs mais detalhados do Agent?',['log_level: debug no datadog.yaml e reiniciar','datadog-agent status -v','Apagar o agent.log','DD_SITE=debug'],0,'Aumente o log_level e reinicie; depois volte para info.'],
+[5,'O status mostra "API Key invalid", mas a chave foi copiada corretamente. Próximo passo?',['Conferir se DD_SITE corresponde ao site da organização','Gerar uma Application key','Abrir a porta 8125','Reinstalar o SO'],0,'Uma chave válida no EU1 é inválida no US1. Site errado é causa comum.'],
+[5,'O check do Postgres mostra "connection refused". Causa provável?',['O banco não escuta no host/porta configurado (ou bloqueio local)','API key inválida','NTP desajustado','Tag com letra maiúscula'],0,'connection refused vem do alvo: host/porta errados ou serviço parado.'],
+[5,'Após editar um conf.yaml, o que é preciso para aplicar a mudança?',['Reiniciar o Agent','Nada, é imediato','Criar um dashboard','Rodar flare'],0,'O Agent lê as configs na inicialização.'],
+[5,'Como rodar o status do Agent que está num container chamado dd-agent?',['docker exec -it dd-agent agent status','docker logs dd-agent status','datadog-agent status --docker','kubectl status dd-agent'],0,'Execute a CLI dentro do container.'],
+[6,'No Host Map, o que você pode controlar?',['Cor e tamanho dos hexágonos por métrica, agrupar e filtrar por tags','Apenas a cor por status de monitor','Somente a ordem alfabética','O intervalo de coleta do Agent'],0,'Fill e size por métrica, group by e filter por tags.'],
+[6,'Em `avg:system.cpu.user{env:prod} by {host}`, o que o `by {host}` faz?',['Gera uma série por host','Filtra só o host chamado host','Soma todos os hosts','Muda o rollup'],0,'O escopo {} filtra; by agrupa em uma série por valor de tag.'],
+[6,'O que significa o escopo `{env:prod,role:db}`?',['env:prod E role:db','env:prod OU role:db','Somente env:prod','Erro de sintaxe'],0,'Vírgula no escopo é AND. Para OR, use OR explícito; para negar, !tag.'],
+[6,'Agregação espacial é:',['Combinar séries de vários hosts/tags num valor (avg, sum, min, max)','Combinar pontos ao longo do tempo','Mudar o fuso horário','Dividir por núcleos'],0,'Espacial = entre séries. Temporal = entre pontos no tempo (rollup).'],
+[6,'Para ver o total de requisições por hora num gráfico, use:',['.rollup(sum, 3600)','.rollup(avg, 60)','timeshift(3600)','top(3600)'],0,'rollup(método, segundos) define a agregação temporal.'],
+[6,'Qual widget mostra um único número atual, como erros na última hora?',['Query Value','Timeseries','Heatmap','Host Map'],0,'Query Value exibe um valor agregado.'],
+[6,'Qual widget mostra a distribuição de valores ao longo do tempo?',['Heatmap','Query Value','Top List','Note'],0,'Heatmap = distribuição × tempo. O widget Distribution agrega o período inteiro.'],
+[6,'Como filtrar o dashboard inteiro por ambiente com um seletor?',['Template variable ($env)','Uma tag em cada widget à mão','Um monitor composto','Um downtime'],0,'Template variables aplicam o filtro a todos os widgets que as usam.'],
+[6,'Você quer um alerta separado para cada host com disco acima de 90%. Configuração:',['Multi alert agrupado por host','Simple alert','Composite monitor','Downtime'],0,'Multi alert dispara e notifica por grupo.'],
+[6,'Como enviar uma mensagem só quando o monitor recuperar?',['{{#is_recovery}} … {{/is_recovery}}','{{#is_alert}} … {{/is_alert}}','{{^is_recovery}}','@recovery'],0,'is_recovery é a variável condicional da recuperação. ^ significa "não".'],
+[6,'Para detectar que um host parou de reportar, use:',['Notify on no data (ou um Host monitor)','Um widget Note','Template variable','Rollup'],0,'Ausência de dados é um estado próprio (No Data).'],
+[6,'Qual monitor detecta um host destoando dos demais do mesmo grupo?',['Outlier','Anomaly','Forecast','Change'],0,'Outlier compara pares. Anomaly compara com o próprio histórico; Forecast prevê o futuro.'],
+[6,'Qual monitor avisa que o disco vai encher nos próximos dias?',['Forecast','Outlier','Event','Process'],0,'Forecast projeta a tendência e alerta antes de cruzar o limite.'],
+[6,'Qual monitor combina outros monitores com lógica AND/OR?',['Composite','Multi alert','Watchdog','Integration'],0,'Composite avalia uma expressão sobre monitores existentes.'],
+[6,'Como silenciar monitores durante uma janela de manutenção?',['Agendar um downtime','Apagar os monitors','Mudar o threshold para 0','Desligar o Agent'],0,'Downtimes silenciam notificações por escopo e período.'],
+[6,'Um service check com status 2 significa:',['CRITICAL','WARNING','OK','UNKNOWN'],0,'0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN.'],
+[6,'Qual busca de logs traz erros 5xx do serviço web, fora de dev?',['service:web @http.status_code:[500 TO 599] -env:dev','service=web AND status>500 NOT dev','web 5xx !dev','@service:web http.status_code:5*'],0,'Atributos usam @, faixas usam [A TO B], negação usa -.'],
+[6,'Qual a retenção padrão de métricas no Datadog?',['15 meses','15 dias','30 dias','7 anos'],0,'Métricas ficam 15 meses.'],
+[6,'Para comparar o tráfego de hoje com o da semana passada no mesmo gráfico, use:',['week_before() / timeshift','rollup(sum)','top()','as_rate()'],0,'Funções de timeshift sobrepõem o período anterior.'],
+[1,'Qual comando mostra o uso de disco por sistema de arquivos em formato legível?',['df -h','du -s /','free -m','top -d'],0,'df -h lista cada sistema de arquivos com tamanho, uso e espaço livre. du mede pastas; free, memória.'],
+[1,'Qual destas é uma lista YAML válida numa linha só?',['tags: ["env:prod", "team:obs"]','tags = env:prod, team:obs','tags => [env:prod]','tags: {env:prod team:obs}'],0,'YAML aceita listas no estilo fluxo entre colchetes. = e => não são sintaxe YAML.'],
+[1,'Qual a porta padrão do HTTPS?',['443','80','8080','22'],0,'HTTPS = 443, HTTP = 80, SSH = 22.'],
+[1,'O que o DNS faz?',['Traduz nomes (ex: api.datadoghq.com) em endereços IP','Criptografa o tráfego','Distribui IPs na rede local','Sincroniza relógios'],0,'DNS resolve nomes. IP dinâmico é DHCP; relógio é NTP; criptografia é TLS.'],
+[1,'Numa VM, `system.cpu.stolen` alto indica:',['O hipervisor está dando a CPU para outras VMs','A aplicação usa muita CPU','Disco lento','Falta de memória'],0,'Steal time é o tempo em que a VM queria CPU e o hipervisor não entregou.'],
+[1,'Num script, para que serve a primeira linha `#!/bin/bash`?',['Define o interpretador que executa o script (shebang)','É um comentário sem efeito','Dá permissão de execução','Importa variáveis de ambiente'],0,'O shebang diz ao SO qual interpretador usar. A permissão vem do chmod +x.'],
+[2,'Qual variável de ambiente passa a API key para o Agent em container?',['DD_API_KEY','DATADOG_KEY','DD_APP_KEY','API_KEY'],0,'Todas as opções do Agent em env var seguem DD_<CHAVE>.'],
+[2,'Sobre API keys, é verdade que:',['Uma organização pode ter várias, e cada uma pode ser revogada separadamente','Só existe uma por organização','Expiram a cada 24 h','Pertencem a um usuário'],0,'Várias chaves permitem rotacionar e isolar ambientes. Quem pertence a um usuário é a Application key.'],
+[2,'Onde se criam e revogam API keys na interface?',['Organization Settings, em API Keys','No Host Map','No datadog.yaml','Em Monitors'],0,'As chaves são gerenciadas nas configurações da organização.'],
+[2,'Que versão do Python os checks rodam no Agent v7?',['Somente Python 3','Somente Python 2','Python 2 e 3','Nenhuma: os checks são em Go'],0,'O Agent v7 só roda Python 3. O v6 suportava os dois.'],
+[2,'Qual é a forma recomendada de instalar o Datadog no Kubernetes?',['Helm chart ou Datadog Operator','Instalar o .deb em cada nó na mão','Um único pod com hostNetwork','Só pela integração AWS'],0,'Helm e Operator criam o DaemonSet, o Cluster Agent, o RBAC e os secrets.'],
+[2,'Você define `api_key` no datadog.yaml e também `DD_API_KEY` no ambiente. Qual vale?',['A variável de ambiente','O datadog.yaml','A que for mais longa','Nenhuma: o Agent não inicia'],0,'Variáveis de ambiente sobrescrevem o arquivo de configuração.'],
+[3,'O Node Agent coleta métricas de pods e containers num nó Kubernetes principalmente via:',['A API do kubelet do nó','O etcd','O Cluster Agent de outro nó','SSH em cada pod'],0,'O kubelet expõe métricas e metadados dos pods do nó; o Agent conversa com ele.'],
+[3,'Qual annotation configura a coleta de logs do container `web` no Kubernetes?',['ad.datadoghq.com/web.logs','ad.datadoghq.com/web.checks','com.datadoghq.ad.logs','datadog/web.logs'],0,'Logs por AD no K8s usam ad.datadoghq.com/<container>.logs. com.datadoghq.ad.logs é a label do Docker.'],
+[3,'Como coletar logs de todos os containers sem configurar um a um?',['DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true (com DD_LOGS_ENABLED=true)','DD_APM_ENABLED=true','DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true','Não é possível'],0,'container_collect_all coleta stdout/stderr de todos os containers.'],
+[3,'Quem abre as conexões entre o Agent e o Datadog?',['Sempre o Agent, para fora (saída)','O Datadog, conectando no host','Os dois lados, alternadamente','Um broker no seu datacenter'],0,'Toda comunicação é de saída a partir do Agent. Não é preciso abrir porta de entrada.'],
+[3,'Com proxy configurado, alguns destinos internos devem ir direto. O que usar?',['A lista no_proxy na seção proxy','Um segundo Agent','DD_SITE','Desligar o proxy'],0,'no_proxy lista hosts e domínios que não passam pelo proxy.'],
+[3,'Por que configurar integrações com Autodiscovery em vez de IP fixo em conf.yaml?',['Os IPs dos containers mudam a cada recriação','Arquivos conf.yaml não funcionam em Linux','O Autodiscovery é mais barato','Para usar menos tags'],0,'Containers são efêmeros; o AD aplica a config quando o container aparece, com o IP atual.'],
+[4,'O que o sample rate `@0.5` num datagram DogStatsD faz?',['Envia metade das amostras e o Datadog corrige a contagem','Arredonda o valor para 0,5','Define o intervalo de flush em 0,5 s','Marca a métrica como distribution'],0,'O sample rate reduz o tráfego; counts são escalados de volta para compensar.'],
+[4,'Tags definidas dentro de uma `instance` no conf.yaml da integração se aplicam a:',['Métricas daquela instância','Todas as métricas do host','Somente aos logs','Aos dashboards'],0,'Tags de instância valem para aquele alvo. Tags do datadog.yaml valem para o host todo.'],
+[4,'Qual endpoint da API cria um evento?',['POST /api/v1/events','POST /api/v2/series','GET /api/v1/validate','POST /api/v1/check_run'],0,'Eventos vão para /events; pontos de métrica, para /series.'],
+[4,'Quais são os três tipos de integração do Datadog?',['Baseadas no Agent, baseadas em autenticação (crawler) e de biblioteca','Free, Pro e Enterprise','Logs, métricas e traces','Linux, Windows e Mac'],0,'Agent (checks), autenticação (AWS, Slack…) e biblioteca (ddtrace, SDKs).'],
+[4,'Qual a diferença entre RATE e COUNT?',['RATE é eventos por segundo; COUNT é o total de eventos no intervalo','RATE é para logs; COUNT para métricas','Não há diferença','COUNT só aceita valores negativos'],0,'RATE normaliza por segundo; COUNT soma no intervalo.'],
+[4,'Como se envia um service check pelo DogStatsD?',['Com o datagram _sc|nome|status','Com o tipo |c','Com uma tag #check','Só pela API'],0,'Datagram _sc|<nome>|<0-3>; também há _e{...} para eventos.'],
+[5,'Qual comando mostra se os componentes internos do Agent estão saudáveis?',['datadog-agent health','datadog-agent flare','datadog-agent configcheck','datadog-agent hostname'],0,'health lista os componentes saudáveis e os que falham.'],
+[5,'Na pasta nginx.d só existe `conf.yaml.example`. O Agent carrega esse arquivo?',['Não: copie ou renomeie para conf.yaml','Sim, automaticamente','Sim, mas só no Windows','Só depois do flare'],0,'O .example é só modelo; o Agent lê arquivos .yaml.'],
+[5,'Onde fica o log do Agent no Windows?',['C:\\ProgramData\\Datadog\\logs\\agent.log','C:\\Windows\\datadog.log','C:\\Program Files\\Datadog\\agent.yaml','%TEMP%\\agent.log'],0,'No Windows, config e logs ficam em C:\\ProgramData\\Datadog.'],
+[5,'Qual comando mostra a configuração efetiva em execução, já com env vars aplicadas?',['datadog-agent config','datadog-agent status','cat datadog.yaml','datadog-agent version'],0,'config mostra o que o Agent está realmente usando, diferente do arquivo cru.'],
+[5,'O mesmo servidor aparece duas vezes no Datadog com nomes diferentes. Causa e correção mais prováveis:',['A detecção de hostname mudou; fixe hostname: no datadog.yaml','A API key está duplicada','O NTP está errado','O Host Map está com bug'],0,'Mudança de nome detectado (cloud x SO) gera host novo. Fixar o hostname evita isso.'],
+[5,'O status mostra o Forwarder com erros 403 em todas as transações. O que verificar primeiro?',['A API key e o DD_SITE','A porta 8125','A config do nginx','O log_level'],0,'403 no envio = autenticação rejeitada: chave errada ou site errado.'],
+[6,'Qual widget mostra os 10 hosts com mais CPU?',['Top List','Query Value','Note','Heatmap'],0,'Top List ordena e limita os valores por grupo.'],
+[6,'O que faz `.as_count()` numa métrica de taxa?',['Mostra o total de eventos por intervalo em vez de por segundo','Conta quantos hosts reportam','Converte para gauge','Remove as tags'],0,'as_count() desfaz a normalização por segundo.'],
+[6,'Um change monitor alerta quando:',['O valor muda além de um limite em relação a um período anterior','O valor cruza um threshold fixo','O host para de reportar','Um log aparece'],0,'Change compara o valor com N minutos/horas atrás (absoluto ou em %).'],
+[6,'O que faz a opção renotify num monitor?',['Reenvia a notificação se o alerta continuar ativo depois de X minutos','Notifica na recuperação','Silencia por X minutos','Duplica o monitor'],0,'Renotify lembra a equipe de alertas que continuam abertos.'],
+[6,'Num metric monitor, o threshold de warning deve ser:',['Mais brando que o de alert (ex: warning 80%, alert 90%)','Igual ao de alert','Mais severo que o de alert','Sempre zero'],0,'Warning avisa antes do alerta crítico.'],
+[6,'Nos logs, qual a diferença entre facet e measure?',['Facet filtra/agrupa por valores; measure é numérica, para faixas e agregações','São sinônimos','Measure só existe para métricas','Facet só aceita números'],0,'Ex: service é facet; @duration é measure (média, p95, faixas).']
+];
+
+/* ===== estado ===== */
+const KEY='ddf-study';
+const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+const QS=Q.map(([d,q,o,a,e])=>({id:'q'+hash(q),d,q,o,a,e}));
+const CS=R.map(([d,k,v])=>({id:'c'+hash(k),d,k,v}));
+let S={q:{},f:{},notes:''};
+try{const t=JSON.parse(localStorage.getItem(KEY));if(t)S=Object.assign(S,t)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const domOpts=(all)=>(all?'<option value="0">Todos os domínios</option>':'')+Object.entries(D).map(([k,v])=>`<option value="${k}">${k}. ${v}</option>`).join('');
+
+/* ===== contagem regressiva ===== */
+{const t=new Date();t.setHours(0,0,0,0);const ex=new Date(2026,11,11);const n=Math.round((ex-t)/864e5);
+$('cd').textContent=n>1?`sexta 11/12 · faltam ${n} dias`:n===1?'amanhã!':n===0?'hoje — boa prova!':'sexta 11/12';}
+
+/* ===== painel ===== */
+const stat=d=>{const qs=QS.filter(x=>!d||x.d==d);const seen=qs.filter(x=>S.q[x.id]);const ok=qs.filter(x=>S.q[x.id]?.l==='c');return{n:qs.length,seen:seen.length,ok:ok.length,p:Math.round(ok.length/qs.length*100)}};
+function painel(){
+  $('doms').innerHTML=Object.keys(D).map(k=>{const s=stat(k);return`<div class="dom"><span class="n">${k}</span><b>${esc(D[k])}</b><span class="pct">${s.p}%</span><div class="bar"><i style="width:${s.p}%"></i></div><small>${esc(SUB[k])} · vistas ${s.seen}/${s.n}</small></div>`}).join('');
+  const t=stat(0);$('kpi').textContent=t.p+'%';
+  const err=QS.filter(x=>S.q[x.id]?.l==='w').length;
+  $('kpi2').textContent=`${t.ok} de ${t.n} questões · ${t.seen} já vistas · ${err} para refazer`;
+  const H=(S.h||[]).slice().reverse();
+  $('hist').innerHTML=H.length?`<div class="scroll"><table><thead><tr><th>Quando</th><th>Tipo</th><th class="num">Nota</th><th class="num">Tempo</th></tr></thead><tbody>${H.slice(0,6).map(h=>`<tr><td>${new Date(h.t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})} ${new Date(h.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td><td>${h.m==='p'?'Prova':'Simulado'} · ${h.tot}q</td><td class="num ${h.pct>=80?'okc':h.pct<70?'badc':''}">${h.pct}%</td><td class="num">${Math.round(h.secs/60)} min</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Nenhum ainda. Faça a prova completa hoje para ter uma linha de base.</p>';
+  const days=[['Seg 07/12','Domínios 1 e 2: revisão + treino de cada um'],['Ter 08/12','Domínios 3 e 4 (portas, Autodiscovery, tipos de métrica, tags)'],['Qua 09/12','Domínios 5 e 6 (comandos do Agent, queries, monitors)'],['Qui 10/12','Simulado completo + refazer erradas + simulado oficial de 25 questões; me mande o relatório'],['Sex 11/12','Só flashcards "não sei" e a tabela de portas/comandos. Durma bem antes.']];
+  const today=new Date().getDate();
+  $('plan').innerHTML=days.map(([d,t])=>`<li class="${parseInt(d.slice(4))===today?'today':''}"><b>${d}</b> — ${esc(t)}</li>`).join('');
+}
+$('goWeak').onclick=()=>{let w=1,m=101;for(const k in D){const p=stat(k).p;if(p<m){m=p;w=k}}$('sd').value=w;$('ss').value='all';location.hash='simulado';start('t')};
+$('goExam').onclick=()=>{location.hash='simulado';start('p')};
+$('goErr').onclick=()=>{$('sd').value='0';$('ss').value='err';location.hash='simulado';start('t')};
+
+/* ===== revisão ===== */
+let rdom=0;
+function revisao(){
+  $('rchips').innerHTML=['Todos',...Object.keys(D).map(k=>k+'. '+D[k])].map((t,i)=>`<button data-d="${i}" aria-pressed="${i==rdom}">${esc(t)}</button>`).join('');
+  const term=$('q').value.trim().toLowerCase();
+  const html=Object.keys(D).filter(k=>!rdom||k==rdom).map(k=>{
+    const items=CS.filter(c=>c.d==k&&(!term||(c.k+' '+c.v).toLowerCase().includes(term)));
+    if(!items.length)return'';
+    return`<div class="panel"><h3>${k}. ${esc(D[k])}</h3><div class="mut">${esc(SUB[k])}</div><dl>${items.map(c=>`<dt>${c.k}</dt><dd>${c.v}</dd>`).join('')}</dl></div>`}).join('');
+  $('sheet').innerHTML=html||'<p class="mut">Nada encontrado para essa busca.</p>';
+}
+$('rchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;rdom=+b.dataset.d;revisao()};
+$('q').oninput=revisao;
+
+/* ===== simulado ===== */
+$('sd').innerHTML=domOpts(true);$('cd2').innerHTML=domOpts(true);
+const EKEY='ddf-exam';
+let P=null,timer=null,armedEnd=false;
+const pool=()=>{const d=+$('sd').value,s=$('ss').value;return QS.filter(x=>(!d||x.d==d)&&(s==='all'||(s==='new'&&!S.q[x.id])||(s==='err'&&S.q[x.id]?.l==='w')))};
+const loadEx=()=>{try{return JSON.parse(localStorage.getItem(EKEY))}catch(e){return null}};
+const poolInfo=()=>{$('poolinfo').textContent=`${pool().length} questões disponíveis com esse filtro. Banco total: ${QS.length}.`;
+  const ex=loadEx();$('resume').hidden=!(ex&&ex.end>Date.now());};
+['sd','ss'].forEach(i=>$(i).onchange=poolInfo);
+const keep=()=>{if(!P||P.mode==='t')return;try{localStorage.setItem(EKEY,JSON.stringify({mode:P.mode,ids:P.list.map(x=>x.id),orders:P.list.map(x=>x.order),i:P.i,pick:P.pick,flag:P.flag,end:P.end,t0:P.t0}))}catch(e){}};
+const drop=()=>{try{localStorage.removeItem(EKEY)}catch(e){}};
+/* prova: 75 questões sorteadas proporcionalmente ao banco de cada domínio */
+function strat(n){const out=[];const ks=Object.keys(D);const tot=QS.length;let left=n;
+  ks.forEach((k,i)=>{const qs=shuffle(QS.filter(x=>x.d==k));const take=i===ks.length-1?left:Math.min(qs.length,Math.round(n*qs.length/tot));out.push(...qs.slice(0,take));left-=take});
+  return shuffle(out)}
+function begin(list,mode,secs){
+  P={mode,list:list.map(x=>({...x,order:shuffle([0,1,2,3].slice(0,x.o.length))})),i:0,pick:[],flag:[],done:false,t0:Date.now(),end:secs?Date.now()+secs*1e3:0};
+  armedEnd=false;show();keep();
+}
+function show(){$('setup').hidden=true;$('play').hidden=false;clearInterval(timer);if(P.mode!=='t')timer=setInterval(tick,1000);draw();window.scrollTo(0,0)}
+function start(mode){
+  if(mode==='p'){drop();return begin(strat(Math.min(75,QS.length)),'p',7200)}
+  const p=pool();if(!p.length){$('poolinfo').textContent='Nenhuma questão com esse filtro. Troque o conjunto.';return}
+  const n=Math.min(+$('sn').value,p.length);
+  begin(shuffle(p).slice(0,n),mode,mode==='s'?n*96:0);
+}
+$('startT').onclick=()=>start('t');$('startS').onclick=()=>start('s');$('startP').onclick=()=>start('p');
+$('resume').onclick=()=>{const ex=loadEx();if(!ex)return;const m=Object.fromEntries(QS.map(x=>[x.id,x]));
+  const list=ex.ids.map((id,i)=>m[id]&&{...m[id],order:ex.orders[i]}).filter(Boolean);
+  P={mode:ex.mode,list,i:Math.min(ex.i,list.length-1),pick:ex.pick||[],flag:ex.flag||[],done:false,t0:ex.t0,end:ex.end};armedEnd=false;show()};
+const clockTxt=r=>{const h=Math.floor(r/36e5),m=Math.floor(r/6e4)%60,s=Math.floor(r/1e3)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+function tick(){if(!P||P.done)return clearInterval(timer);const r=Math.max(0,P.end-Date.now());const el=$('clock');if(el){el.textContent=clockTxt(r);el.classList.toggle('badc',r<6e5)}if(!r)finish()}
+function record(x,ok){const r=S.q[x.id]||{c:0,w:0};ok?r.c++:r.w++;r.l=ok?'c':'w';r.t=Date.now();S.q[x.id]=r}
+function draw(){
+  const x=P.list[P.i],chosen=P.pick[P.i],fb=P.mode==='t'&&chosen!==undefined,timed=P.mode!=='t';
+  const answered=P.pick.filter(v=>v!==undefined&&v!==null).length,blank=P.list.length-answered;
+  const navg=timed?`<div class="navg" aria-label="Navegador de questões">${P.list.map((_,i)=>`<button data-go="${i}" class="${i===P.i?'cur ':''}${P.pick[i]!=null?'ans ':''}${P.flag[i]?'flg':''}" aria-label="Questão ${i+1}">${i+1}</button>`).join('')}</div>
+    <p class="mut" style="margin:6px 0 14px">${answered} respondidas · ${blank} em branco · ${P.flag.filter(Boolean).length} marcadas para revisar</p>`:'';
+  $('play').innerHTML=`<div class="prog"><i style="width:${(timed?answered:P.i)/P.list.length*100}%"></i></div>
+  <div class="qhead"><span>${P.mode==='p'?'<b>Prova completa</b> · ':''}Questão ${P.i+1} de ${P.list.length}${P.mode==='t'?` · <span class="tag">${x.d}. ${esc(D[x.d])}</span>`:''}</span>${timed?'<span>Tempo restante <b class="mono" id="clock"></b></span>':''}</div>
+  <p class="qtext">${fmt(x.q)}</p>
+  <div class="opts">${x.order.map((oi,j)=>{let c='';if(fb){if(oi===x.a)c='ok';else if(oi===chosen)c='bad'}else if(oi===chosen)c='sel';return`<button class="opt ${c}" data-o="${oi}" ${fb?'disabled':''}><b>${'ABCD'[j]}</b><span>${fmt(x.o[oi])}</span></button>`}).join('')}</div>
+  ${fb?`<div class="exp"><b class="${chosen===x.a?'okc':'badc'}">${chosen===x.a?'Certo.':'Errado.'}</b> ${fmt(x.e)}</div>`:''}
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <span class="row"><button id="quit">${timed?'Entregar':'Encerrar'}</button>${timed?`<button id="flag" aria-pressed="${!!P.flag[P.i]}">${P.flag[P.i]?'Desmarcar revisão':'Marcar p/ revisar'}</button>`:''}</span>
+    <span class="row">${timed&&P.i>0?'<button id="prev">Anterior</button>':''}<button class="pri" id="next" ${chosen===undefined&&P.mode==='t'?'disabled':''}>${P.i===P.list.length-1?(timed?'Entregar':'Ver resultado'):'Próxima'}</button></span></div>
+  <p class="mut" id="warn">${armedEnd?`<b class="badc">Ainda há ${blank} em branco${P.flag.filter(Boolean).length?' e questões marcadas':''}. Clique em Entregar de novo para confirmar.</b>`:''}</p>
+  ${navg}`;
+  if(timed)tick();
+}
+const tryEnd=()=>{const blank=P.list.length-P.pick.filter(v=>v!=null).length;if(P.mode!=='t'&&!armedEnd&&(blank||P.flag.some(Boolean))){armedEnd=true;draw();return}finish()};
+$('play').onclick=e=>{
+  const o=e.target.closest('.opt');
+  if(o&&!o.disabled){const x=P.list[P.i];if(P.mode==='t'&&P.pick[P.i]!==undefined)return;P.pick[P.i]=+o.dataset.o;if(P.mode==='t'){record(x,+o.dataset.o===x.a);save()}armedEnd=false;keep();draw();return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go){P.i=+b.dataset.go;keep();draw();return}
+  if(b.id==='next'){if(P.i<P.list.length-1){P.i++;keep();draw()}else tryEnd()}
+  if(b.id==='prev'){P.i--;keep();draw()}
+  if(b.id==='flag'){P.flag[P.i]=!P.flag[P.i];keep();draw()}
+  if(b.id==='quit')tryEnd();
+  if(b.id==='again'){$('play').hidden=true;$('setup').hidden=false;poolInfo()}
+};
+function finish(){
+  clearInterval(timer);P.done=true;drop();
+  const ans=P.list.map((x,i)=>({x,p:P.pick[i]}));
+  if(P.mode!=='t')ans.forEach(({x,p})=>record(x,p===x.a));
+  const tot=ans.length,ok=ans.filter(a=>a.p===a.x.a).length,pct=Math.round(ok/tot*100);
+  const secs=Math.round((Math.min(Date.now(),P.end||Date.now())-P.t0)/1e3);
+  const byd={};Object.keys(D).forEach(k=>{const a=ans.filter(z=>z.x.d==k);if(a.length)byd[k]=[a.filter(z=>z.p===z.x.a).length,a.length]});
+  if(P.mode!=='t'){S.h=(S.h||[]).concat([{t:Date.now(),m:P.mode,ok,tot,pct,secs,by:byd}]).slice(-20)}
+  save();
+  const by=Object.entries(byd).map(([k,[c,n]])=>{const p=Math.round(c/n*100);return`<tr><td>${k}. ${esc(D[k])}</td><td class="num">${c}/${n}</td><td class="num ${p<70?'badc':p>=80?'okc':''}">${p}%</td></tr>`}).join('');
+  const miss=ans.filter(a=>a.p!==a.x.a);
+  const verdict=pct>=80?'<b class="okc">Pronto para a prova.</b> Acima da meta de 80%.':pct>=70?'<b>Perto.</b> Revise os domínios em vermelho e refaça as erradas.':'<b class="badc">Ainda não.</b> Foque nos domínios abaixo de 70% antes de outra prova completa.';
+  $('play').innerHTML=`<div class="panel"><div class="mut">${P.mode==='p'?'Resultado da prova completa':'Resultado'}</div><div class="big">${pct}%</div><p>${ok} de ${tot} certas · tempo usado ${clockTxt(secs*1e3)}${P.mode!=='t'?' · em branco conta como errada':''}.</p><p>${verdict}</p>
+  <p class="mut">O Datadog não divulga a nota de corte. 80% aqui é uma meta de segurança, não o corte oficial.</p>
+  <div class="scroll"><table><thead><tr><th>Domínio</th><th class="num">Acertos</th><th class="num">%</th></tr></thead><tbody>${by}</tbody></table></div></div>
+  ${miss.length?`<h3 style="margin:22px 0 6px">Para revisar (${miss.length})</h3><ol class="res">${miss.map(({x,p})=>`<li><span class="tag">${x.d}. ${esc(D[x.d])}</span><br><b>${fmt(x.q)}</b><br><span class="okc">Correta: ${fmt(x.o[x.a])}</span>${p!=null?`<br><span class="badc">Sua: ${fmt(x.o[p])}</span>`:'<br><span class="badc">Em branco</span>'}<br><span class="mut">${fmt(x.e)}</span></li>`).join('')}</ol>`:'<p class="okc"><b>Gabaritou.</b></p>'}
+  <div class="row" style="margin-top:16px"><button class="pri" id="again">Nova sessão</button></div>`;
+  P=null;window.scrollTo(0,0);
+}
+document.addEventListener('keydown',e=>{
+  if(!P||$('play').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const k=+e.key;if(k>=1&&k<=4){const bs=$('play').querySelectorAll('.opt');if(bs[k-1]&&!bs[k-1].disabled)bs[k-1].click()}
+  if(e.key==='Enter'){const n=$('next');if(n&&!n.disabled){e.preventDefault();n.click()}}
+});
+
+/* ===== flashcards ===== */
+let C=[],ci=0,flip=false;
+function deck(){const d=+$('cd2').value,f=$('cf').value;C=shuffle(CS.filter(c=>(!d||c.d==d)&&(f==='all'||S.f[c.id]!==1)));ci=0;flip=false;card()}
+function card(){
+  if(!C.length){$('card').innerHTML='<div>Nenhum card aqui: você marcou todos como "sabia".</div>';$('cpos').textContent='';return}
+  const c=C[ci];
+  $('card').innerHTML=`<div><span class="tag">${c.d}. ${esc(D[c.d])}</span></div><div style="margin-top:14px;font-family:'Space Grotesk';font-weight:600">${c.k}</div>${flip?`<div class="back">${c.v}</div>`:'<div class="mut" style="margin-top:14px">toque ou espaço para virar</div>'}`;
+  const known=CS.filter(x=>S.f[x.id]===1).length;
+  $('cpos').textContent=`${ci+1} / ${C.length} · ${known} de ${CS.length} marcados como sabidos`;
+}
+const mark=v=>{if(!C.length)return;S.f[C[ci].id]=v;save();ci=(ci+1)%C.length;flip=false;card()};
+$('card').onclick=()=>{flip=!flip;card()};
+$('card').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip=!flip;card()}};
+$('cyes').onclick=()=>mark(1);$('cno').onclick=()=>mark(0);
+$('cd2').onchange=deck;$('cf').onchange=deck;
+
+/* ===== relatório ===== */
+function report(){
+  const lines=[`RELATÓRIO DATADOG FUNDAMENTALS (${VERSION}) — ${new Date().toLocaleString('pt-BR')}`,''];
+  const t=stat(0);lines.push(`Geral: ${t.ok}/${t.n} certas na última tentativa · ${t.seen} vistas`);
+  for(const k in D){const s=stat(k);lines.push(`D${k} ${D[k]}: ${s.p}% (${s.ok}/${s.n}, vistas ${s.seen})`)}
+  const wr=QS.filter(x=>S.q[x.id]?.l==='w');
+  lines.push('',`Erradas na última tentativa (${wr.length}):`);
+  wr.forEach(x=>lines.push(`- [D${x.d}] ${x.q.replace(/`/g,'')} (erros: ${S.q[x.id].w})`));
+  const nk=CS.filter(c=>S.f[c.id]===0);
+  lines.push('',`Flashcards "não sei" (${nk.length}):`);
+  nk.forEach(c=>lines.push(`- [D${c.d}] ${c.k.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>')}`));
+  const H=S.h||[];lines.push('',`Simulados/provas (${H.length}):`);
+  H.forEach(h=>lines.push(`- ${new Date(h.t).toLocaleString('pt-BR')} ${h.m==='p'?'PROVA':'simulado'} ${h.ok}/${h.tot} = ${h.pct}% em ${Math.round(h.secs/60)} min · `+Object.entries(h.by).map(([k,[c,n]])=>`D${k} ${c}/${n}`).join(' ')));
+  lines.push('','Minhas notas:',S.notes||'(nenhuma)');
+  return lines.join('\n');
+}
+const relatorio=()=>{$('notes').value=S.notes;$('rep').textContent=report()};
+$('notes').oninput=e=>{S.notes=e.target.value;save();$('rep').textContent=report()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report());$('copied').textContent='Copiado. Cole na conversa.'}catch(e){$('copied').textContent='Não consegui copiar: selecione o texto da prévia.'}};
+let armed=false;
+$('reset').onclick=()=>{if(!armed){armed=true;$('resetc').textContent='Clique de novo para confirmar.';return}S={q:{},f:{},notes:'',h:[]};drop();save();armed=false;$('resetc').textContent='Progresso zerado.';relatorio()};
+
+/* ===== rotas ===== */
+const views=['painel','revisao','simulado','cards','relatorio'];
+function route(){
+  const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
+  views.forEach(n=>$('v-'+n).hidden=n!==v);
+  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));
+  if(v==='painel')painel();if(v==='revisao')revisao();if(v==='simulado'&&!P)poolInfo();if(v==='cards')deck();if(v==='relatorio')relatorio();
+}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
