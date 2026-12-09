@@ -4,11 +4,9 @@ name: CI
 # desta entrega nunca passaram por ele. Rodar em toda branch é o que faz a
 # verificação valer no momento em que ela ainda é barata de consertar.
 # Só `push`: com `pull_request` junto, cada PR rodava tudo duas vezes (o check
-# do push já aparece no PR, no mesmo commit). O jogo (sre-journey/) tem o
-# workflow dele e não mexe no site.
+# do push já aparece no PR, no mesmo commit).
 on:
   push:
-    paths-ignore: ['sre-journey/**']
   workflow_dispatch:
 
 # push novo no mesmo branch cancela a corrida velha

@@ -25,5 +25,3 @@ apps/site/playwright.local.config.ts
 entregas-gs/
 
 # binário de teste (go build sem -o) e prints soltos do e2e
-sre-journey/engine/engine
-sre-journey/e2e/c-*.png
