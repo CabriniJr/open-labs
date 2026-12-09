@@ -12,6 +12,43 @@ representação visual que tira o mistério do que as ferramentas fazem.
 > O protótipo visual que veio antes (shell simulado) está em
 > [`docs/jogo/prototipo.html`](../docs/jogo/prototipo.html).
 
+## Sinopse
+
+Você começa desempregado, com uma máquina Linux vazia e um colega sênior, o
+Marcão, num canto da tela. A cooperativa de entregas do bairro precisa de
+alguém para pôr o site no ar. Daí em diante, cada emprego é um capítulo, e
+cada empresa é maior que a anterior: a garagem com systemd, a iFomi com
+compose, o Roxinho Bank com Kubernetes em produção, e depois escala, SLO e
+arquitetura. A promoção vem quando você passa pelo chefão do capítulo, um
+incidente que junta tudo o que você aprendeu.
+
+**Para quem é.** Engenheiros: devs que querem entender onde o código roda,
+gente de infra que quer chegar a SRE e plataforma, estudantes que querem
+chegar na primeira vaga sabendo usar um terminal de verdade. Não precisa
+saber Linux para começar; precisa querer digitar.
+
+**A proposta de ensino.** A gamificação é a moldura; quem ensina é a
+prática real.
+
+- **Ferramenta de verdade, resultado de verdade.** Os comandos rodam em
+  máquinas e clusters reais. O juiz confere o estado (o arquivo existe, o
+  Pod está Running), não se você digitou o comando exato.
+- **Aula, desafio, consequência.** Cada fase abre com uma aula curta (a
+  Faculdade, sem relógio), depois vem o desafio com objetivos. Mais adiante,
+  a peça que você montou quebra em produção, e você volta para consertar.
+- **Primeiro na mão, depois do jeito certo.** Como numa fábrica: no começo
+  você faz tudo com as próprias mãos; subindo de cargo, você automatiza e
+  passa a cuidar da escala e da confiabilidade.
+- **Progresso que mede o que você sabe.** XP contínua e domínio por
+  habilidade (vista, praticada, dominada). O plantão relâmpago traz de volta,
+  em incidentes de 2 a 5 minutos, o que está perto de ser esquecido
+  (revisão espaçada).
+- **Mentor, não manual.** O Marcão comenta o que você faz, dá dicas quando
+  você trava e zoa quando você erra. O foguinho acende com acertos seguidos.
+  O Livro guarda tudo o que você já viu.
+- **Feito para trocar o scroll pela prática.** Grátis e aberto. Roda no PC,
+  e no tablet e no celular, inclusive offline.
+
 ## Baixar e jogar
 
 Não precisa clonar nem compilar. Você precisa de **Linux (x86-64)** e
