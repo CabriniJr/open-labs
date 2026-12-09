@@ -106,6 +106,19 @@
 .bd-note { position: absolute; left: 50%; bottom: 14px; width: 74px; height: 30px; transform: translateX(-50%); border-radius: 4px 4px 0 0;
   background: linear-gradient(#c9ccd2, #9da2ab); box-shadow: inset 0 -2px 0 #777; }
 .bd-note::after { content: '</>'; position: absolute; inset: 0; display: grid; place-items: center; font: bold 10px 'Lucida Console', monospace; color: #6a6f78; }
+/* teclando junto (o pet de live): a tampa treme a cada batida, mostra o fim do
+   que o jogador digita, e a tecla da vez salta por cima do notebook */
+.bd-note.bate { transform: translateX(-50%) translateY(1px); }
+.bd-note.com-rastro::after { content: none; }
+.bd-rastro { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: pre;
+  font: bold 9px 'Lucida Console', monospace; color: #2f6f58; letter-spacing: -.02em; }
+.bd-tecla { position: absolute; left: 50%; bottom: 46px; z-index: 2; pointer-events: none; min-width: 16px; padding: 1px 5px 2px;
+  font: bold 11px 'Lucida Console', monospace; color: #1e2128; text-align: center; white-space: nowrap;
+  background: linear-gradient(#fdfdfd, #d9dce2); border: 1px solid #8a8f99; border-radius: 3px; box-shadow: 0 2px 0 #6d727c;
+  animation: bd-tecla .7s ease-out forwards; }
+@keyframes bd-tecla { 0% { transform: translate(-50%, 4px) scale(.7); opacity: 0; } 15% { transform: translate(-50%, -2px) scale(1.1); opacity: 1; }
+  30% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bd-tecla { animation: none; transform: translateX(-50%); } }
 .bd-call-ctl { display: flex; justify-content: center; gap: 8px; padding: 5px; background: #1e2128; }
 .bd-call-ctl button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: #3a3f4a; color: #fff; font-size: 12px; cursor: pointer; }
 .bd-call-ctl button.off { background: #6a2a2a; }

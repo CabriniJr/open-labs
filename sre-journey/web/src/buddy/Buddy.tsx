@@ -3,7 +3,7 @@ import { api, useWorld } from '../world';
 import { useShell } from '../desktop/Desktop';
 import { ANGER_MOOD, ANGER_NAME, angerLevel, buddy, useBuddy, type CanecaId, type ChapeuId, type Line, type OutfitId } from './store';
 import { olharPara, type Olhar } from './olhar';
-import { PixelMarcao, viseme, type Look } from './pixel';
+import { PixelMarcao, viseme, type Look, type Tecla } from './pixel';
 import { joke } from './zoeira';
 import { ITEMS, MEDALS, OUTFIT_INFO, itemUnlocked, outfitUnlocked, useMedals } from '../game/medals';
 import { ItemPreview } from '../apps/Conquistas';
@@ -14,6 +14,7 @@ import './buddy.css';
 import { useMusica } from '../som/estado';
 import { FogoVisual } from '../apps/Foguinho';
 import { useLugarFogo } from '../game/foguinhoLugar';
+import { useBatida } from '../game/teclas';
 import { balbucioLigado, bipeChamada, setBalbucio, silabaDoTexto } from '../som/som';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
@@ -138,6 +139,19 @@ export function Buddy() {
   // lip sync: a boca acompanha a letra que está saindo (amostrada a ~80 ms,
   // senão vira borrão)
   const mouthOf = typing ? viseme(plain[Math.floor(n / 6) * 6]) : undefined;
+
+  // teclando junto (o pet de live): a cada tecla uma mão desce por um instante;
+  // enquanto o jogador digita, as duas esperam em cima da tampa do notebook
+  const batida = useBatida();
+  const [teclaFase, setTeclaFase] = useState<'bate' | 'pronta' | null>(null);
+  useEffect(() => {
+    if (!batida) { setTeclaFase(null); return; }
+    setTeclaFase('bate');
+    const a = setTimeout(() => setTeclaFase('pronta'), 110);
+    const b = setTimeout(() => setTeclaFase(null), 1800);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [batida?.k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tecla: Tecla | null = teclaFase === 'bate' ? (batida?.lado ?? null) : teclaFase;
 
   // digitação: o balão cresce conforme ele fala
   useEffect(() => {
@@ -407,7 +421,7 @@ export function Buddy() {
               onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(e); }} onPointerUp={onUp}
               onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}
               title={`Marcão, ${papel}. Clique para conversar, arraste para mudar de lugar.`}>
-              <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets
+              <PixelMarcao mood={pose} talking={typing && !st.scene} anger={lvl} play={st.scene} look={look} mouthOf={mouthOf} gaze={gaze} fidgets tecla={st.scene ? null : tecla}
                 onDone={() => { const was = st.scene; buddy.sceneDone(); if (was === 'enter' && !buddy.busy) buddy.say(joke('chegou', st.humor)!, { ifIdle: true }); }}
                 outfit={outfitUnlocked(st.outfit, md.got) ? st.outfit : 'moletom'} />
               {pose === 'sleep' && <span className="bd-fx zz">z<i>z</i><b>Z</b></span>}
@@ -425,7 +439,10 @@ export function Buddy() {
               {vibe && <span className="bd-fx notas"><i>♪</i><i>♫</i><i>♪</i></span>}
             </div>
           <div className="bd-mesa" />
-          <div className="bd-note" title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você" />
+          <div className={`bd-note${teclaFase === 'bate' ? ' bate' : ''}${teclaFase && batida?.rastro ? ' com-rastro' : ''}`} title="o notebook dele: ele está mexendo em alguma coisa enquanto fala com você">
+            {teclaFase && batida?.rastro && <span className="bd-rastro">{batida.rastro}</span>}
+          </div>
+          {teclaFase && batida && <span key={batida.k} className="bd-tecla" aria-hidden="true">{batida.rotulo}</span>}
         </div>
         <div className="bd-call-ctl">
           <button className={st.voice || balb ? '' : 'off'}

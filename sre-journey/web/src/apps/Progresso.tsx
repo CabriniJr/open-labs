@@ -8,6 +8,7 @@ import { MEDALS, useMedals } from '../game/medals';
 import { colecao, lojaApi, type Loja } from '../game/loja';
 import { NIVEIS, nivelDe, useSequencia } from '../game/sequencia';
 import { lugarFogo, useLugarFogo } from '../game/foguinhoLugar';
+import { teclasLigadas, useTeclasLigadas } from '../game/teclas';
 import { fracao, type Frente } from '../game/progresso';
 import { useProgresso } from '../game/useProgresso';
 import { BOLINHA, ESTAGIOS, porArea, proximoPasso, rotuloEstagio } from '../game/xp';
@@ -25,6 +26,7 @@ export function Progresso() {
   const md = useMedals();
   const seq = useSequencia();
   const lugar = useLugarFogo();
+  const teclaLig = useTeclasLigadas();
   const shell = useShell();
   const [certs, setCerts] = useState<Certificacoes | null>(null);
   const [loja, setLoja] = useState<Loja | null>(null);
@@ -112,6 +114,14 @@ export function Progresso() {
             {(['marcao', 'terminal'] as const).map((l) => (
               <button key={l} role="radio" aria-checked={lugar === l} className={`xpbtn${lugar === l ? ' primary' : ''}`} onClick={() => lugarFogo.set(l)}>
                 {l === 'terminal' ? 'no terminal' : 'atrás do Marcão'}
+              </button>
+            ))}
+          </span>
+          <span className="pg-lugar" role="radiogroup" aria-label="O Marcão tecla junto com você">
+            Marcão tecla junto:
+            {([true, false] as const).map((v) => (
+              <button key={String(v)} role="radio" aria-checked={teclaLig === v} className={`xpbtn${teclaLig === v ? ' primary' : ''}`} onClick={() => teclasLigadas.set(v)}>
+                {v ? 'sim' : 'não'}
               </button>
             ))}
           </span>
