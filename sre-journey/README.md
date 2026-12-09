@@ -175,12 +175,14 @@ O que roda lá (testado em 2026-12-08):
 ### No Windows, pelo WSL
 
 O jogo roda no WSL2 numa máquina Intel/AMD (x86-64), e serve qualquer um dos
-binários acima. Também tem uma build pronta no repositório:
-[`builds/sre-journey-linux-amd64.tar.gz`](builds/sre-journey-linux-amd64.tar.gz).
-Ela traz os dois binários e o `SHA256SUMS`, e foi gerada do commit `acd7151`.
-A release acima é mais nova.
+binários acima. Tem também um pacote pronto na mesma release, refeito a cada
+push na `main`:
+[`sre-journey-linux-amd64.tar.gz`](https://github.com/CabriniJr/open-labs/releases/download/sre-journey/sre-journey-linux-amd64.tar.gz).
+Ele traz os dois binários e o `SHA256SUMS`. Para atualizar, baixe de novo e
+extraia por cima.
 
 ```bash
+curl -fLO https://github.com/CabriniJr/open-labs/releases/download/sre-journey/sre-journey-linux-amd64.tar.gz
 tar xzf sre-journey-linux-amd64.tar.gz
 sha256sum -c SHA256SUMS
 ./sre-journey-linux-amd64        # e abra http://127.0.0.1:7777 no navegador do Windows

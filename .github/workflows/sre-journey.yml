@@ -49,6 +49,12 @@ jobs:
           cp bin/sre-journey-desktop dist/sre-journey-desktop-linux-amd64
           chmod +x dist/*
           (cd dist && sha256sum sre-journey-* > SHA256SUMS)
+          # o pacote do WSL (Windows, x86-64): os dois binários e as somas deles
+          mkdir -p dist/wsl
+          cp dist/sre-journey-linux-amd64 dist/sre-journey-desktop-linux-amd64 dist/wsl/
+          grep -v arm64 dist/SHA256SUMS > dist/wsl/SHA256SUMS
+          tar czf dist/sre-journey-linux-amd64.tar.gz -C dist/wsl sre-journey-linux-amd64 sre-journey-desktop-linux-amd64 SHA256SUMS
+          rm -rf dist/wsl
       - uses: actions/upload-artifact@v4
         with:
           name: sre-journey-${{ github.sha }}
@@ -74,3 +80,4 @@ jobs:
             sre-journey/dist/sre-journey-linux-arm64
             sre-journey/dist/sre-journey-desktop-linux-amd64
             sre-journey/dist/SHA256SUMS
+            sre-journey/dist/sre-journey-linux-amd64.tar.gz
