@@ -550,8 +550,11 @@
 @keyframes fogo-sobe { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
 @keyframes fogo-fumaca { 0% { opacity: 0; filter: blur(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); filter: blur(3px); } }
 /* no quarto do Marcão: o fogo sobe atrás da mesa, o placar no canto */
-.fogo-base.no-marcao { left: 0; right: 0; bottom: 18px; width: 100%; height: 70px; z-index: auto; }
-.fogo-base.no-marcao.nv1 { height: 40px; }
+/* atrás do Marcão: o quarto pega fogo e ele segue na chamada (o "on fire").
+   Cresce com a sequência; no máximo toma a parede inteira, até o teto. */
+.fogo-base.no-marcao { left: 0; right: 0; top: auto; bottom: 18px; width: 100%; height: calc(100% - 18px); z-index: auto; opacity: .95; }
+.fogo-base.no-marcao.nv1 { height: 55%; opacity: .9; }
+.fogo-base.no-marcao.nv2 { height: 65%; }
 .fogo-placar.no-marcao { top: 4px; right: 6px; font-size: 11px; padding: 1px 6px; }
 .fogo-aviso.no-marcao { bottom: 40px; font-size: 15px; }
 .fogo-aviso.no-marcao.apagou { font-size: 11px; }
