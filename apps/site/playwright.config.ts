@@ -28,8 +28,12 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
   },
+  // No CI, o Chrome que já vem no runner do GitHub: baixar o Chromium do
+  // Playwright com --with-deps passa pelo apt, e um espelho lento já custou 9
+  // minutos num pedaço só. Não há teste de captura de tela que dependa da
+  // versão exata do navegador.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], ...(process.env.CI ? { channel: "chrome" } : {}) } },
+    { name: "mobile", use: { ...devices["Pixel 7"], ...(process.env.CI ? { channel: "chrome" } : {}) } },
   ],
 });
