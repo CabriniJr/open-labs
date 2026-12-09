@@ -7,6 +7,7 @@ import { api, useWorld, type Certificacoes, type HabInfo } from '../world';
 import { MEDALS, useMedals } from '../game/medals';
 import { colecao, lojaApi, type Loja } from '../game/loja';
 import { NIVEIS, nivelDe, useSequencia } from '../game/sequencia';
+import { lugarFogo, useLugarFogo } from '../game/foguinhoLugar';
 import { fracao, type Frente } from '../game/progresso';
 import { useProgresso } from '../game/useProgresso';
 import { BOLINHA, ESTAGIOS, porArea, proximoPasso, rotuloEstagio } from '../game/xp';
@@ -23,6 +24,7 @@ export function Progresso() {
   const p = useProgresso();
   const md = useMedals();
   const seq = useSequencia();
+  const lugar = useLugarFogo();
   const shell = useShell();
   const [certs, setCerts] = useState<Certificacoes | null>(null);
   const [loja, setLoja] = useState<Loja | null>(null);
@@ -105,6 +107,14 @@ export function Progresso() {
           <span className="pg-num">{seq.recorde}</span>
           <small>recorde de comandos certos seguidos{nv ? ` · ${NIVEIS[nv].nome}` : ''}</small>
           <small>agora: {seq.n} seguidos</small>
+          <span className="pg-lugar" role="radiogroup" aria-label="Onde o foguinho acende">
+            acende:
+            {(['terminal', 'marcao'] as const).map((l) => (
+              <button key={l} role="radio" aria-checked={lugar === l} className={`xpbtn${lugar === l ? ' primary' : ''}`} onClick={() => lugarFogo.set(l)}>
+                {l === 'terminal' ? 'no terminal' : 'no quarto do Marcão'}
+              </button>
+            ))}
+          </span>
         </div>
       </div>
     </div>

@@ -12,6 +12,8 @@ import { LENTES, type Lente } from '../cena/modelo';
 import { dimensao } from '../dimensoes/dimensao';
 import './buddy.css';
 import { useMusica } from '../som/estado';
+import { FogoVisual } from '../apps/Foguinho';
+import { useLugarFogo } from '../game/foguinhoLugar';
 import { balbucioLigado, bipeChamada, setBalbucio, silabaDoTexto } from '../som/som';
 
 // O que cada coisa do 3D é. A representação é o ponto do jogo, então ele
@@ -82,6 +84,7 @@ const loadPos = (): Pos => { try { return JSON.parse(localStorage.getItem('sj-bu
 
 export function Buddy() {
   const st = useBuddy();
+  const lugarFogo = useLugarFogo();
   const snap = useWorld();
   // contratado, o Marcão vira o seu gerente (o PDI é com ele)
   const papel = ((snap.eco as { cargo?: number } | undefined)?.cargo ?? 0) > 0 ? 'seu gerente' : 'dev sênior';
@@ -398,6 +401,8 @@ export function Buddy() {
       <div className="bd-call">
         <div className="bd-call-bar"><i className="rec" /><b>Marcão</b><span>{duracao}</span></div>
         <div className="bd-video">
+            {/* antes do Marcão no DOM: o fogo fica atrás dele e da mesa */}
+            {lugarFogo === 'marcao' && <FogoVisual className="no-marcao" />}
             <div ref={charRef} className={`bd-char st-${pose}${vibe ? ' vibe' : ''}${pousou ? ' pousou' : ''}${boing ? ` fx-${boing}` : ''}`} style={vibe ? ({ '--bpm': musica.bpm } as CSSProperties) : undefined}
               onPointerDown={onDown} onPointerMove={(e) => { onMove(e); onHoverChar(e); }} onPointerUp={onUp}
               onPointerEnter={onEnterChar} onPointerLeave={() => { stare.current.t = 0; }}

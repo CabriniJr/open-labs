@@ -438,8 +438,12 @@ export function Desktop() {
 }
 
 function DeskIcon({ ico, label, onOpen, selo }: { ico: string; label: string; onOpen: () => void; selo?: number }) {
+  // mouse abre com duplo clique (como no XP); dedo e caneta, com um toque só
+  const toque = useRef(false);
   return (
-    <button className="icon" onDoubleClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <button className="icon" onPointerDown={(e) => (toque.current = e.pointerType !== 'mouse')}
+      onClick={() => toque.current && onOpen()} onDoubleClick={() => !toque.current && onOpen()}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <span className="ico">{ico}</span><span className="il">{label}</span>{selo ? <span className="selo">{selo}</span> : null}
     </button>
   );

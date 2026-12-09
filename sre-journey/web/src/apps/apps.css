@@ -549,6 +549,12 @@
 .fogo-aviso.apagou { font-size: 14px; letter-spacing: .04em; color: #9aa0a8; text-shadow: 0 0 10px #555; animation-name: fogo-fumaca; }
 @keyframes fogo-sobe { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
 @keyframes fogo-fumaca { 0% { opacity: 0; filter: blur(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); filter: blur(3px); } }
+/* no quarto do Marcão: o fogo sobe atrás da mesa, o placar no canto */
+.fogo-base.no-marcao { left: 0; right: 0; bottom: 18px; width: 100%; height: 70px; z-index: auto; }
+.fogo-base.no-marcao.nv1 { height: 40px; }
+.fogo-placar.no-marcao { top: 4px; right: 6px; font-size: 11px; padding: 1px 6px; }
+.fogo-aviso.no-marcao { bottom: 40px; font-size: 15px; }
+.fogo-aviso.no-marcao.apagou { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .fogo-base { display: none; } .fogo-placar, .fogo-aviso { animation: none; } }
 
 /* plantão relâmpago e "+XP" (spec 2026-12-08) */
