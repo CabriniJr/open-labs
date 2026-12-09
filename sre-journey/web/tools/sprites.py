@@ -418,6 +418,22 @@ for i, (ly, ry) in enumerate(((40, 41), (41, 40))):   # digitando no notebook: a
             if g2[y][x] != '.': g[y][x] = g2[y][x]
     L['arm_type%d' % (i + 1)] = rows(g)
 
+# teclando junto com o jogador, como os pets de live: as mãos esperam em cima
+# da tampa do notebook; a cada tecla uma desce atrás da tampa e a outra sobe
+# (a tampa cobre da linha 31 para baixo; no alto a mão vai para fora do rosto)
+MAO_E = {'cima': (9.5, 22), 'pronta': (13, 29), 'baixo': (14, 39)}
+def maos(e, d):
+    (ex, ey), (dx, dy) = MAO_E[e], MAO_E[d]
+    g = hand_arm(10, 29, 6, 35, ex, ey, 1.9)
+    g2 = arm_r(30, 29, 34, 35, 40 - dx, dy, 1.9)
+    for y in range(H):
+        for x in range(W):
+            if g2[y][x] != '.': g[y][x] = g2[y][x]
+    return rows(g)
+L['arm_tecla'] = maos('pronta', 'pronta')
+L['arm_tecla_e'] = maos('baixo', 'cima')
+L['arm_tecla_d'] = maos('cima', 'baixo')
+
 for k, fn in {
     # rindo: > <
     'laugh': lambda g: (rect(g, 14, 12, 15, 12, 'E'), rect(g, 16, 13, 17, 13, 'E'), rect(g, 14, 14, 15, 14, 'E'),

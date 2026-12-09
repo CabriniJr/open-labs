@@ -57,6 +57,8 @@ function compose(layers: string[], outfit: OutfitId, anger = 0, look: Look = {})
 const ACCESSORY: Record<OutfitId, string[]> = { moletom: ['badge'], plantao: ['pager'], dourada: ['collar'], astronauta: ['patch'] };
 
 /** Os tiques de quando ele está à toa. Cada um dura `len` tiques de 220 ms. */
+export type Tecla = 'e' | 'd' | 'pronta';
+const TECLA_EM = new Set<Mood>(['idle', 'typing', 'think', 'point', 'smug', 'roll', 'annoyed', 'angry', 'suspicious', 'tired', 'blush', 'sad', 'yawn']);
 export type Fidget = 'look' | 'glasses' | 'scratch' | 'phone' | 'stretch' | 'sip' | 'tap' | 'type';
 const FIDGET_LEN: Record<Fidget, number> = { look: 14, glasses: 6, scratch: 10, phone: 22, stretch: 10, sip: 9, tap: 14, type: 26 };
 const FIDGETS = Object.keys(FIDGET_LEN) as Fidget[];
@@ -79,10 +81,12 @@ const EXPLAIN = ['arm_open', 'arm_down', 'arm_index', 'arm_count1', 'arm_count2'
 type FrameIn = {
   mood: Mood; talking: boolean; tick: number; blink: boolean; outfit: OutfitId; anger: number;
   fidget: Fidget | null; ft: number; mouthOf?: string; gaze?: string | null; hat: boolean;
+  /** teclando junto com o jogador: a mão que desce, ou as duas esperando */
+  tecla?: Tecla | null;
 };
 
 /** Escolhe as camadas do quadro: pose + roupa + tique do relógio. */
-function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf, gaze, hat }: FrameIn) {
+function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf, gaze, hat, tecla }: FrameIn) {
   let arm = 'arm_down', eyes = 'open', mouth = 'closed', mug = true, dy = tick % 16 < 8 ? 0 : 1, dx = 0;
   const extra: string[] = [];
   let front: string[] = [];
@@ -144,6 +148,13 @@ function frame({ mood, talking, tick, blink, outfit, anger, fidget, ft, mouthOf,
       }
     }
   }
+  // teclando junto: só nas poses calmas (comemorar, susto, dança... ganham da tecla)
+  if (tecla && TECLA_EM.has(mood)) {
+    arm = tecla === 'e' ? 'arm_tecla_e' : tecla === 'd' ? 'arm_tecla_d' : 'arm_tecla';
+    mug = false; front = []; dx = 0;
+    for (const x of ['watch', 'phone', 'phone_lit', 'arm_stretch_r', 'arm_shrug_r', 'arm_r_down', 'arm_r_wave', 'lens']) { const i = extra.indexOf(x); if (i >= 0) extra.splice(i, 1); }
+    if (['open', 'left', 'right', 'up', 'smug'].includes(eyes)) eyes = 'down';
+  }
   if (lip && mood !== 'furious') {
     const v = mouthOf ?? ['open', 'closed', 'big', 'smirk'][tick % 4];
     mouth = anger >= 2 || mood === 'angry' ? (v === 'closed' || v === 'press' ? 'grit' : 'big') : v;
@@ -183,10 +194,10 @@ function scene(kind: 'enter' | 'exit', step: number, outfit: OutfitId) {
   return ['box_closed'];
 }
 
-export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0, play, onDone, look = {}, mouthOf, gaze, fidgets }: {
+export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0, play, onDone, look = {}, mouthOf, gaze, fidgets, tecla }: {
   mood: Mood; talking: boolean; outfit: OutfitId; scale?: number; still?: boolean; anger?: number;
   play?: 'enter' | 'exit' | null; onDone?: () => void; look?: Look; mouthOf?: string;
-  gaze?: string | null; fidgets?: boolean;
+  gaze?: string | null; fidgets?: boolean; tecla?: Tecla | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);
@@ -230,7 +241,7 @@ export function PixelMarcao({ mood, talking, outfit, scale = 3, still, anger = 0
   }, [play]);
 
   const hat = !!look.chapeu && look.chapeu !== 'nenhum';
-  const f = frame({ mood, talking, tick, blink, outfit, anger, fidget: f0.k, ft, mouthOf, gaze, hat });
+  const f = frame({ mood, talking, tick, blink, outfit, anger, fidget: tecla ? null : f0.k, ft, mouthOf, gaze, hat, tecla });
   const hatLayer = 'hat_' + look.chapeu;
   const layers = (play ? scene(play, step, outfit) : f.layers).map((l) => (l === '$hat' ? hatLayer : l.startsWith('$hat@') ? hatLayer + l.slice(4) : l));
   const lvl = play ? 0 : anger;
