@@ -45,6 +45,7 @@ type Proot struct {
 	Raiz   string // o Ubuntu limpo (nunca é alterado)
 	Dados  string // onde moram as máquinas e o tmp do proot
 	Agente string // este binário (vai para dentro da máquina como /sj/agente)
+	K3s    string // o binário do k3s (no APK: libk3s.so); vazio = sem fases de cluster
 
 	mu    sync.Mutex
 	nos   map[string]*noProot
@@ -78,7 +79,7 @@ func (p *Proot) url(n *noProot, caminho string) string {
 
 // CreateNode copia o Ubuntu limpo, grava os arquivos de antes e liga o proot.
 func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
-	if s.Privileged || s.Systemd {
+	if s.Systemd || (s.Privileged && s.Image != k3sImage) {
 		return "", errSoNoPC
 	}
 	_ = p.RemoveNamed(ctx, s.Name)
@@ -121,6 +122,12 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	}
 	_ = os.WriteFile(filepath.Join(dir, "etc", "hosts"), []byte(hosts), 0o644)
 	_ = os.MkdirAll(filepath.Join(dir, "sj"), 0o755)
+	if p.K3s != "" {
+		// a pasta precisa existir para o -b do proot montar o arquivo nela
+		_ = os.MkdirAll(filepath.Join(dir, strings.TrimPrefix(kubeBinDir, "/")), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, strings.TrimPrefix(kubeBinDir, "/"), "kubectl"), nil, 0o755)
+		_ = os.Symlink(kubeBinDir+"/kubectl", filepath.Join(dir, "usr", "local", "bin", "kubectl"))
+	}
 	tmp := filepath.Join(p.Dados, "tmp")
 	_ = os.MkdirAll(tmp, 0o755)
 
@@ -132,9 +139,14 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	porta := 7790 + p.porta%200
 	p.mu.Unlock()
 
-	args := append([]string{}, "--kill-on-exit", "-0", "-r", dir,
+	// --link2symlink: o Android proíbe hard link (o dpkg e o tar usam)
+	args := append([]string{}, "--kill-on-exit", "--link2symlink", "-0", "-r", dir,
 		"-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/dev/urandom:/dev/random",
 		"-b", p.Agente+":/sj/agente", "-w", "/root")
+	if p.K3s != "" {
+		// o k3s é multicall: chamado como kubectl, é o kubectl
+		args = append(args, "-b", p.K3s+":/usr/local/bin/k3s", "-b", p.K3s+":"+kubeBinDir+"/kubectl")
+	}
 	for _, c := range comp {
 		rel, _ := filepath.Rel(p.Raiz, c)
 		args = append(args, "-b", c+":/"+filepath.ToSlash(rel))
@@ -166,6 +178,9 @@ func (p *Proot) CreateNode(ctx context.Context, s NodeSpec) (string, error) {
 	for i := 0; ; i++ {
 		if r, err := http.Get(p.url(n, "/ping")); err == nil {
 			r.Body.Close()
+			if s.Image == k3sImage {
+				return s.Name, p.subirK3s(ctx, s)
+			}
 			return s.Name, nil
 		}
 		select {
