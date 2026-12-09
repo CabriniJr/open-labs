@@ -1,0 +1,23 @@
+/* A vitrine do SRE Journey (pages/sre-journey.astro). Usa os tokens do site;
+   as imagens e o vídeo são do próprio jogo. */
+.sj-page { width: min(1180px, calc(100% - 3rem)); margin: 0 auto; padding: 2.5rem 0 4rem; display: grid; gap: 3.5rem; }
+.sj-page h2 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); letter-spacing: -.035em; margin: 0 0 .8rem; }
+
+.sj-eyebrow { font: .7rem var(--font-mono); text-transform: uppercase; letter-spacing: .13em; color: var(--accent); margin: 0; }
+.sj-hero h1 { font-size: clamp(2.4rem, 5vw, 4rem); letter-spacing: -.055em; line-height: 1.02; margin: .4rem 0 .8rem; }
+.sj-lede { max-width: 62ch; font-size: 1.15rem; line-height: 1.55; color: var(--ink-muted); margin: 0; }
+.sj-ctas { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.6rem; }
+.sj-cta { display: inline-block; padding: .65rem 1.2rem; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-weight: 600; }
+.sj-cta:hover, .sj-cta:focus-visible { border-color: var(--accent); }
+.sj-cta--main { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+
+.sj-video video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 1rem; border-radius: 12px; border: 1px solid var(--rule); background: #000; }
+
+.sj-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 1.6rem; }
+.sj-shots figure { margin: 0; }
+.sj-shots img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid var(--rule); }
+.sj-shots figcaption { margin-top: .55rem; font-size: .92rem; color: var(--ink-muted); line-height: 1.45; }
+
+.sj-ensino ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.sj-ensino li { display: grid; gap: .35rem; padding: 1.1rem 1.2rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-raised); }
+.sj-ensino li span { color: var(--ink-muted); line-height: 1.5; }

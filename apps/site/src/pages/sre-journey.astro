@@ -1,0 +1,166 @@
+---
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteNav from "../components/SiteNav.astro";
+import Base from "../layouts/Base.astro";
+import { url } from "../lib/urls";
+import "../styles/docs.css";
+import "../styles/sre-journey.css";
+
+/**
+ * A vitrine do SRE Journey, o jogo de plataforma do repositório
+ * (sre-journey/). As imagens e o vídeo saem do próprio jogo: o vídeo é o
+ * showcase (sre-journey/showcase), que joga três missões sozinho em
+ * máquinas e clusters de verdade.
+ */
+// URLs por extenso: montadas com template, o inventário de tradução as lia
+// como frases
+const RELEASE = "https://github.com/CabriniJr/open-labs/releases/tag/sre-journey";
+const README = "https://github.com/CabriniJr/open-labs/tree/main/sre-journey#baixar-e-jogar";
+const CODIGO = "https://github.com/CabriniJr/open-labs/tree/main/sre-journey";
+// 66 MB: fica na release do GitHub, não no repositório do site
+const VIDEO = "https://github.com/CabriniJr/open-labs/releases/download/sre-journey-showcase/sre-journey-showcase-720p.mp4";
+
+const SHOTS = [
+  {
+    src: "sre-journey/desktop.webp",
+    alt: "The game desktop with the Levels window open on the tutorial, and Marcão calling from the corner",
+    caption: "Your desk. Levels, the Book, the company chat, and Marcão, the senior engineer who mentors you.",
+  },
+  {
+    src: "sre-journey/aula.webp",
+    alt: "A lesson laid out as an open book: grep explained with two command examples, and a notebook page for notes",
+    caption: "A short lesson first, with no clock: the concept, a demo, and what to write in your notebook.",
+  },
+  {
+    src: "sre-journey/terminal.webp",
+    alt: "A Linux phase: objectives on the left, a 3D view of the machine, and a real terminal with a grep pipeline and the streak fire at its base",
+    caption: "Real machines, real commands. Correct commands in a row light the fire.",
+  },
+  {
+    src: "sre-journey/cluster.webp",
+    alt: "A Kubernetes phase: the namespace view with two Pods running, and the terminal with kubectl logs and apply",
+    caption: "A real k3s cluster. Status, describe, logs: how almost every Kubernetes incident starts.",
+  },
+  {
+    src: "sre-journey/prod.webp",
+    alt: "The production phase: a Deployment, its ReplicaSet and three Pods in the shop namespace, and a git diff in the terminal",
+    caption: "Production: Argo CD, Gitea and Prometheus. The fix goes through the repository, not kubectl edit.",
+  },
+] as const;
+
+const TEACHING = [
+  {
+    name: "Real tools, real results",
+    line: "Commands run on real machines and clusters. The judge checks the state (the file exists, the Pod is Running), not whether you typed the exact command.",
+  },
+  {
+    name: "Lesson, challenge, consequence",
+    line: "Each phase opens with a short lesson, then a challenge with objectives. Later, the piece you built breaks in production and you come back to fix it.",
+  },
+  {
+    name: "By hand first, then the right way",
+    line: "Like a factory: at first you do everything yourself; as you climb, you automate and start caring about scale and reliability.",
+  },
+  {
+    name: "Progress that measures what you know",
+    line: "Continuous XP and mastery per skill. Short on-call drills bring back what you are about to forget, as spaced review.",
+  },
+  {
+    name: "A mentor, not a manual",
+    line: "Marcão comments on what you do, gives hints when you are stuck and teases you when you get it wrong.",
+  },
+] as const;
+---
+
+<Base
+  title="SRE Journey — OpenLabs"
+  description="A game that teaches platform engineering with real tools: Linux, containers, Kubernetes, GitOps and observability, from your first job to running production."
+>
+  <SiteNav current="sre-journey" />
+
+  <main id="content" class="sj-page">
+    <section class="sj-hero">
+      <p class="sj-eyebrow">OPENLABS / GAME · FREE AND OPEN SOURCE</p>
+      <h1>SRE Journey</h1>
+      <p class="sj-lede">
+        Learn platform engineering by running real systems. You start unemployed,
+        with an empty Linux machine, and work your way up company by company:
+        a garage on systemd, a startup on compose, a bank on Kubernetes in
+        production.
+      </p>
+      <div class="sj-ctas">
+        <a class="sj-cta sj-cta--main" href={RELEASE} rel="noopener">Download the game</a>
+        <a class="sj-cta" href={README} rel="noopener">How to install</a>
+      </div>
+    </section>
+
+    <section class="sj-video" aria-labelledby="sj-video-titulo">
+      <h2 id="sj-video-titulo">Watch it play itself</h2>
+      <p class="prose">
+        The showcase plays three missions on its own: hunting the culprit in an
+        access log, fixing two broken Deployments on a real k3s, and handling a
+        Black Friday alert in production with Argo CD, Prometheus and Grafana.
+        Nothing is a pre-rendered clip: it types the commands and the game judges.
+        Long waits run 10x faster, and the captions are in Portuguese.
+      </p>
+      <video
+        controls
+        preload="metadata"
+        playsinline
+        poster={url("sre-journey/poster.webp")}
+        src={VIDEO}
+      ></video>
+    </section>
+
+    <section class="sj-shots" aria-label="Screenshots">
+      {
+        SHOTS.map((s) => (
+          <figure>
+            <img src={url(s.src)} alt={s.alt} loading="lazy" width="1600" height="900" />
+            <figcaption>{s.caption}</figcaption>
+          </figure>
+        ))
+      }
+    </section>
+
+    <section class="sj-para-quem prose">
+      <h2>Who it is for</h2>
+      <p>
+        Engineers. Developers who want to know where their code runs, infra
+        people heading to SRE and platform roles, and students who want to reach
+        their first job knowing how to use a real terminal. You do not need to
+        know Linux to start; you need to want to type.
+      </p>
+    </section>
+
+    <section class="sj-ensino">
+      <h2>How it teaches</h2>
+      <p class="prose">The game is the frame. Real practice is what teaches.</p>
+      <ul>
+        {
+          TEACHING.map((g) => (
+            <li>
+              <strong>{g.name}</strong>
+              <span>{g.line}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="sj-jogar prose">
+      <h2>Play it</h2>
+      <p>
+        On a Linux PC with Docker (or Windows with WSL), download the binary from
+        the <a href={RELEASE} rel="noopener">latest release</a> and run it. On an
+        Android tablet, the APK runs the whole game, including a real k3s
+        cluster, with no VM and no Docker, and it works offline.
+      </p>
+      <p>
+        The source, the levels and how to write a new phase are in the
+        <a href={CODIGO} rel="noopener">repository</a>.
+      </p>
+    </section>
+  </main>
+  <SiteFooter />
+</Base>
