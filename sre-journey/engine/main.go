@@ -44,6 +44,7 @@ func main() {
 	prootBin := flag.String("proot-bin", "", "modo celular: o binário do proot")
 	prootLoader := flag.String("proot-loader", "", "modo celular: o loader do proot")
 	prootLib := flag.String("proot-lib", "", "modo celular: a pasta das bibliotecas do proot")
+	prootK3s := flag.String("proot-k3s", "", "modo celular: o binário do k3s (liga as fases de cluster)")
 	prootPacote := flag.String("proot-ubuntu", "", "modo celular: o pacote .tgz do Ubuntu das máquinas")
 	flag.Parse()
 
@@ -68,7 +69,8 @@ func main() {
 	if *prootDados != "" {
 		eu, _ := os.Executable()
 		pr := &Proot{Bin: *prootBin, Loader: *prootLoader, Lib: *prootLib, Dados: *prootDados,
-			Raiz: filepath.Join(*prootDados, "ubuntu"), Agente: eu}
+			Raiz: filepath.Join(*prootDados, "ubuntu"), Agente: eu, K3s: *prootK3s}
+		celularComK3s = *prootK3s != ""
 		if err := extrairUbuntu(*prootPacote, pr.Raiz); err != nil {
 			log.Fatalf("abrindo o Ubuntu das máquinas: %v", err)
 		}

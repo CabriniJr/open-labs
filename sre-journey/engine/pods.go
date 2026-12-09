@@ -26,9 +26,9 @@ type SpecPod struct {
 
 type EstadoPod struct {
 	Existe, Rodando, EmBackoff, Terminou bool
-	Reinicios, UltimoCodigo             int
-	Inicio, Fim                         time.Time
-	PID                                 int
+	Reinicios, UltimoCodigo              int
+	Inicio, Fim                          time.Time
+	PID                                  int
 }
 
 // Lancador monta o comando de um Pod (no celular: o proot; nos testes: sh).

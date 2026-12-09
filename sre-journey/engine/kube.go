@@ -309,9 +309,13 @@ func (g *Game) clusterLoop(ctx context.Context, n *node, outras []*node) {
 	k.mu.Unlock()
 
 	// o kubectl de todo mundo: o próprio binário do k3s, num volume compartilhado
+	// (no proot o kubectl já está montado em toda máquina: Proot.K3s)
+	pr, ehProot := g.docker.(*Proot)
 	c, cancel := context.WithTimeout(ctx, 60*time.Second)
-	if _, code, err := g.docker.Run(c, n.id, "cp", "/bin/k3s", kubeBinDir+"/kubectl"); err != nil || code != 0 {
-		log.Printf("cluster: copiando o kubectl: %v (código %d)", err, code)
+	if !ehProot {
+		if _, code, err := g.docker.Run(c, n.id, "cp", "/bin/k3s", kubeBinDir+"/kubectl"); err != nil || code != 0 {
+			log.Printf("cluster: copiando o kubectl: %v (código %d)", err, code)
+		}
 	}
 	ehProd := n.spec.Labels["sre-journey-prod"] != ""
 	nomeCluster, nomeContexto := nomesDoCluster(ehProd)
@@ -326,8 +330,15 @@ func (g *Game) clusterLoop(ctx context.Context, n *node, outras []*node) {
 	set(func(s *KubeState) { s.Fase = "pronto" })
 	g.emit(Event{Kind: "kube", Node: n.spec.Name, OK: true, Text: "cluster " + nomeCluster + " no ar: kubectl config use-context " + nomeContexto})
 
-	// o prod importa as dele uma vez só, no bootstrap (prod.go)
-	if !ehProd {
+	switch {
+	case ehProot:
+		// sem containerd: os Pods vão para o kubelet da engine
+		if err := g.ligarKubeletProot(ctx, pr, n, cfg); err != nil {
+			falhou(err)
+			return
+		}
+	case !ehProd:
+		// o prod importa as dele uma vez só, no bootstrap (prod.go)
 		go g.importarImagens(ctx, n)
 	}
 

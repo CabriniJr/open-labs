@@ -556,9 +556,24 @@ var soNoPC = map[string]string{
 
 // cabeNoCelular: máquinas comuns (sem k3s, systemd ou download), da campanha
 // do Ato 0 (Linux e Go) ou da LEP-1, fora as que só ensinam no PC.
+// fasesDeClusterNoCelular: as fases de cluster que o kubelet em proot já
+// aguenta (etapa 1: sem Service, sem exec, sem limites). Cada etapa nova
+// acrescenta as dela quando o e2e no tablet passa.
+var fasesDeClusterNoCelular = map[string]bool{
+	"k8s-01-entrando-no-cluster": true,
+	"k8s-03-deployment":          true,
+	"k8s-05-quando-cai":          true,
+}
+
+// celularComK3s: o APK trouxe o binário do k3s (flag -proot-k3s).
+var celularComK3s bool
+
 func (l *Level) cabeNoCelular() bool {
 	if len(l.Nos) == 0 || len(l.Baixar) > 0 || soNoPC[l.ID] != "" {
 		return false
+	}
+	if fasesDeClusterNoCelular[l.ID] {
+		return celularComK3s
 	}
 	for _, n := range l.Nos {
 		if n.Tipo != "" {

@@ -19,7 +19,7 @@ import (
 
 func TestArgsDoK3s(t *testing.T) {
 	a := argsDoK3s("127.77.0.20", "cluster-1")
-	for _, quer := range []string{"server", "--cluster-init", "--disable-agent", "--node-ip=127.77.0.20", "--advertise-address=127.77.0.20", "--tls-san=127.77.0.20", "--tls-san=cluster-1", "--write-kubeconfig-mode=644"} {
+	for _, quer := range []string{"server", "--cluster-init", "--disable-agent", "--node-ip=127.77.0.20", "--advertise-address=127.77.0.20", "--tls-san=127.77.0.20", "--tls-san=cluster-1", "--egress-selector-mode=disabled", "--write-kubeconfig-mode=644"} {
 		if !slices.Contains(a, quer) {
 			t.Errorf("falta %s em %v", quer, a)
 		}

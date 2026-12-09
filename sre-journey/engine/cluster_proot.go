@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -21,6 +22,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 const dadosDoK3s = "/root/k3s"
@@ -35,6 +39,9 @@ func argsDoK3s(ip, nome string) []string {
 		"--disable=traefik,servicelb,metrics-server,local-storage",
 		"--data-dir=" + dadosDoK3s,
 		"--node-ip=" + ip, "--advertise-address=" + ip, "--tls-san=" + ip, "--tls-san=" + nome,
+		// o apiserver fala direto com o kubelet (logs); o padrão passa
+		// pelo túnel do agente do k3s, que o nosso nó não tem
+		"--egress-selector-mode=disabled",
 		"--write-kubeconfig-mode=644"}
 }
 
@@ -140,4 +147,38 @@ func (p *Proot) subirK3s(ctx context.Context, s NodeSpec) error {
 		return fmt.Errorf("ligando o k3s: %v %s", err, out)
 	}
 	return nil
+}
+
+// ligarKubeletProot: o kubelet da engine entra no cluster que acabou de subir.
+// A pasta de dados do k3s fica dentro da máquina, então a CA é lida do disco.
+func (g *Game) ligarKubeletProot(ctx context.Context, p *Proot, n *node, cfg kubeconfig) error {
+	dirMaq := filepath.Join(p.Dados, "maquinas", n.spec.Name)
+	cert, chave, err := certDoKubelet(filepath.Join(dirMaq, dadosDoK3s, "server", "tls"))
+	if err != nil {
+		return fmt.Errorf("kubelet: %w", err)
+	}
+	cli, err := clientsetDe(cfg, "https://"+n.spec.IP+":6443")
+	if err != nil {
+		return err
+	}
+	dirPods := filepath.Join(p.Dados, "pods")
+	os.RemoveAll(dirPods) // Pods de uma fase anterior não existem mais
+	rt := NovoRuntime(dirPods, p.lancadorProot(filepath.Join(dirPods, "raiz")))
+	im := &imagensProot{raiz: p.Raiz, cache: filepath.Join(p.Dados, "imagens")}
+	if err := ligarKubelet(ctx, cli, rt, im, cert, chave); err != nil {
+		return err
+	}
+	g.emit(Event{Kind: "kube", Node: n.spec.Name, OK: true, Text: "kubelet do celular no ar: os Pods rodam como processos em proot"})
+	return nil
+}
+
+// clientsetDe: o client-go com o certificado do admin do kubeconfig do k3s.
+func clientsetDe(cfg kubeconfig, url string) (kubernetes.Interface, error) {
+	if len(cfg.Clusters) == 0 || len(cfg.Users) == 0 {
+		return nil, fmt.Errorf("kubeconfig do k3s sem cluster ou usuário")
+	}
+	dec := func(s string) []byte { b, _ := base64.StdEncoding.DecodeString(s); return b }
+	rc := &rest.Config{Host: url, TLSClientConfig: rest.TLSClientConfig{
+		CAData: dec(cfg.Clusters[0].Cluster.CA), CertData: dec(cfg.Users[0].User.Cert), KeyData: dec(cfg.Users[0].User.Key)}}
+	return kubernetes.NewForConfig(rc)
 }
