@@ -15,8 +15,8 @@
 
 .sj-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 1.6rem; }
 .sj-shots figure { margin: 0; }
-/* a mesa vai na largura toda: menor que isso, a colina em pixel art (320x200)
-   vira um degradê liso e parece o fundo antigo */
+/* a mesa vai na largura toda: menor que isso, o papel de parede em pixel art
+   perde o detalhe */
 .sj-shots figure:first-child { grid-column: 1 / -1; }
 .sj-shots img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid var(--rule); }
 .sj-shots figcaption { margin-top: .55rem; font-size: .92rem; color: var(--ink-muted); line-height: 1.45; }
