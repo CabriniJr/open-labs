@@ -12,7 +12,7 @@ Abra `index.html` no navegador. Não precisa de build nem de servidor.
   revisar) ou sessões sob medida em modo treino ou cronometrado.
 - **Flashcards** e **Relatório** para copiar o progresso.
 
-`cola.png` (vertical) e `cola-19x10.png` (paisagem 19:10): resumo em imagem com portas, comandos, caminhos, tipos de métrica, tags, queries e monitors.
+`cola.png` (vertical) e `cola-19x10.png` (19:10) e `cola-16x10.png` (16:10): resumo em imagem com portas, comandos, caminhos, tipos de métrica, tags, queries e monitors.
 
 O progresso fica no `localStorage` do navegador.
 
