@@ -12,6 +12,8 @@ Abra `index.html` no navegador. Não precisa de build nem de servidor.
   revisar) ou sessões sob medida em modo treino ou cronometrado.
 - **Flashcards** e **Relatório** para copiar o progresso.
 
+`cola.png`: resumo em imagem com portas, comandos, caminhos, tipos de métrica, tags, queries e monitors.
+
 O progresso fica no `localStorage` do navegador.
 
 As 120 questões são autorais, no estilo da prova, escritas a partir do outline
